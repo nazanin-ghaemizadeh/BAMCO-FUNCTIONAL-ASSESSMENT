@@ -71,6 +71,14 @@ function visit(path,url,reply,options={}){
     beforeStart(w){
       const rpc=w.BAMCO_PORTAL.rpc;
       w.BAMCO_PORTAL.rpc=async(name,args)=>{
+        if(name==='bamco_functional_sessions'){
+          const occurred_at='2026-12-05T07:00:00Z';
+          if(args.session_login)return {data:[
+            {occurred_at,action:'login',section:''},{occurred_at,action:'visit',section:'settings/routes'},
+            {occurred_at,action:'logout',section:'settings/routes'}
+          ]};
+          return {data:{total:16,rows:[{id:args.page_number,occurred_at,actor_name:args.user_filter||'کاربر آزمایشی'}]}};
+        }
         if(name!=='bamco_functional_settings')return rpc(name,args);
         if(!args)return {data:savedSettings};
         const {kind,definition,expected_revision}=args;
@@ -82,6 +90,10 @@ function visit(path,url,reply,options={}){
     }
   });
   const clickSetting=label=>[...settingsPage.d.querySelectorAll('.settings-grid button')].find(button=>button.querySelector('strong')?.textContent===label).click();
+  clickSetting('تنظیمات آزمون دوام');
+  await until(()=>settingsPage.d.querySelector('.functional-settings form'));
+  assert.equal(settingsPage.w.BAMCO_DATA,undefined);
+  settingsPage.d.querySelector('.functional-settings-back').click();
   clickSetting('تنظیمات آزمون قابلیت رانندگی');
   await until(()=>settingsPage.d.querySelector('.functional-settings form'));
   let settingsForm=settingsPage.d.querySelector('.functional-settings form');
@@ -110,6 +122,38 @@ function visit(path,url,reply,options={}){
   assert.deepEqual(savedSettings.durability.definition.range,{min:12000,max:48000,step:6000});
   assert.equal(savedSettings.durability.definition.profiles.no.offroad.share,0);
   assert.equal(savedSettings.durability.definition.profiles.yes.offroad.share,2);
+  settingsPage.d.querySelector('.functional-settings-back').click();
+  clickSetting('لاگ‌های سیستمی');
+  await until(()=>settingsPage.d.querySelector('.functional-settings tbody button'));
+  const logPage=settingsPage.d;
+  logPage.querySelector('.functional-settings tbody button').click();
+  await until(()=>logPage.querySelectorAll('.activity-timeline li').length===3);
+  assert.deepEqual([...logPage.querySelectorAll('.activity-event strong')].map(e=>e.textContent),['ورود','بازدید','خروج']);
+  logPage.querySelector('.activity-dialog button').click();
+  [...logPage.querySelectorAll('.activity-pagination button')].find(e=>e.textContent==='بعدی').click();
+  await until(()=>logPage.querySelector('.activity-pagination span')?.textContent.includes('۲ از ۲'));
+  logPage.querySelector('.activity-filters input[type=search]').value='نازنین';
+  logPage.querySelector('.activity-filters').requestSubmit();
+  await until(()=>logPage.querySelector('.functional-settings tbody td')?.textContent==='نازنین');
+  assert.match(logPage.querySelector('.activity-pagination span').textContent,/۱ از ۲/);
+  let report;
+  settingsPage.w.ExcelJS={Workbook:class extends require('exceljs').Workbook{
+    constructor(){super();report=this}
+    addWorksheet(...args){
+      const sheet=super.addWorksheet(...args),addRow=sheet.addRow.bind(sheet);
+      sheet.addRow=values=>addRow(Array.from(values));
+      return sheet;
+    }
+  }};
+  let download=false;
+  settingsPage.w.URL.createObjectURL=()=>{download=true;return 'blob:fixture'};
+  settingsPage.w.URL.revokeObjectURL=()=>{};
+  settingsPage.w.HTMLAnchorElement.prototype.click=()=>{};
+  [...logPage.querySelectorAll('.activity-filters button')].find(e=>e.textContent==='دانلود اکسل').click();
+  await until(()=>download);
+  assert.equal(report.worksheets.length,2);
+  assert.deepEqual(report.worksheets.map(sheet=>sheet.actualRowCount),[3,7]);
+  assert.equal(report.worksheets[0].getCell('B2').value,'نازنین');
   settingsPage.close();
 
   const newRows=[1,2,3].map(i=>({...row,id:'previous-'+i,title:'Vehicle '+i,assessment_type:'drive'}));
@@ -131,7 +175,7 @@ function visit(path,url,reply,options={}){
   const sprite=new JSDOM(fs.readFileSync('assets/assessment-modules.svg','utf8'),{contentType:'image/svg+xml'});
   for(const card of ui.querySelectorAll('.assessment-type-card')){
     const type=card.dataset.type;
-    assert.equal(card.querySelector('use').getAttribute('href'),'./assets/assessment-modules.svg#'+type);
+    assert.equal(card.querySelector('use').getAttribute('href'),'./assets/assessment-modules.svg?v=settings-2#'+type);
     assert(sprite.window.document.getElementById(type));
   }
   sprite.window.close();

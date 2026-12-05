@@ -66,15 +66,17 @@ async function visit(admin,staffLink=false){
  if(admin){
   d.querySelector('[data-boot-screen="settings"]').click();
   assert.equal(d.querySelectorAll('.settings-grid button').length,7);
-  [...d.querySelectorAll('.settings-grid button')].find(button=>button.querySelector('strong')?.textContent==='مدیریت کاربران').click();await until(()=>d.querySelector('#portalDialogBody .portal-person'));
+  [...d.querySelectorAll('.settings-grid button')].find(button=>button.querySelector('strong')?.textContent==='مدیریت کاربران').click();await until(()=>d.querySelector('.portal-user-page .portal-person'));
+  assert(!d.querySelector('#portalDialog').open);
+  assert.equal(new URL(w.location.href).searchParams.get('view'),'users');
   d.querySelector('button.portal-person').click();
-  const passwordForm=d.querySelector('#portalDialogBody form');
+  const passwordForm=d.querySelector('.portal-user-page form');
   passwordForm.querySelector('[autocomplete=current-password]').value='synthetic-only';
   passwordForm.querySelector('[autocomplete=new-password]').value='synthetic-next';
-  submit(passwordForm);await until(()=>d.querySelector('#portalDialogBody').textContent.includes('تغییر کرد.'));
-  d.querySelector('#portalDialogBody button').click();await until(()=>d.querySelector('.portal-person'));
-  d.querySelector('#portalDialogBody .portal-primary').click();
-  const f=d.querySelector('#portalDialogBody form'),fields=f.querySelectorAll('input');
+  submit(passwordForm);await until(()=>d.querySelector('.portal-user-page').textContent.includes('تغییر کرد.'));
+  d.querySelector('.portal-user-page button').click();await until(()=>d.querySelector('.portal-person'));
+  d.querySelector('.portal-user-page .portal-primary').click();
+  const f=d.querySelector('.portal-user-page form'),fields=f.querySelectorAll('input');
   fields[0].value='Evaluator';fields[1].value='evaluator_test';fields[2].value='synthetic-example';
   const checks=f.querySelectorAll('input[type=checkbox]');checks[0].click();checks[5].click();submit(f);
   const directory=()=>d.querySelectorAll('button.portal-person');
@@ -83,8 +85,8 @@ async function visit(admin,staffLink=false){
   const currentEditor=()=>d.querySelector('form.portal-editor');
   const visiblePassword=()=>currentEditor()?.querySelector('.portal-issued-password');
   const returnToList=()=>until(()=>directory().length===2);
-  await returnToList();assert.equal(newUser.username,'evaluator_test');assert.deepEqual(writes[0].grants,['active','drive']);
-  assert.equal(credentialReads(),0);assert(!d.querySelector('#portalDialogBody').textContent.includes(issuedPassword));
+  await returnToList();assert.equal(newUser.username,'evaluator_test');assert.deepEqual(writes[0].grants,['active','drive','settings-custom']);
+  assert.equal(credentialReads(),0);assert(!d.querySelector('.portal-user-page').textContent.includes(issuedPassword));
   openStaff();await until(()=>visiblePassword()?.value===issuedPassword);
   assert.equal(visiblePassword().type,'text');assert(!visiblePassword().readOnly);
   visiblePassword().value='discarded-fixture';currentEditor().querySelector('.portal-actions .portal-secondary').click();
@@ -96,7 +98,7 @@ async function visit(admin,staffLink=false){
   currentEditor().querySelector('.portal-account-fields input').value='Renamed evaluator';
   currentEditor().querySelector('.portal-section-heading button').click();
   submit(currentEditor());await returnToList();
-  assert.equal(writes.at(-1).password,'');assert.equal(newUser.grants.length,10);
+  assert.equal(writes.at(-1).password,'');assert.equal(newUser.grants.length,17);
   assert(directory()[1].textContent.includes('Renamed evaluator'));
   failCredential=true;openStaff();await until(()=>currentEditor()?.textContent.includes('رمز فعلی دریافت نشد'));
   assert.equal(visiblePassword().value,'');assert(!visiblePassword().disabled);

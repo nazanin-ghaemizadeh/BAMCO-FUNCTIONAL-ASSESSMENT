@@ -7,7 +7,7 @@ const scoreWords=['','غیرقابل قبول','بحرانی','بسیار ضعی
 const planner=window.BAMCO_DURABILITY_PLANNER;
 const defaultConfig={vclass:'M1',body:'Sedan',power:'ICE',gear:'Automatic',driveType:'FWD',twoDiff:'no',driveKm:6930,durKm:5000,durDays:20,startOdo:5000,durabilityPlannerVersion:2};
 const vehicleKeys=['vclass','body','power','gear','driveType','twoDiff'];
-let caseType=null,startAfterSetup=false;
+let caseType=null,startAfterSetup=false,liveDurabilitySettings=null;
 const phases=window.BAMCO_DURABILITY_PHASES;
 const phaseView=()=>Boolean(phases)&&state.tab==='durability'&&['phases','phase','phaseScores'].includes(dayScreen);
 const hasDurabilitySetup=()=>!caseType||caseType==='durability';
@@ -102,6 +102,10 @@ function candidates(tab){
  const all=tab==='comprehensive';
  const bank=all||tab==='supplementary'?[...DB.tests,...staticCustomTests()]:DB.tests;
  return bank.filter(t=>(readOnly||t.active!==false)&&(all||(window.BAMCO_ASSESSMENT_RULES?.scopeFor(t)||t.scope).includes(tab))&&applicable(t));
+}
+function setupProfileConfig(twoDiff=conf().twoDiff){
+ if(caseType!=='durability')return {...conf(),twoDiff};
+ return {...conf(),twoDiff,durabilitySettings:liveDurabilitySettings||conf().durabilitySettings,routeShares:undefined,routeCaps:undefined};
 }
 function routeProfile(c){return c.durabilitySettings?.profiles[c.twoDiff]}
 function routeShare(c,r){return c.routeShares?.[r.id]??routeProfile(c)?.[r.id].share??r.weights[c.twoDiff==='yes'?1:0]}
@@ -200,6 +204,7 @@ function avg(items){if(!items.length)return null;return items.reduce((a,b)=>a+b,
 function viewSummary(items){const scored=items.filter(t=>num(record(t).score)>0).length;return [items.length,scored]}
 function readSetup(){
  const config={...conf()};
+ if(caseType==='durability'&&liveDurabilitySettings)config.durabilitySettings=liveDurabilitySettings;
  for(const key of vehicleKeys)config[key]=byId(key).value;
  if(!hasDurabilitySetup())return config;
  Object.assign(config,{durabilityPlannerVersion:2,durKm:num(byId('durKm').value),routeCaps:{},routeShares:{},startCity:caseType?'تهران':byId('startCity').value});
@@ -210,6 +215,11 @@ function planForSetup(config) {
  const plan=planner.calculate(plannerConfig(config));
  if(phases){
   const schedule=phases.manualPlan({...snapshot(),config},readOnly,plan.rows);
+  const old=phases.normalize(state.durabilitySchedule||[]);
+  const protectedDay=phases.protectedDay(snapshot());
+  if(old.some(row=>row.day<=protectedDay&&row.phase!==schedule[row.day-1]?.phase))
+   throw Error('برنامه جدید فاز روزهای ثبت‌شده را تغییر می‌دهد. برای ذخیره، هدف یا سقف روزانه را طوری تنظیم کنید که فاز این روزها حفظ شود.');
+
   return {...plan,rows:plan.rows.map(r=>({...r,days:4*Math.ceil(r.km/4/r.cap),lastKm:r.km?(phases.precision(r.km/4%r.cap)||r.cap):0})),schedule,days:schedule.length,targetsChanged:num(conf().durKm)!==plan.target};
  }
  if(!state.setupComplete)return plan;
@@ -252,10 +262,20 @@ function updatePlannerPreview(){
   if(!hasDurabilitySetup())return {config,plan:null};
   const amount=byId('durTargetValue');
   amount.textContent=number(config.durKm);
-  const plan=planForSetup(config);
+  let plan,warning;
+  try{plan=planForSetup(config)}catch(error){
+   if(!phases||caseType!=='durability')throw error;
+   plan=planner.calculate(plannerConfig(config));
+   warning=error.message;
+  }
   byId('durDays').value=number(plan.days);
   byId('durabilityPreview').innerHTML='<div class="planner-summary"><div class="planner-metric"><span>هدف پیمایش دوام</span><strong>'+number(plan.target)+' <small>کیلومتر</small></strong></div><div class="planner-metric"><span>مدت برنامه دوام</span><strong>'+number(plan.days)+' <small>روز</small></strong></div></div><div class="route-table-scroll"><table class="result-table"><thead><tr><th>نوع مسیر</th><th>سهم مسیر</th><th>کیلومتر تخصیصی</th><th>سقف روزانه</th><th>تعداد روزها</th><th>پیمایش روز آخر</th></tr></thead><tbody>'+plan.rows.map(row=>'<tr><th scope="row">'+esc(row.name)+'</th><td>'+number(row.weight)+'٪</td><td>'+number(row.km)+'</td><td>'+number(row.cap)+'</td><td>'+number(row.days)+'</td><td>'+number(row.lastKm)+'</td></tr>').join('')+'</tbody><tfoot><tr><th>جمع</th><td>۱۰۰٪</td><td>'+number(plan.target)+'</td><td>—</td><td>'+number(plan.days)+'</td><td>—</td></tr></tfoot></table></div>';
   byId('setupInfo').textContent=phases?'برنامه هر فاز پس از ثبت مشخصات، در بخش شروع ارزیابی تنظیم می‌شود.':'برنامه در چهار چرخه اجرا می‌شود؛ در هر چرخه یک‌چهارم سهم هر نوع مسیر پیمایش می‌شود.';
+  if(warning){
+   const notice=document.createElement('p');notice.className='settings-share-total is-invalid';notice.setAttribute('role','alert');notice.textContent=warning;
+   byId('durabilityPreview').append(notice);
+   return null;
+  }
   return {config,plan};
  }catch(error){byId('durDays').value='—';byId('durabilityPreview').textContent=error.message;return null}
 }
@@ -272,7 +292,8 @@ function renderSetup(){
  byId('durabilityCaps').closest('section').hidden=!durability;
  const limits=byId('durTargetLimits');limits.hidden=!fixed;byId('durTargetValue').hidden=!fixed;
  target.type=fixed?'range':'text';
- const range=conf().durabilitySettings?.range||planner.defaultRange;
+ const setupConfig=setupProfileConfig();
+ const range=setupConfig.durabilitySettings?.range||planner.defaultRange;
  target.min=fixed?range.min:1;target.max=fixed?range.max:200000;target.step=fixed?range.step:1;
  if(fixed){const [minimum,maximum]=limits.children;minimum.textContent=number(range.min);maximum.textContent=number(range.max)}
  if(fixed)delete target.dataset.numeric;else target.dataset.numeric='true';
@@ -282,8 +303,8 @@ function renderSetup(){
  if(durability){
   const city=fixed?'<input id="startCity" value="تهران" readonly>':'<select id="startCity">'+[...new Set(DB.roadCatalog.map(r=>r.origin))].map(city=>'<option value="'+esc(city)+'" '+(city===(conf().startCity||'تهران')?'selected':'')+'>'+esc(city)+'</option>').join('')+'</select>';
   byId('durabilityCaps').innerHTML='<div class="field start-city-field"><div class="start-city-illustration" aria-hidden="true"></div><label for="startCity">شهر شروع برنامه</label>'+city+'</div>'+planner.routes.map(route=>{
-   const share=routeShare(conf(),route);
-   const cap=number(routeCap(conf(),route));
+   const share=routeShare(setupConfig,route);
+   const cap=number((fixed&&!liveDurabilitySettings?conf().routeCaps?.[route.id]:undefined)??routeCap(setupConfig,route));
    return '<div class="field"><label for="cap-'+route.id+'">'+esc(route.name)+' (کیلومتر در روز)</label><input id="cap-'+route.id+'" type="text" inputmode="numeric" data-numeric="true" required value="'+cap+'"><label for="share-'+route.id+'">سهم مسیر (درصد)</label><input id="share-'+route.id+'" type="text" inputmode="decimal" data-numeric="true" '+(fixed?'readonly':'required')+' value="'+number(share)+'"></div>';
   }).join('');
  }
@@ -819,14 +840,19 @@ function uploadPicture(file,testId){
   }catch(error){reject(error)}};im.src=reader.result};reader.readAsDataURL(file);
  })).catch(()=>toast('ثبت تصویر انجام نشد؛ دوباره تصویر را انتخاب کنید.'));
 }
-byId('vehicleForm').addEventListener('input',updatePlannerPreview);
-byId('vehicleForm').addEventListener('change',e=>{if(hasDurabilitySetup()&&e.target.id==='twoDiff'){
- const twoDiff=e.target.value,selected=twoDiff===conf().twoDiff?conf():{...conf(),twoDiff,routeShares:undefined,routeCaps:undefined};
- for(const route of planner.routes){
-  byId('share-'+route.id).value=number(routeShare(selected,route));
-  if(caseType==='durability')byId('cap-'+route.id).value=number(routeCap(selected,route));
+function refreshSetup(event){
+ if(hasDurabilitySetup()&&event.target.id==='twoDiff'){
+  const twoDiff=event.target.value;
+  const selected=caseType==='durability'?setupProfileConfig(twoDiff):{...conf(),twoDiff,routeShares:undefined,routeCaps:undefined};
+  for(const route of planner.routes){
+   byId('share-'+route.id).value=number(routeShare(selected,route));
+   if(caseType==='durability')byId('cap-'+route.id).value=number(routeCap(selected,route));
+  }
  }
- }updatePlannerPreview()});
+ updatePlannerPreview();
+}
+byId('vehicleForm').addEventListener('input',refreshSetup);
+byId('vehicleForm').addEventListener('change',refreshSetup);
 byId('vehicleForm').addEventListener('submit',async e=>{
  e.preventDefault();
  const form=e.currentTarget,button=form.querySelector('[type="submit"]');
@@ -912,6 +938,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{if(e.target.id==='questionSearch'){state.query=e.target.value;state.page=0;const field=e.target;const pos=field.selectionStart;renderQuestions();const newField=byId('questionSearch');newField.focus();newField.setSelectionRange(pos,pos)}});
 byId('importBackup').addEventListener('change',e=>{const file=e.target.files?.[0];if(!file)return;const assessment=cloudSave;const fr=new FileReader();fr.onload=()=>{if(assessment!==cloudSave)return;try{const obj=JSON.parse(fr.result);if(!obj||!obj.records||!obj.config)throw Error('Invalid');if(!confirm('اطلاعات موجود با فایل پشتیبان جایگزین شود؟'))return;state.config=normalizeConfig(obj.config,true);state.records=obj.records;state.mileage=obj.mileage||{drive:{},durability:{}};state.missions=obj.missions||{};state.durabilitySchedule=obj.durabilitySchedule;state.checkpointAssignments=obj.checkpointAssignments||{};state.setupComplete=true;save();render();toast('بازیابی پشتیبان انجام شد.')}catch(err){toast('فایل JSON معتبر نیست.')}};fr.readAsText(file);e.target.value=''});
 window.BAMCO_ASSESSMENT={
+  setDurabilitySettings(settings){liveDurabilitySettings=settings},
   open(data,onSave,locked,permission=()=>true,type=null){
     caseType=type||null;startAfterSetup=false;hasPermission=permission;
     caseGeneration++;draft=null;cloudSave=onSave;readOnly=locked;dayScreen='days';dashboardModule=null;

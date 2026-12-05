@@ -459,88 +459,12 @@ body[data-view=home] #landing #assessmentHub .gate-grid.six .gate-cta {font-size
   text-align:start;
 }
 html[lang=fa] .functional-settings :is(h1,h2,button,input,select,th,td) {font-family:var(--assessment-fa)}
-.functional-settings-heading {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  flex-wrap:wrap;
-  gap:14px;
-  padding:clamp(18px,3vw,34px);
-  margin-block-end:16px;
-  color:white;
-  background:linear-gradient(115deg,#153f42,#246c5b);
-  border-radius:20px;
-}
-.functional-settings-heading h1 {
-  margin:0;
-  color:inherit;
-  font-size:clamp(24px,3.8vw,40px);
-  line-height:1.35;
-}
-.functional-settings-back,.functional-settings-tab {
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:9px;
-  border:1px solid transparent;
-  border-radius:11px;
-  padding:9px 16px;
-  min-height:44px;
-  font:inherit;
-  cursor:pointer;
-}
-.functional-settings-back {color:white;background:#ffffff16;border-color:#ffffff55}
-.functional-settings-back:hover {background:#ffffff30}
-.functional-settings-arrow {width:8px;height:8px;border-block-start:2px solid currentColor;border-inline-start:2px solid currentColor;transform:rotate(-45deg)}
-[dir=rtl] .functional-settings-arrow {transform:rotate(45deg)}
-.functional-settings-tabs {
-  display:flex;
-  flex-wrap:wrap;
-  gap:6px;
-  padding:6px;
-  background:#e9f2ee;
-  border:1px solid var(--settings-border);
-  border-radius:15px;
-  margin-block-end:18px;
-}
-.functional-settings-tab {flex:1 1 155px;color:var(--settings-ink);background:transparent}
-.functional-settings-tab:hover {background:#f8fcfa}
-.functional-settings-tab[aria-current=page] {background:white;border-color:#cbdfd4;color:#154f3e;box-shadow:0 2px 6px #163c2f14;font-weight:700}
-.settings-grid {
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:14px;
-}
-#landing #assessmentHub .settings-grid .gate-card {
-  display:flex;
-  flex-direction:row;
-  align-items:center;
-  justify-content:flex-start;
-  gap:14px;
-  height:auto;
-  min-height:96px;
-  min-width:0;
-  padding:16px;
-  border-radius:16px;
-  border:1px solid var(--settings-border);
-  background:#fff;
-  text-align:start;
-  box-shadow:0 3px 12px #163c2f08;
-}
-#landing #assessmentHub .settings-grid .gate-card:hover {transform:translateY(-2px);background:#f4faf7}
-#landing #assessmentHub .settings-grid .gate-card strong {margin:0;font-size:clamp(18px,2.1vw,22px)}
-.settings-card-icon {
-  display:grid;
-  place-items:center;
-  flex:0 0 46px;
-  height:46px;
-  color:#216650;
-  background:#e7f3ed;
-  border-radius:13px;
-  font:26px/1 system-ui,sans-serif;
-}
-.settings-grid .gate-card:nth-child(3n+2) .settings-card-icon {background:#edf1fa;color:#3e5a89}
-.settings-grid .gate-card:nth-child(3n+3) .settings-card-icon {background:#f6edf7;color:#76497b}
+#assessmentHub .functional-settings .gate-title {text-align:center}
+.functional-settings .welcome-divider {margin:12px auto 22px}
+.functional-settings .settings-grid {margin-block:18px}
+.functional-settings .portal-user-page {margin-block:18px}
+.settings-share-total {padding:8px 12px;border-radius:8px;background:#e8f3ed;color:#216650}
+.settings-share-total.is-invalid {background:#fff0eb;color:#9a3426}
 .functional-settings-form,.functional-settings-profile,.functional-settings-range {
   border:1px solid var(--settings-border);
   border-radius:16px;
@@ -587,9 +511,46 @@ html[lang=fa] .functional-settings :is(h1,h2,button,input,select,th,td) {font-fa
   .settings-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:520px) {
-  .functional-settings-heading {padding:15px}
   .functional-settings .functional-settings-range {grid-template-columns:minmax(0,1fr)}
-  .functional-settings-tabs {display:grid;grid-template-columns:1fr}
-  .functional-settings-tab {justify-content:flex-start}
   .settings-grid {grid-template-columns:1fr}
+}
+.activity-filters {display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.activity-filters .field {flex:1 1 155px;min-width:0}
+.activity-filters button {min-height:44px}
+.activity-dialog-header {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;background:#e8f3ed}
+#assessmentHub .activity-dialog-header h2 {margin:0;color:#173f36}
+.activity-timeline {list-style:none;padding:0;margin:0}
+.activity-event {display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;position:relative;padding-block-end:15px}
+.activity-event:not(:last-child)::before {content:'';position:absolute;inset-block:33px 0;inset-inline-start:17px;border-inline-start:2px solid #c8ded4}
+.activity-dot {display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#e8f3ed;color:#216650}
+.activity-event[data-action=login] .activity-dot {background:#216650;color:white}
+.activity-event[data-action=logout] .activity-dot {background:#eee5f2;color:#684c76}
+.activity-event-content {display:grid;grid-template-columns:1fr auto;gap:3px 12px;border:1px solid #dce9e2;border-radius:12px;padding:10px 12px}
+.activity-event-content p,.activity-event-content small {grid-column:1/-1;margin:0;overflow-wrap:anywhere}
+.activity-event-content time {color:#456659;font-size:.86em}
+.portal-user-page .portal-permission-columns {grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:850px) {.portal-user-page .portal-permission-columns {grid-template-columns:1fr}}
+body[data-view=home] #landing #assessmentHub .settings-grid .gate-card {
+  display:grid;
+  grid-template-rows:96px auto;
+  align-content:center;
+  justify-items:center;
+  gap:12px;
+  height:auto;
+  min-height:205px;
+  padding:16px;
+}
+body[data-view=home] #landing #assessmentHub .settings-grid .gate-illustration {
+  width:132px;
+  height:96px;
+  margin:0;
+}
+body[data-view=home] #landing #assessmentHub .settings-grid .gate-illustration svg {
+  width:120px;
+  height:96px;
+}
+body[data-view=home] #landing #assessmentHub .settings-grid .gate-card strong {
+  margin:0;
+  font-size:clamp(20px,2vw,26px);
+  text-align:center;
 }

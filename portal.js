@@ -67,6 +67,18 @@ async function signInCredentials(input,password){
  return {email:username+'@'+staffDomain,password:secret};
 }
 const groups={main:['active','history','weighting','observer'],inside:['setup','drive','durability','static','comprehensive','results']};
+words.settingsGroup=['تنظیمات','Settings','设置'];
+function configureSections(sections){
+ Object.assign(words,sections);
+ groups.settingsGroup=Object.keys(sections);
+}
+let userPage;
+function userHost(title){
+ if(!userPage?.isConnected)return openDialog(title);
+ userPage.replaceChildren(element('h2',t(title)));
+ return userPage;
+}
+function userViewActive(el){return el.isConnected&&(userPage?.contains(el)||$('portalDialog').open)}
 let session,profile,refreshing,startWorkspace,lang='fa';
 const t=id=>words[id][['fa','en','zh'].indexOf(lang)]||words[id][0];
 const can=id=>Boolean(profile&&(profile.admin||profile.grants.includes(id)));
@@ -160,7 +172,7 @@ function tasks(form,label,submit,back){
 function validatePassword(p,managed=false){if(p.length<(managed?6:8)||new TextEncoder().encode(p).length>72)throw Object.assign(Error(),{ui:managed?'managedWeak':'weak'})}
 function changeOwnPassword(){
  if(!profile?.admin)return;
- const host=openDialog('ownPassword'),form=element('form','','portal-fields');host.append(form);
+ const host=userHost('ownPassword'),form=element('form','','portal-fields');host.append(form);
  const current=field(form,'currentPassword','password'),next=field(form,'newPass','password');
  current.autocomplete='current-password';
  tasks(form,'set',async()=>{
@@ -178,9 +190,10 @@ function recoveryLanding(){
  const pw=field(form,'newPass','password');tasks(form,'set',async()=>{validatePassword(pw.value);await request('/auth/v1/user',{password:pw.value},recovery,'PUT');await request('/auth/v1/logout?scope=local',{},recovery).catch(()=>{});$('portalDialog').close();notice('savedPass')});
  return true;
 }
-async function openUsers(status){
+async function openUsers(status,page){
  if(!profile?.admin)return;
- const host=openDialog('users'),panel=element('div','','portal-directory');
+ if(page)userPage=page;
+ const host=userHost('users'),panel=element('div','','portal-directory');
  host.append(panel);
  const tools=element('div','','portal-directory-tools');
  const add=button('add',()=>editUser(null),'portal-primary portal-add');
@@ -192,13 +205,13 @@ async function openUsers(status){
  panel.append(tools,list);
  list.setAttribute('aria-busy','true');
  const response=await rpc('bamco_access_users');
- if(!panel.isConnected||!$('portalDialog').open)return;
+ if(!userViewActive(panel))return;
  list.removeAttribute('aria-busy');
  if(response.error){
   list.append(element('p',t('network'),'portal-notice'),button('retry',openUsers));
   return;
  }
- const sectionCount=groups.main.length+groups.inside.length;
+ const sectionCount=Object.values(groups).flat().length;
  for(const person of response.data){
   const editable=!person.admin||person.id===profile.id;
   const row=element(editable?'button':'div','','portal-person');
@@ -212,7 +225,7 @@ async function openUsers(status){
   const line=element('small'),identifier=element('bdi',person.username||person.email);
   identifier.dir='ltr';line.append(identifier);
   identity.append(element('b',person.name),line);
-  const count=person.grants.length;
+  const count=Object.values(groups).flat().filter(id=>person.grants.includes(id)).length;
   let access=count===sectionCount?t('allGrants'):count?count.toLocaleString(lang)+' '+t('sections'):t('noGrants');
   if(person.admin)access=t('full');
   row.append(avatar,identity,element('span',access,'portal-access-summary'));
@@ -235,7 +248,7 @@ function permissionFields(form,person){
   sets[key]=set;set.append(element('legend',t(key)),wrap);
   for(const id of ids){
    const label=element('label'),input=element('input');
-   input.type='checkbox';input.checked=person?.grants.includes(id)||false;boxes.set(id,input);
+   input.type='checkbox';input.checked=person?.grants.includes(id)||Boolean(person&&!person.grants.includes('settings-custom')&&['questions','routes','prompts'].includes(id));boxes.set(id,input);
    label.append(input,element('span',t(id)));wrap.append(label);
   }
   columns.append(set);
@@ -252,7 +265,7 @@ function permissionFields(form,person){
 }
 function editUser(person){
  if(!profile?.admin)return;
- const host=openDialog(person?'editUser':'add'),form=element('form','','portal-fields portal-editor');
+ const host=userHost(person?'editUser':'add'),form=element('form','','portal-fields portal-editor');
  const account=element('section','','portal-section portal-account'),fields=element('div','','portal-account-fields');
  account.append(element('h3',t('account')),fields);form.append(account);host.append(form);
  const managed=Boolean(person?.username);
@@ -270,9 +283,9 @@ function editUser(person){
   const changed=password.value!==originalPassword?password.value:'';
   if(changed)validatePassword(changed,isHandle(login.value.trim().toLowerCase()));
   const result=await request('/functions/v1/assessment-user-admin',{
-   id:person?.id,name:name.value.trim(),email:login.value.trim(),password:changed,grants:readGrants()
+   id:person?.id,name:name.value.trim(),email:login.value.trim(),password:changed,grants:[...readGrants(),...(groups.settingsGroup?['settings-custom']:[])]
   },await token());
-  if(form.isConnected&&$('portalDialog').open)await openUsers(result?.existing_password?'restoredEmail':'savedUser');
+  if(userViewActive(form))await openUsers(result?.existing_password?'restoredEmail':'savedUser');
  },openUsers);
  if(person&&!person.admin&&person.id!==profile.id){
   const remove=button('removeUser',async()=>{
@@ -282,7 +295,7 @@ function editUser(person){
    const controls=actions.querySelectorAll('button');
    controls.forEach(control=>control.disabled=true);
    const response=await rpc('bamco_remove_access',{staff_id:person.id});
-   if(!form.isConnected||!$('portalDialog').open)return;
+   if(!userViewActive(form))return;
    if(response.error){
     form.querySelector('.portal-notice').textContent=t('removeFailed');
     controls.forEach(control=>control.disabled=false);
@@ -310,7 +323,7 @@ function editUser(person){
   password.disabled=true;password.placeholder=t('loadingPassword');
   retry.hidden=true;copy.hidden=true;status.textContent='';
   const response=await rpc('bamco_staff_credential',{staff_id:person.id});
-  if(!form.isConnected||!$('portalDialog').open)return;
+  if(!userViewActive(form))return;
   password.disabled=false;password.placeholder='';
   if(response.error||typeof response.data?.password!=='string'){
    status.textContent=t('readFailed');retry.hidden=false;return;
@@ -354,5 +367,5 @@ async function start(onReady,initialLanguage){
  retry.onclick=resume;
  await resume();
 }
-window.BAMCO_PORTAL={start,can,rpc,token,applyLanguage,openUsers,activity,visit,text:t,get user(){return profile}};
+window.BAMCO_PORTAL={start,can,rpc,token,applyLanguage,openUsers,configureSections,activity,visit,text:t,get user(){return profile}};
 })();

@@ -7,11 +7,13 @@ const editor = $('assessmentEditorBar');
 const welcome = hub?.firstElementChild ? [...hub.children].map(el=>el.cloneNode(true)) : [];
 let app = window.BAMCO_ASSESSMENT;
 const portal=window.BAMCO_PORTAL;
-const settingsScreens=['settings-drive','settings-durability','logs'];
-const settingCards=['questions','routes','prompts','settings-drive','settings-durability','users','logs'];
+const settingsScreens=['settings-drive','settings-durability','users','logs'];
+const settingCards=['questions','routes','prompts',...settingsScreens];
+const settingsIcons={'questions':'question-bank','routes':'routes','prompts':'prompts','settings-drive':'drive','settings-durability':'durability','users':'users','logs':'logs'};
 const can=permission=>{
- if(['settings','questions','routes','prompts'].includes(permission))return Boolean(portal.user);
- if(settingsScreens.includes(permission)||permission==='users')return Boolean(portal.user?.admin);
+ if(permission==='settings')return settingCards.some(can);
+ if(permission==='users')return Boolean(portal.user?.admin);
+ if(['questions','routes','prompts'].includes(permission)&&portal.user&&!portal.user.grants?.includes('settings-custom'))return true;
  return portal.can(permission);
 };
 const requestRpc=(name,args={})=>portal.rpc(name,args);
@@ -376,36 +378,29 @@ function render() {
     delete hub.dataset.welcome;
     const host=node('section','','functional-settings');
     hub.replaceChildren(host);
-    const heading=node('header','','functional-settings-heading');
-    const back=button('back',()=>navigate(screen==='settings'?'home':'settings'),'functional-settings-back');
-    const arrow=node('span','', 'functional-settings-arrow');
-    arrow.setAttribute('aria-hidden','true');
-    back.prepend(arrow);
-    heading.append(node('h1',tr(screen)),back);
-    host.append(heading);
+    const heading=node('h1',tr(screen),'gate-title welcome-title');
+    const divider=node('div','','welcome-divider');
+    divider.setAttribute('aria-hidden','true');
+    divider.append(node('i'),node('i'),node('i'));
+    const toolbar=node('div','','assessment-page-toolbar');
+    toolbar.append(button('back',()=>navigate(screen==='settings'?'home':'settings'),'assessment-action functional-settings-back'));
+    host.append(heading,divider,toolbar);
     if(screen==='settings'){
-      const grid=node('div','','settings-grid');
+      const grid=node('div','','gate-grid four assessment-type-grid settings-grid');
       host.append(grid);
-      const icons={questions:'▤',routes:'◇',prompts:'✦','settings-drive':'◉','settings-durability':'◴',users:'♙',logs:'≡'};
       for(const key of settingCards.filter(can)){
-        const control=button(key,()=>{
-          if(key==='users'){portal.activity?.('visit','users');portal.openUsers();return}
-          navigate(key);
-        },'gate-card');
-        const icon=node('span',icons[key],'settings-card-icon');
+        const control=button(key,()=>navigate(key),'gate-card assessment-type-card');
+        const icon=node('span','','gate-illustration');
         icon.setAttribute('aria-hidden','true');
+        icon.append(typeIcon(settingsIcons[key]));
         control.replaceChildren(icon,node('strong',tr(key)));
         grid.append(control);
       }
+    } else if(screen==='users'){
+      const panel=node('section','','functional-settings-form portal-user-page');
+      host.append(panel);
+      portal.openUsers(undefined,panel);
     } else {
-      const tabs=node('nav','','functional-settings-tabs');
-      tabs.setAttribute('aria-label',tr('settings'));
-      for(const key of settingsScreens.filter(can)){
-        const tab=button(key,()=>navigate(key),'functional-settings-tab');
-        if(key===screen)tab.setAttribute('aria-current','page');
-        tabs.append(tab);
-      }
-      host.append(tabs);
       const currentScreen=screen;
       loadExternal('./durability-planner.js').then(async()=>{
         if(currentScreen==='settings-drive'){
@@ -531,7 +526,7 @@ async function navigate(next,writeURL=true,type=null) {
   }
   const generation = ++syncGeneration;
   screen = next;category=nextType;
-  portal.visit?.(next);
+  portal.visit?.(nextType?next+'/'+nextType:next);
   const status=next==='history'?'completed':'active';
   rows = ['active','history'].includes(next)?listCache.get(status)?.rows||[]:[];
   notice = '';
@@ -554,7 +549,7 @@ function typeIcon(key){
   const ns='http://www.w3.org/2000/svg';
   const svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
   svg.setAttribute('viewBox','0 0 160 128');svg.setAttribute('aria-hidden','true');
-  use.setAttribute('href','./assets/assessment-modules.svg#'+key);svg.append(use);return svg;
+  use.setAttribute('href','./assets/assessment-modules.svg?v=settings-2#'+key);svg.append(use);return svg;
 }
 function renderCategories(){
   const grid=node('div','','gate-grid four assessment-type-grid');
@@ -682,6 +677,10 @@ async function openAssessment(id) {
     $('assessmentStop').disabled=true;
     $('assessmentGps').classList.toggle('hidden',data.status!=='active'||!canTrack(current?.assessment_type));
     window.BAMCO_I18N?.setLanguage(language);
+    if(data.assessment_type==='durability'&&data.status==='active'){
+      const {data:settings}=await requestRpc('bamco_functional_settings');
+      app.setDurabilitySettings(settings?.durability?.definition||null);
+    }
     app.open(data.snapshot,queueSave,data.status!=='active',can,data.assessment_type);
     render();
     editor.classList.remove('hidden');
@@ -1045,6 +1044,7 @@ window.BAMCO_CASES={
 window.BAMCO_WORKSPACE_READY=true;
 $('brandIcon').href=document.querySelector('.brand-logo').src;
 render();
+portal.configureSections?.(Object.fromEntries(settingCards.filter(key=>key!=='users').map(key=>[key,labels[key]])));
 portal.start(()=>{
 if(language==='zh') loadStyles('zh').catch(()=>{});
 if (hub) {

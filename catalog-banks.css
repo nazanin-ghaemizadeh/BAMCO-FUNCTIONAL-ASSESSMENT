@@ -32,7 +32,6 @@
 #assessmentHub .bank-route-card .assessment-action{min-width:0;min-height:38px;padding:6px 10px;font-size:.95em;border-radius:10px}
 .bank-card.bank-route-card.is-inactive{border-style:dashed;box-shadow:none}
 .bank-route-card.is-inactive .bank-route-illustration{filter:saturate(.55);opacity:.8}
-@media(min-width:1200px){.catalog-bank-routes .bank-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:600px){.bank-card.bank-route-card{padding:16px;gap:10px}.bank-route-illustration{width:60px;height:60px}}
 
 /* Route bank map and toolbar. */

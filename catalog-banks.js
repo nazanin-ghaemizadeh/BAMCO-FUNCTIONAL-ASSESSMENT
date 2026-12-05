@@ -63,7 +63,7 @@ function mount(host,{kind,language='fa',home}){
  function refreshMap(){
   if(kind!=='routes')return;mapPanel.hidden=!mapOpen;mapButton.textContent=t(mapOpen?'hideMap':'showMap');mapButton.setAttribute('aria-expanded',String(mapOpen));
   const rows=filtered({mapTypes:false}),signature=mapOpen?JSON.stringify(rows.map(r=>[r.id,r.revision])):'';if(signature===mapSignature)return;mapSignature=signature;const token=++mapGeneration;mapDispose?.();mapDispose=null;
-  if(!mapOpen)return;mapPanel.textContent=t('loading');loadTools().then(tools=>{if(token===mapGeneration&&host.isConnected)mapDispose=tools.mountMap(mapPanel,rows,{language,enabledTypes:mapKinds,renderCard:makeCard,onTypesChange:()=>{page=0;draw()}})}).catch(()=>{if(token===mapGeneration){mapSignature='';mapPanel.replaceChildren(el('p',t('mapError')),button('retry',refreshMap))}});
+  if(!mapOpen)return;mapPanel.textContent=t('loading');loadTools().then(tools=>{if(token===mapGeneration&&host.isConnected)mapDispose=tools.mountMap(mapPanel,rows,{language,enabledTypes:mapKinds,renderCard:row=>makeCard(row,true),onTypesChange:()=>{page=0;draw()}})}).catch(()=>{if(token===mapGeneration){mapSignature='';mapPanel.replaceChildren(el('p',t('mapError')),button('retry',refreshMap))}});
  }
  const unmount=new MutationObserver(()=>{if(!host.isConnected){mapGeneration++;mapDispose?.();unmount.disconnect()}});unmount.observe(host.parentNode||document.body,{childList:true});
  function draw(){
@@ -77,7 +77,7 @@ function mount(host,{kind,language='fa',home}){
   if(!sorted.length)grid.append(el('p',t('empty'),'bank-empty'));
   if(sorted.length>12){const nav=el('nav','','bank-pager'),prev=button('previous',()=>{page--;draw()}),next=button('next',()=>{page++;draw()});prev.disabled=page===0;next.disabled=(page+1)*12>=sorted.length;nav.append(prev,el('span',number(page+1)+' / '+number(Math.ceil(sorted.length/12))),next);results.append(nav)}
  }
- function makeCard(row){
+ function makeCard(row,popup=false){
    const d=row.definition,card=el('article','','bank-card'+(d.active?'':' is-inactive')),top=el('div','','bank-card-top'),mark=el('span','','bank-symbol');mark.innerHTML=symbol(kind);
    const badge=el('span',t(d.active?'active':'inactive'),'bank-badge'+(d.active?' active':''));top.append(mark,badge);
    const title=el('h2',d.name||d.title);card.append(top,title);
@@ -91,10 +91,11 @@ function mount(host,{kind,language='fa',home}){
     if(d.km)meta.append(el('span',number(d.km)+' '+(li===0?'کیلومتر':li===1?'km':'公里'),'bank-distance'));
     identity.append(mark,meta);top.replaceChildren(identity,badge);
     const journey=el('div','','bank-journey');for(const k of ['origin','destination']){const part=el('div');part.append(el('small',t(k)),el('strong',d[k]));journey.append(part)}card.append(journey);
-    if(d.notes)card.append(el('p',d.notes,'bank-notes'));
+    if(d.notes&&!popup)card.append(el('p',d.notes,'bank-notes'));
    }else{
     card.append(el('span',t('version')+' '+number(d.version),'bank-type'));
    }
+   if(popup)return card;
    const footer=el('footer','','bank-actions');if(kind==='routes')footer.append(button('showMap',()=>showRoute(row)));if(editable())footer.append(button('edit',()=>edit(row)),button(d.active?'deactivate':'activate',()=>toggle(row),!d.active));if(kind==='routes'&&editable()){const remove=button('remove',()=>removeRoute(row));remove.classList.add('bank-delete');footer.append(remove)}card.append(footer);return card;
  }
  function showRoute(row){

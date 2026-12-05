@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require
 (async()=>{
  const w=new JSDOM('<div id="host"></div>',{runScripts:'outside-only',url:'https://example.test'}).window,d=w.document,host=d.getElementById('host');
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
- const route={id:'custom',revision:1,updated_at:'2026-11-22',definition:{name:'New mountain route <img src=x>',routeId:'mountain',origin:'A',destination:'B',km:50,notes:'',active:true,bidirectional:true}};
+ const route={id:'custom',revision:1,updated_at:'2026-11-22',definition:{name:'New mountain route <img src=x>',routeId:'mountain',origin:'A',destination:'B',km:50,notes:'',active:true,bidirectional:true,mapPoints:[[51,35],[52,36]],mapStops:['A','B']}};
  const inactive={...route,id:'disabled',definition:{...route.definition,name:'Inactive road',active:false}};
  let rows=[route,inactive],last,conflict=true,failed=false;
  w.BAMCO_DATA={roadCatalog:[]};w.BAMCO_PORTAL={user:{admin:true},can:()=>true,rpc:async(name,{operation,args})=>{last={name,operation,args};if(failed)return {error:new Error('offline')};if(operation==='delete'&&!conflict){rows=rows.filter(r=>r.id!==args.id);return {data:{deleted:true,id:args.id}}}return {data:operation==='list'?rows:operation==='active_prompt'?{id:'p1',definition:{content:'Custom instructions'}}:conflict?{conflict:true}:{id:'saved'}}}};

@@ -72,3 +72,15 @@ html[lang=fa] .bank-route-card .bank-actions>.assessment-action{font-family:'B N
 .bank-route-map-controls select {max-width:100%;min-width:0}
 .bank-route-status,.bank-route-description {line-height:1.9;white-space:pre-wrap}
 .bank-notes {white-space:pre-wrap}
+.bank-map-hint{margin:0 0 14px;line-height:1.9;color:#527163}
+.bank-route-map-controls>.assessment-action{min-width:0!important;min-height:44px;padding:7px 14px!important;border:1px solid #bfd9ce;border-radius:12px;background:#fff;color:#2d6552;font:inherit;cursor:pointer}
+.bank-route-map-controls>.assessment-action:hover{background:#e8f4ed}
+.bank-route-map-controls>.assessment-action:disabled{opacity:.45;cursor:default}
+.bank-map-point-count{margin-inline-start:auto;color:#527163;white-space:nowrap}
+.bank-route-point{display:grid!important;place-items:center;box-sizing:border-box;border:2px solid #28765d;border-radius:50%;background:#fff;color:#245e4b;box-shadow:0 2px 8px #183f3b33;font:700 18px/1 'Bank Distance Nazanin',Tahoma,serif;cursor:grab!important}
+.bank-route-point.is-selected{border-color:#795c9b;background:#795c9b;color:#fff;box-shadow:0 0 0 4px #b69bc64d}
+.bank-route-point>span{pointer-events:none}
+.bank-route-status:empty,.bank-route-description:empty{display:none}
+.bank-route-preview{overflow-anchor:none}
+.bank-route-preview .bank-route-status{display:block;min-height:3.8em}
+.bank-route-preview .bank-route-status:empty{display:block}

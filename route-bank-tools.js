@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 const palette={urban:{color:'#367f6a',fill:'#edf8f1'},rural:{color:'#476c96',fill:'#edf4fc'},hot:{color:'#b96b19',fill:'#fff3e2'},mountain:{color:'#8065a0',fill:'#f4eefb'},offroad:{color:'#926c44',fill:'#f8f1e8'}};
-const labels={fa:{title:'بانک مسیرها',routes:'همه مسیرها',summary:'خلاصه مسیرها',no:'ردیف',name:'نام مسیر',type:'نوع مسیر',origin:'مبدأ',destination:'مقصد',km:'مسافت مرجع (کیلومتر)',direction:'جهت حرکت',status:'وضعیت',notes:'مسیر عبوری',both:'دوطرفه',one:'یک‌طرفه',active:'فعال',inactive:'غیرفعال',all:'کل نتایج فیلترشده',selected:'مسیرهای انتخاب‌شده',count:'تعداد مسیر',cities:'شهرهای مبدأ و مقصد',map:'نقشه مسیرها',overview:'نمای کلی مبدأ و مقصد؛ خطوط، مسیر دقیق جاده نیستند.',missing:'موقعیت مشخص نشده',unselected:'شهرهای خارج از انتخاب فعلی',fit:'نمای ایران',retry:'تلاش مجدد',mapError:'نقشه بارگیری نشد.',show:'مسیریابی در گوگل مپ'},en:{title:'Route bank',routes:'Routes',summary:'Route summary',no:'No.',name:'Route name',type:'Route type',origin:'Origin',destination:'Destination',km:'Reference distance (km)',direction:'Direction',status:'Status',notes:'Waypoints and notes',both:'Both directions',one:'One way',active:'Active',inactive:'Inactive',all:'All filtered routes',selected:'Selected routes',count:'Routes',cities:'Origin / destination cities',map:'Route map',overview:'Origin and destination overview; lines are not exact road paths.',missing:'Location not defined',unselected:'Cities outside the current selection',fit:'Show Iran',retry:'Retry',mapError:'Map could not load.',show:'Directions in Google Maps'},zh:{title:'路线库',routes:'路线',summary:'路线汇总',no:'序号',name:'路线名称',type:'路线类型',origin:'起点',destination:'终点',km:'参考距离（公里）',direction:'方向',status:'状态',notes:'途经地点及备注',both:'双向',one:'单向',active:'启用',inactive:'停用',all:'全部筛选路线',selected:'所选路线',count:'路线数量',cities:'起点及终点城市',map:'路线地图',overview:'起终点概览；连线并非实际道路。',missing:'位置未定义',unselected:'当前选择以外的城市',fit:'查看伊朗',retry:'重试',mapError:'无法加载地图。',show:'在谷歌地图中查看路线'}};
+const labels={fa:{title:'بانک مسیرها',routes:'همه مسیرها',summary:'خلاصه مسیرها',no:'ردیف',name:'نام مسیر',type:'نوع مسیر',origin:'مبدأ',destination:'مقصد',km:'مسافت مرجع (کیلومتر)',direction:'جهت حرکت',status:'وضعیت',notes:'مسیر عبوری',both:'دوطرفه',one:'یک‌طرفه',active:'فعال',inactive:'غیرفعال',all:'کل نتایج فیلترشده',selected:'مسیرهای انتخاب‌شده',count:'تعداد مسیر',cities:'شهرهای مبدأ و مقصد',map:'نقشه مسیرها',overview:'نمای تقریبی مسیرها بر اساس نقاط ثبت‌شده روی نقشه.',missing:'موقعیت مشخص نشده',unselected:'شهرهای خارج از انتخاب فعلی',fit:'نمای ایران',retry:'تلاش مجدد',mapError:'نقشه بارگیری نشد.',show:'مسیریابی در گوگل مپ'},en:{title:'Route bank',routes:'Routes',summary:'Route summary',no:'No.',name:'Route name',type:'Route type',origin:'Origin',destination:'Destination',km:'Reference distance (km)',direction:'Direction',status:'Status',notes:'Waypoints and notes',both:'Both directions',one:'One way',active:'Active',inactive:'Inactive',all:'All filtered routes',selected:'Selected routes',count:'Routes',cities:'Origin / destination cities',map:'Route map',overview:'Approximate routes through their saved map points.',missing:'Location not defined',unselected:'Cities outside the current selection',fit:'Show Iran',retry:'Retry',mapError:'Map could not load.',show:'Directions in Google Maps'},zh:{title:'路线库',routes:'路线',summary:'路线汇总',no:'序号',name:'路线名称',type:'路线类型',origin:'起点',destination:'终点',km:'参考距离（公里）',direction:'方向',status:'状态',notes:'途经地点及备注',both:'双向',one:'单向',active:'启用',inactive:'停用',all:'全部筛选路线',selected:'所选路线',count:'路线数量',cities:'起点及终点城市',map:'路线地图',overview:'起终点概览；连线并非实际道路。',missing:'位置未定义',unselected:'当前选择以外的城市',fit:'查看伊朗',retry:'重试',mapError:'无法加载地图。',show:'在谷歌地图中查看路线'}};
 const names={urban:['شهری','Urban','城市'],rural:['برون‌شهری','Interurban','城际'],hot:['گرمسیری','Hot climate','高温'],mountain:['کوهستانی','Mountain','山区'],offroad:['خارج‌جاده / خاکی','Off-road','越野']};
 const langIndex={fa:0,en:1,zh:2};
 const unit={fa:'مسیر',en:'routes',zh:'条路线'};
@@ -110,10 +110,11 @@ function mountMap(host,records,{language='fa',enabledTypes=new Set(Object.keys(p
     if(!enabledTypes.size)status.append(node('p',ui.empty,'bank-map-empty'));
     for(const {row,a,b}of located){
      const d=row.definition,p=palette[d.routeId]||palette.rural;
-     if(a&&b&&a.join(',')!==b.join(',')){
+     const savedPoints=(d.mapPoints||[]).filter(validPoint);
+     if(savedPoints.length>=2||(a&&b&&a.join(',')!==b.join(','))){
       // Curves denote registered origin/destination connections, not inferred roads.
-      const dx=b[0]-a[0],dy=b[1]-a[1],bend=.1+Object.keys(palette).indexOf(d.routeId)*.025,mx=(a[0]+b[0])/2-dy*bend,my=(a[1]+b[1])/2+dx*bend;
-      const curve=Array.from({length:25},(_,i)=>{const t=i/24,u=1-t;return [u*u*a[1]+2*u*t*my+t*t*b[1],u*u*a[0]+2*u*t*mx+t*t*b[0]]});
+      let curve=savedPoints.map(point=>[point[1],point[0]]);
+      if(curve.length<2){const dx=b[0]-a[0],dy=b[1]-a[1],bend=.1+Object.keys(palette).indexOf(d.routeId)*.025,mx=(a[0]+b[0])/2-dy*bend,my=(a[1]+b[1])/2+dx*bend;curve=Array.from({length:25},(_,i)=>{const t=i/24,u=1-t;return [u*u*a[1]+2*u*t*my+t*t*b[1],u*u*a[0]+2*u*t*mx+t*t*b[0]]})}
       const opacity=d.active ? .75 : .4;
       L.polyline(curve,{color:'#fff',weight:5.5,opacity:.8,interactive:false}).addTo(routeLayer);
       const line=L.polyline(curve,{color:p.color,weight:2.6,opacity,dashArray:d.routeId==='offroad'?'5 5':null}).addTo(routeLayer);
@@ -149,38 +150,78 @@ async function resolveStop(name,{signal}={}){
  return rememberCity(name,unique[0].geometry.coordinates);
 }
 function mountRoute(host,d,{editable=false,onPoints=()=>{},language='fa'}={}){
- const stops=routeStops(d),fa=language==='fa',controller=new AbortController();let disposed=false,map,revision=0,layers,coordinates=stops.map((s,i)=>validPoint(d.mapPoints?.[i])?d.mapPoints[i]:null);
- const canvas=node('div','','bank-single-map'),status=node('p','','bank-route-status'),info=node('p',d.notes||'','bank-route-description');status.setAttribute('role','status');canvas.style.cssText='height:320px;width:100%;border-radius:14px;min-height:260px;';
- const heading=node('h3',fa?'نمای تقریبی مسیر':'Approximate route map'),select=node('select');select.setAttribute('aria-label',fa?'نقطه روی نقشه':'Map point');
- stops.forEach((s,i)=>{const option=node('option',(i+1).toLocaleString(fa?'fa-IR':'en')+' - '+s);option.value=i;select.append(option)});
- const controls=node('div','','bank-route-map-controls');if(editable)controls.append(node('span',fa?'برای اصلاح موقعیت، نقطه را انتخاب و روی نقشه کلیک کنید.':'Select a stop and click its position on the map.'),select);
- host.replaceChildren(heading,controls,canvas,status,info);status.textContent=fa?'در حال دریافت نقشه…':'Loading map…';
+ const fa=language==='fa',controller=new AbortController(),number=n=>Number(n).toLocaleString(fa?'fa-IR':'en');
+ let disposed=false,map,revision=0,markersLayer,pathLayer,routeController,routeTimer,resize,selected=-1,roadLine,ignoreMapClickUntil=0;
+ let points=(d.mapPoints||[]).map((p,i)=>validPoint(p)?{point:[...p],name:d.mapStops?.[i]||''}:null).filter(Boolean),history=[];
+ const canvas=node('div','','bank-single-map'),status=node('p','','bank-route-status'),info=node('p',d.notes||'','bank-route-description');
+ status.setAttribute('role','status');canvas.style.cssText='height:'+ (editable?420:320)+'px;width:100%;border-radius:14px;min-height:260px;';
+ const heading=node('h3',fa?(editable?'رسم مسیر روی نقشه':'نقشه مسیر'):(editable?'Draw route on map':'Route map'));
+ const controls=node('div','','bank-route-map-controls'),counter=node('span','','bank-map-point-count');
+ const hint=node('p',fa?'نقاط مسیر را به‌ترتیب روی نقشه انتخاب کنید. برای افزودن نقطهٔ میانی، ابتدا نقطهٔ قبل از آن را انتخاب کنید. نقاط را می‌توانید جابه‌جا کنید.':'Click the route points in order. Select a point to insert after it. Drag points to adjust their position.','bank-map-hint');
+ function action(label,fn){const b=node('button',label,'assessment-action');b.type='button';b.onclick=fn;controls.append(b);return b}
+ let undo,remove,clear;
+ if(editable){
+  undo=action(fa?'برگرداندن':'Undo',()=>{const previous=history.pop();if(!previous)return;points=previous;selected=points.length-1;render()});
+  remove=action(fa?'حذف نقطه':'Delete point',()=>{if(selected<0)return;remember();points.splice(selected,1);selected=Math.min(selected,points.length-1);render()});
+  clear=action(fa?'رسم مجدد':'Redraw',()=>{if(!points.length)return;remember();points=[];selected=-1;render()});
+ }
+ const fit=action(fa?'نمای مسیر':'Fit route',()=>{if(points.length)fitPoints();else focusEndpoints()});fit.disabled=true;
+ controls.append(counter);host.replaceChildren(heading,...(editable?[hint]:[]),controls,canvas,status,...(d.notes?[info]:[]));
  const observer=new MutationObserver(()=>{if(!host.isConnected)cleanup()});observer.observe(document.body,{childList:true,subtree:true});
- function cleanup(){if(disposed)return;disposed=true;controller.abort();observer.disconnect();map?.remove();}
- function markers(){layers.clearLayers();coordinates.forEach((p,i)=>{if(!p)return;const marker=root.L.circleMarker([p[1],p[0]],{radius:6,color:'#fff',weight:2,fillColor:i?'#9b77b0':'#28765d',fillOpacity:1}).addTo(layers);marker.bindTooltip(node('span',stops[i]))});const valid=coordinates.filter(Boolean).map(p=>[p[1],p[0]]);if(valid.length)map.fitBounds(root.L.latLngBounds(valid),{padding:[24,24],maxZoom:13})}
- async function draw(){
-  const current=++revision;markers();onPoints(coordinates.map(p=>p&&[...p]));
-  if(coordinates.some(p=>!p)){status.textContent=(fa?'موقعیت این نقاط نیاز به تعیین دارد: ':'Missing locations: ')+stops.filter((_,i)=>!coordinates[i]).join('، ');return}
-  if(coordinates.every(p=>p.join(',')===coordinates[0].join(','))){status.textContent=fa?'برای چرخه شهری، نقاط عبوری متفاوت را مشخص کنید.':'Specify distinct stops for the urban loop.';return}
-  const outline=root.L.polyline(coordinates.map(p=>[p[1],p[0]]),{color:palette[d.routeId]?.color||'#28765d',weight:4,dashArray:'8 7'}).addTo(layers);
-  if(d.routeId==='offroad'){status.textContent=fa?'نمای تقریبی اتصال نقاط مسیر خاکی؛ مسیر قابل عبور باید در محل بررسی شود.':'Approximate off-road connections; verify passability on site.';return}
-  status.textContent=fa?'نمای تقریبی نقاط مسیر؛ در حال دریافت مسیر جاده‌ای…':'Approximate route; loading roads…';
-  try{
-   const path=coordinates.map(p=>p.join(',')).join(';');const body=await requestJSON('https://router.project-osrm.org/route/v1/driving/'+path+'?overview=full&geometries=geojson&steps=false',{signal:controller.signal});
-   if(disposed||current!==revision)return;const road=body.routes?.[0];if(body.code!=='Ok'||!road?.geometry?.coordinates?.length)throw Error('route');
-   layers.removeLayer(outline);const line=root.L.polyline(road.geometry.coordinates.map(p=>[p[1],p[0]]),{color:palette[d.routeId]?.color||'#28765d',weight:5}).addTo(layers);map.fitBounds(line.getBounds(),{padding:[24,24]});
-   const km=(road.distance/1000).toLocaleString(fa?'fa-IR':'en',{maximumFractionDigits:1});
-   status.textContent=fa?'نمای تقریبی مسیر · طول مسیریاب: '+km+' کیلومتر؛ مسافت مرجع: '+Number(d.km||0).toLocaleString('fa-IR')+' کیلومتر. مسیر پیشنهادی باید با توضیحات مسیر تطبیق داده شود.':'Suggested road distance: '+km+' km. Check the suggested path against the route description.';
-  }catch{if(!disposed&&current===revision)status.textContent=fa?'نمای شماتیک اتصال نقاط مسیر؛ مسیریاب در دسترس نیست.':'Routing unavailable; route stops are shown.'}
+ function cleanup(){if(disposed)return;disposed=true;clearTimeout(routeTimer);routeController?.abort();controller.abort();observer.disconnect();resize?.disconnect();map?.remove();map=null;}
+ cleanup.update=value=>{const previousKind=d.routeId;d={...d,...value};info.textContent=d.notes||'';if(!map)return;if(previousKind!==d.routeId)render();else{paintMarkers();if(!points.length)focusEndpoints()}};
+ function remember(){history.push(points.map(p=>({point:[...p.point],name:p.name})));if(history.length>64)history.shift()}
+ function names(){return points.map((p,i)=>i===0?(d.origin||p.name||(fa?'مبدأ':'Start')):i===points.length-1?(d.destination||p.name||(fa?'مقصد':'End')):p.name||(fa?'نقطه ':'Point ')+number(i+1))}
+ function updateControls(){if(editable){undo.disabled=!history.length;remove.disabled=selected<0;clear.disabled=!points.length}counter.textContent=number(points.length)+(fa?' نقطه':' points')}
+ function paintMarkers(){
+  markersLayer.clearLayers();const labels=names();
+  points.forEach((entry,i)=>{
+   const coincident=points.map((p,index)=>p.point.join(',')===entry.point.join(',')?index:-1).filter(index=>index>=0);
+   const title=coincident.map(index=>number(index+1)).join(' / ')+' - '+labels[i],marker=root.L.marker([entry.point[1],entry.point[0]],{draggable:editable,keyboard:true,autoPanOnFocus:false,title,alt:title,zIndexOffset:editable&&selected===i?1000:0,bubblingMouseEvents:false,icon:root.L.divIcon({className:'bank-route-point'+(editable&&selected===i?' is-selected':''),html:'<span>'+number(i+1)+'</span>',iconSize:[30,30],iconAnchor:[15,15]})}).addTo(markersLayer);
+   marker.bindTooltip(node('span',title));
+   if(editable){
+    marker.on('mousedown',event=>{if(event.originalEvent)root.L.DomEvent.preventDefault(event.originalEvent)});
+    marker.on('click',event=>{if(event.originalEvent)root.L.DomEvent.stopPropagation(event.originalEvent);selected=coincident.length>1&&coincident.includes(selected)?coincident[(coincident.indexOf(selected)+1)%coincident.length]:i;queueMicrotask(()=>{if(!disposed){paintMarkers();updateControls()}})});
+    marker.on('dragstart',()=>{remember();selected=i});
+    marker.on('dragend',()=>{ignoreMapClickUntil=Date.now()+150;const location=marker.getLatLng(),value=[location.lng,location.lat];if(validPoint(value))entry.point=value;else history.pop();queueMicrotask(render)});
+   }
+  });
+ }
+ function fitPoints(){if(roadLine)map.fitBounds(roadLine.getBounds(),{padding:[30,30],maxZoom:14});else if(points.length)map.fitBounds(root.L.latLngBounds(points.map(p=>[p.point[1],p.point[0]])),{padding:[30,30],maxZoom:13})}
+ async function focusEndpoints(){const origin=d.origin,destination=d.destination;try{await cityReference();if(disposed||points.length||origin!==d.origin||destination!==d.destination)return;const found=[knownPoint(origin),knownPoint(destination)].filter(validPoint);if(found.length)map.fitBounds(root.L.latLngBounds(found.map(p=>[p[1],p[0]])),{padding:[40,40],maxZoom:12})}catch{}}
+ function render(){
+  if(disposed||!map)return;const current=++revision;clearTimeout(routeTimer);routeController?.abort();pathLayer.clearLayers();roadLine=null;paintMarkers();updateControls();
+  const coordinates=points.map(p=>[...p.point]);onPoints(coordinates,names());
+  if(points.length<2){status.textContent=editable?'':(fa?'نقشهٔ این مسیر هنوز رسم نشده است.':'This route has not been drawn yet.');return}
+  const colour=palette[d.routeId]?.color||'#28765d';
+  const outline=root.L.polyline(coordinates.map(p=>[p[1],p[0]]),{color:colour,weight:4,dashArray:d.routeId==='offroad'?null:'8 7'}).addTo(pathLayer);roadLine=outline;
+  if(d.routeId==='offroad'){status.textContent=fa?'نمای تقریبی مسیر بر اساس نقاط انتخاب‌شده.':'Approximate route connecting the selected points.';return}
+  status.textContent=fa?'در حال اتصال نقاط روی جاده…':'Connecting points along roads…';
+  routeTimer=setTimeout(async()=>{
+   routeController=new AbortController();const signal=routeController.signal;
+   try{
+    const path=coordinates.map(p=>p.join(',')).join(';'),body=await requestJSON('https://router.project-osrm.org/route/v1/driving/'+path+'?overview=full&geometries=geojson&steps=false',{signal,timeout:12000});
+    if(disposed||current!==revision)return;const road=body.routes?.[0];if(body.code!=='Ok'||!road?.geometry?.coordinates?.length)throw Error('route');
+    pathLayer.removeLayer(outline);roadLine=root.L.polyline(road.geometry.coordinates.map(p=>[p[1],p[0]]),{color:colour,weight:5}).addTo(pathLayer);
+    const km=(road.distance/1000).toLocaleString(fa?'fa-IR':'en',{maximumFractionDigits:1});
+    status.textContent=fa?'طول مسیر پیشنهادی روی نقشه: '+km+' کیلومتر · نمای تقریبی':'Suggested road distance: '+km+' km · Approximate route';
+   }catch{if(!disposed&&current===revision)status.textContent=fa?'اتصال نمایشی نقاط؛ مسیریاب جاده‌ای در دسترس نیست.':'Selected points are connected; road routing is unavailable.'}
+  },250);
  }
  (async()=>{try{
   if(!document.querySelector('[data-bank-leaflet]')){const css=node('link');css.rel='stylesheet';css.href=asset('./vendor/leaflet-1.9.4.css');css.dataset.bankLeaflet='';document.head.append(css)}
   await script('./vendor/leaflet-1.9.4.js',()=>root.L);if(disposed)return;
-  map=root.L.map(canvas).setView([32,54],5);root.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap · OSRM'}).addTo(map);layers=root.L.layerGroup().addTo(map);
-  if(editable)map.on('click',event=>{coordinates[Number(select.value)]=[event.latlng.lng,event.latlng.lat];draw()});
-  const started=revision;
-  for(let i=0;i<stops.length;i++){if(disposed||started!==revision)break;if(coordinates[i])continue;try{const p=await resolveStop(stops[i],{signal:controller.signal});if(started===revision)coordinates[i]=p}catch{}}
-  if(!disposed&&started===revision)await draw();
+  map=root.L.map(canvas,{doubleClickZoom:!editable,zoomAnimation:!editable,markerZoomAnimation:!editable,maxBounds:[[24,44],[40,64]],maxBoundsViscosity:.8}).setView([32,54],5);root.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap · OSRM'}).addTo(map);
+  if(editable)canvas.addEventListener('pointerdown',()=>canvas.focus({preventScroll:true}),{capture:true});
+  pathLayer=root.L.layerGroup().addTo(map);markersLayer=root.L.layerGroup().addTo(map);fit.disabled=false;
+  if(editable)map.on('click',event=>{
+   const value=[event.latlng.lng,event.latlng.lat];if(Date.now()<ignoreMapClickUntil||!validPoint(value))return;
+   if(points.length>=64){status.textContent=fa?'برای این مسیر حداکثر ۶۴ نقطه می‌توانید انتخاب کنید.':'A route can contain up to 64 points.';return}
+   remember();const index=selected<0?points.length:selected+1;points.splice(index,0,{point:value,name:''});selected=index;render();
+  });
+  if(!editable&&!points.length){for(const name of routeStops(d).filter(Boolean)){try{points.push({point:await resolveStop(name,{signal:controller.signal}),name})}catch{}}}
+  if(disposed)return;selected=points.length-1;render();if(points.length)fitPoints();else focusEndpoints();
+  if(typeof ResizeObserver==='function'){resize=new ResizeObserver(()=>map?.invalidateSize());resize.observe(canvas)}
  }catch{if(!disposed)status.textContent=fa?'نقشه بارگیری نشد.':'Map unavailable.'}})();
  return cleanup;
 }

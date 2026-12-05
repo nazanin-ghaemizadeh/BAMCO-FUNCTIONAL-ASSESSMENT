@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require('jsdom');
 (async()=>{
-const w=new JSDOM('<main><div class="assessment-page-toolbar"></div></main>',{runScripts:'outside-only'}).window;
+const w=new JSDOM('<main><div class="assessment-page-toolbar"></div></main>',{runScripts:'outside-only',url:'https://test.example/'}).window;
 for(const file of ['weighting-policy.js','weighting-catalog.js','data.js','workbook-metadata.js','review-contract.js','report-model.js'])w.eval(fs.readFileSync(file,'utf8'));
 const P=w.BAMCO_WEIGHTING_POLICY,R=w.BAMCO_REPORT;
 const experts=[{id:'a',name:'Expert A',weights:{11:[.8,.2],1:[.6,.4]}},{id:'b',name:'Expert B',weights:{11:[.2,.8]}},{id:'excluded',name:'Excluded',weights:{11:[0,1]}}];
@@ -21,9 +21,22 @@ P.active={mode:'expert',weights:{}};report=R.build(snapshot,{mode:'supplementary
 let state={definition:{mode:'equal',expertWeights:{a:3,b:1}},revision:4,canEdit:true,experts,aggregate:result};let calls=0;
 const rpc=async(name,args)=>{assert.equal(name,'bamco_weighting_policy');if(args.operation==='save'){calls++;assert.equal(args.expected_revision,state.revision);state={...state,definition:args.definition,revision:state.revision+1}}return {data:state}};
 P.mount(w.document.querySelector('main'),{language:'fa',requestRpc:rpc});await new Promise(r=>setTimeout(r,0));
-assert.equal(w.document.querySelectorAll('input[type=radio]').length,3);
-const select=w.document.querySelector('select');w.document.querySelector('input[value=expert]').click();assert(!select.parentNode.hidden);
+assert.equal(w.document.querySelectorAll('input[name=weight-mode]').length,3);assert.equal(w.document.querySelectorAll('input[name=weight-expert]').length,3);
+assert(!w.document.querySelector('select'));w.document.querySelector('input[value=expert]').click();assert(!w.document.querySelector('.bw-policy-experts').hidden);assert(w.document.querySelector('.bw-policy-experts').closest('.bw-policy-option'));
 w.document.querySelector('.assessment-page-toolbar button').click();await new Promise(r=>setTimeout(r,0));assert.equal(calls,0);
-select.value='b';w.document.querySelector('.assessment-page-toolbar button').click();await new Promise(r=>setTimeout(r,0));assert.equal(state.definition.mode,'expert');assert.equal(state.definition.expertId,'b');assert.equal(state.definition.expertWeights.a,3);
+w.document.querySelector('input[name=weight-expert][value=b]').click();w.document.querySelector('.assessment-page-toolbar button').click();await new Promise(r=>setTimeout(r,0));assert.equal(state.definition.mode,'expert');assert.equal(state.definition.expertId,'b');assert.equal(state.definition.expertWeights.a,3);
+// Results must reject out-of-range weights and non-unit totals before saving.
+state={...state,definition:{mode:'aggregate',expertWeights:{a:.75,b:.25,excluded:0}},aggregate:P.aggregate(experts,{a:.75,b:.25,excluded:0})};
+for(const file of ['weighting-content.js','weighting.js'])w.eval(fs.readFileSync(file,'utf8'));
+w.scrollTo=()=>{};w.location.hash='#results';
+w.BAMCO_WEIGHTING.mount(w.document.querySelector('main'),{language:'fa',home(){},requestRpc:async(name,args)=>name==='bamco_weighting'?{data:experts}:rpc(name,args)});
+await new Promise(r=>setTimeout(r,0));
+const fields=[...w.document.querySelectorAll('.bw-expert-field input')],save=w.document.querySelector('.assessment-create-action');
+assert.equal(fields.length,3);assert(!w.document.body.textContent.includes('ضریب هر خبره'));
+const enter=(i,value)=>{fields[i].value=value;fields[i].dispatchEvent(new w.Event('input'))};
+enter(0,'۱٫۱');assert(save.disabled);assert.equal(fields[0].getAttribute('aria-invalid'),'true');
+enter(0,'۰٫۵');assert(save.disabled);assert(w.document.querySelector('.bw-weight-total.is-invalid'));
+enter(0,'۰٫۷۵');assert(!save.disabled);assert(!w.document.querySelector('.bw-weight-total.is-invalid'));
+const before=calls;save.click();await new Promise(r=>setTimeout(r,0));assert.equal(calls,before+1);assert.equal(state.definition.expertWeights.a,.75);
 w.close();console.log('PASS weighted means, normalization, missing groups, zero coefficients, equal/specific/aggregate scores and persisted settings.');
 })().catch(error=>{console.error(error);process.exitCode=1});

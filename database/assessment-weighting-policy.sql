@@ -46,13 +46,13 @@ begin
   for coefficient in select * from jsonb_each(definition->'expertWeights') loop
    if coefficient.key !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
     or jsonb_typeof(coefficient.value) is distinct from 'number' then raise invalid_parameter_value;end if;
-   if coefficient.value::text::numeric not between 0 and 1000000 then raise invalid_parameter_value;end if;
+   if coefficient.value::text::numeric not between 0 and 1 then raise invalid_parameter_value;end if;
   end loop;
   if definition->>'mode'='expert' and not exists(select 1 from private.bamco_weighting_sets s
    where not s.is_example and s.id::text=definition->>'expertId' and s.weights-'0'<>'{}'::jsonb) then raise invalid_parameter_value;end if;
   if exists(select 1 from private.bamco_weighting_sets where not is_example and weights-'0'<>'{}'::jsonb)
-   and not exists(select 1 from private.bamco_weighting_sets s where not s.is_example and s.weights-'0'<>'{}'::jsonb
-    and coalesce((definition->'expertWeights'->>s.id::text)::numeric,1)>0) then raise invalid_parameter_value;end if;
+   and (exists(select 1 from private.bamco_weighting_sets s where not s.is_example and s.weights-'0'<>'{}'::jsonb and not (definition->'expertWeights' ? s.id::text))
+    or abs((select coalesce(sum((definition->'expertWeights'->>s.id::text)::numeric),0) from private.bamco_weighting_sets s where not s.is_example and s.weights-'0'<>'{}'::jsonb)-1)>0.000000001) then raise invalid_parameter_value;end if;
   if definition->>'mode'='aggregate' and not exists(select 1 from private.bamco_weighting_sets where not is_example and weights-'0'<>'{}'::jsonb) then raise invalid_parameter_value;end if;
   if expected_revision=0 then
    insert into private.bamco_weighting_policy as s values(true,definition,1) on conflict do nothing returning to_jsonb(s) into result;
@@ -64,6 +64,15 @@ begin
  elsif operation is distinct from 'read' then raise invalid_parameter_value;end if;
  select s.definition,s.revision into current_definition,current_revision from private.bamco_weighting_policy s;
  current_definition:=coalesce(current_definition,'{"mode":"equal","expertId":null,"expertWeights":{}}'::jsonb);
+ -- Normalize legacy ratios and give new experts zero weight once a policy exists.
+ -- With no configured weights, initialize equal shares across completed experts.
+ with factors as (
+  select s.id::text id,coalesce((current_definition->'expertWeights'->>s.id::text)::numeric,
+   case when current_definition->'expertWeights'='{}'::jsonb then 1 else 0 end) factor
+  from private.bamco_weighting_sets s where not s.is_example and s.weights-'0'<>'{}'::jsonb
+ ), normalized as (
+  select id,case when sum(factor) over()>0 then factor/sum(factor) over() else 1::numeric/count(*) over() end share from factors
+ ) select jsonb_set(current_definition,'{expertWeights}',coalesce(jsonb_object_agg(id,share),'{}'::jsonb)) into current_definition from normalized;
  current_revision:=coalesce(current_revision,0);
  aggregate_weights:=private.bamco_blend_weights(current_definition->'expertWeights');
  effective_weights:=case current_definition->>'mode' when 'aggregate' then aggregate_weights

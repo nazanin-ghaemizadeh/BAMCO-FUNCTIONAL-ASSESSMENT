@@ -42,29 +42,33 @@ function mount(host,options){
  async function load(){try{
   state=await request(options.requestRpc);if(!host.isConnected)return;
   panel.replaceChildren();
-  const modes=el('div',null,'bw-policy-modes'),expertLabel=el('label',t('انتخاب خبره','Select expert','选择专家'),'bw-policy-expert'),expertSelect=el('select');expertSelect.dataset.dropdownDirection='down';
-  const radios=[];
-  for(const [value,name,detail] of [
-   ['equal',t('وزن برابر','Equal weights','等权重'),t('سهم یکسان برای زیرشاخص‌ها','Equal contribution for subcriteria','各子指标等权重')],
-   ['aggregate',t('وزن تجمیعی','Aggregated weights','综合权重'),t('میانگین موزون نظر خبرگان','Weighted mean of expert opinions','专家意见的加权平均值')],
-   ['expert',t('وزن به ازای خبره خاص','Specific expert','指定专家'),t('وزن‌های ثبت‌شده توسط خبره منتخب','Weights recorded by the selected expert','所选专家记录的权重')]]){
-   const label=el('label',null,'bw-policy-choice'),radio=el('input');radio.type='radio';radio.name='weight-mode';radio.value=value;radio.checked=state.definition.mode===value;radio.disabled=!state.canEdit;
-   const copy=el('span');copy.append(el('strong',name),el('small',detail));label.append(radio,copy);modes.append(label);radios.push(radio);
-   radio.onchange=()=>{expertLabel.hidden=value!=='expert';save.disabled=!state.canEdit;status.textContent=''};
+  const modes=el('div',null,'bw-policy-modes'),expertList=el('div',null,'bw-policy-experts');
+  const radios=[],expertRadios=[];
+  for(const [value,name,symbol] of [
+   ['equal',t('وزن برابر','Equal weights','等权重'),'balance'],
+   ['aggregate',t('وزن تجمیعی','Aggregated weights','综合权重'),'layers'],
+   ['expert',t('وزن به ازای خبره خاص','Specific expert','指定专家'),'shield']]){
+   const box=el('section',null,'bw-policy-option'),label=el('label',null,'bw-policy-choice'),radio=el('input');radio.type='radio';radio.name='weight-mode';radio.value=value;radio.checked=state.definition.mode===value;radio.disabled=!state.canEdit;
+   const badge=el('span',null,'bw-policy-icon'),ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');use.setAttribute('href','./assets/weighting-sections.svg#'+symbol);svg.append(use);badge.append(svg);
+   label.append(radio,badge,el('strong',name));box.append(label);modes.append(box);radios.push(radio);
+   if(value==='expert')box.append(expertList);
+   radio.onchange=()=>{expertList.hidden=value!=='expert';save.disabled=!state.canEdit;status.textContent=''};
   }
-  const placeholder=el('option',t('انتخاب کنید','Select','请选择'));placeholder.value='';expertSelect.append(placeholder);
-  for(const expert of state.experts||[]){const option=el('option',expert.name);option.value=expert.id;expertSelect.append(option)}
-  expertSelect.value=state.definition.expertId||'';expertSelect.disabled=!state.canEdit;expertSelect.onchange=()=>status.textContent='';expertLabel.append(expertSelect);expertLabel.hidden=state.definition.mode!=='expert';
-  panel.append(modes,expertLabel,el('p',t('ضرایب خبرگان در بخش وزن‌دهی ← نتایج ← وزن تجمیعی تنظیم می‌شود. در شاخص‌های فاقد پاسخ، وزن برابر اعمال می‌شود.','Expert coefficients are set in Weighting → Results → Aggregated weights. Unanswered groups use equal weights.','专家系数可在权重结果中设置。未回答的组使用等权重。'),'bw-policy-note'),status);
-  status.textContent='';save.disabled=!state.canEdit;window.BAMCO_DROPDOWNS?.(panel);
+  for(const expert of state.experts||[]){
+   const label=el('label',null,'bw-expert-pick'),radio=el('input');radio.type='radio';radio.name='weight-expert';radio.value=expert.id;radio.checked=state.definition.expertId===expert.id;radio.disabled=!state.canEdit;
+   radio.onchange=()=>status.textContent='';label.append(radio,el('span',expert.name));expertList.append(label);expertRadios.push(radio);
+  }
+  if(!expertRadios.length)expertList.append(el('p',t('هنوز وزنی توسط خبرگان ثبت نشده است.','No expert weights are recorded yet.','尚无专家权重。')));
+  expertList.hidden=state.definition.mode!=='expert';
+  panel.append(modes,status);status.textContent='';save.disabled=!state.canEdit;
   save.onclick=async()=>{
-   const mode=radios.find(r=>r.checked).value;
-   if(mode==='expert'&&!expertSelect.value){status.textContent=t('ابتدا یک خبره انتخاب کنید.','Select an expert first.','请先选择专家。');return}
+   const mode=radios.find(r=>r.checked).value,expertId=expertRadios.find(r=>r.checked)?.value;
+   if(mode==='expert'&&!expertId){status.textContent=t('ابتدا یک خبره انتخاب کنید.','Select an expert first.','请先选择专家。');return}
    if(mode==='aggregate'&&!(state.experts||[]).length){status.textContent=t('هنوز وزنی توسط خبرگان ثبت نشده است.','No expert weights are recorded yet.','尚无专家权重。');return}
-   save.disabled=true;radios.forEach(r=>r.disabled=true);expertSelect.disabled=true;
-   try{state=await request(options.requestRpc,{operation:'save',definition:{...state.definition,mode,expertId:mode==='expert'?expertSelect.value:null},expected_revision:state.revision});status.textContent=t('ذخیره شد؛ وزن انتخاب‌شده در نتایج پرونده‌ها اعمال می‌شود.','Saved; the selected weights apply to case results.','已保存，所选权重将应用于档案结果。')}
+   save.disabled=true;radios.forEach(r=>r.disabled=true);expertRadios.forEach(r=>r.disabled=true);
+   try{state=await request(options.requestRpc,{operation:'save',definition:{...state.definition,mode,expertId:mode==='expert'?expertId:null},expected_revision:state.revision});status.textContent=t('ذخیره شد؛ وزن انتخاب‌شده در نتایج پرونده‌ها اعمال می‌شود.','Saved; the selected weights apply to case results.','已保存，所选权重将应用于档案结果。')}
    catch(error){status.textContent=error.code==='conflict'?t('تنظیمات هم‌زمان تغییر کرده است؛ صفحه را دوباره باز کنید.','Settings changed elsewhere; reopen this page.','设置已更改，请重新打开页面。'):t('ذخیره انجام نشد. دوباره تلاش کنید.','Could not save. Please retry.','无法保存，请重试。')}
-   finally{save.disabled=false;radios.forEach(r=>r.disabled=false);expertSelect.disabled=false}
+   finally{save.disabled=false;radios.forEach(r=>r.disabled=false);expertRadios.forEach(r=>r.disabled=false)}
   };
  }catch{status.replaceChildren(document.createTextNode(t('دریافت تنظیمات انجام نشد. ','Could not load settings. ','无法加载设置。')));const retry=el('button',t('تلاش مجدد','Retry','重试'),'assessment-action');retry.type='button';retry.onclick=load;status.append(retry)}}
  load();

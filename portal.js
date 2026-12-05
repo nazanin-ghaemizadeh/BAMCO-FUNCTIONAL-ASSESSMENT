@@ -76,7 +76,8 @@ let userPage;
 function userHost(title){
  if(!userPage?.isConnected)return openDialog(title);
  userPage.closest('.functional-settings')?.querySelector('.portal-add')?.remove();
- userPage.replaceChildren(element('h2',t(title)));
+ userPage.replaceChildren();
+ if(title!=='users')userPage.append(element('h2',t(title)));
  return userPage;
 }
 function userViewActive(el){return el.isConnected&&(userPage?.contains(el)||$('portalDialog').open)}

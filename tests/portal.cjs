@@ -66,7 +66,7 @@ async function visit(admin,staffLink=false){
  if(admin){
   d.querySelector('[data-boot-screen="settings"]').click();
   assert.equal(d.querySelectorAll('.settings-grid button').length,7);
-  [...d.querySelectorAll('.settings-grid button')].find(button=>button.textContent==='مدیریت کاربران').click();await until(()=>d.querySelector('#portalDialogBody .portal-person'));
+  [...d.querySelectorAll('.settings-grid button')].find(button=>button.querySelector('strong')?.textContent==='مدیریت کاربران').click();await until(()=>d.querySelector('#portalDialogBody .portal-person'));
   d.querySelector('button.portal-person').click();
   const passwordForm=d.querySelector('#portalDialogBody form');
   passwordForm.querySelector('[autocomplete=current-password]').value='synthetic-only';

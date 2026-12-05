@@ -374,21 +374,38 @@ function render() {
   if (screen === 'home') { renderWelcome(); return }
   if (screen==='settings'||settingsScreens.includes(screen)) {
     delete hub.dataset.welcome;
-    const host=node('section','','functional-settings surface');
+    const host=node('section','','functional-settings');
     hub.replaceChildren(host);
-    host.append(button('back',()=>navigate(screen==='settings'?'home':'settings')));
+    const heading=node('header','','functional-settings-heading');
+    const back=button('back',()=>navigate(screen==='settings'?'home':'settings'),'functional-settings-back');
+    const arrow=node('span','', 'functional-settings-arrow');
+    arrow.setAttribute('aria-hidden','true');
+    back.prepend(arrow);
+    heading.append(node('h1',tr(screen)),back);
+    host.append(heading);
     if(screen==='settings'){
       const grid=node('div','','settings-grid');
-      host.append(node('h2',tr('settings')),grid);
+      host.append(grid);
+      const icons={questions:'▤',routes:'◇',prompts:'✦','settings-drive':'◉','settings-durability':'◴',users:'♙',logs:'≡'};
       for(const key of settingCards.filter(can)){
         const control=button(key,()=>{
           if(key==='users'){portal.activity?.('visit','users');portal.openUsers();return}
           navigate(key);
         },'gate-card');
-        control.replaceChildren(node('strong',tr(key)));
+        const icon=node('span',icons[key],'settings-card-icon');
+        icon.setAttribute('aria-hidden','true');
+        control.replaceChildren(icon,node('strong',tr(key)));
         grid.append(control);
       }
     } else {
+      const tabs=node('nav','','functional-settings-tabs');
+      tabs.setAttribute('aria-label',tr('settings'));
+      for(const key of settingsScreens.filter(can)){
+        const tab=button(key,()=>navigate(key),'functional-settings-tab');
+        if(key===screen)tab.setAttribute('aria-current','page');
+        tabs.append(tab);
+      }
+      host.append(tabs);
       const currentScreen=screen;
       loadExternal('./durability-planner.js').then(async()=>{
         if(currentScreen==='settings-drive'){

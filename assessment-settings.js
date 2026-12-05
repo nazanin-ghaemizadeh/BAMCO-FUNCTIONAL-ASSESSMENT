@@ -18,9 +18,23 @@ function button(label,handler){
  control.onclick=handler;
  return control;
 }
+const persianDigits='۰۱۲۳۴۵۶۷۸۹';
+const localDigits=value=>String(value??'').replace(/[0-9٠-٩]/g,d=>persianDigits['٠١٢٣٤٥٦٧٨٩'.includes(d)?'٠١٢٣٤٥٦٧٨٩'.indexOf(d):Number(d)]).replace(/\./g,'٫');
+function numericValue(control){
+ const value=control.value.trim().replace(/[۰-۹٠-٩]/g,d=>/[۰-۹]/.test(d)?persianDigits.indexOf(d):'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,]/g,'').replace('٫','.');
+ return /^\d+(?:\.\d+)?$/.test(value)?Number(value):NaN;
+}
 function input(value,min,max,step=1){
  const field=document.createElement('input');
- Object.assign(field,{type:'number',value,min,max,step,required:true});
+ Object.assign(field,{type:'text',inputMode:Number(step)<1?'decimal':'numeric',value:localDigits(value),required:true,dir:'ltr'});
+ field.className='functional-number';
+ field.addEventListener('input',()=>{
+  const start=field.selectionStart,end=field.selectionEnd;
+  field.value=localDigits(field.value);
+  field.setSelectionRange(start,end);
+  const number=numericValue(field),increments=(number-min)/Number(step);
+  field.setCustomValidity(!field.value||number>=min&&number<=max&&Math.abs(increments-Math.round(increments))<0.000001?'':'یک عدد معتبر در بازه '+localDigits(min)+' تا '+localDigits(max)+' وارد کنید.');
+ });
  return field;
 }
 function field(name,control){
@@ -29,12 +43,14 @@ function field(name,control){
  return label;
 }
 function formFor(host,kind,saved,values,submitValues){
- const form=text('form','','portal-fields functional-settings-form');
+ const form=text('form','','functional-settings-form');
  const submit=text('button','ذخیره تنظیمات','primary');
  submit.type='submit';
- const status=text('p','');
+ const status=text('p','','functional-settings-status');
  status.setAttribute('role','status');
- form.append(values,submit,status);
+ const actions=text('div','','functional-settings-submit');
+ actions.append(submit,status);
+ form.append(values,actions);
  host.append(form);
  let revision=saved?.revision||0;
  form.onsubmit=async event=>{
@@ -66,14 +82,16 @@ function table(container,headers){
 function durabilityForm(host,saved){
  const definition=saved?.definition;
  const values=text('div','','functional-settings-values');
- const range=text('div','','formgrid');
+ const range=text('div','','formgrid functional-settings-range');
  const [min,max,step]=['min','max','step'].map(key=>input((definition?.range||planner.defaultRange)[key],1,200000));
  range.append(field('حداقل پیمایش (کیلومتر)',min),field('حداکثر پیمایش (کیلومتر)',max),field('گام پیمایش (کیلومتر)',step));
  values.append(range);
  const controls={};
  for(const [index,key] of ['no','yes'].entries()){
-  values.append(text('h3',key==='yes'?'خودروی دو دیفرانسیل':'خودروی فاقد دو دیفرانسیل'));
-  const body=table(values,['نوع مسیر','سهم مسیر (درصد)','سقف روزانه (کیلومتر)']);
+  const panel=text('section','','functional-settings-profile');
+  panel.append(text('h2',key==='yes'?'خودروی دو دیفرانسیل':'خودروی فاقد دو دیفرانسیل'));
+  values.append(panel);
+  const body=table(panel,['نوع مسیر','سهم مسیر (درصد)','سقف روزانه (کیلومتر)']);
   controls[key]={};
   for(const route of planner.routes){
    const initial=definition?.profiles[key]?.[route.id];
@@ -90,12 +108,12 @@ function durabilityForm(host,saved){
   }
  }
  formFor(host,'durability',saved,values,()=>{
-  const range={min:min.valueAsNumber,max:max.valueAsNumber,step:step.valueAsNumber};
+  const range={min:numericValue(min),max:numericValue(max),step:numericValue(step)};
   if(range.max<=range.min||range.step>range.max-range.min||(range.max-range.min)%range.step)
    throw Error('حداکثر باید از حداقل بیشتر باشد و فاصله دو حد بر گام پیمایش بخش‌پذیر باشد.');
   const profiles={};
   for(const key of ['no','yes']){
-   const routes=Object.entries(controls[key]).map(([id,{share,cap}])=>[id,{share:share.valueAsNumber,cap:cap.valueAsNumber}]);
+   const routes=Object.entries(controls[key]).map(([id,{share,cap}])=>[id,{share:numericValue(share),cap:numericValue(cap)}]);
    if(Math.abs(routes.reduce((sum,[,route])=>sum+route.share,0)-100)>0.000001)
     throw Error('جمع سهم مسیرها برای هر نوع خودرو باید ۱۰۰ درصد باشد.');
    profiles[key]=Object.fromEntries(routes);
@@ -140,9 +158,10 @@ function driveForm(host,saved,catalog){
     const standard=database.driveDays[i];
     const original=standard?.route===chosen.route&&!chosen.roadId;
     days[i]={...chosen,day:i+1,stage:standard?.stage||1,stageDay:standard?.stageDay||i+1,km:original?standard.km:chosen.km};
-    km.value=days[i].km??'';
+    km.value=localDigits(days[i].km);
+    km.setCustomValidity('');
    };
-   km.oninput=()=>{if(days[i])days[i].km=km.valueAsNumber};
+   km.oninput=()=>{if(days[i])days[i].km=numericValue(km)};
    row.insertCell().textContent=number.format(i+1);
    row.insertCell().append(select);
    row.insertCell().append(km);
@@ -150,7 +169,7 @@ function driveForm(host,saved,catalog){
  }
  count.oninput=()=>{
   if(!count.validity.valid)return;
-  visibleCount=count.valueAsNumber;
+  visibleCount=numericValue(count);
   renderDays();
  };
  renderDays();
@@ -202,8 +221,6 @@ async function logs(host){
 }
 async function mount(host,screen){
  if(!portal.user?.admin)return;
- const title=titles[screen==='settings-drive'?'drive':screen==='settings-durability'?'durability':'logs'];
- host.append(text('h2',title));
  if(screen==='logs'){await logs(host);return}
  const kind=screen==='settings-drive'?'drive':'durability';
  const status=text('p','در حال دریافت تنظیمات…');

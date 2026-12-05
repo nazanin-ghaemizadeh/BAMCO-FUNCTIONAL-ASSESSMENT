@@ -392,11 +392,11 @@ function render() {
     toolbar.append(button('back',()=>navigate(screen==='settings'?'home':'settings'),'assessment-action functional-settings-back'));
     host.append(heading,divider,toolbar);
     if(screen==='settings'){
-      const grid=node('div','','gate-grid four assessment-type-grid settings-grid');
+      const grid=node('div','','gate-grid settings-grid');
       host.append(grid);
       if(can('settings-drive'))settingsScripts(true).catch(()=>{});
       for(const key of settingCards.filter(can)){
-        const control=button(key,()=>navigate(key),'gate-card assessment-type-card');
+        const control=button(key,()=>navigate(key),'gate-card');
         const icon=node('span','','gate-illustration');
         icon.setAttribute('aria-hidden','true');
         icon.append(typeIcon(settingsIcons[key]));

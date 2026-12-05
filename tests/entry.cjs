@@ -52,9 +52,9 @@ function visit(path,url,reply,options={}){
   const l=landing.d;
   assert.equal(l.querySelectorAll('script[src]').length,0);
   assert.equal(l.querySelectorAll('link[rel="stylesheet"]:not([media="print"])').length,0);
-  assert.equal(l.querySelectorAll('#assessmentHub .gate-card svg').length,8);
+  assert.equal(l.querySelectorAll('#assessmentHub .gate-card svg').length,6);
   assert(l.querySelector('.gate-card[data-create-test]'));
-  assert(l.querySelector('.gate-card[data-boot-screen="questions"]'));
+  assert(l.querySelector('.gate-card[data-boot-screen="settings"]'));
   l.querySelector('[data-language="en"]').click();
   assert.match(l.querySelector('[data-boot-screen="active"]').textContent,/Active assessments/);
   l.querySelector('[data-boot-screen="active"]').click();
@@ -65,6 +65,50 @@ function visit(path,url,reply,options={}){
   assert.deepEqual(landing.fetched,[]);
   assert(!l.querySelector('#caseView'));
   landing.close();
+
+  let savedSettings={};
+  const settingsPage=visit('index.html','https://example.test/?view=settings',()=>[],{
+    beforeStart(w){
+      const rpc=w.BAMCO_PORTAL.rpc;
+      w.BAMCO_PORTAL.rpc=async(name,args)=>{
+        if(name!=='bamco_functional_settings')return rpc(name,args);
+        if(!args)return {data:savedSettings};
+        const {kind,definition,expected_revision}=args;
+        assert.equal(expected_revision,savedSettings[kind]?.revision||0);
+        const data={definition:structuredClone(definition),revision:expected_revision+1};
+        savedSettings={...savedSettings,[kind]:data};
+        return {data};
+      };
+    }
+  });
+  const clickSetting=label=>[...settingsPage.d.querySelectorAll('.settings-grid button')].find(button=>button.textContent===label).click();
+  clickSetting('تنظیمات آزمون قابلیت رانندگی');
+  await until(()=>settingsPage.d.querySelector('.functional-settings form'));
+  let settingsForm=settingsPage.d.querySelector('.functional-settings form');
+  const count=settingsForm.querySelector('input');
+  count.value='2';count.dispatchEvent(new settingsPage.w.Event('input'));
+  const route=settingsForm.querySelectorAll('select')[1];
+  route.value=[...route.options].find(option=>option.value.startsWith('bank:')).value;
+  route.dispatchEvent(new settingsPage.w.Event('change'));
+  const distance=settingsForm.querySelectorAll('tbody input')[1];
+  distance.value='180';distance.dispatchEvent(new settingsPage.w.Event('input'));
+  settingsForm.requestSubmit();
+  await until(()=>savedSettings.drive);
+  assert.equal(savedSettings.drive.definition.days.length,2);
+  assert.equal(savedSettings.drive.definition.days[1].km,180);
+  assert(savedSettings.drive.definition.days[1].roadId);
+  settingsPage.d.querySelector('.functional-settings > button').click();
+  clickSetting('تنظیمات آزمون دوام');
+  await until(()=>settingsPage.d.querySelector('.functional-settings form'));
+  settingsForm=settingsPage.d.querySelector('.functional-settings form');
+  const [minimum,maximum,step]=settingsForm.querySelectorAll('.formgrid input');
+  minimum.value='12000';maximum.value='48000';step.value='6000';
+  settingsForm.requestSubmit();
+  await until(()=>savedSettings.durability);
+  assert.deepEqual(savedSettings.durability.definition.range,{min:12000,max:48000,step:6000});
+  assert.equal(savedSettings.durability.definition.profiles.no.offroad.share,0);
+  assert.equal(savedSettings.durability.definition.profiles.yes.offroad.share,2);
+  settingsPage.close();
 
   const newRows=[1,2,3].map(i=>({...row,id:'previous-'+i,title:'Vehicle '+i,assessment_type:'drive'}));
   const typedHome=visit('index.html','https://example.test/',({operation,args})=>{
@@ -140,7 +184,10 @@ function visit(path,url,reply,options={}){
   observer.close();
 
   for(const [kind,mode] of [['drive','drive'],['durability','durability'],['static','supplementary'],['comprehensive','comprehensive']]){
-    let stored={};
+    const planner=require('../durability-planner.js');
+    const profiles=Object.fromEntries(['no','yes'].map((key,index)=>[key,Object.fromEntries(planner.routes.map(route=>[route.id,{share:route.weights[index],cap:key==='yes'&&route.id==='mountain'?400:route.cap}]))]));
+    const driveDays=[{day:1,stage:1,stageDay:1,route:'تهران ـ شهری',routeId:'urban',type:'شهری',km:123}];
+    let stored={config:kind==='durability'?{durabilitySettings:{range:{min:9000,max:51000,step:2000},profiles}}:kind==='drive'?{driveDays}:{}};
     const typed=visit('case.html',url+'#types/'+(kind==='drive'?'supplementary':'drive')+'/scores',({operation,args})=>{
       if(operation==='open')return {...row,assessment_type:kind,snapshot:stored};
       assert.equal(operation,'save');stored=structuredClone(args.snapshot);return {revision:6};
@@ -156,24 +203,29 @@ function visit(path,url,reply,options={}){
     assert.equal(doc.querySelector('.durability-planner-setup').hidden,kind!=='durability');
     if(kind==='durability'){
       const target=doc.getElementById('durKm');assert.equal(target.type,'range');
-      assert.deepEqual([target.min,target.max,target.step,target.value],['10000','50000','5000','35000']);
+      assert.deepEqual([target.min,target.max,target.step,target.value],['9000','51000','2000','35000']);
       const update=el=>el.dispatchEvent(new typed.w.Event('input',{bubbles:true}));
       const days=()=>doc.getElementById('durDays').value;
-      assert.equal(days(),'۸۸');assert(doc.getElementById('startCity').readOnly);
+      assert.equal(days(),'۸۴');assert(doc.getElementById('startCity').readOnly);
       assert.equal(doc.getElementById('startCity').value,'تهران');
       const shares=[...doc.querySelectorAll('[id^=share-]')];
       assert(shares.every(el=>el.readOnly));
-      assert.deepEqual(shares.map(el=>el.value),['۲۵','۴۰','۱۵','۲','۱۸']);
+      assert.deepEqual(shares.map(el=>el.value),['۲۵','۴۰','۲۵','۰','۱۰']);
       doc.getElementById('twoDiff').value='yes';doc.getElementById('twoDiff').dispatchEvent(new typed.w.Event('change',{bubbles:true}));
       assert.deepEqual(shares.map(el=>el.value),['۲۵','۴۰','۱۵','۲','۱۸']);
-      for(const value of ['10000','50000','35000']){target.value=value;update(target);assert.equal(target.value,value)}
-      const cap=doc.getElementById('cap-urban');cap.value='150';update(cap);assert.equal(days(),'۱۱۶');
-      cap.value='300';update(cap);assert.equal(days(),'۸۸');
+      assert.equal(doc.getElementById('cap-mountain').value,'۴۰۰');
+      for(const value of ['9000','51000','35000']){target.value=value;update(target);assert.equal(target.value,value)}
+      const cap=doc.getElementById('cap-urban');cap.value='150';update(cap);assert.equal(days(),'۱۱۲');
+      cap.value='300';update(cap);assert.equal(days(),'۸۴');
     }
     doc.getElementById('vehicleForm').requestSubmit();
     await until(()=>doc.body.dataset.view===mode);
+    if(kind==='drive'){
+      assert.equal(stored.config.driveKm,123);
+      assert.equal(typed.w.BAMCO_ASSESSMENT.drivePlan().length,1);
+    }
     assert(stored.setupComplete);
-    if(kind==='durability'){assert.equal(stored.durabilitySchedule.length,88);assert.equal(doc.querySelectorAll('.phase-card').length,4)}
+    if(kind==='durability'){assert.equal(stored.durabilitySchedule.length,84);assert.equal(doc.querySelectorAll('.phase-card').length,4)}
     else assert.equal(stored.durabilitySchedule,undefined);
     assert.equal(doc.getElementById('backModulesBtn').dataset.open,'modules');
     typed.close();

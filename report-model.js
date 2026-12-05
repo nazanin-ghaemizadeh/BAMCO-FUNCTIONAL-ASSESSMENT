@@ -16,18 +16,19 @@ function build(snapshot={},filter={}){
  const config={vclass:'M1',body:'Sedan',power:'ICE',gear:'Automatic',driveType:'FWD',...snapshot.config};
  const staticTests=snapshot.missions?.['supplementary:general']?.customTests||[];
  const testMap=new Map([...DB.tests,...staticTests].map(t=>[t.id,t]));
+ const plan={drive:config.driveDays||DB.driveDays,durability:snapshot.durabilitySchedule||[]};
+ const driveDays=new Set(plan.drive.map(p=>p.day));
  const units=new Map(),entries=[],routes=activeRoutes(snapshot),expected=new Set();
  const included=tab=>!filter.mode||filter.mode==='all'||filter.mode===tab;
  function ensure(tab,test){const key=tab+':'+test.id;if(!units.has(key))units.set(key,{key,tab,test,categoryId:categoryId(test),entries:[],expected:new Set(),avg:null});return units.get(key)}
  function expect(unit,key){unit.expected.add(key);expected.add(key)}
  for(const test of [...DB.tests,...staticTests.map(t=>({...t,scope:['supplementary']}))])if(test.active!==false&&applicable(test,config))for(const tab of window.BAMCO_ASSESSMENT_RULES?.scopeFor(test)||test.scope||[])if(included(tab)){
   const unit=ensure(tab,test);
-  if(tab==='drive')for(const day of test.days||[])expect(unit,'drive:'+day+':'+test.id);
+  if(tab==='drive')for(const day of test.days||[])if(driveDays.has(day))expect(unit,'drive:'+day+':'+test.id);
   if(tab==='supplementary')expect(unit,'supplementary:general:'+test.id);
   if(tab==='durability'&&phaseMode)for(let phase=1;phase<=4;phase++)expect(unit,'durability:phase-'+phase+':'+test.id);
   if(tab==='durability'&&!phaseMode)for(const route of routes)if(test.routeIds?.includes(route)||(!test.routeIds?.length&&test.stationary))for(let quarter=1;quarter<=4;quarter++)expect(unit,'durability:'+test.id+'@'+route+'-'+quarter);
  }
- const plan={drive:DB.driveDays,durability:snapshot.durabilitySchedule||[]};
  function add(tab,day,id,record,test,custom=false){
   if(!included(tab)||!test||!valid(record.score))return;
   const phase=tab==='durability'&&/^phase-[1-4]$/.test(day)?Number(day.slice(-1)):null;

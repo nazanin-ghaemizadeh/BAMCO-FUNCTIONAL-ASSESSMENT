@@ -75,8 +75,8 @@ function button(label,fn,cls='portal-secondary'){const b=element('button',t(labe
 function notice(id=''){ $('portalNotice').textContent=id?t(id):''; }
 function remember(s){session=s?{access_token:s.access_token,refresh_token:s.refresh_token,until:Date.now()+1000*(s.expires_in||3600)}:null;
  try{if(session)sessionStorage.setItem(key,JSON.stringify(session));else sessionStorage.removeItem(key)}catch{}}
-async function request(path,body,token,method='POST'){
- const response=await fetch(root+path,{method,cache:'no-store',headers:{apikey:apiKey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+async function request(path,body,token,method='POST',signal){
+ const response=await fetch(root+path,{method,signal,cache:'no-store',headers:{apikey:apiKey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
  const data=await response.json().catch(()=>null);
  if(!response.ok){const e=new Error('Request failed');e.status=response.status;e.code=data?.error||data?.code;throw e}
  return data;
@@ -94,10 +94,25 @@ function applyLanguage(value){
  $('portalClose').setAttribute('aria-label',t('close'));$('portalCar').alt=t('car');$('portalReveal').setAttribute('aria-label',t($('portalPassword').type==='text'?'hide':'show'));
  if(profile)toolsBar();
 }
-async function authenticate(){
+let lastVisit='';
+async function activity(action,section='',assessmentId){
+ if(!profile)return false;
+ try{
+  return await request('/rest/v1/rpc/bamco_functional_activity',
+   {action,section,...(assessmentId?{assessment_id:assessmentId}:{})},await token(),'POST',AbortSignal.timeout(3000));
+ }catch{return false}
+}
+function visit(section,assessmentId){
+ const key=section+':'+(assessmentId||'');
+ if(key===lastVisit)return;
+ lastVisit=key;
+ activity('visit',section,assessmentId).then(saved=>{if(!saved&&lastVisit===key)lastVisit=''});
+}
+async function authenticate(interactive=false){
  const p=await request('/rest/v1/rpc/bamco_access_profile',{},await token());
  if(!p||!Array.isArray(p.grants)){lock();throw Object.assign(Error('No portal access'),{accessDenied:true})}
- profile=p;$('portalSessionState').hidden=true;$('portalGate').hidden=true;$('workspaceMain').hidden=false;toolsBar();startWorkspace();
+ profile=p;if(interactive)await activity('login');
+ $('portalSessionState').hidden=true;$('portalGate').hidden=true;$('workspaceMain').hidden=false;toolsBar();startWorkspace();
 }
 function messageFor(e,fallback){if(e.status===429)return 'limited';if(e.accessDenied)return 'forbidden';if(!e.status)return 'network';return fallback}
 let checking=false;
@@ -114,11 +129,12 @@ async function recheck(){
 }
 async function signOut(){
  if(window.BAMCO_CASES?.hasUnsaved?.()&&!confirm(lang==='fa'?'تغییرات ذخیره‌نشده دارید. خارج می‌شوید؟':lang==='en'?'Discard unsaved changes and sign out?':'放弃未保存的更改并退出？'))return;
+ const currentSection=lastVisit.split(':')[0];
+ await activity('logout',currentSection,lastVisit.split(':')[1]);
  const access=session?.access_token;try{if(access)await request('/auth/v1/logout?scope=local',{},access)}finally{lock();location.replace('./')}
 }
 function toolsBar(){
  const host=$('portalTools');host.hidden=false;host.replaceChildren();
- if(profile.admin)host.append(button('users',openUsers));
  host.append(button('out',signOut));
 }
 function openDialog(title){
@@ -320,7 +336,7 @@ async function start(onReady,initialLanguage){
  const form=$('portalLogin');form.onsubmit=async e=>{e.preventDefault();const submit=form.querySelector('[type=submit]');if(submit.disabled)return;submit.disabled=true;notice('wait');
  try{const credentials=await signInCredentials($('portalEmail').value,$('portalPassword').value);
  const s=await request('/auth/v1/token?grant_type=password',credentials);
- remember(s);await authenticate();
+ remember(s);await authenticate(true);
  if(invitation&&profile.username===invitation.username&&$('portalRemember').checked){try{localStorage.setItem(linkSlot(invitation.username),invitation.key)}catch{}}
  invitation=null;$('portalTrust').hidden=true;form.reset();$('portalPassword').type='password';$('portalReveal').setAttribute('aria-pressed','false');$('portalReveal').setAttribute('aria-label',t('show'));notice()}catch(err){notice(err.ui||messageFor(err,'loginFailed'))}finally{submit.disabled=false}};
  if(recoveryLanding()){$('portalGate').hidden=false;return}
@@ -338,5 +354,5 @@ async function start(onReady,initialLanguage){
  retry.onclick=resume;
  await resume();
 }
-window.BAMCO_PORTAL={start,can,rpc,token,applyLanguage,text:t,get user(){return profile}};
+window.BAMCO_PORTAL={start,can,rpc,token,applyLanguage,openUsers,activity,visit,text:t,get user(){return profile}};
 })();

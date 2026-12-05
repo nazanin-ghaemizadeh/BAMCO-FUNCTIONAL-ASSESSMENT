@@ -13,7 +13,10 @@ const phaseView=()=>Boolean(phases)&&state.tab==='durability'&&['phases','phase'
 const hasDurabilitySetup=()=>!caseType||caseType==='durability';
 const caseMode=()=>caseType==='static'?'supplementary':caseType;
 function normalizeConfig(config={},complete=false){
- const result={...defaultConfig,...(caseType==='durability'?{durKm:35000}:{}),...config,driveKm:6930,routeCaps:{...config.routeCaps}};
+ const range=config.durabilitySettings?.range||planner.defaultRange;
+ const defaultTarget=range.min+Math.max(0,Math.min((range.max-range.min)/range.step,Math.round((35000-range.min)/range.step)))*range.step;
+ const result={...defaultConfig,...(caseType==='durability'?{durKm:defaultTarget}:{}),...config,routeCaps:{...config.routeCaps}};
+ result.driveKm=(config.driveDays||DB.driveDays).reduce((sum,day)=>sum+day.km,0);
  if(config.twoDiff===undefined)result.twoDiff=['AWD','4WD'].includes(result.driveType)?'yes':'no';
  if(complete&&config.durDays!==undefined&&!config.durabilityPlannerVersion)result.durabilityPlannerVersion=0;
  return result;
@@ -100,7 +103,16 @@ function candidates(tab){
  const bank=all||tab==='supplementary'?[...DB.tests,...staticCustomTests()]:DB.tests;
  return bank.filter(t=>(readOnly||t.active!==false)&&(all||(window.BAMCO_ASSESSMENT_RULES?.scopeFor(t)||t.scope).includes(tab))&&applicable(t));
 }
-function plannerConfig(c=conf()){return {target:num(c.durKm),fixed:caseType==='durability',twoDiff:c.twoDiff,caps:c.routeCaps,startOdo:num(c.startOdo),shares:c.routeShares,origin:c.startCity||'تهران',catalog:DB.roadCatalog}}
+function routeProfile(c){return c.durabilitySettings?.profiles[c.twoDiff]}
+function routeShare(c,r){return c.routeShares?.[r.id]??routeProfile(c)?.[r.id].share??r.weights[c.twoDiff==='yes'?1:0]}
+function routeCap(c,r){return c.routeCaps?.[r.id]??routeProfile(c)?.[r.id].cap??r.cap}
+function plannerConfig(c=conf()){
+ const fixed=caseType==='durability';
+ const shares=fixed?Object.fromEntries(planner.routes.map(r=>[r.id,routeShare(c,r)])):c.routeShares;
+ const caps=fixed?Object.fromEntries(planner.routes.map(r=>[r.id,routeCap(c,r)])):c.routeCaps;
+ return {target:num(c.durKm),fixed,range:fixed?(c.durabilitySettings?.range||planner.defaultRange):undefined,
+  twoDiff:c.twoDiff,caps,startOdo:num(c.startOdo),shares,origin:c.startCity||'تهران',catalog:DB.roadCatalog};
+}
 function targetRows(){return planner.calculate(plannerConfig()).rows}
 
 function activeRoutes(){const a=DB.routes.filter(r=>(conf().body==='Off-road'||conf().driveType==='4WD')||(!/خارج.?جاده|خاکی/i.test(r.name)));const total=a.reduce((v,x)=>v+Math.max(0,x.durShare),0);return a.map(x=>({...x,share:x.durShare/total}))}
@@ -131,10 +143,10 @@ return out
 }
 function driveProgram(){
  let cum=0;
- return DB.driveDays.map(row=>{
+ return (conf().driveDays||DB.driveDays).map(row=>{
   const [origin,to]=row.route.split(/ ـ | → /);
-  const destination=row.route.includes(' → ')?to.split(' از ')[0]:origin;
-  return {...row,origin,destination,cum:cum+=row.km};
+  const destination=to&&row.route.includes(' → ')?to.split(' از ')[0]:origin;
+  return {...row,origin:row.origin||origin,destination:row.destination||destination,cum:cum+=row.km};
  });
 }
 function dayCheckpoints(day,plan,actualOnly=false){
@@ -189,17 +201,16 @@ function viewSummary(items){const scored=items.filter(t=>num(record(t).score)>0)
 function readSetup(){
  const config={...conf()};
  for(const key of vehicleKeys)config[key]=byId(key).value;
- config.driveKm=6930;
  if(!hasDurabilitySetup())return config;
  Object.assign(config,{durabilityPlannerVersion:2,durKm:num(byId('durKm').value),routeCaps:{},routeShares:{},startCity:caseType?'تهران':byId('startCity').value});
- for(const route of planner.routes){config.routeCaps[route.id]=num(byId('cap-'+route.id).value);config.routeShares[route.id]=caseType?planner.fixedShares[route.id]:num(byId('share-'+route.id).value);}
+ for(const route of planner.routes){config.routeCaps[route.id]=num(byId('cap-'+route.id).value);config.routeShares[route.id]=num(byId('share-'+route.id).value);}
  return config;
 }
 function planForSetup(config) {
  const plan=planner.calculate(plannerConfig(config));
  if(phases){
   const schedule=phases.manualPlan({...snapshot(),config},readOnly,plan.rows);
-  return {...plan,rows:plan.rows.map(r=>({...r,days:4*Math.ceil(r.km/4/r.cap),lastKm:phases.precision(r.km/4%r.cap)||r.cap})),schedule,days:schedule.length,targetsChanged:num(conf().durKm)!==plan.target};
+  return {...plan,rows:plan.rows.map(r=>({...r,days:4*Math.ceil(r.km/4/r.cap),lastKm:r.km?(phases.precision(r.km/4%r.cap)||r.cap):0})),schedule,days:schedule.length,targetsChanged:num(conf().durKm)!==plan.target};
  }
  if(!state.setupComplete)return plan;
  const previous=dayCategoryPlan();
@@ -253,7 +264,7 @@ function renderSetup(){
  byId('vehicleForm').dataset.type=caseType||'legacy';
  for(const key of vehicleKeys)byId(key).value=conf()[key];
  const drive=byId('driveKm'),target=byId('durKm'),days=byId('durDays');
- drive.value=number(6930).replace(/,/g,'');
+ drive.value=number(conf().driveKm).replace(/,/g,'');
  drive.closest('.field').hidden=Boolean(caseType&&caseType!=='drive');
  target.closest('.field').hidden=!durability;
  days.closest('.field').hidden=Boolean(caseType);
@@ -261,7 +272,9 @@ function renderSetup(){
  byId('durabilityCaps').closest('section').hidden=!durability;
  const limits=byId('durTargetLimits');limits.hidden=!fixed;byId('durTargetValue').hidden=!fixed;
  target.type=fixed?'range':'text';
- target.min=fixed?'10000':'1';target.max=fixed?'50000':'200000';target.step=fixed?'5000':'1';
+ const range=conf().durabilitySettings?.range||planner.defaultRange;
+ target.min=fixed?range.min:1;target.max=fixed?range.max:200000;target.step=fixed?range.step:1;
+ if(fixed){const [minimum,maximum]=limits.children;minimum.textContent=number(range.min);maximum.textContent=number(range.max)}
  if(fixed)delete target.dataset.numeric;else target.dataset.numeric='true';
  target.value=fixed?String(conf().durKm):number(conf().durKm);
  target.disabled=readOnly||!durability;
@@ -269,8 +282,8 @@ function renderSetup(){
  if(durability){
   const city=fixed?'<input id="startCity" value="تهران" readonly>':'<select id="startCity">'+[...new Set(DB.roadCatalog.map(r=>r.origin))].map(city=>'<option value="'+esc(city)+'" '+(city===(conf().startCity||'تهران')?'selected':'')+'>'+esc(city)+'</option>').join('')+'</select>';
   byId('durabilityCaps').innerHTML='<div class="field start-city-field"><div class="start-city-illustration" aria-hidden="true"></div><label for="startCity">شهر شروع برنامه</label>'+city+'</div>'+planner.routes.map(route=>{
-   const share=fixed?planner.fixedShares[route.id]:conf().routeShares?.[route.id]??route.weights[twoDifferentials()?1:0];
-   const cap=number(conf().routeCaps?.[route.id]??route.cap);
+   const share=routeShare(conf(),route);
+   const cap=number(routeCap(conf(),route));
    return '<div class="field"><label for="cap-'+route.id+'">'+esc(route.name)+' (کیلومتر در روز)</label><input id="cap-'+route.id+'" type="text" inputmode="numeric" data-numeric="true" required value="'+cap+'"><label for="share-'+route.id+'">سهم مسیر (درصد)</label><input id="share-'+route.id+'" type="text" inputmode="decimal" data-numeric="true" '+(fixed?'readonly':'required')+' value="'+number(share)+'"></div>';
   }).join('');
  }
@@ -280,7 +293,7 @@ function renderSetup(){
 
 function mapHtml(p){
  if(phases&&state.tab==='durability')return progressBars(p)+window.BAMCO_ROUTE_MAP.html(p);
- if(state.tab==='drive')return window.BAMCO_ROUTE_MAP.driveHtml(p);
+ if(state.tab==='drive')return p.roadId?window.BAMCO_ROUTE_MAP.html({...p,driveBankRoute:true}):window.BAMCO_ROUTE_MAP.driveHtml(p);
  return routeEditor(p)+progressBars(p)+window.BAMCO_ROUTE_MAP.html(p);
 }
 function lastRecordedDurabilityDay(plan){
@@ -564,6 +577,7 @@ function finishNavigation(){
    else history.pushState({from:previous},'',url);
  }
  render();
+ window.BAMCO_PORTAL?.visit?.(path||'case',window.BAMCO_CASES?.current()?.id);
  window.scrollTo({top:0,behavior:'instant'});
 }
 function restoreRoute(){
@@ -592,7 +606,9 @@ function restoreRoute(){
  if(page.tab==='durability'){state.durDay=day;state.durPhase=section==='menu'||['form','route','scores'].includes(section)?dayCategoryPlan().find(p=>p.day===day)?.phase||1:phase;}
  const canonical=routePath();
  if(path!==canonical){const url=new URL(location.href);url.hash=canonical;history.replaceState(null,'',url)}
- render();window.scrollTo({top:0,behavior:'instant'});
+ render();
+ window.BAMCO_PORTAL?.visit?.(canonical||'case',window.BAMCO_CASES?.current()?.id);
+ window.scrollTo({top:0,behavior:'instant'});
 }
 window.addEventListener('popstate',()=>{if(cloudSave&&caseDocument()&&location.hash.slice(1)!==routePath())restoreRoute()});
 function activatePage(page){
@@ -716,7 +732,7 @@ function csvCell(x){return '"'+String(x??'').replace(/"/g,'""')+'"'}
 function scoreForDay(tab,day,id){const prefix=tab+':'+day+':'+id;const values=Object.entries(state.records).filter(([k])=>k===prefix||k.startsWith(prefix+'@')).map(([,v])=>num(v.score)).filter(x=>x>=1&&x<=10);return avg(values)}
 function excelReportSheets(){
  const specs=[
-  {tab:'drive',name:'قابلیت رانندگی',days:26},
+  {tab:'drive',name:'قابلیت رانندگی',days:driveProgram().length},
   {tab:'durability',name:'آزمون دوام',days:phases?4:dayCategoryPlan().length},
   {tab:'supplementary',name:'بررسی استاتیک',days:0}
  ];
@@ -804,7 +820,13 @@ function uploadPicture(file,testId){
  })).catch(()=>toast('ثبت تصویر انجام نشد؛ دوباره تصویر را انتخاب کنید.'));
 }
 byId('vehicleForm').addEventListener('input',updatePlannerPreview);
-byId('vehicleForm').addEventListener('change',e=>{if(!caseType&&e.target.id==='twoDiff')for(const r of planner.routes)byId('share-'+r.id).value=number(r.weights[e.target.value==='yes'?1:0]);updatePlannerPreview()});
+byId('vehicleForm').addEventListener('change',e=>{if(hasDurabilitySetup()&&e.target.id==='twoDiff'){
+ const twoDiff=e.target.value,selected=twoDiff===conf().twoDiff?conf():{...conf(),twoDiff,routeShares:undefined,routeCaps:undefined};
+ for(const route of planner.routes){
+  byId('share-'+route.id).value=number(routeShare(selected,route));
+  if(caseType==='durability')byId('cap-'+route.id).value=number(routeCap(selected,route));
+ }
+ }updatePlannerPreview()});
 byId('vehicleForm').addEventListener('submit',async e=>{
  e.preventDefault();
  const form=e.currentTarget,button=form.querySelector('[type="submit"]');

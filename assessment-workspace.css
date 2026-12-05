@@ -446,3 +446,13 @@ body[data-view=home] #landing #assessmentHub .gate-grid.six .gate-cta {font-size
 #assessmentHub .gate-grid.eight{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;width:100%;max-width:none}
 @media(max-width:1100px){#assessmentHub .gate-grid.eight{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){#assessmentHub .gate-grid.eight{grid-template-columns:minmax(0,1fr)}}
+
+.settings-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px;margin-block:18px}
+#landing .settings-grid .gate-card {height:auto;min-height:110px;padding:20px;align-items:flex-start;justify-content:center;text-align:start}
+#landing .settings-grid .gate-card strong {font-size:clamp(18px,2.1vw,24px)}
+.functional-settings {max-width:1100px;margin:18px auto;padding:clamp(12px,3vw,26px)}
+.functional-settings-values {display:grid;gap:14px}
+.functional-settings input,.functional-settings select {font:inherit;width:100%;min-width:105px;border:1px solid #c9ded4;color:#25443b;background:#f7fbf8;border-radius:8px;padding:6px 10px}
+.functional-settings .result-table {min-width:450px}
+.functional-settings-form .primary {justify-self:start}
+.functional-settings-actions {display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}

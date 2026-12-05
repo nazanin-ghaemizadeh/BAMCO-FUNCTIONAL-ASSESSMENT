@@ -7,7 +7,13 @@ const editor = $('assessmentEditorBar');
 const welcome = hub?.firstElementChild ? [...hub.children].map(el=>el.cloneNode(true)) : [];
 let app = window.BAMCO_ASSESSMENT;
 const portal=window.BAMCO_PORTAL;
-const can=permission=>['questions','routes','prompts'].includes(permission)?Boolean(portal.user):portal.can(permission);
+const settingsScreens=['settings-drive','settings-durability','logs'];
+const settingCards=['questions','routes','prompts','settings-drive','settings-durability','users','logs'];
+const can=permission=>{
+ if(['settings','questions','routes','prompts'].includes(permission))return Boolean(portal.user);
+ if(settingsScreens.includes(permission)||permission==='users')return Boolean(portal.user?.admin);
+ return portal.can(permission);
+};
 const requestRpc=(name,args={})=>portal.rpc(name,args);
 const types=['drive','durability','static','comprehensive'];
 const canCreate=()=>can('active')&&can('setup');
@@ -80,6 +86,12 @@ function loadDictionary(lang) {
   return source ? loadExternal(source.getAttribute('src')) : Promise.resolve();
 }
 const labels = {
+  settings:['تنظیمات','Settings','设置'],
+  settingsCta:['بانک‌ها و تنظیمات آزمون‌ها','Banks and test settings','数据与试验设置'],
+  'settings-drive':['تنظیمات آزمون قابلیت رانندگی','Drivability settings','驾驶性能设置'],
+  'settings-durability':['تنظیمات آزمون دوام','Durability settings','耐久试验设置'],
+  logs:['لاگ‌های سیستمی','System logs','系统日志'],
+  users:['مدیریت کاربران','User management','用户管理'],
   opening:['در حال باز کردن پرونده…','Opening vehicle case…','正在打开车辆档案…'],
   caseError:['پرونده باز نشد. دوباره تلاش کنید.','Could not open this case. Please try again.','无法打开此档案，请重试。'],
   brandName:['خودروسازان بم','Bam Automobile Company','巴姆汽车公司'],
@@ -360,11 +372,42 @@ function render() {
   closeLocationView();
   hub.className = screen === 'home' ? '' : 'assessment-list-page assessment-list-page-'+screen;
   if (screen === 'home') { renderWelcome(); return }
+  if (screen==='settings'||settingsScreens.includes(screen)) {
+    delete hub.dataset.welcome;
+    const host=node('section','','functional-settings surface');
+    hub.replaceChildren(host);
+    host.append(button('back',()=>navigate(screen==='settings'?'home':'settings')));
+    if(screen==='settings'){
+      const grid=node('div','','settings-grid');
+      host.append(node('h2',tr('settings')),grid);
+      for(const key of settingCards.filter(can)){
+        const control=button(key,()=>{
+          if(key==='users'){portal.activity?.('visit','users');portal.openUsers();return}
+          navigate(key);
+        },'gate-card');
+        control.replaceChildren(node('strong',tr(key)));
+        grid.append(control);
+      }
+    } else {
+      const currentScreen=screen;
+      loadExternal('./durability-planner.js').then(async()=>{
+        if(currentScreen==='settings-drive'){
+          await loadExternal('./data.js');
+          await loadExternal('./catalog-banks.js');
+        }
+        await loadExternal('./assessment-settings.js');
+        if(host.isConnected)await window.BAMCO_SETTINGS.mount(host,currentScreen);
+      }).catch(()=>{
+        if(host.isConnected)host.append(node('p',tr('error')),button('retry',render));
+      });
+    }
+    return;
+  }
   if (['routes','prompts'].includes(screen)) {
     delete hub.dataset.welcome;
     const kind=screen,host=node('section','','catalog-bank');hub.replaceChildren(host);host.textContent=tr('load');
     Promise.all([loadStyles('banks'),loadExternal('./catalog-banks.js')]).then(()=>{
-      if(host.isConnected)window.BAMCO_BANKS.mount(host,{kind,language,home:()=>navigate('home')});
+      if(host.isConnected)window.BAMCO_BANKS.mount(host,{kind,language,home:()=>navigate('settings')});
     }).catch(()=>{if(host.isConnected)host.replaceChildren(node('p',tr('error')),button('retry',render),button('back',()=>navigate('home')))});
     return;
   }
@@ -372,8 +415,10 @@ function render() {
     delete hub.dataset.welcome;
     const host = node('section','','question-bank');
     hub.replaceChildren(host);
-    const open = () => {
-      if(host.isConnected) window.BAMCO_QUESTION_BANK.mount(host,{language,home:()=>navigate('home')});
+    const settings=requestRpc('bamco_functional_settings');
+    const open = async () => {
+      const {data}=await settings;
+      if(host.isConnected) window.BAMCO_QUESTION_BANK.mount(host,{language,driveDays:data?.drive?.definition.days,home:()=>navigate('settings')});
     };
     host.textContent=tr('load');
     Promise.all([
@@ -443,7 +488,7 @@ function render() {
 function listScreen() {
   const query=new URLSearchParams(location.search);
   const value=query.has('observer')?'observer':query.get('view');
-  return ['active','history','observer','weighting','questions','routes','prompts'].includes(value)?value:'home';
+  return ['active','history','observer','weighting','settings','questions','routes','prompts',...settingsScreens].includes(value)?value:'home';
 }
 function caseURL(id) {
   const url=new URL('./case.html',location.href);
@@ -469,6 +514,7 @@ async function navigate(next,writeURL=true,type=null) {
   }
   const generation = ++syncGeneration;
   screen = next;category=nextType;
+  portal.visit?.(next);
   const status=next==='history'?'completed':'active';
   rows = ['active','history'].includes(next)?listCache.get(status)?.rows||[]:[];
   notice = '';
@@ -532,7 +578,12 @@ function openCreate(){
     event.preventDefault();const type=form.elements.assessmentType.value,name=title.value.trim();
     if(!types.includes(type)||!name||submit.disabled)return;
     submit.disabled=true;status.textContent=tr('saving');
-    const {data,error}=await ownerRequest('create',{title:name,assessment_type:type});
+    const settings=type==='drive'||type==='durability'?await requestRpc('bamco_functional_settings'):{};
+    if(!dialog.isConnected||!dialog.open)return;
+    if(settings.error){submit.disabled=false;status.textContent=tr('error');return}
+    const definition=settings.data?.[type]?.definition;
+    const config=definition?(type==='drive'?{driveDays:definition.days}:{durabilitySettings:definition}):null;
+    const {data,error}=await ownerRequest('create',{title:name,assessment_type:type,...(config?{snapshot:{config}}:{})});
     if(!dialog.isConnected||!dialog.open)return;
     submit.disabled=false;
     if(error||!data){status.textContent=tr('error');return}

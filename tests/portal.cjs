@@ -13,7 +13,7 @@ async function visit(admin,staffLink=false){
  const d=w.document;w.TextEncoder=TextEncoder;w.structuredClone=structuredClone;w.scrollTo=()=>{};
  const profile={id:'qa',name:'QA',email:'qa@example.invalid',admin,grants:admin?[]:['active','drive']};
  if(staffLink)profile.username=staffName;
- const calls=[],writes=[];
+ const calls=[],writes=[],activity=[];
  let newUser,issuedPassword,failCredential=false,allowRemoval=false;
  w.fetch=async(url,opts)=>{
   const path=new URL(url).pathname,data=JSON.parse(opts.body);calls.push(path);
@@ -24,6 +24,7 @@ async function visit(admin,staffLink=false){
   assert.equal(opts.headers.Authorization,'Bearer fixture-access');
   if(path==='/auth/v1/user'){assert.equal(opts.method,'PUT');assert.deepEqual(data,{current_password:'synthetic-only',password:'synthetic-next'});return response({id:'qa'})}
   if(path.endsWith('bamco_access_profile'))return response(profile);
+  if(path.endsWith('bamco_functional_activity')){activity.push(data);return response(true)}
   if(path.endsWith('bamco_access_users')){assert(admin);return response(newUser?[profile,newUser]:[profile])}
   if(path.endsWith('bamco_remove_access')){
    assert(admin);assert.equal(data.staff_id,'new');
@@ -59,8 +60,13 @@ async function visit(admin,staffLink=false){
  d.querySelector('#portalPassword').value=staffLink?staffName:'synthetic-only';submit(d.querySelector('#portalLogin'));await until(()=>!d.querySelector('#workspaceMain').hidden);
  assert(d.querySelector('#portalGate').hidden);assert.equal(d.querySelector('#portalPassword').value,'');
  if(staffLink)assert.equal(w.localStorage.getItem('bamco-functional.device.'+staffName),deviceKey);
+ assert(activity.some(event=>event.action==='login'));
+ assert(activity.some(event=>event.action==='visit'&&event.section==='home'));
+ assert.equal(d.querySelectorAll('#portalTools button').length,1);
  if(admin){
-  d.querySelector('#portalTools button').click();await until(()=>d.querySelector('#portalDialogBody .portal-person'));
+  d.querySelector('[data-boot-screen="settings"]').click();
+  assert.equal(d.querySelectorAll('.settings-grid button').length,7);
+  [...d.querySelectorAll('.settings-grid button')].find(button=>button.textContent==='مدیریت کاربران').click();await until(()=>d.querySelector('#portalDialogBody .portal-person'));
   d.querySelector('button.portal-person').click();
   const passwordForm=d.querySelector('#portalDialogBody form');
   passwordForm.querySelector('[autocomplete=current-password]').value='synthetic-only';
@@ -105,7 +111,9 @@ async function visit(admin,staffLink=false){
   directory()[0].click();assert(!d.querySelector('.portal-remove'));
  }else{
   assert.equal(d.querySelectorAll('#portalTools button').length,1);
-  for(const card of d.querySelectorAll('[data-boot-screen]'))assert.equal(card.hidden,!['active','questions','routes','prompts'].includes(card.dataset.bootScreen));
+  for(const card of d.querySelectorAll('[data-boot-screen]'))assert.equal(card.hidden,!['active','settings'].includes(card.dataset.bootScreen));
+  d.querySelector('[data-boot-screen="settings"]').click();
+  assert.equal(d.querySelectorAll('.settings-grid button').length,3);
  }
  w.close();
 }

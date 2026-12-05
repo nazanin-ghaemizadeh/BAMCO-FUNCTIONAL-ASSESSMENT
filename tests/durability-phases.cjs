@@ -6,7 +6,7 @@ const edge={id:'tehran',routeId:'urban',name:'شهری تهران',origin:'ته�
 const rasht={...edge,id:'rasht',origin:'رشت',destination:'رشت',name:'شهری رشت'};
 const link={...edge,id:'link',origin:'تهران',destination:'رشت',name:'تهران — رشت',routeId:'rural',km:320};
 const catalog=[edge,rasht,link,{...link,id:'inactive',active:false},{...link,id:'oneway',bidirectional:false}];
-const base={setupComplete:true,config:{durKm:50000,startCity:'تهران',durabilityPlannerVersion:2},durabilitySchedule:[],records:{},missions:{},mileage:{drive:{},durability:{}}};
+const base={setupComplete:true,config:{durKm:50000,twoDiff:'yes',startCity:'تهران',durabilityPlannerVersion:2},durabilitySchedule:[],records:{},missions:{},mileage:{drive:{},durability:{}}};
 let slots=P.manualPlan(base,false,rows);assert.equal(slots.length,128);assert.equal(slots.filter(P.assigned).length,0);
 assert.deepEqual([1,2,3,4].map(p=>slots.filter(d=>d.phase===p).length),[32,32,32,32]);
 assert.throws(()=>P.assignDay(base,slots,2,rasht,300),/روز قبل/);

@@ -4,6 +4,7 @@ const precision=n=>Math.round(n*1000)/1000;
 function allocate(target,weights){const total=weights.reduce((a,b)=>a+b,0);let before=0;return weights.map(weight=>{const km=Math.round(target*(before+weight)/total)-Math.round(target*before/total);before+=weight;return km})}
 function optionsFrom(catalog,origin,routeId){catalog=catalog.filter(r=>r.active!==false);const edges=catalog.filter(r=>r.routeId===routeId&&r.origin===origin).map(r=>({...r}));for(const r of catalog.filter(r=>r.routeId===routeId&&r.destination===origin&&r.origin!==origin&&r.bidirectional!==false))if(!edges.some(e=>e.id===r.id+':reverse'))edges.push({...r,id:r.id+':reverse',origin,destination:r.origin,referenceReverse:true});return edges;}
 function suggestedEdge(catalog,origin,routeId){const choices=optionsFrom(catalog,origin,routeId);const coverage=city=>routes.filter(r=>optionsFrom(catalog,city,r.id).length>0).length;return choices.sort((a,b)=>coverage(b.destination)-coverage(a.destination))[0]}
+const defaultRange={min:10000,max:50000,step:5000};
 const fixedShares=Object.fromEntries(routes.map(route=>[route.id,route.weights[1]]));
 function nextDistance(row,remaining,cycle){
  // In the reference program the first 700 rural kilometres span two 350 km days.
@@ -13,11 +14,14 @@ function nextDistance(row,remaining,cycle){
  }
  return precision(Math.min(remaining,row.cap));
 }
-function calculate({target,twoDiff=false,caps={},startOdo=0,shares,fixed=false,origin='تهران',catalog=[]}){
+function calculate({target,twoDiff=false,caps={},startOdo=0,shares,fixed=false,range,origin='تهران',catalog=[]}){
  if(!Number.isSafeInteger(target)||target<1||target>200000)throw Error('هدف پیمایش دوام باید عدد صحیح بین ۱ تا ۲۰۰٬۰۰۰ کیلومتر باشد.');
  if(!Number.isFinite(startOdo)||startOdo<0)throw Error('کیلومترشمار شروع معتبر نیست.');
- if(fixed&&(target<10000||target>50000||target%5000!==0))throw Error('هدف پیمایش باید بین ۱۰٬۰۰۰ تا ۵۰٬۰۰۰ کیلومتر و مضربی از ۵٬۰۰۰ باشد.');
- if(fixed)shares=fixedShares;
+ if(fixed){
+  const {min,max,step}=range||defaultRange;
+  if(target<min||target>max||(target-min)%step!==0)throw Error('هدف پیمایش باید بین '+min.toLocaleString('fa-IR')+' و '+max.toLocaleString('fa-IR')+' کیلومتر و منطبق با گام '+step.toLocaleString('fa-IR')+' باشد.');
+  if(!range)shares=fixedShares;
+ }
  const dual=twoDiff===true||twoDiff==='yes',weights=routes.map(r=>shares?Number(shares[r.id]??0):r.weights[dual?1:0]);
  if(weights.some(x=>!Number.isFinite(x)||x<0)||Math.abs(weights.reduce((a,b)=>a+b,0)-100)>0.001)throw Error('جمع سهم مسیرها باید ۱۰۰ درصد باشد.');
  if(!fixed&&!dual&&weights[3]>0)throw Error('سهم مسیر خارج‌جاده برای خودروی فاقد دو دیفرانسیل باید صفر باشد.');
@@ -41,5 +45,5 @@ function replan({plan,fromDay,replacement,mileage={},rows,startOdo=0,catalog=[],
  for(let cycle=currentCycle;cycle<=4;cycle++)while(rows.some(r=>tot[r.id]<r.km*cycle/4-0.001))for(const r of rows){const left=precision(r.km*cycle/4-tot[r.id]);if(left>0.001)append(r,nextDistance(r,left,cycle),{cycle})}
  return prefix;
 }
-const api={routes,fixedShares,calculate,optionsFrom,totals,checkpoints,replan,precision};if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_DURABILITY_PLANNER=api;
+const api={routes,defaultRange,fixedShares,calculate,optionsFrom,totals,checkpoints,replan,precision};if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_DURABILITY_PLANNER=api;
 })(typeof window==='object'?window:globalThis);

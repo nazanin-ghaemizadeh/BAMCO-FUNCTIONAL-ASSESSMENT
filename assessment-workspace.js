@@ -9,7 +9,7 @@ let app = window.BAMCO_ASSESSMENT;
 const portal=window.BAMCO_PORTAL;
 const settingsScreens=['settings-drive','settings-durability','users','logs'];
 const settingCards=['questions','routes','prompts',...settingsScreens];
-const settingsIcons={'questions':'question-bank','routes':'routes','prompts':'prompts','settings-drive':'drive','settings-durability':'durability','users':'users','logs':'logs'};
+const settingsIcons={'questions':'questions','routes':'routes','prompts':'prompts','settings-drive':'drive','settings-durability':'durability','users':'users','logs':'logs'};
 const can=permission=>{
  if(permission==='settings')return settingCards.some(can);
  if(permission==='users')return Boolean(portal.user?.admin);
@@ -399,7 +399,7 @@ function render() {
         const control=button(key,()=>navigate(key),'gate-card');
         const icon=node('span','','gate-illustration');
         icon.setAttribute('aria-hidden','true');
-        icon.append(typeIcon(settingsIcons[key]));
+        icon.append(typeIcon(settingsIcons[key],'./assets/settings-icons.svg'));
         control.replaceChildren(icon,node('strong',tr(key)));
         grid.append(control);
       }
@@ -550,11 +550,12 @@ async function navigate(next,writeURL=true,type=null) {
   render();
 }
 
-function typeIcon(key){
+function typeIcon(key,source='./assets/assessment-modules.svg?v=settings-2'){
   const ns='http://www.w3.org/2000/svg';
   const svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
   svg.setAttribute('viewBox','0 0 160 128');svg.setAttribute('aria-hidden','true');
-  use.setAttribute('href','./assets/assessment-modules.svg?v=settings-2#'+key);svg.append(use);return svg;
+  const url=window.BAMCO_RELEASE?.asset(source)||source;
+  use.setAttribute('href',url+'#'+key);svg.append(use);return svg;
 }
 function renderCategories(){
   const grid=node('div','','gate-grid four assessment-type-grid');

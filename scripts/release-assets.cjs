@@ -12,7 +12,7 @@ module.exports = function prepareRelease(pages, root = process.cwd()) {
   for (const dir of ['assets', 'vendor']) {
     if (!fs.existsSync(path.join(root, dir))) continue;
     for (const name of fs.readdirSync(path.join(root, dir)).sort()) {
-      if (/\.(js|css|json)$/.test(name) || /^progress-(car|road)-[a-z]+\.webp$/.test(name)) add(dir + '/' + name);
+      if (/\.(js|css|json)$/.test(name) || /^progress-(car|road)-[a-z]+\.webp$/.test(name) || name === 'settings-icons.svg') add(dir + '/' + name);
     }
   }
   const manager = 'manager-reference/view/manager.html';

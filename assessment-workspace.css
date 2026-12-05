@@ -565,3 +565,9 @@ body[data-view=home] #landing #assessmentHub .settings-grid .gate-card strong {
 .activity-calendar-grid .portal-secondary {min-width:0;padding:4px;line-height:1}
 .activity-calendar-grid .portal-secondary[aria-pressed=true] {background:#216650;color:#fff}
 .activity-calendar-panel > button {justify-self:start}
+.settings-route-badge {display:inline-flex;align-items:center;gap:8px;white-space:nowrap;vertical-align:middle}
+.settings-route-badge svg {flex:none;width:36px;height:36px}
+.functional-settings .functional-settings-submit:empty {display:none}
+.functional-settings .assessment-page-toolbar :is(.primary,.portal-add) {min-height:44px;padding:8px 18px;font:inherit}
+.functional-settings-values > .field {max-width:290px}
+.functional-settings-profile .result-table tbody tr:hover,.functional-settings-values > .route-table-scroll tbody tr:hover {background:#eef6f1}

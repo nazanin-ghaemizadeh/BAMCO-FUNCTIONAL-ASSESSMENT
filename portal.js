@@ -75,6 +75,7 @@ function configureSections(sections){
 let userPage;
 function userHost(title){
  if(!userPage?.isConnected)return openDialog(title);
+ userPage.closest('.functional-settings')?.querySelector('.portal-add')?.remove();
  userPage.replaceChildren(element('h2',t(title)));
  return userPage;
 }
@@ -197,7 +198,7 @@ async function openUsers(status,page){
  host.append(panel);
  const tools=element('div','','portal-directory-tools');
  const add=button('add',()=>editUser(null),'portal-primary portal-add');
- tools.append(add);
+ (userPage?.isConnected?userPage.closest('.functional-settings').querySelector('.assessment-page-toolbar'):tools).append(add);
  const message=element('span',['savedUser','userRemoved','restoredEmail'].includes(status)?t(status):'','portal-save-note');
  message.setAttribute('role','status');
  tools.append(message);

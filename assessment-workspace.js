@@ -30,6 +30,12 @@ function loadExternal(url){
  const pending=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=url;script.async=true;script.onload=resolve;script.onerror=()=>reject(new Error('Could not load service'));document.head.append(script)}).catch(error=>{externalScripts.delete(url);throw error});
  externalScripts.set(url,pending);return pending;
 }
+function settingsScripts(drive){
+ return Promise.all([
+  loadExternal('./durability-planner.js'),
+  ...(drive?[loadExternal('./data.js'),loadExternal('./catalog-banks.js')]:[])
+ ]).then(()=>loadExternal('./assessment-settings.js'));
+}
 const styleLoads = new Map();
 function loadStyles(group) {
   return Promise.all([...document.querySelectorAll('link[data-style="'+group+'"]')].map(link=>{
@@ -388,6 +394,7 @@ function render() {
     if(screen==='settings'){
       const grid=node('div','','gate-grid four assessment-type-grid settings-grid');
       host.append(grid);
+      if(can('settings-drive'))settingsScripts(true).catch(()=>{});
       for(const key of settingCards.filter(can)){
         const control=button(key,()=>navigate(key),'gate-card assessment-type-card');
         const icon=node('span','','gate-illustration');
@@ -402,15 +409,13 @@ function render() {
       portal.openUsers(undefined,panel);
     } else {
       const currentScreen=screen;
-      loadExternal('./durability-planner.js').then(async()=>{
-        if(currentScreen==='settings-drive'){
-          await loadExternal('./data.js');
-          await loadExternal('./catalog-banks.js');
-        }
-        await loadExternal('./assessment-settings.js');
-        if(host.isConnected)await window.BAMCO_SETTINGS.mount(host,currentScreen);
+      const settingsRequest=currentScreen==='logs'?null:requestRpc('bamco_functional_settings');
+      const loading=node('p',tr('load'));loading.setAttribute('role','status');host.append(loading);
+      settingsScripts(currentScreen==='settings-drive').then(async()=>{
+        loading.remove();
+        if(host.isConnected)await window.BAMCO_SETTINGS.mount(host,currentScreen,settingsRequest);
       }).catch(()=>{
-        if(host.isConnected)host.append(node('p',tr('error')),button('retry',render));
+        if(host.isConnected){loading.remove();host.append(node('p',tr('error')),button('retry',render));}
       });
     }
     return;

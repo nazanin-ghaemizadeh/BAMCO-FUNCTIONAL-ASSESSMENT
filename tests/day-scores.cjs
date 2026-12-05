@@ -5,6 +5,14 @@ for(const f of ['translations-en.js','translations-zh.js','planning-translations
 const api=w.BAMCO_ASSESSMENT,feature=w.BAMCO_DAY_SCORES,click=s=>{require('./navigation.cjs')(d,s);if(s==='[data-open="results"]'&&d.getElementById('assessmentDashboard'))return;assert(d.querySelector(s),s);d.querySelector(s).click()};let snapshot;
 api.open({setupComplete:true},v=>snapshot=structuredClone(v),false);click('[data-open="drive"]');click('[data-day="1"]');click('[data-daysection="scores"]');assert.equal(d.getElementById('dayScoresSave').parentElement.id,'assessmentPageActions');assert.equal(d.getElementById('dayQuestionsPdf').nextElementSibling.id,'dayScoresExcel');
 const road=d.getElementById('dayProgressRoad'),meter=road.querySelector('[role="progressbar"]');
+assert.equal(road.dataset.vehicle,'sedan');assert.equal(road.dataset.road,'urban');
+const look=(body,routeId)=>api.open({setupComplete:true,config:{body,driveDays:[{day:1,stage:1,stageDay:1,routeId,route:'تهران ـ شهری',km:110}]}},()=>{},false,()=>true,'drive');
+look('Pickup','offroad');click('[data-open="drive"]');click('[data-day="1"]');click('[data-daysection="scores"]');
+assert.equal(road.dataset.vehicle,'pickup');assert.equal(road.dataset.road,'offroad');
+look('Crossover','mountain');click('[data-open="drive"]');click('[data-day="1"]');click('[data-daysection="scores"]');
+assert.equal(road.dataset.vehicle,'crossover');assert.equal(road.dataset.road,'mountain');
+assert(road.querySelector('.day-road-scene use').getAttribute('href').endsWith('#mountain'));
+api.open({setupComplete:true},v=>snapshot=structuredClone(v),false);click('[data-open="drive"]');click('[data-day="1"]');click('[data-daysection="scores"]');
 const dailyTotal=api.currentTests().length;
 const fa=n=>n.toLocaleString('fa-IR');
 function checkProgress(answered,total) {

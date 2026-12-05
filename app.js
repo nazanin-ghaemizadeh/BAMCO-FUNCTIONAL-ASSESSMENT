@@ -421,6 +421,12 @@ function dayContext(){
  const day=currentDay();
  return {tab:state.tab,day,key:state.tab+':'+day,section:dayScreen};
 }
+function progressAppearance(context){
+ const plan=context.tab==='drive'?driveProgram():context.tab==='durability'?dayCategoryPlan():[];
+ const days=context.day?plan.filter(row=>row.day===context.day):context.phase?plan.filter(row=>row.phase===context.phase):[];
+ const routes=new Set(days.filter(row=>!row.needsRoute&&(row.routeId||row.route||row.type)).map(row=>dayRouteAppearance(row).kind));
+ return {body:conf().body,road:routes.size===1?[...routes][0]:'neutral'};
+}
 function dayRouteAppearance(p){
  const text=p.type||p.route||'';
  const kind=p.routeId||(/گرم|سرد/.test(text)?'hot':/خاکی|خارج.?جاده|ناهموار/.test(text)?'offroad':/کوهستان|شیب/.test(text)?'mountain':/شهری/.test(text)&&!/برون/.test(text)?'urban':'rural');
@@ -988,7 +994,7 @@ window.BAMCO_ASSESSMENT={
   saveNow:save,saveDraft,editSession(){return draft},hasPendingImages(){return currentPictures().size>0},trackPicture,async waitForImages(){const pictures=currentPictures();while(pictures.size)await Promise.all([...pictures])},
   openDashboard(mode){if(Object.hasOwn(modes,mode))changeTab(mode+'Dashboard');else if(hasPermission('results')){dashboardModule=null;state.tab='results';dayScreen='days';render()}},
   navigateModule(mode){if(Object.hasOwn(modes,mode))changeTab(mode+'Menu')},reportMode(){return dashboardModule},
-  dayContext,scoreContext,
+  dayContext,scoreContext,progressAppearance,
   criterionNames(){return categories.slice()},
   snapshot:workingSnapshot,sourceFields,buildExcelReport,exportFile,reportContext(){return {snapshot:snapshot(),drivePlan:driveProgram(),durabilityPlan:dayCategoryPlan(),categories}},eligibleTests:candidates,currentTests:dayItems,dayQuestionCards(){return scoreContext()?.section==='scores'?dayItems().map(t=>({id:t.id,html:questionCard(t)})):[]},drivePlan:driveProgram,refresh:render,
   durabilityPlan(){return dayCategoryPlan()},

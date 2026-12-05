@@ -66,11 +66,12 @@ function visit(path,url,reply,options={}){
   assert(!l.querySelector('#caseView'));
   landing.close();
 
-  let savedSettings={};
+  let savedSettings={},finishRouteBank;
   const settingsPage=visit('index.html','https://example.test/?view=settings',()=>[],{
     beforeStart(w){
       const rpc=w.BAMCO_PORTAL.rpc;
       w.BAMCO_PORTAL.rpc=async(name,args)=>{
+        if(name==='bamco_banks'&&args?.args?.kind==='routes')await new Promise(resolve=>{finishRouteBank=resolve});
         if(name==='bamco_functional_sessions'){
           const occurred_at='2026-12-05T07:00:00Z';
           if(args.session_login)return {data:[
@@ -80,7 +81,7 @@ function visit(path,url,reply,options={}){
           return {data:{total:16,rows:[{id:args.page_number,occurred_at,actor_name:args.user_filter||'کاربر آزمایشی'}]}};
         }
         if(name!=='bamco_functional_settings')return rpc(name,args);
-        if(!args)return {data:savedSettings};
+        if(args?.operation!=='save')return {data:savedSettings};
         const {kind,definition,expected_revision}=args;
         assert.equal(expected_revision,savedSettings[kind]?.revision||0);
         const data={definition:structuredClone(definition),revision:expected_revision+1};
@@ -92,7 +93,7 @@ function visit(path,url,reply,options={}){
   const clickSetting=label=>[...settingsPage.d.querySelectorAll('.settings-grid button')].find(button=>button.querySelector('strong')?.textContent===label).click();
   clickSetting('تنظیمات آزمون دوام');
   await until(()=>settingsPage.d.querySelector('.functional-settings form'));
-  assert.equal(settingsPage.w.BAMCO_DATA,undefined);
+
   settingsPage.d.querySelector('.functional-settings-back').click();
   clickSetting('تنظیمات آزمون قابلیت رانندگی');
   await until(()=>settingsPage.d.querySelector('.functional-settings form'));
@@ -105,11 +106,15 @@ function visit(path,url,reply,options={}){
   count.value='2';count.dispatchEvent(new settingsPage.w.Event('input'));
   assert.equal(count.value,'۲');
   const route=settingsForm.querySelectorAll('select')[1];
+  assert(![...route.options].some(option=>option.value.startsWith('bank:')));
+  finishRouteBank();
+  await until(()=>[...route.options].some(option=>option.value.startsWith('bank:')));
   route.value=[...route.options].find(option=>option.value.startsWith('bank:')).value;
   route.dispatchEvent(new settingsPage.w.Event('change'));
   const distance=settingsForm.querySelectorAll('tbody input')[1];
   distance.value='۱۸۰';distance.dispatchEvent(new settingsPage.w.Event('input'));
   assert.equal(distance.value,'۱۸۰');
+  assert.equal(settingsPage.d.querySelector('.assessment-page-toolbar button[type=submit]').form,settingsForm);
   settingsForm.requestSubmit();
   await until(()=>savedSettings.drive);
   assert.equal(savedSettings.drive.definition.days.length,2);
@@ -149,25 +154,7 @@ function visit(path,url,reply,options={}){
   logPage.querySelector('.activity-filters').requestSubmit();
   await until(()=>logPage.querySelector('.functional-settings tbody td')?.textContent==='نازنین');
   assert.match(logPage.querySelector('.activity-pagination span').textContent,/۱ از ۲/);
-  let report;
-  settingsPage.w.ExcelJS={Workbook:class extends require('exceljs').Workbook{
-    constructor(){super();report=this}
-    addWorksheet(...args){
-      const sheet=super.addWorksheet(...args),addRow=sheet.addRow.bind(sheet);
-      sheet.addRow=values=>addRow(Array.from(values));
-      return sheet;
-    }
-  }};
-  let download=false;
-  settingsPage.w.URL.createObjectURL=()=>{download=true;return 'blob:fixture'};
-  settingsPage.w.URL.revokeObjectURL=()=>{};
-  settingsPage.w.HTMLAnchorElement.prototype.click=()=>{};
-  [...logPage.querySelectorAll('.activity-results-toolbar button')].find(e=>e.textContent==='دانلود اکسل').click();
-  await until(()=>download);
-  assert.equal(report.worksheets.length,2);
-  assert.deepEqual(report.worksheets.map(sheet=>sheet.actualRowCount),[3,7]);
-  assert.equal(report.worksheets[0].getCell('B2').value,'نازنین');
-  assert.equal(report.worksheets[1].getCell('G3').value,'پرونده آزمایشی');
+  assert(![...logPage.querySelectorAll('button')].some(button=>button.textContent.includes('اکسل')));
   settingsPage.close();
 
   const newRows=[1,2,3].map(i=>({...row,id:'previous-'+i,title:'Vehicle '+i,assessment_type:'drive'}));

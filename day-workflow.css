@@ -570,3 +570,24 @@ html[dir=ltr] #assessmentPageActions:has(> :is(#dayFormExcel,#dayScoresExcel):no
 .comprehensive-day-delete:hover{background:#fbeceb;border-color:#dfb0ab;color:#8e413d}
 .comprehensive-day-delete:focus-visible{outline:2px solid #a35b57;outline-offset:3px}
 .comprehensive-day-delete:disabled{opacity:.5;cursor:wait}
+.day-road-scene {position:absolute;inset:0 0 7px;width:100%;height:calc(100% - 7px);pointer-events:none}
+.day-road-vehicle-art {display:none;width:100%;height:auto}
+#dayProgressRoad[data-vehicle]:not([data-vehicle=pickup]) .day-road-vehicle-art {display:block}
+#dayProgressRoad[data-vehicle]:not([data-vehicle=pickup]) .day-road-body :is(img,.day-road-wheel) {display:none}
+#dayProgressRoad[data-road]:not([data-road=offroad]) .day-road-meter::before,
+#dayProgressRoad[data-road]:not([data-road=offroad]) .day-road-dust {display:none}
+#dayProgressRoad[data-road]:not([data-road=offroad]) .day-road-trail {
+  clip-path:none;background:linear-gradient(#73827e,#596762);border-block-start:2px solid #c5cfbd;
+}
+#dayProgressRoad[data-road]:not([data-road=offroad]) .day-road-trail::after {
+  inset-block:7px auto;height:2px;
+  background:repeating-linear-gradient(to right,#f1edcf 0 17px,transparent 17px 32px)
+}
+#dayProgressRoad[data-road=urban] .day-road-meter {background:linear-gradient(#edf6f5,#e6ede8)}
+#dayProgressRoad[data-road=rural] .day-road-meter {background:linear-gradient(#f2f8f3,#edf3df)}
+#dayProgressRoad[data-road=hot] .day-road-meter {background:linear-gradient(#fff6e2,#f3d9ac)}
+#dayProgressRoad[data-road=mountain] .day-road-meter {background:linear-gradient(#e9f2f1,#dae8de)}
+#dayProgressRoad[data-road=mountain] .day-road-trail {border-block-start-color:#a9b5b2}
+#dayProgressRoad[data-road=hot] .day-road-trail {border-block-start-color:#dbbb8d}
+.day-road-sun {display:none}
+#dayProgressRoad[data-road=hot] .day-road-sun {display:block}

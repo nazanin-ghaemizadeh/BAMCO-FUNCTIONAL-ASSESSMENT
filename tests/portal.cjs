@@ -75,7 +75,7 @@ async function visit(admin,staffLink=false){
   passwordForm.querySelector('[autocomplete=new-password]').value='synthetic-next';
   submit(passwordForm);await until(()=>d.querySelector('.portal-user-page').textContent.includes('تغییر کرد.'));
   d.querySelector('.portal-user-page button').click();await until(()=>d.querySelector('.portal-person'));
-  d.querySelector('.portal-user-page .portal-primary').click();
+  d.querySelector('.assessment-page-toolbar .portal-add').click();
   const f=d.querySelector('.portal-user-page form'),fields=f.querySelectorAll('input');
   fields[0].value='Evaluator';fields[1].value='evaluator_test';fields[2].value='synthetic-example';
   const checks=f.querySelectorAll('input[type=checkbox]');checks[0].click();checks[5].click();submit(f);

@@ -46,11 +46,13 @@ function formFor(host,kind,saved,values,submitValues){
  const form=text('form','','functional-settings-form');
  const submit=text('button','ذخیره تنظیمات','primary');
  submit.type='submit';
+ form.id='functional-settings-form';
+ submit.setAttribute('form',form.id);
  const status=text('p','','functional-settings-status');
  status.setAttribute('role','status');
- const actions=text('div','','functional-settings-submit');
- actions.append(submit,status);
- form.append(values,actions);
+ status.classList.add('functional-settings-submit');
+ form.append(values,status);
+ host.querySelector('.assessment-page-toolbar').append(submit);
  host.append(form);
  let revision=saved?.revision||0;
  form.onsubmit=async event=>{
@@ -79,6 +81,24 @@ function table(container,headers){
  container.append(scroll);
  return body;
 }
+function routeBadge(kind,name){
+ const badge=text('span','','settings-route-badge');
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ const symbol=document.createElementNS(svg.namespaceURI,'use');
+ const update=(id,label)=>{
+  const known=planner.routes.some(route=>route.id===id);
+  svg.hidden=!known;
+  svg.style.display=known?'':'none';
+  symbol.setAttribute('href','./assets/route-types.svg?v=06b7be2620213e0f#'+(known?id:'rural'));
+  badge.lastChild.textContent=label||'—';
+ };
+ svg.setAttribute('viewBox','0 0 96 96');
+ svg.setAttribute('aria-hidden','true');
+ svg.append(symbol);
+ badge.append(svg,text('span',''));
+ update(kind,name);
+ return {badge,update};
+}
 function durabilityForm(host,saved){
  const definition=saved?.definition;
  const values=text('div','','functional-settings-values');
@@ -89,8 +109,10 @@ function durabilityForm(host,saved){
  const controls={},totals={};
  function showTotal(key){
   const sum=Object.values(controls[key]).reduce((total,route)=>total+numericValue(route.share),0);
-  totals[key].textContent=Number.isFinite(sum)?'جمع سهم مسیرها '+number.format(sum)+'٪'+(Math.abs(sum-100)>0.000001?' · جمع باید دقیقاً ۱۰۰٪ باشد.':''):'سهم همه مسیرها را به‌صورت عدد معتبر وارد کنید.';
-  totals[key].classList.toggle('is-invalid',!Number.isFinite(sum)||Math.abs(sum-100)>0.000001);
+  const valid=Number.isFinite(sum)&&Math.abs(sum-100)<=0.000001;
+  totals[key].hidden=valid;
+  totals[key].textContent=valid?'':Number.isFinite(sum)?'جمع سهم مسیرها باید ۱۰۰٪ باشد. مقدار فعلی '+number.format(sum)+'٪ است.':'سهم همه مسیرها را به‌صورت عدد معتبر وارد کنید.';
+  totals[key].classList.toggle('is-invalid',!valid);
  }
  for(const [index,key] of ['no','yes'].entries()){
   const panel=text('section','','functional-settings-profile');
@@ -106,7 +128,7 @@ function durabilityForm(host,saved){
    cap.setAttribute('aria-label','سقف روزانه '+route.name);
    share.readOnly=key==='no'&&route.id==='offroad';
    const row=body.insertRow();
-   row.insertCell().textContent=route.name;
+   row.insertCell().append(routeBadge(route.id,route.name).badge);
    row.insertCell().append(share);
    row.insertCell().append(cap);
    controls[key][route.id]={share,cap};
@@ -133,13 +155,10 @@ const bankRoute=row=>({
  routeId:row.routeId, roadId:row.id, origin:row.origin,destination:row.destination,km:row.km==null?null:planner.precision(row.km)
 });
 const routeLabel=value=>String(value||'').replace(/\s*[→←↔⟶⟵ـ–—]\s*/g,' - ');
-function driveForm(host,saved,catalog){
+function driveForm(host,saved,catalogRequest){
  const database=window.BAMCO_DATA;
  const workbook=[...new Map(database.driveDays.map(row=>[row.route,row])).values()];
- const routes=new Map([
-  ...workbook.map(row=>['workbook:'+row.route,row]),
-  ...catalog.map(row=>['bank:'+row.id,bankRoute(row)])
- ]);
+ const routes=new Map(workbook.map(row=>['workbook:'+row.route,row]));
  function routeKey(row){return row.roadId?'bank:'+row.roadId:'workbook:'+row.route}
  const values=text('div','','functional-settings-values');
  const count=input((saved?.definition.days||database.driveDays).length,1,365);
@@ -161,21 +180,21 @@ function driveForm(host,saved,catalog){
    select.value=current?(routes.has(routeKey(current))?routeKey(current):'saved'):'';
    const km=input(current?.km??'',1,200000,'0.001');
    km.setAttribute('aria-label','پیمایش روز '+number.format(i+1));
-   const category=text('span',current?.type||'—');
+   const category=routeBadge(current?.routeId,current?.type);
    select.onchange=()=>{
     const chosen=routes.get(select.value);
     if(!chosen)return;
     const standard=database.driveDays[i];
     const original=standard?.route===chosen.route&&!chosen.roadId;
     days[i]={...chosen,day:i+1,stage:standard?.stage||1,stageDay:standard?.stageDay||i+1,km:original?standard.km:chosen.km};
-    category.textContent=chosen.type||'—';
+    category.update(chosen.routeId,chosen.type);
     km.value=localDigits(days[i].km);
     km.setCustomValidity('');
    };
    km.oninput=()=>{if(days[i])days[i].km=numericValue(km)};
    row.insertCell().textContent=number.format(i+1);
    row.insertCell().append(select);
-   row.insertCell().append(category);
+   row.insertCell().append(category.badge);
    row.insertCell().append(km);
   }
  }
@@ -185,6 +204,25 @@ function driveForm(host,saved,catalog){
   renderDays();
  };
  renderDays();
+ const catalogStatus=text('p','در حال دریافت مسیرهای بانک…','functional-settings-status');
+ catalogStatus.setAttribute('role','status');
+ values.append(catalogStatus);
+ catalogRequest.then(catalog=>{
+  if(!host.isConnected)return;
+  for(const entry of catalog){
+   const route=bankRoute(entry),key='bank:'+entry.id;
+   routes.set(key,route);
+   [...body.rows].forEach((row,index)=>{
+    const select=row.querySelector('select');
+    select.add(new Option(routeLabel(route.route),key));
+    if(select.value==='saved'&&routeKey(days[index])===key){
+     select.value=key;
+     select.querySelector('[value=saved]')?.remove();
+    }
+   });
+  }
+  catalogStatus.remove();
+ }).catch(()=>{catalogStatus.textContent='مسیرهای بانک دریافت نشدند. مسیرهای برنامه پایه در دسترس‌اند.'});
  formFor(host,'drive',saved,values,()=>{
   const plan=Array.from({length:visibleCount},(_,i)=>days[i]);
   if(plan.some(day=>!day||!Number.isFinite(day.km)))throw Error('مسیر و پیمایش همه روزها را مشخص کنید.');
@@ -237,42 +275,6 @@ async function showSession(host,row){
   if(events.length&&!events.some(event=>event.action==='logout'))content.replaceChildren(list,text('p','خروج ثبت نشده است.'));
   else content.replaceChildren(list);
  }catch(error){status.textContent=error.message}
-}
-let excelLoader;
-function excelLibrary(){
- if(window.ExcelJS)return Promise.resolve(window.ExcelJS);
- return excelLoader??=new Promise((resolve,reject)=>{
-  const script=document.createElement('script');
-  script.src='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
-  script.onload=()=>window.ExcelJS?resolve(window.ExcelJS):reject(Error('آماده‌سازی اکسل انجام نشد.'));
-  script.onerror=()=>reject(Error('آماده‌سازی اکسل انجام نشد.'));
-  document.head.append(script);
- }).catch(error=>{excelLoader=null;throw error});
-}
-async function exportSessions(filters){
- const ExcelJS=await excelLibrary();
- const book=new ExcelJS.Workbook();
- const signIns=book.addWorksheet('ورودها',{views:[{rightToLeft:true,state:'frozen',ySplit:1}]});
- const visits=book.addWorksheet('توالی بازدیدها',{views:[{rightToLeft:true,state:'frozen',ySplit:1}]});
- for(const [sheet,headers,widths] of [[signIns,['شناسه ورود','کاربر','زمان ورود'],[16,30,30]],
-  [visits,['شناسه ورود','کاربر','ترتیب','زمان','رویداد','بخش','پرونده'],[16,28,12,30,17,54,38]]]){
-  sheet.addRow(headers).font={bold:true,color:{argb:'FFFFFFFF'}};
-  sheet.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF216650'}};
-  widths.forEach((width,index)=>{sheet.getColumn(index+1).width=width});
- }
- for(let page=1;;page++){
-  const result=await sessions({...filters,page_number:page});
-  const trails=await Promise.all(result.rows.map(row=>sessions({session_login:row.id})));
-  for(const [index,row] of result.rows.entries()){
-   signIns.addRow([row.id,row.actor_name,localTime(row.occurred_at)]);
-   for(const [position,event] of trails[index].entries())visits.addRow([row.id,row.actor_name,position+1,localTime(event.occurred_at),activityAction[event.action],activityName(event),event.assessment_title||(event.assessment_id?'نام پرونده در دسترس نیست':'')]);
-  }
-  if(page*15>=result.total||!result.rows.length)break;
- }
- for(const sheet of [signIns,visits])sheet.autoFilter={from:'A1',to:{row:1,column:sheet.columnCount}};
- const url=URL.createObjectURL(new Blob([await book.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
- const link=text('a','');link.href=url;link.download='BAMCO-session-log.xlsx';document.body.append(link);link.click();link.remove();
- setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
 const persianPartsFormat=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
 const persianDateFormat=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'UTC'});
@@ -351,16 +353,9 @@ async function logs(host){
  const submit=text('button','اعمال فیلتر','portal-primary');submit.type='submit';
  const status=text('p','','functional-settings-status');status.setAttribute('role','status');
  const pagination=text('nav','','functional-settings-actions activity-pagination');pagination.setAttribute('aria-label','صفحات لاگ');
- const exportButton=button('دانلود اکسل',async()=>{
-  exportButton.disabled=true;
-  try{await exportSessions(applied)}catch(error){status.textContent=error.message}
-  finally{exportButton.disabled=false}
- });
  filters.append(field('نام کاربر',user),from.label,to.label,submit,
   button('پاک کردن فیلتر',()=>{filters.reset();from.clear();to.clear();applied={};load(1)}));
- const resultsToolbar=text('div','','activity-results-toolbar');
- resultsToolbar.append(status,exportButton);
- panel.append(filters,resultsToolbar);
+ panel.append(filters,status);
  const body=table(panel,['کاربر','زمان ورود','مسیر بازدیدها']);
  panel.append(pagination);host.append(panel);
  let applied={},generation=0;
@@ -372,7 +367,6 @@ async function logs(host){
  async function load(page){
   const request=++generation;
   status.textContent='در حال دریافت…';
-  exportButton.disabled=true;
   body.replaceChildren();pagination.replaceChildren();
   try{
    const data=await sessions({...applied,page_number:page});
@@ -384,7 +378,6 @@ async function logs(host){
     tr.insertCell().append(button('نمایش بازدیدها',()=>showSession(host,row)));
    }
    status.textContent=data.total?number.format(data.total)+' ورود':'ورودی مطابق فیلتر پیدا نشد.';
-   exportButton.disabled=!data.total;
    const totalPages=Math.ceil(data.total/15);
    if(totalPages>1){
     const previous=button('قبلی',()=>load(page-1));previous.disabled=page<=1;
@@ -395,21 +388,22 @@ async function logs(host){
  }
  await load(1);
 }
-async function mount(host,screen){
+async function mount(host,screen,settingsRequest){
  if(!portal.user?.admin&&!portal.can(screen))return;
  if(screen==='logs'){await logs(host);return}
  const kind=screen==='settings-drive'?'drive':'durability';
  const status=text('p','در حال دریافت تنظیمات…');
  status.setAttribute('role','status');
  host.append(status);
- const [{data,error}]=await Promise.all([
-  portal.rpc('bamco_functional_settings'),
-  kind==='drive'&&window.BAMCO_BANKS?window.BAMCO_BANKS.loadRoutes():null
- ]);
+ const catalogRequest=kind==='drive'
+  ?window.BAMCO_BANKS.loadRoutes().then(()=>window.BAMCO_DATA.roadCatalog):null;
+ // Attach the rejection handler while the saved program is loading.
+ catalogRequest?.catch(()=>{});
+ const {data,error}=await (settingsRequest||portal.rpc('bamco_functional_settings'));
  if(!host.isConnected)return;
  if(error)throw Error('دریافت تنظیمات انجام نشد.');
  status.remove();
- if(kind==='drive')driveForm(host,data?.drive,window.BAMCO_DATA.roadCatalog);
+ if(kind==='drive')driveForm(host,data?.drive,catalogRequest);
  else durabilityForm(host,data?.durability);
 }
 window.BAMCO_SETTINGS={mount};

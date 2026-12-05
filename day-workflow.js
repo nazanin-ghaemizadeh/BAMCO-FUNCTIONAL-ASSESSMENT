@@ -357,11 +357,31 @@ function customCard(test){
   return html;
 }
 
+const vehicleArt={Sedan:'sedan',SUV:'suv',Crossover:'crossover',Pickup:'pickup','Station Wagon':'wagon',Hatchback:'hatchback','Off-road':'offroad'};
+function updateRoadArt(panel,context){
+ const appearance=app.progressAppearance?.(context)||{};
+ const vehicle=vehicleArt[appearance.body]||'sedan';
+ const road=['urban','rural','hot','mountain','offroad'].includes(appearance.road)?appearance.road:'neutral';
+ const sprite='./assets/day-progress-scenes.svg?v=1#';
+ if(panel.dataset.vehicle!==vehicle){
+  panel.dataset.vehicle=vehicle;
+  panel.querySelector('.day-road-vehicle-art use').setAttribute('href',sprite+(vehicle==='pickup'?'sedan':vehicle));
+ }
+ if(panel.dataset.road!==road){
+  panel.dataset.road=road;
+  const scene=panel.querySelector('.day-road-scene');
+  const landscape=['urban','rural','hot','mountain'].includes(road);
+  scene.style.display=landscape?'':'none';
+  if(landscape)scene.querySelectorAll('use').forEach(part=>part.setAttribute('href',sprite+road));
+ }
+}
+
 function renderRoad(c, scheduled) {
   const panel = $('dayProgressRoad');
   if (!panel) return;
   panel.hidden = c?.section !== 'scores';
   if (panel.hidden) return;
+  updateRoadArt(panel,c);
   const progress = scheduled || app.dayProgress();
   const extra = c.day ? customTests(app.mission(c.key)) : [];
   const total = progress.total + extra.length;

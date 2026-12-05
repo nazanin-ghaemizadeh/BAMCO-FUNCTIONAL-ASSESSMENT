@@ -26,9 +26,8 @@
 .bank-route-card .bank-journey strong{font-size:1em;line-height:1.5}
 .bank-route-card .bank-journey>div+div{padding-inline-start:12px;border-inline-start:1px solid color-mix(in srgb,var(--route-color) 13%,white)}
 .bank-route-card .bank-notes{font-size:.95em;line-height:1.7}
-.bank-route-card .bank-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:12px;border-color:color-mix(in srgb,var(--route-color) 15%,white)}
+.bank-route-card .bank-actions{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);container-type:inline-size;gap:6px;padding-top:12px;border-color:color-mix(in srgb,var(--route-color) 15%,white)}
 .bank-route-card .bank-actions>button{width:100%;height:44px;white-space:nowrap;box-sizing:border-box}
-.bank-route-card .bank-actions>button:only-child{grid-column:1/-1}
 #assessmentHub .bank-route-card .assessment-action{min-width:0;min-height:38px;padding:6px 10px;font-size:.95em;border-radius:10px}
 .bank-card.bank-route-card.is-inactive{border-style:dashed;box-shadow:none}
 .bank-route-card.is-inactive .bank-route-illustration{filter:saturate(.55);opacity:.8}
@@ -59,8 +58,9 @@ html:not([dir=rtl]) .bank-route-popup{direction:ltr}
 @media(max-width:600px){.bank-map-panel{padding:12px;border-radius:18px}.bank-map-panel .bank-map-canvas{height:560px}.bank-map-heading h2{font-size:1.2em}.bank-map-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.bank-map-type{padding:5px 8px;gap:6px;font-size:16px;justify-content:flex-start}.bank-map-type-icon{width:32px;height:32px}.bank-map-type:last-child{grid-column:1/-1;justify-self:start}.bank-map-caption{font-size:14px}}
 
 /* The same three route actions are used in the bank and map cards. */
-.bank-route-card .bank-actions{display:grid;grid-template-columns:.9fr 1.4fr .8fr;gap:6px}
-#assessmentHub .bank-route-card .bank-actions>.assessment-action{padding:6px 4px;font-size:.9em}
+.bank-route-card .bank-actions>.assessment-action,#assessmentHub .bank-route-card .bank-actions>.assessment-action{min-width:0;padding:6px 3px;font-size:clamp(13px,4.7cqw,18px)}
+html[lang=fa] .bank-route-card .bank-actions>.assessment-action{font-family:'B Nazanin','BNazanin','Bank Distance Nazanin',Tahoma,serif}
+@media(max-width:360px){.bank-route-card .bank-actions>.assessment-action,#assessmentHub .bank-route-card .bank-actions>.assessment-action{padding-inline:1px}}
 #assessmentHub .bank-actions .bank-delete,.bank-delete-dialog .bank-delete{color:#a14d4d;border-color:#e9caca;background:#fff5f4}
 #assessmentHub .bank-actions .bank-delete:hover,.bank-delete-dialog .bank-delete:hover{background:#fce8e6;border-color:#dba9a5}
 .bank-delete-dialog{max-width:460px}.bank-delete-dialog .portal-dialog-head h2{color:#fff;margin:0;font-size:24px}.bank-delete-dialog .portal-dialog-body>p{margin-top:0;line-height:1.8}.bank-delete-name{display:block;padding:12px 16px;margin-bottom:18px;border-radius:12px;background:#f2f7f4;overflow-wrap:anywhere}

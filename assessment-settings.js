@@ -132,6 +132,7 @@ const bankRoute=row=>({
  route:row.name||row.origin+' — '+row.destination, type:planner.routes.find(route=>route.id===row.routeId)?.name||'',
  routeId:row.routeId, roadId:row.id, origin:row.origin,destination:row.destination,km:row.km==null?null:planner.precision(row.km)
 });
+const routeLabel=value=>String(value||'').replace(/\s*[→←↔⟶⟵ـ–—]\s*/g,' - ');
 function driveForm(host,saved,catalog){
  const database=window.BAMCO_DATA;
  const workbook=[...new Map(database.driveDays.map(row=>[row.route,row])).values()];
@@ -144,8 +145,8 @@ function driveForm(host,saved,catalog){
  const count=input((saved?.definition.days||database.driveDays).length,1,365);
  const days=(saved?.definition.days||database.driveDays).map(row=>({...row}));
  let visibleCount=days.length;
- values.append(field('تعداد روزهای آزمون',count),text('p','برنامه برای پرونده‌های جدید اعمال می‌شود. سؤالات زمان‌بندی‌شده بر اساس شماره روز بانک سؤالات نمایش داده می‌شوند.'));
- const body=table(values,['روز','مسیر','پیمایش برنامه (کیلومتر)']);
+ values.append(field('تعداد روزهای آزمون',count));
+ const body=table(values,['روز','مسیر','نوع مسیر','میزان پیمایش (کیلومتر)']);
  function renderDays(){
   body.replaceChildren();
   for(let i=0;i<visibleCount;i++){
@@ -155,23 +156,26 @@ function driveForm(host,saved,catalog){
    const placeholder=new Option('انتخاب مسیر','');
    placeholder.disabled=true;
    select.add(placeholder);
-   for(const [key,route] of routes)select.add(new Option(route.route+' · '+route.type,key));
-   if(current&&!routes.has(routeKey(current)))select.add(new Option(current.route+' (ثبت‌شده)','saved'));
+   for(const [key,route] of routes)select.add(new Option(routeLabel(route.route),key));
+   if(current&&!routes.has(routeKey(current)))select.add(new Option(routeLabel(current.route)+' (ثبت‌شده)','saved'));
    select.value=current?(routes.has(routeKey(current))?routeKey(current):'saved'):'';
    const km=input(current?.km??'',1,200000,'0.001');
    km.setAttribute('aria-label','پیمایش روز '+number.format(i+1));
+   const category=text('span',current?.type||'—');
    select.onchange=()=>{
     const chosen=routes.get(select.value);
     if(!chosen)return;
     const standard=database.driveDays[i];
     const original=standard?.route===chosen.route&&!chosen.roadId;
     days[i]={...chosen,day:i+1,stage:standard?.stage||1,stageDay:standard?.stageDay||i+1,km:original?standard.km:chosen.km};
+    category.textContent=chosen.type||'—';
     km.value=localDigits(days[i].km);
     km.setCustomValidity('');
    };
    km.oninput=()=>{if(days[i])days[i].km=numericValue(km)};
    row.insertCell().textContent=number.format(i+1);
    row.insertCell().append(select);
+   row.insertCell().append(category);
    row.insertCell().append(km);
   }
  }
@@ -226,7 +230,8 @@ async function showSession(host,row){
    description.append(heading,time);
    const location=activityName(event);
    if(location)description.append(text('p',location));
-   if(event.assessment_id)description.append(text('small','شناسه پرونده '+event.assessment_id));
+   if(event.assessment_title)description.append(text('small','پرونده '+event.assessment_title));
+   else if(event.assessment_id)description.append(text('small','نام پرونده در دسترس نیست.'));
    item.append(dot,description);list.append(item);
   }
   if(events.length&&!events.some(event=>event.action==='logout'))content.replaceChildren(list,text('p','خروج ثبت نشده است.'));
@@ -260,7 +265,7 @@ async function exportSessions(filters){
   const trails=await Promise.all(result.rows.map(row=>sessions({session_login:row.id})));
   for(const [index,row] of result.rows.entries()){
    signIns.addRow([row.id,row.actor_name,localTime(row.occurred_at)]);
-   for(const [position,event] of trails[index].entries())visits.addRow([row.id,row.actor_name,position+1,localTime(event.occurred_at),activityAction[event.action],activityName(event),event.assessment_id]);
+   for(const [position,event] of trails[index].entries())visits.addRow([row.id,row.actor_name,position+1,localTime(event.occurred_at),activityAction[event.action],activityName(event),event.assessment_title||(event.assessment_id?'نام پرونده در دسترس نیست':'')]);
   }
   if(page*15>=result.total||!result.rows.length)break;
  }
@@ -269,10 +274,79 @@ async function exportSessions(filters){
  const link=text('a','');link.href=url;link.download='BAMCO-session-log.xlsx';document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
+const persianPartsFormat=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
+const persianDateFormat=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'UTC'});
+const tehranDayFormat=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Tehran'});
+const persianMonths=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+const dayMilliseconds=86400000;
+function dateParts(format,date){
+ return Object.fromEntries(format.formatToParts(date).filter(part=>['year','month','day'].includes(part.type)).map(part=>[part.type,Number(part.value)]));
+}
+function persianMonthStart(year,month){
+ // Match the dates generated by the browser's Persian calendar for this year.
+ const start=Date.UTC(year+621,1,20);
+ for(let offset=0;offset<410;offset++){
+  const date=new Date(start+offset*dayMilliseconds);
+  const parts=dateParts(persianPartsFormat,date);
+  if(parts.year===year&&parts.month===month&&parts.day===1)return date;
+ }
+ throw Error('ماه شمسی در دسترس نیست.');
+}
+function persianDateField(host,title){
+ const control=document.createElement('input');
+ Object.assign(control,{type:'text',readOnly:true,placeholder:'انتخاب تاریخ شمسی'});
+ control.setAttribute('aria-haspopup','dialog');
+ let value='';
+ function open(){
+  const today=dateParts(tehranDayFormat,new Date());
+  const seed=value?new Date(value+'T00:00:00Z'):new Date(Date.UTC(today.year,today.month-1,today.day));
+  const selected=dateParts(persianPartsFormat,seed);
+  let {year,month}=selected;
+  const dialog=text('dialog','','portal-dialog activity-calendar');
+  dialog.setAttribute('aria-label',title+' · تقویم شمسی');
+  const panel=text('div','','activity-calendar-panel');
+  dialog.append(panel);host.append(dialog);
+  dialog.addEventListener('close',()=>{dialog.remove();control.focus()},{once:true});
+  function renderMonth(){
+   const first=persianMonthStart(year,month);
+   const next=month===12?persianMonthStart(year+1,1):persianMonthStart(year,month+1);
+   const heading=text('div','','activity-calendar-heading');
+   function move(delta){
+    month+=delta;
+    if(month===13){year++;month=1}
+    if(month===0){year--;month=12}
+    renderMonth();
+    (delta<0?panel.querySelector('[data-prev-month]'):panel.querySelector('[data-next-month]'))?.focus();
+   }
+   const previous=button('ماه قبل',()=>move(-1)),following=button('ماه بعد',()=>move(1));
+   previous.dataset.prevMonth='';following.dataset.nextMonth='';
+   heading.append(previous,text('strong',persianMonths[month-1]+' '+number.format(year)),following);
+   const grid=text('div','','activity-calendar-grid');
+   for(const weekDay of ['ش','ی','د','س','چ','پ','ج'])grid.append(text('span',weekDay));
+   for(let spacer=0;spacer<(first.getUTCDay()+1)%7;spacer++)grid.append(text('span',''));
+   for(let day=1;day<=(next-first)/dayMilliseconds;day++){
+    const date=new Date(first.getTime()+(day-1)*dayMilliseconds);
+    const iso=date.toISOString().slice(0,10);
+    const choice=button(number.format(day),()=>{
+     value=iso;control.value=persianDateFormat.format(date);dialog.close();
+    });
+    choice.setAttribute('aria-label',persianDateFormat.format(date));
+    if(iso===value)choice.setAttribute('aria-pressed','true');
+    grid.append(choice);
+   }
+   panel.replaceChildren(heading,grid,button('بستن',()=>dialog.close()));
+  }
+  renderMonth();dialog.showModal();
+ }
+ control.onclick=open;
+ control.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();open()}};
+ return {label:field(title,control),get value(){return value},clear(){value='';control.value=''}};
+}
 async function logs(host){
  const panel=text('section','','functional-settings-form');
  const filters=text('form','','activity-filters');
- const [user,from,to]=['search','date','date'].map(type=>{const input=document.createElement('input');input.type=type;return input});
+ const user=document.createElement('input');user.type='search';
+ const from=persianDateField(host,'از تاریخ'),to=persianDateField(host,'تا تاریخ');
  user.maxLength=120;
  const submit=text('button','اعمال فیلتر','portal-primary');submit.type='submit';
  const status=text('p','','functional-settings-status');status.setAttribute('role','status');
@@ -282,9 +356,11 @@ async function logs(host){
   try{await exportSessions(applied)}catch(error){status.textContent=error.message}
   finally{exportButton.disabled=false}
  });
- filters.append(field('نام کاربر',user),field('از تاریخ',from),field('تا تاریخ',to),submit,
-  button('پاک کردن فیلتر',()=>{filters.reset();applied={};load(1)}),exportButton);
- panel.append(filters,status);
+ filters.append(field('نام کاربر',user),from.label,to.label,submit,
+  button('پاک کردن فیلتر',()=>{filters.reset();from.clear();to.clear();applied={};load(1)}));
+ const resultsToolbar=text('div','','activity-results-toolbar');
+ resultsToolbar.append(status,exportButton);
+ panel.append(filters,resultsToolbar);
  const body=table(panel,['کاربر','زمان ورود','مسیر بازدیدها']);
  panel.append(pagination);host.append(panel);
  let applied={},generation=0;

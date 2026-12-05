@@ -74,7 +74,7 @@ function visit(path,url,reply,options={}){
         if(name==='bamco_functional_sessions'){
           const occurred_at='2026-12-05T07:00:00Z';
           if(args.session_login)return {data:[
-            {occurred_at,action:'login',section:''},{occurred_at,action:'visit',section:'settings/routes'},
+            {occurred_at,action:'login',section:''},{occurred_at,action:'visit',section:'settings/routes',assessment_id:'fixture-id',assessment_title:'پرونده آزمایشی'},
             {occurred_at,action:'logout',section:'settings/routes'}
           ]};
           return {data:{total:16,rows:[{id:args.page_number,occurred_at,actor_name:args.user_filter||'کاربر آزمایشی'}]}};
@@ -97,6 +97,10 @@ function visit(path,url,reply,options={}){
   clickSetting('تنظیمات آزمون قابلیت رانندگی');
   await until(()=>settingsPage.d.querySelector('.functional-settings form'));
   let settingsForm=settingsPage.d.querySelector('.functional-settings form');
+  assert.deepEqual([...settingsForm.querySelectorAll('th')].map(e=>e.textContent),['روز','مسیر','نوع مسیر','میزان پیمایش (کیلومتر)']);
+  assert([...settingsForm.querySelectorAll('select option')].some(option=>option.textContent.includes(' - ')));
+  assert(![...settingsForm.querySelectorAll('select option')].some(option=>option.textContent.includes('→')));
+  assert(!settingsForm.textContent.includes('برنامه برای پرونده‌های جدید اعمال می‌شود'));
   const count=settingsForm.querySelector('input');
   count.value='2';count.dispatchEvent(new settingsPage.w.Event('input'));
   assert.equal(count.value,'۲');
@@ -129,9 +133,18 @@ function visit(path,url,reply,options={}){
   logPage.querySelector('.functional-settings tbody button').click();
   await until(()=>logPage.querySelectorAll('.activity-timeline li').length===3);
   assert.deepEqual([...logPage.querySelectorAll('.activity-event strong')].map(e=>e.textContent),['ورود','بازدید','خروج']);
+  assert.match(logPage.querySelector('.activity-timeline').textContent,/پرونده آزمایشی/);
+  assert(!logPage.querySelector('.activity-timeline').textContent.includes('fixture-id'));
   logPage.querySelector('.activity-dialog button').click();
   [...logPage.querySelectorAll('.activity-pagination button')].find(e=>e.textContent==='بعدی').click();
   await until(()=>logPage.querySelector('.activity-pagination span')?.textContent.includes('۲ از ۲'));
+  assert.deepEqual([...logPage.querySelectorAll('.activity-filters button')].map(e=>e.textContent),['اعمال فیلتر','پاک کردن فیلتر']);
+  const dateField=logPage.querySelector('.activity-filters input[aria-haspopup=dialog]');
+  dateField.click();
+  const calendar=logPage.querySelector('.activity-calendar');
+  calendar.querySelector('[data-prev-month]').click();
+  calendar.querySelector('.activity-calendar-grid button').click();
+  assert.match(dateField.value,/^[۰-۹]{4}[/][۰-۹]{2}[/]۰۱$/);
   logPage.querySelector('.activity-filters input[type=search]').value='نازنین';
   logPage.querySelector('.activity-filters').requestSubmit();
   await until(()=>logPage.querySelector('.functional-settings tbody td')?.textContent==='نازنین');
@@ -149,11 +162,12 @@ function visit(path,url,reply,options={}){
   settingsPage.w.URL.createObjectURL=()=>{download=true;return 'blob:fixture'};
   settingsPage.w.URL.revokeObjectURL=()=>{};
   settingsPage.w.HTMLAnchorElement.prototype.click=()=>{};
-  [...logPage.querySelectorAll('.activity-filters button')].find(e=>e.textContent==='دانلود اکسل').click();
+  [...logPage.querySelectorAll('.activity-results-toolbar button')].find(e=>e.textContent==='دانلود اکسل').click();
   await until(()=>download);
   assert.equal(report.worksheets.length,2);
   assert.deepEqual(report.worksheets.map(sheet=>sheet.actualRowCount),[3,7]);
   assert.equal(report.worksheets[0].getCell('B2').value,'نازنین');
+  assert.equal(report.worksheets[1].getCell('G3').value,'پرونده آزمایشی');
   settingsPage.close();
 
   const newRows=[1,2,3].map(i=>({...row,id:'previous-'+i,title:'Vehicle '+i,assessment_type:'drive'}));

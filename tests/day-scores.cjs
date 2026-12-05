@@ -9,9 +9,11 @@ assert.equal(road.dataset.vehicle,'sedan');assert.equal(road.dataset.road,'urban
 const look=(body,routeId)=>api.open({setupComplete:true,config:{body,driveDays:[{day:1,stage:1,stageDay:1,routeId,route:'تهران ـ شهری',km:110}]}},()=>{},false,()=>true,'drive');
 look('Pickup','offroad');click('[data-open="drive"]');click('[data-day="1"]');click('[data-daysection="scores"]');
 assert.equal(road.dataset.vehicle,'pickup');assert.equal(road.dataset.road,'offroad');
+assert.equal(road.querySelector('.day-road-vehicle').getAttribute('src'),'./assets/rely-r8-trail.webp');
 look('Crossover','mountain');click('[data-open="drive"]');click('[data-day="1"]');click('[data-daysection="scores"]');
 assert.equal(road.dataset.vehicle,'crossover');assert.equal(road.dataset.road,'mountain');
-assert(road.querySelector('.day-road-scene use').getAttribute('href').endsWith('#mountain'));
+assert(road.querySelector('.day-road-vehicle').src.endsWith('/progress-car-crossover.webp'));
+assert(road.querySelector('.day-road-scene').src.endsWith('/progress-road-mountain.webp'));
 api.open({setupComplete:true},v=>snapshot=structuredClone(v),false);click('[data-open="drive"]');click('[data-day="1"]');click('[data-daysection="scores"]');
 const dailyTotal=api.currentTests().length;
 const fa=n=>n.toLocaleString('fa-IR');
@@ -95,8 +97,9 @@ api.setMission('durability:1',{customTests:[{id:'c',name:'آزمون',score:null
 assert(road.hidden);click('[data-daysection="scores"]');checkProgress(0,planCount+1);click('[data-custom-score="5"]');checkProgress(1,planCount+1);
 assert.equal(await filename(),'Test-durability-day-1-scores.xlsx');
 w.confirm=()=>true;click('[data-custom-delete="c"]');checkProgress(0,planCount);
-const pickup=road.querySelector('.day-road-body img');
-assert(pickup && fs.existsSync(pickup.getAttribute('src')));
+for(const selector of ['.day-road-vehicle','.day-road-scene']){
+  assert(fs.existsSync('.'+new URL(road.querySelector(selector).src).pathname));
+}
 for(const mode of ['supplementary','comprehensive']){
   api.open({setupComplete:true,missions:{'supplementary:general':{customTests:[{id:'CUSTOM-road',cat:'شاخص',sub:'زیرشاخص',name:'آزمون'}]}}},()=>{},false);
   click('[data-open="'+mode+'"]');

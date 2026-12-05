@@ -362,17 +362,15 @@ function updateRoadArt(panel,context){
  const appearance=app.progressAppearance?.(context)||{};
  const vehicle=vehicleArt[appearance.body]||'sedan';
  const road=['urban','rural','hot','mountain','offroad'].includes(appearance.road)?appearance.road:'neutral';
- const sprite='./assets/day-progress-scenes.svg?v=1#';
+ const imageUrl=path=>window.BAMCO_RELEASE?.asset(path)||path;
  if(panel.dataset.vehicle!==vehicle){
   panel.dataset.vehicle=vehicle;
-  panel.querySelector('.day-road-vehicle-art use').setAttribute('href',sprite+(vehicle==='pickup'?'sedan':vehicle));
+  const path=vehicle==='pickup'?'./assets/rely-r8-trail.webp':`./assets/progress-car-${vehicle}.webp`;
+  panel.querySelector('.day-road-vehicle').src=imageUrl(path);
  }
  if(panel.dataset.road!==road){
   panel.dataset.road=road;
-  const scene=panel.querySelector('.day-road-scene');
-  const landscape=['urban','rural','hot','mountain'].includes(road);
-  scene.style.display=landscape?'':'none';
-  if(landscape)scene.querySelectorAll('use').forEach(part=>part.setAttribute('href',sprite+road));
+  panel.querySelector('.day-road-scene').src=imageUrl(`./assets/progress-road-${road}.webp`);
  }
 }
 

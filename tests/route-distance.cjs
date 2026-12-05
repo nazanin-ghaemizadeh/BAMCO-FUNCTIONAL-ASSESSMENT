@@ -34,7 +34,7 @@ const tools=require('../route-bank-tools.js');
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
  let saved;const requests=[],row={id:'r1',revision:1,updated_at:'2026-11-22',definition:{name:'Existing',origin:'تهران',destination:'رشت',routeId:'rural',km:350,active:true,bidirectional:true}};
  w.BAMCO_PORTAL={user:{admin:true},can:()=>true,rpc:async(name,{operation,args})=>{if(operation==='save')saved=args;return {data:operation==='list'?[row]:{id:'saved'}}}};
- w.BAMCO_ROUTE_BANK_TOOLS={knownPoint:name=>name==='تهران'?[51.389,35.6892]:name==='اصفهان'?[51.666,32.6539]:null,roadDistance:(origin,destination,{signal})=>new Promise((resolve,reject)=>requests.push({origin,destination,signal,resolve,reject}))};
+ w.BAMCO_ROUTE_BANK_TOOLS={mountRoute:()=>()=>{},knownPoint:name=>name==='تهران'?[51.389,35.6892]:name==='اصفهان'?[51.666,32.6539]:null,roadDistance:(origin,destination,{signal})=>new Promise((resolve,reject)=>requests.push({origin,destination,signal,resolve,reject}))};
  w.eval(fs.readFileSync('catalog-banks.js','utf8'));w.BAMCO_BANKS.mount(d.getElementById('host'),{kind:'routes',language:'fa',home(){}});
  const tick=()=>new Promise(r=>setTimeout(r,0)),click=text=>[...d.querySelectorAll('button')].find(b=>b.textContent===text).click();await tick();
  click('ویرایش');assert.equal(d.querySelector('[name=km]').value,'۳۵۰');assert.equal(requests.length,0,'opening an editor preserves an existing manual distance');click('انصراف');

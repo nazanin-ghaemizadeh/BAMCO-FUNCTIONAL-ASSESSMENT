@@ -11,7 +11,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require
  const tick=()=>new Promise(r=>setTimeout(r,0)),button=text=>[...d.querySelectorAll('button')].find(b=>b.textContent===text);
  w.BAMCO_BANKS.mount(host,{kind:'routes',language:'en',home(){}});await tick();assert.equal(host.querySelectorAll('.bank-card').length,2);assert(!host.querySelector('img'),'user text must not inject HTML');
  button('Edit').click();const form=d.querySelector('dialog form');form.elements.name.value='Changed';form.dispatchEvent(new w.Event('submit',{cancelable:true}));await tick();assert(d.querySelector('dialog[open]'));assert.equal(form.elements.name.value,'Changed');assert.match(form.textContent,/another session/);assert.equal(last.args.revision,1);button('Cancel').click();
- assert.equal(host.querySelector('.bank-card .bank-actions').children.length,3);
+ assert.equal(host.querySelector('.bank-card .bank-actions').children.length,4);
  const beforeCancel=last;button('Delete').click();assert(d.querySelector('.bank-delete-dialog'));button('Cancel').click();assert.equal(last,beforeCancel,'cancel never calls deletion');
  button('Delete').click();d.querySelector('.bank-delete-dialog .bank-delete').click();await tick();assert.match(d.querySelector('.bank-delete-dialog').textContent,/another session/);assert.equal(last.args.id,'custom');assert.equal(last.args.revision,1);button('Cancel').click();
  conflict=false;failed=true;button('Delete').click();d.querySelector('.bank-delete-dialog .bank-delete').click();await tick();assert.match(d.querySelector('.bank-delete-dialog').textContent,/Could not load or save/);assert.equal(host.querySelectorAll('.bank-card').length,2);button('Cancel').click();failed=false;

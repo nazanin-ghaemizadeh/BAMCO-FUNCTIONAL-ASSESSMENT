@@ -54,7 +54,7 @@ function mount(host,{kind,language='fa',home}){
  host.replaceChildren(header,filters,message,...(kind==='routes'?[mapPanel]:[]),results);window.BAMCO_DROPDOWNS?.(host);
  async function reload(note=''){message.textContent=t('loading');try{const data=await rpc('list',{kind});if(!Array.isArray(data))throw Error('invalid');records=data;message.textContent=note;draw()}catch{message.textContent=t('error');results.replaceChildren(button('retry',()=>reload()))}}
  async function toggle(row){if(busy)return;busy=true;try{const saved=await rpc('toggle',{kind,id:row.id,revision:row.revision,active:!row.definition.active});if(saved?.conflict)throw Error('conflict');await reload(t('saved'))}catch(e){message.textContent=t(e.message==='conflict'?'conflict':'error')}finally{busy=false}}
- function filtered({mapTypes=true}={}){return records.filter(r=>{const d=r.definition;return (!query||[d.name,d.title,d.origin,d.destination,d.notes,d.content].join(' ').toLocaleLowerCase().includes(query))&&(!type||type===d.routeId)&&(!status||(status==='active')===d.active)&&(kind!=='routes'||!mapOpen||!mapTypes||mapKinds.has(d.routeId))}).sort((a,b)=>Number(b.definition.active)-Number(a.definition.active)||b.updated_at.localeCompare(a.updated_at))}
+ function filtered({mapTypes=true}={}){return records.filter(r=>{const d=r.definition;return (!query||[d.name,d.title,d.origin,d.destination,d.notes,d.content].join(' ').toLocaleLowerCase().includes(query))&&(!type||type===d.routeId)&&(!status||(status==='active')===d.active)&&(kind!=='routes'||!mapOpen||!mapTypes||mapKinds.has(d.routeId))}).sort((a,b)=>Number(b.definition.active)-Number(a.definition.active)||(a.definition.importOrder??Infinity)-(b.definition.importOrder??Infinity)||String(b.updated_at||'').localeCompare(String(a.updated_at||'')))}
  function chosen(){return filtered()}
  async function exportRoutes(){
   const rows=chosen(),selected=false;if(exportBusy||!rows.length)return;exportBusy=true;excelButton.disabled=true;message.textContent=t('exporting');
@@ -95,7 +95,11 @@ function mount(host,{kind,language='fa',home}){
    }else{
     card.append(el('span',t('version')+' '+number(d.version),'bank-type'));
    }
-   const footer=el('footer','','bank-actions');if(editable())footer.append(button('edit',()=>edit(row)),button(d.active?'deactivate':'activate',()=>toggle(row),!d.active));if(kind==='routes'&&editable()){const remove=button('remove',()=>removeRoute(row));remove.classList.add('bank-delete');footer.append(remove)}card.append(footer);return card;
+   const footer=el('footer','','bank-actions');if(kind==='routes')footer.append(button('showMap',()=>showRoute(row)));if(editable())footer.append(button('edit',()=>edit(row)),button(d.active?'deactivate':'activate',()=>toggle(row),!d.active));if(kind==='routes'&&editable()){const remove=button('remove',()=>removeRoute(row));remove.classList.add('bank-delete');footer.append(remove)}card.append(footer);return card;
+ }
+ function showRoute(row){
+  const dialog=el('dialog','','portal-dialog bank-dialog'),head=el('div','','portal-dialog-head'),heading=el('h2',row.definition.name,'portal-heading'),body=el('div','','portal-dialog-body'),close=button('close',()=>dialog.close());heading.id='bank-map-title';dialog.setAttribute('aria-labelledby',heading.id);close.className='portal-dialog-close';close.textContent='×';close.setAttribute('aria-label',t('close'));head.append(heading,close);dialog.append(head,body);document.body.append(dialog);dialog.showModal();let dispose;
+  loadTools().then(tools=>{if(dialog.open)dispose=tools.mountRoute(body,row.definition,{language})}).catch(()=>{body.textContent=t('mapError')});dialog.addEventListener('close',()=>{dispose?.();dialog.remove()},{once:true});
  }
  function removeRoute(row){
   if(!editable()||busy||kind!=='routes')return;
@@ -110,14 +114,35 @@ function mount(host,{kind,language='fa',home}){
   const d=existing?.definition||{active:kind==='routes',bidirectional:true,routeId:'urban'},dialog=el('dialog','','portal-dialog bank-dialog'),head=el('div','','portal-dialog-head'),title=el('h2',t(existing?'edit':kind==='routes'?'createRoute':'createPrompt'));title.id='bank-editor-title';dialog.setAttribute('aria-labelledby',title.id);
   const heading=el('div','','portal-heading');heading.innerHTML=symbol(kind);heading.append(title);const close=button('close',()=>dialog.close());close.className='portal-dialog-close';close.textContent='×';close.setAttribute('aria-label',t('close'));head.append(heading,close);
   const form=el('form','','portal-dialog-body'),fields=el('fieldset','','portal-section bank-fields'),controls={};
-  function input(key,tag='input',wide=false){const c=el(tag);c.name=key;c.value=d[key]??'';c.maxLength=key==='content'?16000:key==='notes'?3000:160;c.required=!['notes','km'].includes(key);if(tag==='textarea')c.rows=key==='content'?12:3;const l=field(key,c);if(wide)l.classList.add('bank-wide');fields.append(l);controls[key]=c;return c}
+  function input(key,tag='input',wide=false){const c=el(tag);c.name=key;c.value=key==='mapStops'?(d.mapStops||[d.origin,d.destination].filter(Boolean)).join('\n'):d[key]??'';c.maxLength=key==='content'?16000:key==='notes'?3000:160;c.required=!['notes','km'].includes(key);if(tag==='textarea')c.rows=key==='content'?12:3;const l=field(key,c);if(wide)l.classList.add('bank-wide');fields.append(l);controls[key]=c;return c}
   function checkbox(key,label=key){const l=el('label','','bank-check bank-wide'),c=el('input');c.type='checkbox';c.name=key;c.checked=!!d[key];l.append(c,el('span',t(label)));fields.append(l);controls[key]=c;}
   if(kind==='routes'){
-   input('name','input',true);input('origin');input('destination');const s=el('select');s.name='routeId';for(const [k,v]of Object.entries(routes))s.append(new Option(v[li],k));s.value=d.routeId;controls.routeId=s;fields.append(field('kind',s));const km=input('km');km.type='text';km.inputMode='decimal';km.classList.add('bank-km-input');km.value=d.km==null?'':number(d.km);km.placeholder=t('optional');input('notes','textarea',true);checkbox('bidirectional');checkbox('active');
+   input('name','input',true);input('origin');input('destination');const s=el('select');s.name='routeId';for(const [k,v]of Object.entries(routes))s.append(new Option(v[li],k));s.value=d.routeId;controls.routeId=s;fields.append(field('kind',s));const km=input('km');km.type='text';km.inputMode='decimal';km.classList.add('bank-km-input');km.value=d.km==null?'':number(d.km);km.placeholder=t('optional');input('notes','textarea',true);const stops=input('mapStops','textarea',true);stops.required=false;stops.maxLength=5000;stops.closest('label').firstChild.textContent=li===0?'نقاط عبوری نقشه (هر نقطه در یک خط)':'Map stops (one per line)';checkbox('bidirectional');checkbox('active');
   }else{input('title','input',true);input('content','textarea',true);checkbox('active','activeUse');fields.append(el('p',t('promptRule'),'bank-wide bank-hint'))}
   const notice=el('p','','qb-status');notice.setAttribute('role','alert');const actions=el('div','','portal-actions'),cancel=button('cancel',()=>dialog.close()),save=button('save',()=>{},true);cancel.className='portal-secondary';save.type='submit';save.className='portal-primary';actions.append(save,cancel);form.append(fields,notice,actions);dialog.append(head,form);document.body.append(dialog);
+  let mapPoints=d.mapPoints||null,previewDispose,previewTimer;
+  const preview=el('section','','bank-route-preview');
+  if(kind==='routes'){
+   form.insertBefore(preview,notice);
+   const update=()=>{
+    clearTimeout(previewTimer);previewDispose?.();
+    previewTimer=setTimeout(async()=>{
+     let tools;try{tools=await loadTools()}catch{preview.textContent=t('mapError');return}if(!dialog.open)return;
+     const value={...d,origin:controls.origin.value.trim(),destination:controls.destination.value.trim(),notes:controls.notes.value,routeId:controls.routeId.value,km:kmNumber(controls.km.value),mapStops:controls.mapStops.value.split(/\n/).map(x=>x.trim()).filter(Boolean),mapPoints};
+     previewDispose=tools.mountRoute(preview,value,{language,editable:true,onPoints:points=>{mapPoints=points}});
+    },250);
+   };
+   for(const key of ['origin','destination'])controls[key].addEventListener('input',()=>{
+    const stops=controls.mapStops.value.split(/\n/).map(x=>x.trim()).filter(Boolean);
+    if(stops.length>=2){stops[key==='origin'?0:stops.length-1]=controls[key].value.trim();controls.mapStops.value=stops.join('\n')}
+    mapPoints=null;update();
+   });
+   controls.mapStops.addEventListener('input',()=>{mapPoints=null;update()});
+   for(const key of ['routeId','km','notes'])controls[key].addEventListener('change',update);
+   dialog.addEventListener('close',()=>{clearTimeout(previewTimer);previewDispose?.()},{once:true});queueMicrotask(update);
+  }
   let routePoints={},saving=false,distancePending=false,cancelDistance=()=>{};dialog.oncancel=e=>{if(saving)e.preventDefault()};dialog.addEventListener('close',()=>{cancelDistance();dialog.remove()},{once:true});
-  form.onsubmit=async e=>{e.preventDefault();if(saving||distancePending)return;if(controls.km){const amount=kmNumber(controls.km.value);controls.km.setCustomValidity(controls.km.value.trim()&&(!Number.isFinite(amount)||amount<=0||amount>200000)?t('invalidKm'):'')}if(!form.reportValidity())return;cancelDistance();saving=true;fields.disabled=true;save.disabled=close.disabled=cancel.disabled=true;notice.textContent=t('loading');const definition={};for(const [k,c]of Object.entries(controls))definition[k]=c.type==='checkbox'?c.checked:k==='km'?(c.value.trim()?kmNumber(c.value):null):c.value.trim();if(kind==='routes'){for(const key of ['origin','destination']){const point=window.BAMCO_ROUTE_BANK_TOOLS?.knownPoint?.(definition[key])||routePoints[key+'Point']||(definition[key]===d[key]?d[key+'Point']:null);if(point)definition[key+'Point']=point;}}try{const result=await rpc('save',{kind,id:existing?.id||null,revision:existing?.revision||0,definition});if(result?.conflict)throw Error('conflict');if(result?.duplicate)throw Error('duplicateRoute');dialog.close();if(host.isConnected)await reload(t('saved'))}catch(err){notice.textContent=t(['conflict','duplicateRoute'].includes(err.message)?err.message:'error')}finally{saving=false;fields.disabled=false;save.disabled=close.disabled=cancel.disabled=false}};
+  form.onsubmit=async e=>{e.preventDefault();if(saving||distancePending)return;if(controls.km){const amount=kmNumber(controls.km.value);controls.km.setCustomValidity(controls.km.value.trim()&&(!Number.isFinite(amount)||amount<=0||amount>200000)?t('invalidKm'):'')}if(!form.reportValidity())return;cancelDistance();saving=true;fields.disabled=true;save.disabled=close.disabled=cancel.disabled=true;notice.textContent=t('loading');const definition={};for(const [k,c]of Object.entries(controls))definition[k]=c.type==='checkbox'?c.checked:k==='km'?(c.value.trim()?kmNumber(c.value):null):c.value.trim();if(kind==='routes'){definition.mapStops=controls.mapStops.value.split(/\n/).map(x=>x.trim()).filter(Boolean);if(definition.mapStops.length<2)definition.mapStops=[definition.origin,definition.destination];definition.mapPoints=mapPoints;definition.importOrder=d.importOrder;for(const key of ['origin','destination']){const point=window.BAMCO_ROUTE_BANK_TOOLS?.knownPoint?.(definition[key])||routePoints[key+'Point']||(definition[key]===d[key]?d[key+'Point']:null);if(point)definition[key+'Point']=point;}}try{const result=await rpc('save',{kind,id:existing?.id||null,revision:existing?.revision||0,definition});if(result?.conflict)throw Error('conflict');if(result?.duplicate)throw Error('duplicateRoute');dialog.close();if(host.isConnected)await reload(t('saved'))}catch(err){notice.textContent=t(['conflict','duplicateRoute'].includes(err.message)?err.message:'error')}finally{saving=false;fields.disabled=false;save.disabled=close.disabled=cancel.disabled=false}};
   dialog.showModal();window.BAMCO_DROPDOWNS?.(dialog);
   if(controls.km){
    const km=controls.km,line=el('div','','bank-distance-tools bank-wide'),status=el('span','','bank-distance-status'),calculate=button('calculateKm',()=>calculateDistance());

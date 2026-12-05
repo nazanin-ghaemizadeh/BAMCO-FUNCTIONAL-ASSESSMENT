@@ -221,5 +221,7 @@ async function mountDrive(p){
  }
 }
 
-window.BAMCO_ROUTE_MAP={html,driveHtml,points,coords,mount,trim,last:null};
+let bankMapId=0;
+function bankHtml(d){const id='bank-assessment-map-'+(++bankMapId);queueMicrotask(()=>{const host=document.getElementById(id);if(host)window.BAMCO_ROUTE_BANK_TOOLS.mountRoute(host,d,{language:document.documentElement.lang})});return '<section id="'+id+'" class="bank-assessment-map"></section>'}
+window.BAMCO_ROUTE_MAP={bankHtml,html,driveHtml,points,coords,mount,trim,last:null};
 })();

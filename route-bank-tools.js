@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 const palette={urban:{color:'#367f6a',fill:'#edf8f1'},rural:{color:'#476c96',fill:'#edf4fc'},hot:{color:'#b96b19',fill:'#fff3e2'},mountain:{color:'#8065a0',fill:'#f4eefb'},offroad:{color:'#926c44',fill:'#f8f1e8'}};
-const labels={fa:{title:'بانک مسیرها',routes:'مسیرها',summary:'خلاصه مسیرها',no:'ردیف',name:'نام مسیر',type:'نوع مسیر',origin:'مبدأ',destination:'مقصد',km:'مسافت مرجع (کیلومتر)',direction:'جهت حرکت',status:'وضعیت',notes:'مسیر عبوری و توضیحات',both:'دوطرفه',one:'یک‌طرفه',active:'فعال',inactive:'غیرفعال',all:'کل نتایج فیلترشده',selected:'مسیرهای انتخاب‌شده',count:'تعداد مسیر',cities:'شهرهای مبدأ و مقصد',map:'نقشه مسیرها',overview:'نمای کلی مبدأ و مقصد؛ خطوط، مسیر دقیق جاده نیستند.',missing:'موقعیت مشخص نشده',unselected:'شهرهای خارج از انتخاب فعلی',fit:'نمای ایران',retry:'تلاش مجدد',mapError:'نقشه بارگیری نشد.',show:'مسیریابی در گوگل مپ'},en:{title:'Route bank',routes:'Routes',summary:'Route summary',no:'No.',name:'Route name',type:'Route type',origin:'Origin',destination:'Destination',km:'Reference distance (km)',direction:'Direction',status:'Status',notes:'Waypoints and notes',both:'Both directions',one:'One way',active:'Active',inactive:'Inactive',all:'All filtered routes',selected:'Selected routes',count:'Routes',cities:'Origin / destination cities',map:'Route map',overview:'Origin and destination overview; lines are not exact road paths.',missing:'Location not defined',unselected:'Cities outside the current selection',fit:'Show Iran',retry:'Retry',mapError:'Map could not load.',show:'Directions in Google Maps'},zh:{title:'路线库',routes:'路线',summary:'路线汇总',no:'序号',name:'路线名称',type:'路线类型',origin:'起点',destination:'终点',km:'参考距离（公里）',direction:'方向',status:'状态',notes:'途经地点及备注',both:'双向',one:'单向',active:'启用',inactive:'停用',all:'全部筛选路线',selected:'所选路线',count:'路线数量',cities:'起点及终点城市',map:'路线地图',overview:'起终点概览；连线并非实际道路。',missing:'位置未定义',unselected:'当前选择以外的城市',fit:'查看伊朗',retry:'重试',mapError:'无法加载地图。',show:'在谷歌地图中查看路线'}};
+const labels={fa:{title:'بانک مسیرها',routes:'همه مسیرها',summary:'خلاصه مسیرها',no:'ردیف',name:'نام مسیر',type:'نوع مسیر',origin:'مبدأ',destination:'مقصد',km:'مسافت مرجع (کیلومتر)',direction:'جهت حرکت',status:'وضعیت',notes:'مسیر عبوری',both:'دوطرفه',one:'یک‌طرفه',active:'فعال',inactive:'غیرفعال',all:'کل نتایج فیلترشده',selected:'مسیرهای انتخاب‌شده',count:'تعداد مسیر',cities:'شهرهای مبدأ و مقصد',map:'نقشه مسیرها',overview:'نمای کلی مبدأ و مقصد؛ خطوط، مسیر دقیق جاده نیستند.',missing:'موقعیت مشخص نشده',unselected:'شهرهای خارج از انتخاب فعلی',fit:'نمای ایران',retry:'تلاش مجدد',mapError:'نقشه بارگیری نشد.',show:'مسیریابی در گوگل مپ'},en:{title:'Route bank',routes:'Routes',summary:'Route summary',no:'No.',name:'Route name',type:'Route type',origin:'Origin',destination:'Destination',km:'Reference distance (km)',direction:'Direction',status:'Status',notes:'Waypoints and notes',both:'Both directions',one:'One way',active:'Active',inactive:'Inactive',all:'All filtered routes',selected:'Selected routes',count:'Routes',cities:'Origin / destination cities',map:'Route map',overview:'Origin and destination overview; lines are not exact road paths.',missing:'Location not defined',unselected:'Cities outside the current selection',fit:'Show Iran',retry:'Retry',mapError:'Map could not load.',show:'Directions in Google Maps'},zh:{title:'路线库',routes:'路线',summary:'路线汇总',no:'序号',name:'路线名称',type:'路线类型',origin:'起点',destination:'终点',km:'参考距离（公里）',direction:'方向',status:'状态',notes:'途经地点及备注',both:'双向',one:'单向',active:'启用',inactive:'停用',all:'全部筛选路线',selected:'所选路线',count:'路线数量',cities:'起点及终点城市',map:'路线地图',overview:'起终点概览；连线并非实际道路。',missing:'位置未定义',unselected:'当前选择以外的城市',fit:'查看伊朗',retry:'重试',mapError:'无法加载地图。',show:'在谷歌地图中查看路线'}};
 const names={urban:['شهری','Urban','城市'],rural:['برون‌شهری','Interurban','城际'],hot:['گرمسیری','Hot climate','高温'],mountain:['کوهستانی','Mountain','山区'],offroad:['خارج‌جاده / خاکی','Off-road','越野']};
 const langIndex={fa:0,en:1,zh:2};
 const unit={fa:'مسیر',en:'routes',zh:'条路线'};
@@ -137,25 +137,75 @@ function mountMap(host,records,{language='fa',enabledTypes=new Set(Object.keys(p
  })();
  return cleanup;
 }
+// A single road preview shared by route editing and assessment days.
+function routeStops(d){return Array.isArray(d.mapStops)&&d.mapStops.length>=2?d.mapStops:[d.origin,d.destination]}
+async function resolveStop(name,{signal}={}){
+ await cityReference();if(knownPoint(name))return knownPoint(name);
+ const data=await requestJSON('https://photon.komoot.io/api/?'+new URLSearchParams({q:name,bbox:'44,24,64,40',limit:'10'}),{signal});
+ const roadName=normalize(name.split('،')[0]),city=name.split('،').at(-1)?.trim(),center=knownPoint(city);
+ const found=(data.features||[]).filter(f=>f.properties?.countrycode==='IR'&&validPoint(f.geometry?.coordinates)&&normalize(f.properties.name)===roadName&&(!center||Math.hypot(f.geometry.coordinates[0]-center[0],f.geometry.coordinates[1]-center[1])<.5));
+ const unique=[...new Map(found.map(f=>[f.geometry.coordinates.join(','),f])).values()];
+ if(unique.length!==1)throw Error('موقعیت دقیق «'+name+'» مشخص نیست؛ نقطه را روی نقشه تعیین کنید.');
+ return rememberCity(name,unique[0].geometry.coordinates);
+}
+function mountRoute(host,d,{editable=false,onPoints=()=>{},language='fa'}={}){
+ const stops=routeStops(d),fa=language==='fa',controller=new AbortController();let disposed=false,map,revision=0,layers,coordinates=stops.map((s,i)=>validPoint(d.mapPoints?.[i])?d.mapPoints[i]:null);
+ const canvas=node('div','','bank-single-map'),status=node('p','','bank-route-status'),info=node('p',d.notes||'','bank-route-description');status.setAttribute('role','status');canvas.style.cssText='height:320px;width:100%;border-radius:14px;min-height:260px;';
+ const heading=node('h3',fa?'نمای تقریبی مسیر':'Approximate route map'),select=node('select');select.setAttribute('aria-label',fa?'نقطه روی نقشه':'Map point');
+ stops.forEach((s,i)=>{const option=node('option',(i+1).toLocaleString(fa?'fa-IR':'en')+' - '+s);option.value=i;select.append(option)});
+ const controls=node('div','','bank-route-map-controls');if(editable)controls.append(node('span',fa?'برای اصلاح موقعیت، نقطه را انتخاب و روی نقشه کلیک کنید.':'Select a stop and click its position on the map.'),select);
+ host.replaceChildren(heading,controls,canvas,status,info);status.textContent=fa?'در حال دریافت نقشه…':'Loading map…';
+ const observer=new MutationObserver(()=>{if(!host.isConnected)cleanup()});observer.observe(document.body,{childList:true,subtree:true});
+ function cleanup(){if(disposed)return;disposed=true;controller.abort();observer.disconnect();map?.remove();}
+ function markers(){layers.clearLayers();coordinates.forEach((p,i)=>{if(!p)return;const marker=root.L.circleMarker([p[1],p[0]],{radius:6,color:'#fff',weight:2,fillColor:i?'#9b77b0':'#28765d',fillOpacity:1}).addTo(layers);marker.bindTooltip(node('span',stops[i]))});const valid=coordinates.filter(Boolean).map(p=>[p[1],p[0]]);if(valid.length)map.fitBounds(root.L.latLngBounds(valid),{padding:[24,24],maxZoom:13})}
+ async function draw(){
+  const current=++revision;markers();onPoints(coordinates.map(p=>p&&[...p]));
+  if(coordinates.some(p=>!p)){status.textContent=(fa?'موقعیت این نقاط نیاز به تعیین دارد: ':'Missing locations: ')+stops.filter((_,i)=>!coordinates[i]).join('، ');return}
+  if(coordinates.every(p=>p.join(',')===coordinates[0].join(','))){status.textContent=fa?'برای چرخه شهری، نقاط عبوری متفاوت را مشخص کنید.':'Specify distinct stops for the urban loop.';return}
+  const outline=root.L.polyline(coordinates.map(p=>[p[1],p[0]]),{color:palette[d.routeId]?.color||'#28765d',weight:4,dashArray:'8 7'}).addTo(layers);
+  if(d.routeId==='offroad'){status.textContent=fa?'نمای تقریبی اتصال نقاط مسیر خاکی؛ مسیر قابل عبور باید در محل بررسی شود.':'Approximate off-road connections; verify passability on site.';return}
+  status.textContent=fa?'نمای تقریبی نقاط مسیر؛ در حال دریافت مسیر جاده‌ای…':'Approximate route; loading roads…';
+  try{
+   const path=coordinates.map(p=>p.join(',')).join(';');const body=await requestJSON('https://router.project-osrm.org/route/v1/driving/'+path+'?overview=full&geometries=geojson&steps=false',{signal:controller.signal});
+   if(disposed||current!==revision)return;const road=body.routes?.[0];if(body.code!=='Ok'||!road?.geometry?.coordinates?.length)throw Error('route');
+   layers.removeLayer(outline);const line=root.L.polyline(road.geometry.coordinates.map(p=>[p[1],p[0]]),{color:palette[d.routeId]?.color||'#28765d',weight:5}).addTo(layers);map.fitBounds(line.getBounds(),{padding:[24,24]});
+   const km=(road.distance/1000).toLocaleString(fa?'fa-IR':'en',{maximumFractionDigits:1});
+   status.textContent=fa?'نمای تقریبی مسیر · طول مسیریاب: '+km+' کیلومتر؛ مسافت مرجع: '+Number(d.km||0).toLocaleString('fa-IR')+' کیلومتر. مسیر پیشنهادی باید با توضیحات مسیر تطبیق داده شود.':'Suggested road distance: '+km+' km. Check the suggested path against the route description.';
+  }catch{if(!disposed&&current===revision)status.textContent=fa?'نمای شماتیک اتصال نقاط مسیر؛ مسیریاب در دسترس نیست.':'Routing unavailable; route stops are shown.'}
+ }
+ (async()=>{try{
+  if(!document.querySelector('[data-bank-leaflet]')){const css=node('link');css.rel='stylesheet';css.href=asset('./vendor/leaflet-1.9.4.css');css.dataset.bankLeaflet='';document.head.append(css)}
+  await script('./vendor/leaflet-1.9.4.js',()=>root.L);if(disposed)return;
+  map=root.L.map(canvas).setView([32,54],5);root.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap · OSRM'}).addTo(map);layers=root.L.layerGroup().addTo(map);
+  if(editable)map.on('click',event=>{coordinates[Number(select.value)]=[event.latlng.lng,event.latlng.lat];draw()});
+  const started=revision;
+  for(let i=0;i<stops.length;i++){if(disposed||started!==revision)break;if(coordinates[i])continue;try{const p=await resolveStop(stops[i],{signal:controller.signal});if(started===revision)coordinates[i]=p}catch{}}
+  if(!disposed&&started===revision)await draw();
+ }catch{if(!disposed)status.textContent=fa?'نقشه بارگیری نشد.':'Map unavailable.'}})();
+ return cleanup;
+}
+
 function buildWorkbook(Excel,records,{language='fa',now=new Date()}={}){
- const categoryOrder=['urban','rural','hot','offroad','mountain'];records=[...records].sort((a,b)=>categoryOrder.indexOf(a.definition.routeId)-categoryOrder.indexOf(b.definition.routeId));
+ const categoryOrder=['urban','rural','hot','mountain','offroad'];records=[...records].sort((a,b)=>categoryOrder.indexOf(a.definition.routeId)-categoryOrder.indexOf(b.definition.routeId)||(a.definition.importOrder??Infinity)-(b.definition.importOrder??Infinity));
  const t=labels[language]||labels.fa,li=langIndex[language]??0,rtl=language==='fa',font=rtl?'B Nazanin':language==='zh'?'Microsoft YaHei':'Times New Roman';
  const book=new Excel.Workbook();book.creator='BAMCO';book.created=now;book.modified=now;
  const sheet=book.addWorksheet(t.routes,{views:[{rightToLeft:rtl,state:'frozen',ySplit:2}],pageSetup:{paperSize:8,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:2'}});
- const widths=[8,36,24,22,22,22,18,14,70];sheet.columns=widths.map(width=>({width}));
+ const widths=[6.5,17.5,12.375,9.375,13,17.75,11.625,10,69.875];sheet.columns=widths.map(width=>({width}));
  const title=(s,heading,last)=>{s.mergeCells(1,1,1,last);s.getCell(1,1).value=heading;s.getCell(1,1).font={name:font,size:22,bold:true,color:{argb:'FFFFFFFF'}};s.getCell(1,1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1D584A'}};s.getCell(1,1).alignment={horizontal:'center',vertical:'middle'};s.getRow(1).height=42};
- title(sheet,t.title,9);
+ title(sheet,rtl?'بانک نهایی مسیرهای آزمون خودرو':t.title,9);
  const headers=['no','name','type','origin','destination','km','direction','status','notes'].map(k=>t[k]);
  const data=records.map((r,i)=>{const d=r.definition;return [i+1,d.name,names[d.routeId]?.[li]||d.routeId,d.origin,d.destination,typeof d.km==='number'?d.km:null,d.bidirectional?t.both:t.one,d.active?t.active:t.inactive,d.notes||'']});
  sheet.addTable({name:'Routes',ref:'A2',headerRow:true,totalsRow:false,style:{theme:'TableStyleMedium4',showRowStripes:false},columns:headers.map(name=>({name,filterButton:true})),rows:data});
  function styleRow(row,{header=false,fill='FFFFFF',color='254C3E'}={}){row.eachCell({includeEmpty:true},cell=>{cell.font={name:font,size:12,bold:header,color:{argb:'FF'+(header?'FFFFFF':color)}};cell.alignment={horizontal:'center',vertical:'middle',wrapText:true,readingOrder:rtl?'rtl':'ltr'};cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+(header?'317A65':fill)}};cell.border=Object.fromEntries(['top','bottom','left','right'].map(k=>[k,{style:'thin',color:{argb:'FFD5E4DC'}}]))})}
- styleRow(sheet.getRow(2),{header:true});sheet.getRow(2).height=34;
- records.forEach((r,i)=>{const d=r.definition,row=sheet.getRow(i+3),p=palette[d.routeId]||palette.rural;styleRow(row,{fill:p.fill.slice(1)});row.height=Math.min(409,Math.max(42,...data[i].map((v,j)=>Math.ceil(String(v??'').length/(widths[j]*1.15))*18+14)));row.getCell(3).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+p.fill.slice(1)}};row.getCell(3).font={name:font,size:12,bold:true,color:{argb:'FF'+p.color.slice(1)}};row.getCell(6).numFmt='#,##0.###';row.getCell(8).font={name:font,size:12,bold:true,color:{argb:d.active?'FF26704F':'FF886B8D'}};row.getCell(9).alignment={horizontal:rtl?'right':'left',vertical:'middle',wrapText:true}});
+ styleRow(sheet.getRow(2),{header:true});sheet.getRow(2).height=30;
+ records.forEach((r,i)=>{const d=r.definition,row=sheet.getRow(i+3),p=palette[d.routeId]||palette.rural;styleRow(row,{fill:p.fill.slice(1),color:p.color.slice(1)});row.height=Math.min(409,Math.max(54,...data[i].map((v,j)=>Math.ceil(String(v??'').length/(widths[j]*1.15))*18+14)));row.getCell(3).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+p.fill.slice(1)}};row.getCell(3).font={name:font,size:12,bold:true,color:{argb:'FF'+p.color.slice(1)}};row.getCell(6).numFmt='#,##0.###';row.getCell(8).font={name:font,size:12,bold:true,color:{argb:d.active?'FF26704F':'FF886B8D'}};row.getCell(9).alignment={horizontal:rtl?'right':'left',vertical:'middle',wrapText:true}});
  sheet.autoFilter={from:'A2',to:'I'+Math.max(2,records.length+2)};sheet.pageSetup.printArea='A1:I'+Math.max(2,records.length+2);
- const summary=book.addWorksheet(t.summary,{views:[{rightToLeft:rtl}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:1}});summary.columns=[{width:32},{width:20},{width:20},{width:20}];title(summary,t.summary,4);summary.addRow([]);summary.addRow([t.type,t.count,t.active,t.inactive]);styleRow(summary.getRow(3),{header:true});summary.getRow(3).height=30;
- for(const [id,p]of Object.entries(palette)){const rs=records.filter(r=>r.definition.routeId===id),row=summary.addRow([names[id][li],rs.length,rs.filter(r=>r.definition.active).length,rs.filter(r=>!r.definition.active).length]);styleRow(row,{fill:p.fill.slice(1),color:p.color.slice(1)});row.height=30}
- const total=summary.addRow([t.count,records.length,records.filter(r=>r.definition.active).length,records.filter(r=>!r.definition.active).length]);styleRow(total,{header:true});total.height=30;
- summary.addRow([]);const cityRow=summary.addRow([t.cities,new Set(records.flatMap(r=>[r.definition.origin,r.definition.destination]).map(normalize)).size]);styleRow(cityRow);cityRow.height=34;
+ const summary=book.addWorksheet(t.summary,{views:[{rightToLeft:rtl}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:1}});summary.columns=[{width:40},{width:8.875},{width:8},{width:10},{width:17}];title(summary,t.summary,5);
+ summary.addRow([t.type,t.count,t.active,t.inactive,rtl?'مجموع کیلومتر':'Total km']);styleRow(summary.getRow(2),{header:true});summary.getRow(2).height=30;
+ for(const id of categoryOrder){const p=palette[id],rs=records.filter(r=>r.definition.routeId===id),row=summary.addRow([names[id][li],rs.length,rs.filter(r=>r.definition.active).length,rs.filter(r=>!r.definition.active).length,rs.reduce((sum,r)=>sum+Number(r.definition.km||0),0)]);styleRow(row,{fill:p.fill.slice(1),color:p.color.slice(1)});row.height=30}
+ const total=summary.addRow([rtl?'تعداد کل مسیر':t.count,records.length,records.filter(r=>r.definition.active).length,records.filter(r=>!r.definition.active).length,records.reduce((sum,r)=>sum+Number(r.definition.km||0),0)]);styleRow(total,{header:true});total.height=30;
+ const cityRow=summary.addRow([rtl?'تعداد نقاط یکتای مبدأ و مقصد':t.cities,new Set(records.flatMap(r=>[r.definition.origin,r.definition.destination]).map(normalize)).size]);summary.mergeCells('B9:E9');styleRow(cityRow);cityRow.height=34;
+
  return book;
 }
 async function downloadExcel(records,options){
@@ -163,5 +213,5 @@ async function downloadExcel(records,options){
  const book=buildWorkbook(root.ExcelJS,records,options),buffer=await book.xlsx.writeBuffer(),url=URL.createObjectURL(new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
  const a=node('a');a.href=url;a.download='BAMCO-routes-'+new Date().toISOString().slice(0,10)+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
-const api={roadDistance,resolveCity,knownPoint,resolveMapCoordinates,validPoint,palette,locate,mountMap,buildWorkbook,downloadExcel};if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_ROUTE_BANK_TOOLS=api;
+const api={mountRoute,routeStops,roadDistance,resolveCity,knownPoint,resolveMapCoordinates,validPoint,palette,locate,mountMap,buildWorkbook,downloadExcel};if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_ROUTE_BANK_TOOLS=api;
 })(typeof window!=='undefined'?window:globalThis);

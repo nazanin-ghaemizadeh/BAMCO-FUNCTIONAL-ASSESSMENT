@@ -313,6 +313,7 @@ function renderSetup(){
 }
 
 function mapHtml(p){
+ if(p.roadId){const id=p.roadId.replace(/:reverse$/,''),source=p.routeMap||DB.roadCatalog.find(r=>r.id===id);if(source){let d={...source};if(d.origin!==p.origin&&d.destination===p.origin)d={...d,origin:d.destination,destination:d.origin,mapStops:d.mapStops?.slice().reverse(),mapPoints:d.mapPoints?.slice().reverse()};return (!phases&&state.tab!=='drive'?routeEditor(p):'')+progressBars(p)+window.BAMCO_ROUTE_MAP.bankHtml(d)}}
  if(phases&&state.tab==='durability')return progressBars(p)+window.BAMCO_ROUTE_MAP.html(p);
  if(state.tab==='drive')return p.roadId?window.BAMCO_ROUTE_MAP.html({...p,driveBankRoute:true}):window.BAMCO_ROUTE_MAP.driveHtml(p);
  return routeEditor(p)+progressBars(p)+window.BAMCO_ROUTE_MAP.html(p);

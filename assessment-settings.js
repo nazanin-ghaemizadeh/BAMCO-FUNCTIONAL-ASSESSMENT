@@ -151,6 +151,7 @@ function durabilityForm(host,saved){
  });
 }
 const bankRoute=row=>({
+ routeMap:{...row},
  route:row.name||row.origin+' — '+row.destination, type:planner.routes.find(route=>route.id===row.routeId)?.name||'',
  routeId:row.routeId, roadId:row.id, origin:row.origin,destination:row.destination,km:row.km==null?null:planner.precision(row.km)
 });

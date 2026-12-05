@@ -26,7 +26,9 @@
 .bank-route-card .bank-journey strong{font-size:1em;line-height:1.5}
 .bank-route-card .bank-journey>div+div{padding-inline-start:12px;border-inline-start:1px solid color-mix(in srgb,var(--route-color) 13%,white)}
 .bank-route-card .bank-notes{font-size:.95em;line-height:1.7}
-.bank-route-card .bank-actions{gap:8px;padding-top:12px;border-color:color-mix(in srgb,var(--route-color) 15%,white)}
+.bank-route-card .bank-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:12px;border-color:color-mix(in srgb,var(--route-color) 15%,white)}
+.bank-route-card .bank-actions>button{width:100%;height:44px;white-space:nowrap;box-sizing:border-box}
+.bank-route-card .bank-actions>button:only-child{grid-column:1/-1}
 #assessmentHub .bank-route-card .assessment-action{min-width:0;min-height:38px;padding:6px 10px;font-size:.95em;border-radius:10px}
 .bank-card.bank-route-card.is-inactive{border-style:dashed;box-shadow:none}
 .bank-route-card.is-inactive .bank-route-illustration{filter:saturate(.55);opacity:.8}
@@ -66,3 +68,8 @@ html:not([dir=rtl]) .bank-route-popup{direction:ltr}
 .bank-distance-tools{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;border-radius:13px;background:#f0f7f3;border:1px solid #d7e8df}.bank-distance-status{color:#4c6c5c;font-size:1rem;line-height:1.8}.bank-distance-calculate{flex-shrink:0}.bank-distance-source{font-size:.8rem;text-decoration:underline;text-underline-offset:3px;color:#56786b}.bank-distance-status:empty{display:none}html[lang="fa"] body .bank-dialog input.bank-km-input{font-family:'B Nazanin','BNazanin','Bank Distance Nazanin',Tahoma,serif!important}@media(max-width:600px){.bank-distance-tools{align-items:stretch;flex-direction:column}}
 
 @font-face{font-family:"Bank Distance Nazanin";src:url("./assets/fonts/BNazanin.woff2") format("woff2");font-weight:400;font-display:swap}
+.bank-route-preview {margin:20px 0;padding:16px;border:1px solid #d6e5dd;border-radius:16px;background:#f7fbf9}
+.bank-route-map-controls {display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
+.bank-route-map-controls select {max-width:100%;min-width:0}
+.bank-route-status,.bank-route-description {line-height:1.9;white-space:pre-wrap}
+.bank-notes {white-space:pre-wrap}

@@ -6,7 +6,7 @@ const {JSDOM} = require('jsdom');
   const w = new JSDOM('<main></main>', {url:'https://example.test/?view=weighting',runScripts:'outside-only'}).window;
   const d = w.document;
   w.scrollTo = () => {};
-  for (const file of ['weighting-catalog.js','weighting-content.js','weighting.js']) w.eval(fs.readFileSync(file,'utf8'));
+  for (const file of ['weighting-policy.js','weighting-catalog.js','weighting-content.js','weighting.js']) w.eval(fs.readFileSync(file,'utf8'));
   const catalog = w.BAMCO_WEIGHTING_CATALOG;
   assert.equal(catalog.length,15);
   assert.equal(catalog.reduce((n,c)=>n+c.items.length,0),131);
@@ -18,7 +18,8 @@ const {JSDOM} = require('jsdom');
   assert(sql.includes('array['+[15,...expectedSizes].join(',')+']'));
   const sets = new Map();
   const panels = new Map();
-  async function requestRpc(_, {operation,args}) {
+  async function requestRpc(name, {operation,args}={}) {
+    if(name==='bamco_weighting_policy'){const rows=[...sets.values()].filter(r=>!r.is_example).map(r=>({id:r.id,name:r.profile.name,weights:r.weights}));return {data:{definition:{mode:'equal',expertWeights:{}},revision:0,canEdit:false,experts:null,aggregate:w.BAMCO_WEIGHTING_POLICY.aggregate(rows)}}}
     if (operation==='create') {
       panels.set(args.panel,args.manager);
       sets.set(args.id,{id:args.id,panel:args.panel,key:args.key,respondent:sets.size+1,profile:structuredClone(args.profile),forms:{},weights:{},analyses:{}});
@@ -98,14 +99,14 @@ const {JSDOM} = require('jsdom');
   assert(d.querySelector('input[name=best][value="0"]').checked);
   nav('results');await wait();
   assert.equal(d.querySelectorAll('select').length,2);
-  assert.deepEqual([...d.querySelectorAll('.bw-result-filters label:last-child option')].map(o=>o.textContent),['QA']);
-  assert.equal(d.querySelectorAll('.bw-result-filters label:first-child option').length,15);
-  function selectGroup(i){const select=d.querySelector('.bw-result-filters select');select.value=String(i);select.dispatchEvent(new w.Event('change'));}
+  assert.deepEqual([...d.querySelectorAll('.bw-result-filters label:first-child option')].map(o=>o.textContent),['وزن تجمیعی','QA']);
+  assert.equal(d.querySelectorAll('.bw-result-filters label:last-child option').length,15);
+  function selectGroup(i){const select=d.querySelector('.bw-result-filters label:last-child select');select.value=String(i);select.dispatchEvent(new w.Event('change'));}
   assert(!d.querySelector('.bw-metrics,.bw-selection,.bw-bounds,table'));
   assert(!d.querySelector('main').textContent.includes('آزمایشی'));
   for(let i=1;i<=15;i++){
     selectGroup(i);
-    assert.equal(d.querySelector('.bw-result-filters select').selectedOptions[0].textContent,catalog[i-1].title[0]);
+    assert.equal(d.querySelector('.bw-result-filters label:last-child select').selectedOptions[0].textContent,catalog[i-1].title[0]);
     assert.equal(d.querySelectorAll('.bw-pie-figure path').length,expectedSizes[i-1]);
     const keys=d.querySelectorAll('.bw-slice-key');
     assert.equal(keys.length,expectedSizes[i-1]);keys[1].click();
@@ -117,10 +118,10 @@ const {JSDOM} = require('jsdom');
   sets.set('example',{...other,id:'example',is_example:true});
   sets.set('empty',{...other,id:'empty',weights:{0:[1]}});
   nav('results');await wait();
-  const sel=d.querySelector('.bw-result-filters label:last-child select');
-  assert.deepEqual([...sel.options].map(o=>o.textContent),['QA','QA 2']);
+  const sel=d.querySelector('.bw-result-filters label:first-child select');
+  assert.deepEqual([...sel.options].map(o=>o.textContent),['وزن تجمیعی','QA','QA 2']);
   sel.value=other.id;sel.dispatchEvent(new w.Event('change'));
-  assert.equal(d.querySelector('.bw-result-filters select').value,'11');
+  selectGroup(11);
   assert.deepEqual([...d.querySelectorAll('.bw-slice-key bdi')].map(x=>x.textContent),['۷۵٪','۲۵٪']);
   selectGroup(1);
   assert(d.querySelector('.bw-unscored')); assert(!d.querySelector('.bw-pie-figure'));

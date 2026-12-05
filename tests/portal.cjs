@@ -65,7 +65,7 @@ async function visit(admin,staffLink=false){
  assert.equal(d.querySelectorAll('#portalTools button').length,1);
  if(admin){
   d.querySelector('[data-boot-screen="settings"]').click();
-  assert.equal(d.querySelectorAll('.settings-grid button').length,7);
+  assert.equal(d.querySelectorAll('.settings-grid button').length,8);
   [...d.querySelectorAll('.settings-grid button')].find(button=>button.querySelector('strong')?.textContent==='مدیریت کاربران').click();await until(()=>d.querySelector('.portal-user-page .portal-person'));
   assert(!d.querySelector('#portalDialog').open);
   assert.equal(new URL(w.location.href).searchParams.get('view'),'users');
@@ -98,7 +98,7 @@ async function visit(admin,staffLink=false){
   currentEditor().querySelector('.portal-account-fields input').value='Renamed evaluator';
   currentEditor().querySelector('.portal-section-heading button').click();
   submit(currentEditor());await returnToList();
-  assert.equal(writes.at(-1).password,'');assert.equal(newUser.grants.length,17);
+  assert.equal(writes.at(-1).password,'');assert.equal(newUser.grants.length,18);
   assert(directory()[1].textContent.includes('Renamed evaluator'));
   failCredential=true;openStaff();await until(()=>currentEditor()?.textContent.includes('رمز فعلی دریافت نشد'));
   assert.equal(visiblePassword().value,'');assert(!visiblePassword().disabled);

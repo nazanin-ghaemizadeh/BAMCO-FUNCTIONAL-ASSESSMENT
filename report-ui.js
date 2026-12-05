@@ -40,7 +40,9 @@ function render(){
  const catSelect=selector('reportCategory',t('criterion'),[['',t('allCriteria')],...R.criteria.map(c=>[c.id,tx(c.name)])],view.category);
  const nav=['overview','details','trends','compare','technical'].map(k=>button(t(k),'data-report-tab="'+k+'" aria-selected="'+(view.tab===k)+'" role="tab"',view.tab===k?'primary':'secondary')).join('');
  const content=view.tab==='overview'?overview():view.tab==='details'?details():view.tab==='trends'?trendView():view.tab==='compare'?comparison():technical();
- host.innerHTML='<p class="report-export-status" role="status">'+esc(view.exportStatus)+'</p><div class="report-filters">'+modeSelect+catSelect+'</div><nav class="report-tabs" role="tablist">'+nav+'</nav><div class="report-content" role="tabpanel">'+content+'</div>';
+ const weighting=model.weighting,weightLabel=weighting?({equal:['وزن برابر','Equal weights','等权重'],aggregate:['وزن تجمیعی','Aggregated weights','综合权重'],expert:['وزن خبره منتخب','Selected expert weights','所选专家权重']}[weighting.mode]||[])[lang()==='fa'?0:lang()==='zh'?2:1]:'';
+ const weightingNote=weightLabel?'<p class="report-caption">'+esc(weightLabel)+(model.rows.some(r=>r.weightFallback)?' · '+({fa:'برای زیرشاخص‌های فاقد وزن، سهم برابر در نظر گرفته شده است.',en:'Unweighted subcriteria use equal shares.',zh:'未加权子指标使用等份。'}[lang()]):'')+'</p>':'';
+ host.innerHTML=weightingNote+'<p class="report-export-status" role="status">'+esc(view.exportStatus)+'</p><div class="report-filters">'+modeSelect+catSelect+'</div><nav class="report-tabs" role="tablist">'+nav+'</nav><div class="report-content" role="tabpanel">'+content+'</div>';
  window.BAMCO_DROPDOWNS?.(host);
  if(!service&&!servicePending)checkService();
 }

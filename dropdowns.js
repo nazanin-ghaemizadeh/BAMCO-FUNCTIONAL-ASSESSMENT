@@ -88,8 +88,9 @@
         const bounds = trigger.getBoundingClientRect(), dialog = trigger.closest('dialog')?.getBoundingClientRect();
         const below = Math.min(innerHeight, dialog?.bottom ?? innerHeight) - bounds.bottom - 12;
         const above = bounds.top - Math.max(0, dialog?.top ?? 0) - 12;
-        wrapper.classList.toggle('vehicle-dropdown-up', below < 220 && above > below);
-        list.style.maxHeight = Math.min(260, Math.max(100, below < 220 && above > below ? above : below)) + 'px';
+        const upwards = select.dataset.dropdownDirection !== 'down' && below < 220 && above > below;
+        wrapper.classList.toggle('vehicle-dropdown-up', upwards);
+        list.style.maxHeight = Math.min(260, Math.max(100, upwards ? above : below)) + 'px';
       }
       list.hidden = !opening; trigger.setAttribute('aria-expanded', String(opening));
       if (opening) { const selected = list.querySelector('[aria-selected=true]'); if (selected) list.scrollTop = selected.offsetTop - list.offsetTop; }

@@ -32,3 +32,11 @@ function comprehensiveCase(snapshot,title,includeSettings=false){
  return result;
 }
 dashboardValues['bamco-vehicle-assessment']=JSON.stringify(comprehensiveCase(dashboardData.snapshot,dashboardData.case.title,true));
+
+// All integrated dashboards use the same subcriterion policy as other case results.
+function weightedMainAverage(main,scores=state.scores){
+ const weighted=dashboardHost.criterionAverage?.(main,scores);
+ if(weighted!==undefined)return weighted===null?NaN:weighted;
+ const values=main.subgroups.flatMap(sub=>sub.items.map(item=>Number(scores[main.id+'/'+sub.id+'/'+item.id]))).filter(v=>v>=1&&v<=10);
+ return values.length?values.reduce((sum,v)=>sum+v,0)/values.length:NaN;
+}

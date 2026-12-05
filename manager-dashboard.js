@@ -20,6 +20,13 @@
   frame.hidden=true;
  }
  window.BAMCO_MANAGER={
+  criterionAverage(main,scores){
+   const policy=window.BAMCO_WEIGHTING_POLICY;
+   if(!policy?.active)return undefined;
+   const group=window.BAMCO_WEIGHTING_CATALOG.findIndex(c=>c.title[0]===main.titleFa)+1;
+   const entries=main.subgroups.flatMap(sub=>sub.items.map(item=>({sub:sub.titleFa,value:Number(scores[main.id+'/'+sub.id+'/'+item.id])}))).filter(e=>e.value>=1&&e.value<=10);
+   return policy.score(entries,group).avg;
+  },
   data(){
    const snapshot=app.snapshot(),records={};
    const tests=app.eligibleTests('comprehensive').map(({id,cat,sub,name,measure,profile})=>{
@@ -27,7 +34,7 @@
     if(snapshot.records[key])records[key]={...snapshot.records[key]};
     return {id,cat,sub,name,measure,profile};
    });
-   return {snapshot:{config:{...snapshot.config},records},tests,categories:app.criterionNames(),
+   return {weighting:window.BAMCO_WEIGHTING_POLICY?.active||null,snapshot:{config:{...snapshot.config},records},tests,categories:app.criterionNames(),
     case:{id:caseId,title:window.BAMCO_CASES.current().title},settings:app.mission('comprehensive-dashboard:general'),readOnly:app.isReadOnly()};
   },
   async save(storage,source){

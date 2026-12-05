@@ -16,7 +16,7 @@ const words = {
   number:['ردیف','No.','序号'], value:['مقدار','Value','数值'], meaning:['مفهوم','Meaning','含义'],
   done:['تکمیل‌شده','Complete','已完成'], draft:['در حال تکمیل','In progress','填写中'], fresh:['شروع نشده','Not started','未开始'],
   respondent:['ارزیاب','Evaluator','评估员'], profile:['ویرایش مشخصات ارزیاب','Edit evaluator details','编辑评估员信息'],
-  all:['تجمیع همه‌ی ارزیابان','All evaluators combined','汇总所有评估员'],
+  all:['وزن تجمیعی','Aggregated weights','汇总所有评估员'],
   choose:['انتخاب کنید','Select','请选择'], analysis:['نمایش نتیجه','Show results for','选择结果'],
   blocked:['ابتدا مهم‌ترین و کم‌اهمیت‌ترین شاخص را انتخاب کنید.','First select the most and least important criteria.','请先选择最重要和最不重要的指标。'],
   detail:['مشاهده زیرشاخص‌ها','View subcriteria','查看子指标'], start:['شروع پاسخ‌دهی','Start answering','开始填写'],
@@ -405,7 +405,8 @@ function weightChart(g,weights){
     const number=el('span',num(index+1),'bw-slice-number');number.style.setProperty('--slice-color',color);
     b.append(number,el('span',names[index]),el('bdi',pct(weight)));buttons[index]=b;row.append(b);legend.append(row);
   }
-  chart.append(figure,center,legend);
+  const visual=el('div',null,'bw-pie-visual');visual.append(figure,center);
+  chart.append(legend,visual);
   select(ranked[0].index);
   return chart;
 }
@@ -418,7 +419,7 @@ function respondentChart(record,groupSelect){
     if(record.weights[selectedGroup])report.append(weightChart(selectedGroup,record.weights[selectedGroup]));
     else reportStatus(report,text('وزن زیرشاخص‌های این گروه هنوز ثبت نشده است.','Weights have not been recorded for this group yet.','该组尚未记录权重。'),'bw-unscored');
   }
-  groupSelect.value=String(selectedGroup || Number(Object.keys(record.weights)[0]));
+  groupSelect.value=String(selectedGroup || Number(Object.keys(record.weights)[0]||1));
   groupSelect.onchange=choose;
   choose();
   return report;
@@ -427,33 +428,68 @@ async function results(v){
   header(tr('results'),()=>go(''));
   const wait=reportStatus(host,tr('load'));
   const managers=Object.fromEntries(known('panel').filter(([,p])=>p.ready&&p.manager).map(([id,p])=>[id,p.manager]));
-  const rows=await rpc('respondent_results',{managers,keys:Object.fromEntries(known('edit'))});
+  const model=window.BAMCO_WEIGHTING_POLICY;
+  const [visibleRows,initial]=await Promise.all([
+    rpc('respondent_results',{managers,keys:Object.fromEntries(known('edit'))}),model.request(service.requestRpc)
+  ]);
   if(v!==version||!host.isConnected)return;
   wait.remove();
-  if(!rows.length){emptyState('results','noResults');return}
+  let policy=initial,coefficients={...policy.definition.expertWeights},draft=policy.aggregate;
+  const rows=policy.experts||visibleRows;
   const filters=el('div',null,'surface bw-result-filters');
-  const groupLabel=el('label',tr('criterion'),'bw-filter'),groupSelect=el('select');
+  const groupLabel=el('label',tr('criterion'),'bw-filter'),groupSelect=el('select');groupSelect.dataset.dropdownDirection='down';
   for(let g=1;g<=groupCount();g++){
     const option=el('option',groupTitle(g));option.value=g;groupSelect.append(option);
   }
-  groupLabel.append(groupSelect);filters.append(groupLabel);
-  const label=el('label',tr('respondent'),'bw-filter'),select=el('select');
-  for(const row of rows){
-    const option=el('option',row.name);
-    option.value=row.id;select.append(option);
+  groupLabel.append(groupSelect);
+  const label=el('label',tr('analysis'),'bw-filter'),select=el('select');select.dataset.dropdownDirection='down';
+  const combined=el('option',tr('all'));combined.value='aggregate';select.append(combined);
+  for(const row of rows){const option=el('option',row.name);option.value=row.id;select.append(option)}
+  select.value=rows.some(row=>row.id===selectedResult)?selectedResult:'aggregate';
+  const content=el('div'),editor=el('section',null,'surface bw-expert-editor'),status=el('p',null,'bw-policy-status');status.setAttribute('role','status');
+  const save=action(text('ذخیره ضرایب خبرگان','Save expert coefficients','保存专家系数'),async()=>{
+    if(!validate())return;
+    save.disabled=true;fields.forEach(({input})=>input.disabled=true);
+    try{
+      policy=await model.request(service.requestRpc,{operation:'save',definition:{...policy.definition,expertWeights:coefficients},expected_revision:policy.revision});
+      draft=policy.aggregate;status.textContent=tr('saved');save.disabled=true;refreshChart();
+    }catch(error){status.textContent=error.code==='conflict'?tr('conflict'):tr('fail');save.disabled=false}
+    finally{fields.forEach(({input})=>input.disabled=false)}
+  },'assessment-action assessment-create-action');save.disabled=true;
+  host.querySelector('.assessment-page-toolbar').append(save);
+  const fields=[];
+  function validate(){
+    let good=true;
+    for(const {input,expert} of fields){const value=model.number(input.value),valid=Number.isFinite(value)&&value>=0&&value<=1000000;input.setAttribute('aria-invalid',String(!valid));if(valid)coefficients[expert.id]=value;else good=false}
+    if(good&&rows.length&&!rows.some(row=>(coefficients[row.id]??1)>0))good=false;
+    status.textContent=good?'':text('ضرایب باید عدد نامنفی باشند و حداقل یک خبره ضریب مثبت داشته باشد.','Use nonnegative numbers and at least one positive coefficient.','系数必须非负，且至少一个系数大于零。');
+    save.disabled=!good;return good;
   }
-  if(rows.some(row=>row.id===selectedResult))select.value=selectedResult;
-  const content=el('div');
+  function refreshChart(){
+    const record=selectedResult==='aggregate'?{weights:draft}:rows.find(row=>row.id===selectedResult);
+    content.replaceChildren(respondentChart(record,groupSelect));groupSelect._refreshDropdown?.();
+  }
+  if(policy.canEdit){
+    editor.append(el('h2',text('سهم خبرگان در وزن تجمیعی','Expert contributions','专家贡献')),
+      el('p',text('ضریب هر خبره را وارد کنید؛ مثلاً ضریب ۲ یعنی دو برابر ضریب ۱. برای هر شاخص، فقط پاسخ‌های ثبت‌شده با ضریب مثبت محاسبه می‌شوند.','Enter relative coefficients: 2 contributes twice as much as 1. Each group uses only recorded responses with positive coefficients.','输入相对系数：2的贡献是1的两倍。每组仅使用已记录且系数为正的回答。')));
+    const grid=el('div',null,'bw-expert-grid');
+    for(const expert of rows){
+      const field=el('label',null,'bw-expert-field'),input=el('input');input.type='text';input.inputMode='decimal';input.value=num(coefficients[expert.id]??1);input.autocomplete='off';
+      field.append(el('strong',expert.name),el('span',text('ضریب خبره','Coefficient','系数')),input);grid.append(field);fields.push({input,expert});
+      input.oninput=()=>{if(validate()){draft=model.aggregate(rows,coefficients);refreshChart()}};
+    }
+    editor.append(grid,status);if(!rows.length)editor.append(el('p',tr('noResults')));
+  }
   select.onchange=()=>{
-    if(selectedResult!==select.value)selectedGroup=null;
     selectedResult=select.value;
-    content.replaceChildren(respondentChart(rows.find(row=>row.id===selectedResult),groupSelect));
-    groupSelect._refreshDropdown?.();
+    editor.hidden=selectedResult!=='aggregate'||!policy.canEdit;
+    save.hidden=editor.hidden||!rows.length;
+    refreshChart();
   };
-  label.append(select);filters.append(label);host.append(filters,content);
-  select.onchange();
-  window.BAMCO_DROPDOWNS?.(filters);
+  label.append(select);filters.append(label,groupLabel);host.append(filters,editor,content);
+  select.onchange();window.BAMCO_DROPDOWNS?.(filters);
 }
+
 function consume(route) {
   const [kind,id,key,manager]=route.split('/');
   if(!['open','invite','manage'].includes(kind))return route;

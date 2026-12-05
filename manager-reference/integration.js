@@ -18,6 +18,11 @@
  document.getElementById('excelButton').hidden=true;
  const headline=document.querySelector('.managerHeadline');
  if(headline)document.querySelector('section.dashboard').prepend(headline);
+ if(dashboardData.weighting){
+  const label=document.createElement('p');label.className='integrated-weight-policy';
+  label.textContent=({equal:'وزن برابر زیرشاخص‌ها',aggregate:'وزن تجمیعی زیرشاخص‌ها',expert:'وزن زیرشاخص‌های خبره منتخب'})[dashboardData.weighting.mode];
+  headline?.after(label);
+ }
  const excel=document.getElementById('managerExcelButton');excel.className='secondary';excel.onclick=()=>exportManagerDashboard();
  if(dashboardHost.mountActions)dashboardHost.mountActions([...actions.children].filter(el=>!el.hidden));
  const main=document.querySelector('main');

@@ -130,4 +130,13 @@
       <path d="M128 29v9m-4.5-4.5h9" stroke="#d4b47b" stroke-width="2"/>
     </g>
   </symbol>
-</svg>
+<symbol id="weighting" viewBox="0 0 120 120">
+ <ellipse cx="60" cy="107" rx="41" ry="5" fill="#dcefe8"/>
+ <path d="M59 27v69" stroke="#9b87b2" stroke-width="8" stroke-linecap="round"/>
+ <path d="M27 37l65-9" stroke="#9b87b2" stroke-width="5" stroke-linecap="round"/>
+ <circle cx="59" cy="32" r="9" fill="#f5e3b5" stroke="#c5ac78" stroke-width="2"/>
+ <path d="M28 38L13 72h30L28 38zm62-8L75 64h30L90 30z" fill="#f2ebf7" stroke="#b59dc8" stroke-width="2" stroke-linejoin="round"/>
+ <path d="M13 72q15 26 30 0zM75 64q15 26 30 0z" fill="#a8d7c6" stroke="#7aa99b" stroke-width="2"/>
+ <rect x="37" y="94" width="45" height="9" rx="4.5" fill="#b3dece" stroke="#7aa99b" stroke-width="2"/>
+ <path d="M14 23v8m-4-4h8m87-12v8m-4-4h8" stroke="#c8ae7e" stroke-width="2" stroke-linecap="round"/>
+</symbol></svg>

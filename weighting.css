@@ -292,3 +292,29 @@ body[data-view=home] #landing #assessmentHub .bw-group-tile strong {font-size: c
   #assessmentHub .bw-result-filters {grid-template-columns: minmax(0,1fr); gap: 12px; padding: 14px}
   .bw-results-chart .bw-pie-figure {inline-size: min(100%,340px)}
 }
+
+/* Results: subcriteria on the right, chart on the left in Persian. */
+.bw-results-chart .bw-pie-layout {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr);align-items:start;gap:32px}
+.bw-results-chart .bw-pie-legend {grid-template-columns:minmax(0,1fr);margin:0;padding:0}
+.bw-pie-visual {display:flex;flex-direction:column;align-items:center;width:100%;position:sticky;top:24px}
+.bw-expert-editor,.bw-policy-panel {padding:24px;border:1px solid #d4e4db;border-radius:20px;background:#fff;margin-bottom:20px}
+.bw-expert-editor h2 {margin:0;color:#285c50;font-size:24px}
+.bw-expert-editor p,.bw-policy-note {color:#587368;line-height:1.9;margin:8px 0 18px}
+.bw-expert-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}
+.bw-expert-field {display:grid;grid-template-columns:1fr 100px;gap:8px 14px;padding:16px;border:1px solid #dce8e1;border-radius:15px;background:linear-gradient(130deg,#f3faf6,#fff)}
+.bw-expert-field strong {grid-column:1/-1;color:#294c42;font-size:20px}
+.bw-expert-field span {align-self:center;color:#587368}
+.bw-expert-field input {width:100%;height:44px;text-align:center;border:1px solid #bcd6c8;border-radius:10px;background:#fff;color:#254f43;font:inherit}
+.bw-expert-field input[aria-invalid=true] {border-color:#ba5463;background:#fff6f6}
+.bw-policy-status {margin:14px 0 0;color:#396a58}
+.bw-policy-status:empty {display:none}
+.bw-policy-modes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.bw-policy-choice {display:flex;align-items:flex-start;gap:12px;padding:24px 18px;border:1px solid #d6e5dd;border-radius:17px;background:#fafcfb;cursor:pointer}
+.bw-policy-choice:has(:checked) {border-color:#73b19b;background:#eef8f3;box-shadow:0 6px 18px #3a74550c}
+.bw-policy-choice input {accent-color:#28755e;width:18px;height:18px;margin-top:8px;flex-shrink:0}
+.bw-policy-choice strong,.bw-policy-choice small {display:block}.bw-policy-choice strong {font-size:22px;color:#294f43}.bw-policy-choice small {font-size:16px;line-height:1.8;color:#678276}
+.bw-policy-expert {display:flex;align-items:center;gap:16px;margin:24px 0;max-width:620px}
+.bw-policy-expert[hidden],.bw-expert-editor[hidden] {display:none}
+@media(max-width:700px){.bw-results-chart .bw-pie-layout {grid-template-columns:minmax(0,1fr);gap:20px}.bw-pie-visual {position:static}.bw-policy-modes {grid-template-columns:1fr}.bw-policy-panel,.bw-expert-editor {padding:16px}.bw-policy-expert {flex-direction:column;align-items:stretch}}
+.functional-settings .bw-policy-choice input[type=radio] {width:18px;min-width:18px;height:18px;min-height:18px;padding:0;flex:none;margin:8px 0 0}
+.bw-policy-choice > span {min-width:0;flex:1}

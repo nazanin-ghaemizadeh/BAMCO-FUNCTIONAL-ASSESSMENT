@@ -7,9 +7,9 @@ const editor = $('assessmentEditorBar');
 const welcome = hub?.firstElementChild ? [...hub.children].map(el=>el.cloneNode(true)) : [];
 let app = window.BAMCO_ASSESSMENT;
 const portal=window.BAMCO_PORTAL;
-const settingsScreens=['settings-drive','settings-durability','users','logs'];
+const settingsScreens=['settings-drive','settings-durability','settings-weighting','users','logs'];
 const settingCards=['questions','routes','prompts',...settingsScreens];
-const settingsIcons={'questions':'questions','routes':'routes','prompts':'prompts','settings-drive':'drive','settings-durability':'durability','users':'users','logs':'logs'};
+const settingsIcons={'questions':'questions','routes':'routes','prompts':'prompts','settings-drive':'drive','settings-durability':'durability','settings-weighting':'weighting','users':'users','logs':'logs'};
 const can=permission=>{
  if(permission==='settings')return settingCards.some(can);
  if(permission==='users')return Boolean(portal.user?.admin);
@@ -98,6 +98,7 @@ const labels = {
   settingsCta:['بانک‌ها و تنظیمات آزمون‌ها','Banks and test settings','数据与试验设置'],
   'settings-drive':['تنظیمات آزمون قابلیت رانندگی','Drivability settings','驾驶性能设置'],
   'settings-durability':['تنظیمات آزمون دوام','Durability settings','耐久试验设置'],
+  'settings-weighting':['تنظیمات وزن‌دهی','Weighting settings','权重设置'],
   logs:['لاگ‌های سیستمی','System logs','系统日志'],
   users:['مدیریت کاربران','User management','用户管理'],
   opening:['در حال باز کردن پرونده…','Opening vehicle case…','正在打开车辆档案…'],
@@ -403,6 +404,10 @@ function render() {
         control.replaceChildren(icon,node('strong',tr(key)));
         grid.append(control);
       }
+    } else if(screen==='settings-weighting'){
+      Promise.all([loadExternal('./weighting-policy.js'),loadStyles('weighting')]).then(()=>{
+        if(host.isConnected)window.BAMCO_WEIGHTING_POLICY.mount(host,{language,requestRpc});
+      }).catch(()=>{if(host.isConnected)host.append(node('p',tr('error')),button('retry',render))});
     } else if(screen==='users'){
       const panel=node('section','','functional-settings-form portal-user-page');
       host.append(panel);
@@ -461,7 +466,7 @@ function render() {
     if (window.BAMCO_WEIGHTING) open();
     else {
       host.textContent=tr('load');
-      Promise.all([loadExternal('./weighting-catalog.js'),loadExternal('./weighting-content.js?v=subcriteria-1'),
+      Promise.all([loadExternal('./weighting-catalog.js'),loadExternal('./weighting-policy.js'),loadExternal('./weighting-content.js?v=subcriteria-1'),
         loadExternal('./weighting.js?v=portal-access-1'),loadStyles('weighting')]).then(open).catch(()=>{
           if(host.isConnected) host.replaceChildren(node('p',tr('error')),button('retry',render));
         });
@@ -687,6 +692,8 @@ async function openAssessment(id) {
       const {data:settings}=await requestRpc('bamco_functional_settings');
       app.setDurabilitySettings(settings?.durability?.definition||null);
     }
+    const policy=await window.BAMCO_WEIGHTING_POLICY.request(requestRpc);
+    window.BAMCO_WEIGHTING_POLICY.active=policy.effective;
     app.open(data.snapshot,queueSave,data.status!=='active',can,data.assessment_type);
     render();
     editor.classList.remove('hidden');

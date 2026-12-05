@@ -55,3 +55,5 @@ html:has(#integratedManager){overflow:hidden!important}
 html body#integratedManager{overflow:hidden!important;height:auto!important;min-height:0!important}
 body#integratedManager #appShell>header.topbar,body#integratedManager #appShell>.appFooter{display:none!important}
 body#integratedManager #managerReviewComments,body#integratedManager .finalCommentCard{display:none!important}
+
+.integrated-weight-policy {color:#356753;text-align:center;margin:10px 0 20px;font-size:16px}

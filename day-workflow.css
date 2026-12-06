@@ -564,7 +564,7 @@ html[dir=ltr] #assessmentPageActions:has(> :is(#dayFormExcel,#dayScoresExcel):no
 }
 
 /* Comprehensive assessment: a shared scoring page and separately saved daily forms. */
-#dayNavigation .comprehensive-sections{width:100%;max-width:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:0}
+#dayNavigation .comprehensive-sections{width:100%;max-width:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:0}
 #dayNavigation .comprehensive-sections .gate-card{width:100%;min-width:0}
 #addComprehensiveDay{margin-inline-start:auto}
 .comprehensive-days .day-card-footer{width:100%;min-width:0}

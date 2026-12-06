@@ -62,12 +62,12 @@ async function roadDistance(origin,destination,{signal}={}){
  const km=Math.round(meters/1000*1000)/1000;distanceCache.set(path,km);return km;
 }
 function node(tag,text='',cls=''){const e=document.createElement(tag);e.textContent=text;e.className=cls;return e}
-function mountMap(host,records,{language='fa',enabledTypes=new Set(Object.keys(palette)),renderCard,onTypesChange=()=>{}}={}){
+function mountMap(host,records,{language='fa',enabledTypes=new Set(Object.keys(palette)),renderCard,onTypesChange=()=>{},fitRoutes=false}={}){
  const t=labels[language]||labels.fa,li=langIndex[language]??0,fmt=n=>n.toLocaleString(language==='fa'?'fa-IR':language);
  const ui={fa:{close:'بستن',previous:'قبلی',next:'بعدی',city:'مسیرهای',empty:'برای نمایش مسیرها، یک نوع مسیر را روشن کنید.',tiles:'نقشه زمینه در دسترس نیست؛ نمای ساده نمایش داده می‌شود.'},en:{close:'Close',previous:'Previous',next:'Next',city:'Routes at',empty:'Turn on a route type to display routes.',tiles:'Basemap unavailable; showing the simplified map.'},zh:{close:'关闭',previous:'上一条',next:'下一条',city:'路线：',empty:'请启用一种路线类型。',tiles:'底图不可用，正在显示简化地图。'}}[language]||{};
  const mapController=new AbortController();let map,disposed=false,resize,retriedCleanup,drawLayers=()=>{};
  const bar=node('div','','bank-map-heading'),heading=node('h2',t.map);
- const fit=node('button',t.fit,'assessment-action');fit.type='button';fit.disabled=true;bar.append(heading,fit);
+ const fit=node('button',fitRoutes?({fa:'نمای مسیر',en:'Fit route',zh:'适合路线'}[language]||'Fit route'):t.fit,'assessment-action');fit.type='button';fit.disabled=true;bar.append(heading,fit);
  const legend=node('div','','bank-map-legend');legend.setAttribute('role','group');legend.setAttribute('aria-label',t.type);
  const syncLegend=()=>{for(const button of legend.children)button.setAttribute('aria-pressed',String(enabledTypes.has(button.dataset.route)))};
  for(const [key,p]of Object.entries(palette)){
@@ -92,7 +92,7 @@ function mountMap(host,records,{language='fa',enabledTypes=new Set(Object.keys(p
    map.attributionControl.addAttribution('<a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a>');
    const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'}).addTo(map);
    let loadedTiles=0;tiles.on('tileload',()=>{loadedTiles++;country.setStyle({fillOpacity:.07});canvas.classList.remove('is-basemap-unavailable');canvas.removeAttribute('title')});tiles.on('tileerror',()=>{if(!loadedTiles){country.setStyle({fillOpacity:1});canvas.classList.add('is-basemap-unavailable');canvas.title=ui.tiles}});
-   const reset=()=>map?.fitBounds(country.getBounds(),{padding:[24,24],animate:false});fit.disabled=false;fit.onclick=reset;
+   const reset=()=>{const points=fitRoutes?locate(records,coords).flatMap(item=>[item.a,item.b].filter(Boolean).map(p=>[p[1],p[0]])):[];map?.fitBounds(points.length?L.latLngBounds(points):country.getBounds(),{padding:[35,35],maxZoom:11,animate:false})};fit.disabled=false;fit.onclick=reset;
    const routeLayer=L.layerGroup().addTo(map),markerLayer=L.layerGroup().addTo(map);let routeLines=[];
    const highlight=id=>{for(const item of routeLines)item.line.setStyle({weight:item.id===id?5:2.6,opacity:!id?item.opacity:item.id===id?1:.18})};
    const popupFor=(rows,name)=>{
@@ -130,9 +130,9 @@ function mountMap(host,records,{language='fa',enabledTypes=new Set(Object.keys(p
     if(missing.length){const details=node('details','','bank-map-missing');details.append(node('summary',t.missing+' · '+fmt(missing.length)));for(const x of missing){const item=node('button',x.row.definition.name,'assessment-action');item.type='button';item.onclick=()=>{const point=x.a||x.b;openCards([x.row],null,point?[point[1],point[0]]:map.getCenter())};details.append(item)}status.append(details)}
    };
    drawLayers();reset();
-   if(locate(records,coords).some(item=>item.missing.length))resolveMapCoordinates(records,coords,{signal:mapController.signal}).then(resolved=>{if(!disposed){coords=resolved;drawLayers()}});
+   if(locate(records,coords).some(item=>item.missing.length))resolveMapCoordinates(records,coords,{signal:mapController.signal}).then(resolved=>{if(!disposed){coords=resolved;drawLayers();if(fitRoutes)reset()}});
    resize=new ResizeObserver(()=>{if(map)map.invalidateSize()});resize.observe(canvas);
-  }catch(error){if(disposed||!host.isConnected)return;console.warn('Route bank map:',error);canvas.textContent=t.mapError;const retry=node('button',t.retry,'assessment-action');retry.type='button';retry.onclick=()=>{cleanup();retriedCleanup=mountMap(host,records,{language,enabledTypes,renderCard,onTypesChange})};status.replaceChildren(retry)}
+  }catch(error){if(disposed||!host.isConnected)return;console.warn('Route bank map:',error);canvas.textContent=t.mapError;const retry=node('button',t.retry,'assessment-action');retry.type='button';retry.onclick=()=>{cleanup();retriedCleanup=mountMap(host,records,{language,enabledTypes,renderCard,onTypesChange,fitRoutes})};status.replaceChildren(retry)}
  })();
  return cleanup;
 }

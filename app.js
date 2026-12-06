@@ -371,9 +371,9 @@ function comprehensiveDays(){
  return Object.keys(state.missions||{}).map(key=>/^comprehensive:day-([1-9]\d*)$/.exec(key)).filter(Boolean).map(match=>Number(match[1])).sort((a,b)=>a-b);
 }
 function openComprehensive(section,day){
- if(state.tab!=='comprehensive'||!['menu','forms','form','scores'].includes(section))return;
+ if(state.tab!=='comprehensive'||!['menu','forms','form','routing','scores'].includes(section))return;
  if(section==='form'){if(!comprehensiveDays().includes(day))return;state.comprehensiveDay=day;}
- dayScreen=section;state.category='همه';state.query='';state.page=0;finishNavigation();
+ dayScreen=section;state.page=0;finishNavigation();
 }
 let addingComprehensiveDay=false,deletingComprehensiveDay=false;
 async function addComprehensiveDay(){
@@ -417,7 +417,7 @@ async function deleteComprehensiveDay(day){
 function renderComprehensiveNavigation(host){
  host.classList.toggle('hidden',!['menu','forms'].includes(dayScreen));host.replaceChildren();
  if(dayScreen==='menu'){
-  host.innerHTML='<div class="gate-grid comprehensive-sections">'+[['forms','فرم ارزیابی','comprehensive'],['scores','امتیازدهی','results']].map(([section,title,icon])=>'<button type="button" class="gate-card" data-comprehensive-section="'+section+'" data-gate-icon="'+icon+'"><span class="gate-illustration" aria-hidden="true"></span><strong>'+title+'</strong><span class="gate-cta">ورود به بخش</span></button>').join('')+'</div>';
+  host.innerHTML='<div class="gate-grid comprehensive-sections">'+[['forms','فرم ارزیابی','comprehensive'],['routing','مسیریابی','observer'],['scores','امتیازدهی','results']].map(([section,title,icon])=>'<button type="button" class="gate-card" data-comprehensive-section="'+section+'" data-gate-icon="'+icon+'"><span class="gate-illustration" aria-hidden="true"></span><strong>'+title+'</strong><span class="gate-cta">ورود به بخش</span></button>').join('')+'</div>';
  }else if(dayScreen==='forms'){
   const days=comprehensiveDays();
   host.innerHTML=days.length?'<div class="assessment-days-grid comprehensive-days">'+days.map(day=>{
@@ -628,7 +628,7 @@ function finishNavigation(){
 function restoreRoute(){
  const path=location.hash.slice(1);
  let page=pathPages.get(path),section=page?.tab==='comprehensive'?'menu':'days',day=1,phase=1;
- const comprehensive=/^types\/comprehensive\/(start|scores|forms)(?:\/([1-9]\d*))?$/.exec(path);
+ const comprehensive=/^types\/comprehensive\/(start|scores|forms|routing)(?:\/([1-9]\d*))?$/.exec(path);
  if(comprehensive){
   page=pages.get('comprehensive');section=comprehensive[1]==='start'?'menu':comprehensive[1];
   if(comprehensive[2]){day=Number(comprehensive[2]);section=section==='forms'&&comprehensiveDays().includes(day)?'form':'forms';}
@@ -657,9 +657,10 @@ function restoreRoute(){
 }
 window.addEventListener('popstate',()=>{if(cloudSave&&caseDocument()&&location.hash.slice(1)!==routePath())restoreRoute()});
 function activatePage(page){
+ const keepFilters=state.tab==='comprehensive'&&page.tab==='comprehensive';
  dashboardModule=page.scope;
  state.tab=page.scope&&page.scope!=='comprehensive'?'results':page.tab;
- dayScreen=page.tab==='comprehensive'?'menu':phases&&page.tab==='durability'?'phases':'days';state.query='';state.category='همه';state.page=0;
+ dayScreen=page.tab==='comprehensive'?'menu':phases&&page.tab==='durability'?'phases':'days';if(!keepFilters){state.query='';state.category='همه';}state.page=0;
 }
 function routeClassification(s){
  const v=String(s||'').replace(/ي/g,'ی').replace(/ك/g,'ک');
@@ -703,7 +704,7 @@ const titles={home:['',''],modules:['پرونده خودرو',''],setup:['تنظ
 const daily=dayContext();
 const page=currentPage();
 const sectionNames={menu:'',form:'فرم روزانه',route:'مسیر پیمایش',scores:'امتیازدهی'};
-byId('pageTitle').textContent=state.tab==='comprehensive'&&['forms','form'].includes(dayScreen)?'فرم ارزیابی جامع':(state.tab==='setup'&&caseType)?'ویرایش مشخصات':(page?.cards||page?.scope)?page.title:(titles[state.tab]?.[0]||page?.title||'پرونده خودرو');
+byId('pageTitle').textContent=state.tab==='comprehensive'&&dayScreen==='routing'?'مسیریابی ارزیابی جامع':state.tab==='comprehensive'&&['forms','form'].includes(dayScreen)?'فرم ارزیابی جامع':(state.tab==='setup'&&caseType)?'ویرایش مشخصات':(page?.cards||page?.scope)?page.title:(titles[state.tab]?.[0]||page?.title||'پرونده خودرو');
 let pageContext=byId('pageContext');
 if(!pageContext){pageContext=document.createElement('div');pageContext.id='pageContext';pageContext.className='page-context';byId('pageTitle').insertAdjacentElement('afterend',pageContext)}
 pageContext.replaceChildren();
@@ -721,7 +722,7 @@ byId('resultsPanel').classList.toggle('hidden',state.tab!=='results');
 document.querySelectorAll('.bamco-day-final,.bamco-day-extra').forEach(el=>el.remove());
 renderDayNavigation();
 const workspace=byId('workPanel').querySelector('.workspace');
-workspace.classList.toggle('hidden',(state.tab==='comprehensive'&&['menu','forms'].includes(dayScreen))||Boolean(daily)&&['days','menu'].includes(dayScreen)||phaseView()&&dayScreen!=='phaseScores');
+workspace.classList.toggle('hidden',(state.tab==='comprehensive'&&['menu','forms','routing'].includes(dayScreen))||Boolean(daily)&&['days','menu'].includes(dayScreen)||phaseView()&&dayScreen!=='phaseScores');
 workspace.classList.toggle('assessment-single-section',Boolean(daily)&&dayScreen!=='scores');
 byId('schedulePanel').classList.toggle('hidden',state.tab==='comprehensive'&&dayScreen!=='form'||phaseView()||Boolean(daily)&&dayScreen==='scores');
 byId('questionsPanel').classList.toggle('hidden',Boolean(daily)&&dayScreen!=='scores');
@@ -758,6 +759,8 @@ if(daily&&daily.tab!=='comprehensive'&&dayScreen!=='days'){
  back.addEventListener('click',()=>navigateDay(dayScreen==='menu'?'days':'menu'));
  actions.prepend(back);
 }
+const routing=state.tab==='comprehensive'&&dayScreen==='routing',routingHost=byId('comprehensiveRoutingPanel');
+if(routingHost){routingHost.classList.toggle('hidden',!routing);if(routing)window.BAMCO_COMPREHENSIVE_ROUTING?.mount(routingHost,actions);else window.BAMCO_COMPREHENSIVE_ROUTING?.unmount();}
 document.dispatchEvent(new Event('bamco:render'));
 }
 function changeTab(tab){
@@ -1014,6 +1017,17 @@ window.BAMCO_ASSESSMENT={
   openDashboard(mode){if(Object.hasOwn(modes,mode))changeTab(mode+'Dashboard');else if(hasPermission('results')){dashboardModule=null;state.tab='results';dayScreen='days';render()}},
   navigateModule(mode){if(Object.hasOwn(modes,mode))changeTab(mode+'Menu')},reportMode(){return dashboardModule},
   dayContext,scoreContext,progressAppearance,
+  routingContext(){return {active:state.tab==='comprehensive'&&dayScreen==='routing',generation:caseGeneration,readOnly:readOnly||!hasPermission('comprehensive')||!cloudSave,tests:candidates('comprehensive'),saved:mission('comprehensive:routing'),filters:{category:state.category==='همه'?'':state.category,query:state.query,load:state.loadFilter,road:state.roadFilter}}},
+  setRoutingFilters(filters){if(state.tab!=='comprehensive')return;Object.assign(state,{category:filters.category||'همه',query:filters.query||'',loadFilter:filters.load||'',roadFilter:filters.road||'',page:0})},
+  async saveRoutingPlan(plan){
+    if(readOnly||!cloudSave||!hasPermission('comprehensive')||state.tab!=='comprehensive'||dayScreen!=='routing')return false;
+    const key='comprehensive:routing',previous=state.missions[key],generation=caseGeneration;
+    const entry={...previous,...structuredClone(plan),updatedAt:new Date().toISOString()};
+    state.missions={...state.missions,[key]:entry};let ok=false;
+    try{ok=window.BAMCO_CASES?.saveNow?await window.BAMCO_CASES.saveNow(snapshot()):save()}
+    finally{if(!ok&&generation===caseGeneration&&state.missions[key]===entry){if(previous)state.missions[key]=previous;else delete state.missions[key]}}
+    return Boolean(ok&&generation===caseGeneration);
+  },
   criterionNames(){return categories.slice()},
   snapshot:workingSnapshot,sourceFields,buildExcelReport,exportFile,reportContext(){return {snapshot:snapshot(),drivePlan:driveProgram(),durabilityPlan:dayCategoryPlan(),categories}},eligibleTests:candidates,currentTests:dayItems,dayQuestionCards(){return scoreContext()?.section==='scores'?dayItems().map(t=>({id:t.id,html:questionCard(t)})):[]},drivePlan:driveProgram,refresh:render,
   durabilityPlan(){return dayCategoryPlan()},

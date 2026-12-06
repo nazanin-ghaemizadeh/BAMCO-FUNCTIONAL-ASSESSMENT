@@ -14,7 +14,7 @@ const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('node:fs'),assert=requi
  const save=async()=>{click('#bamco-day-start');await tick()};
  open(base);click('[data-open="comprehensive"]');
  assert.equal(w.location.hash,'#types/comprehensive/start');
- assert.deepEqual([...d.querySelectorAll('[data-comprehensive-section]')].map(x=>x.textContent.replace('ورود به بخش','')),['فرم ارزیابی','امتیازدهی']);
+ assert.deepEqual([...d.querySelectorAll('[data-comprehensive-section]')].map(x=>x.textContent.replace('ورود به بخش','')),['فرم ارزیابی','مسیریابی','امتیازدهی']);
  assert(d.querySelector('#workPanel .workspace').classList.contains('hidden'));assert(d.getElementById('dayProgressRoad').hidden);assert(!app.editSession());
  click('[data-comprehensive-section="forms"]');assert.equal(d.querySelectorAll('[data-comprehensive-day]').length,0);assert.equal(writes,0);
  click('#addComprehensiveDay');await tick();assert.equal(w.location.hash,'#types/comprehensive/forms/1');assert(stored.missions['comprehensive:day-1']);
@@ -47,5 +47,5 @@ const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('node:fs'),assert=requi
  open(stored,true,'#types/comprehensive/forms');assert(!d.querySelector('[data-delete-comprehensive-day]'));assert(!d.getElementById('addComprehensiveDay'));click('[data-comprehensive-day="2"]');assert(form().elements.driver.disabled);assert(d.getElementById('dayFormActions').hidden);assert(!d.getElementById('dayFormExcel').hidden);
  open({setupComplete:true},false,'#types/comprehensive/forms/999');assert.equal(w.location.hash,'#types/comprehensive/forms');assert.equal(d.querySelectorAll('[data-comprehensive-day]').length,0);
  let reply;w.BAMCO_CASES.saveNow=()=>new Promise(resolve=>reply=resolve);click('#addComprehensiveDay');open({setupComplete:true},false,'#types/comprehensive/start');reply(true);await tick();assert.equal(w.location.hash,'#types/comprehensive/start');assert.deepEqual(Object.keys(app.snapshot().missions),[]);
- await tick();assert.deepEqual(errors,[]);w.close();console.log('PASS comprehensive daily forms: two sections, add/reopen separate days, draft/full saves, route fields, shared existing scores, Excel, offline rollback, delete/cancel/offline rollback, readonly, deep links and case isolation.');
+ await tick();assert.deepEqual(errors,[]);w.close();console.log('PASS comprehensive daily forms: three sections, add/reopen separate days, draft/full saves, route fields, shared existing scores, Excel, offline rollback, delete/cancel/offline rollback, readonly, deep links and case isolation.');
 })().catch(e=>{console.error(e);process.exit(1)});

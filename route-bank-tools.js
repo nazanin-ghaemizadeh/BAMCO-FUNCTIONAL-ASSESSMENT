@@ -199,6 +199,12 @@ function mountRoute(host,d,{editable=false,onPoints=()=>{},language='fa'}={}){
    try{
     const path=coordinates.map(p=>p.join(',')).join(';'),body=await requestJSON('https://router.project-osrm.org/route/v1/driving/'+path+'?overview=full&geometries=geojson&steps=false',{signal,timeout:12000});
     if(disposed||current!==revision)return;const road=body.routes?.[0];if(body.code!=='Ok'||!road?.geometry?.coordinates?.length)throw Error('route');
+    // A restricted road can make the router substitute a distant detour for the selected axis.
+    const referenceKm=Number(d.km);
+    if(Number.isFinite(referenceKm)&&referenceKm>0&&road.distance>Math.max(referenceKm*3000,referenceKm*1000+25000)){
+     status.textContent=fa?'مسیر پیشنهادی مسیریاب با مسافت مرجع هم‌خوان نیست؛ اتصال نمایشی نقاط نشان داده می‌شود.':'The routed distance differs substantially from the reference; showing the selected point connections.';
+     return;
+    }
     pathLayer.removeLayer(outline);roadLine=root.L.polyline(road.geometry.coordinates.map(p=>[p[1],p[0]]),{color:colour,weight:5}).addTo(pathLayer);
     const km=(road.distance/1000).toLocaleString(fa?'fa-IR':'en',{maximumFractionDigits:1});
     status.textContent=fa?'طول مسیر پیشنهادی روی نقشه: '+km+' کیلومتر · نمای تقریبی':'Suggested road distance: '+km+' km · Approximate route';

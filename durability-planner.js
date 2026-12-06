@@ -45,5 +45,22 @@ function replan({plan,fromDay,replacement,mileage={},rows,startOdo=0,catalog=[],
  for(let cycle=currentCycle;cycle<=4;cycle++)while(rows.some(r=>tot[r.id]<r.km*cycle/4-0.001))for(const r of rows){const left=precision(r.km*cycle/4-tot[r.id]);if(left>0.001)append(r,nextDistance(r,left,cycle),{cycle})}
  return prefix;
 }
-const api={routes,defaultRange,fixedShares,calculate,optionsFrom,totals,checkpoints,replan,precision};if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_DURABILITY_PLANNER=api;
+// Shared daily-plan helpers keep legacy single-route days and multi-route days compatible.
+function driveLegs(day={}){
+ return (Array.isArray(day.legs)&&day.legs.length?day.legs:[day]).map(value=>{
+  const {legs,day,stage,stageDay,cum,...route}=value;
+  return {...route};
+ });
+}
+function driveDay(day,legs=driveLegs(day)){
+ const first=legs[0]||{},multiple=legs.length>1;
+ const kinds=[...new Set(legs.map(leg=>leg.routeId).filter(Boolean))];
+ const types=[...new Set(legs.map(leg=>leg.type).filter(Boolean))];
+ return {...day,...first,legs,
+  ...(multiple?{route:legs.map(leg=>leg.route||'').join(' / ').slice(0,180),type:types.join(' + '),
+   routeId:kinds.length===1?kinds[0]:'mixed',roadId:null,roadKm:null,routeMap:null,
+   origin:first.origin,destination:legs.at(-1).destination}:{}),
+  km:precision(legs.reduce((sum,leg)=>sum+Number(leg.km),0))};
+}
+const api={routes,defaultRange,fixedShares,calculate,optionsFrom,totals,checkpoints,replan,precision,driveLegs,driveDay};if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_DURABILITY_PLANNER=api;
 })(typeof window==='object'?window:globalThis);

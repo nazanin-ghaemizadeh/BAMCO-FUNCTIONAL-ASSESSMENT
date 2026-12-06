@@ -17,13 +17,13 @@ function normalizeConfig(config={},complete=false){
  const defaultTarget=range.min+Math.max(0,Math.min((range.max-range.min)/range.step,Math.round((35000-range.min)/range.step)))*range.step;
  const result={...defaultConfig,...(caseType==='durability'?{durKm:defaultTarget}:{}),...config,routeCaps:{...config.routeCaps}};
  const days=caseType==='drive'&&!readOnly&&liveDriveSettings?.days||config.driveDays||DB.driveDays;
- const resolvedDays=days.map(day=>{
-  const source=caseType==='drive'&&!readOnly&&DB.roadCatalog.find(route=>route.id===day.roadId?.replace(/:reverse$/,''));
-  if(!source)return {...day};
-  const reverse=source.origin!==day.origin&&source.destination===day.origin;
+ const resolvedDays=days.map(day=>planner.driveDay(day,planner.driveLegs(day).map(leg=>{
+  const source=caseType==='drive'&&!readOnly&&DB.roadCatalog.find(route=>route.id===leg.roadId?.replace(/:reverse$/,''));
+  if(!source)return leg;
+  const reverse=source.origin!==leg.origin&&source.destination===leg.origin;
   const routeMap=reverse?{...source,origin:source.destination,destination:source.origin,originPoint:source.destinationPoint,destinationPoint:source.originPoint,mapPoints:source.mapPoints?.slice().reverse(),mapStops:source.mapStops?.slice().reverse(),name:source.destination+' — '+source.origin}:{...source};
-  return {...day,roadKm:source.km,routeMap};
- });
+  return {...leg,roadKm:source.km,routeMap};
+ })));
  if(config.driveDays||caseType==='drive')result.driveDays=resolvedDays;
  result.driveKm=planner.precision(resolvedDays.reduce((sum,day)=>sum+day.km,0));
  if(config.twoDiff===undefined)result.twoDiff=['AWD','4WD'].includes(result.driveType)?'yes':'no';
@@ -322,6 +322,10 @@ function renderSetup(){
 }
 
 function mapHtml(p){
+ if(state.tab==='drive'&&p.legs?.length>1){
+  let cum=p.cum-p.km;
+  return '<div class="drive-multi-route"><div class="drive-plan-summary"><strong>روز '+number(p.day)+'</strong><span>'+number(p.legs.length)+' مسیر · '+number(p.km)+' کیلومتر</span></div>'+p.legs.map((leg,i)=>mapHtml({...leg,day:p.day,cum:cum+=leg.km,legNumber:i+1})).join('')+'</div>';
+ }
  if(p.roadId){const id=p.roadId.replace(/:reverse$/,''),source=p.routeMap||DB.roadCatalog.find(r=>r.id===id);if(source){let d={...source};if(d.origin!==p.origin&&d.destination===p.origin)d={...d,origin:d.destination,destination:d.origin,originPoint:d.destinationPoint,destinationPoint:d.originPoint,mapStops:d.mapStops?.slice().reverse(),mapPoints:d.mapPoints?.slice().reverse()};return state.tab==='drive'?window.BAMCO_ROUTE_MAP.bankDriveHtml(p,d):(!phases?routeEditor(p):'')+progressBars(p)+window.BAMCO_ROUTE_MAP.bankHtml(d)}}
  if(phases&&state.tab==='durability')return progressBars(p)+window.BAMCO_ROUTE_MAP.html(p);
  if(state.tab==='drive')return p.roadId?window.BAMCO_ROUTE_MAP.html({...p,driveBankRoute:true}):window.BAMCO_ROUTE_MAP.driveHtml(p);
@@ -434,10 +438,14 @@ function dayContext(){
 function progressAppearance(context){
  const plan=context.tab==='drive'?driveProgram():context.tab==='durability'?dayCategoryPlan():[];
  const days=context.day?plan.filter(row=>row.day===context.day):context.phase?plan.filter(row=>row.phase===context.phase):[];
- const routes=new Set(days.filter(row=>!row.needsRoute&&(row.routeId||row.route||row.type)).map(row=>dayRouteAppearance(row).kind));
+ const routes=new Set(days.flatMap(planner.driveLegs).filter(row=>!row.needsRoute&&(row.routeId||row.route||row.type)).map(row=>dayRouteAppearance(row).kind));
  return {body:conf().body,road:routes.size===1?[...routes][0]:'neutral'};
 }
 function dayRouteAppearance(p){
+ if(p.legs?.length>1){
+  const themes=[...new Map(p.legs.map(leg=>{const theme=dayRouteAppearance(leg);return [theme.kind,theme]})).values()];
+  return {kind:themes.length===1?themes[0].kind:'mixed',icon:themes.map(theme=>theme.icon).join(''),label:p.route};
+ }
  const text=p.type||p.route||'';
  const kind=p.routeId||(/گرم|سرد/.test(text)?'hot':/خاکی|خارج.?جاده|ناهموار/.test(text)?'offroad':/کوهستان|شیب/.test(text)?'mountain':/شهری/.test(text)&&!/برون/.test(text)?'urban':'rural');
  const icons={
@@ -465,7 +473,7 @@ function renderDayNavigation(){
    return '<button type="button" class="assessment-day-tile" data-route="'+esc(theme.kind)+'" data-needs-route="'+Boolean(p.needsRoute)+'" data-day="'+p.day+'"'+(pending?' disabled':'')+'>'+
     '<span class="day-card-top"><strong><span class="day-word">روز </span>'+number(p.day)+'</strong></span>'+
     '<span class="day-route-icon">'+theme.icon+'</span><span class="day-card-footer">'+category+
-    '<span class="day-route-label">'+esc(title)+'</span><small>'+number(p.km)+' کیلومتر</small>'+
+    '<span class="day-route-label">'+(drive&&p.legs?.length>1?p.legs.map(leg=>'<span class="drive-card-leg">'+esc(leg.route)+'<small>'+number(leg.km)+' کیلومتر</small></span>').join(''):esc(title))+'</span><small>'+number(p.km)+' کیلومتر</small>'+
     (p.needsRoute?'<small>نیازمند انتخاب مسیر</small>':'')+'</span></button>';
   }).join('')+'</div>';
  }else if(dayScreen==='menu'){

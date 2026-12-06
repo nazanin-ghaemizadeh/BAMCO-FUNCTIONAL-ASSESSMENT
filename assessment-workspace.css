@@ -549,3 +549,58 @@ html[lang=fa] .functional-settings :is(h1,h2,button,input,select,th,td) {font-fa
 .functional-settings .assessment-page-toolbar :is(.primary,.portal-add) {min-height:44px;padding:8px 18px;font:inherit}
 .functional-settings-values > .field {max-width:290px}
 .functional-settings-profile .result-table tbody tr:hover,.functional-settings-values > .route-table-scroll tbody tr:hover {background:#eef6f1}
+
+/* Daily driving plans: one horizontal card per day, with independent route legs. */
+body[data-view=home] #landing #assessmentHub .settings-grid .gate-cta {font-size:15px;padding-top:8px;line-height:1.4;border-top:1px solid #e1eae5;width:100%;text-align:center}
+.drive-day-editors {display:grid;gap:18px;margin-block:8px}
+.drive-day-editor {display:grid;grid-template-columns:92px minmax(0,1fr);gap:22px;padding:22px;border:1px solid transparent;border-radius:22px;background:linear-gradient(130deg,#fff,#fbfdfb) padding-box,linear-gradient(145deg,#a8d7c3,#d8c8e3,#ead2aa) border-box;box-shadow:0 6px 22px #244b3a06;min-width:0}
+.drive-day-heading {display:flex;flex-direction:column;align-items:center;gap:12px;padding-inline-end:18px;border-inline-end:1px solid #e3ebe5;justify-content:center}
+html[dir] body .drive-day-number {margin:0;display:grid;place-items:center;gap:2px;min-width:64px;color:#36715f;text-align:center!important}
+.drive-day-number span {font-size:17px;font-weight:400}
+.drive-day-number strong {font-size:38px;line-height:1.15;font-weight:700}
+.drive-day-distance {font-size:14px;color:#5a7a6c;white-space:nowrap}
+.drive-day-content,.drive-day-legs {display:grid;gap:12px;min-width:0}
+.drive-leg-editor {display:grid;grid-template-columns:minmax(180px,1fr) 150px 145px 34px;align-items:end;gap:16px;min-width:0}
+.drive-leg-editor + .drive-leg-editor {border-top:1px dashed #dbe7df;padding-top:16px}
+.drive-leg-editor .field {margin:0;min-width:0;font-size:16px;color:#557267}
+.drive-leg-editor .field input {height:50px;text-align:center;border-radius:14px;font-size:20px}
+.drive-leg-type {align-self:center;display:flex;align-items:center;justify-content:center;padding:8px;border-radius:16px;background:#f4f9f6;min-height:70px}
+.drive-leg-type .settings-route-badge {white-space:normal;line-height:1.4;font-size:15px}
+.drive-leg-type .settings-route-badge svg {width:52px;height:52px}
+.drive-leg-editor[data-route=mountain] .drive-leg-type {background:#f5f0fa}
+.drive-leg-editor[data-route=hot] .drive-leg-type {background:#fff8e9}
+.drive-leg-editor[data-route=rural] .drive-leg-type {background:#eef5fa}
+.drive-leg-editor[data-route=offroad] .drive-leg-type {background:#faf2e7}
+.functional-settings .drive-remove-leg {padding:0;width:34px;height:42px;min-height:42px;border:1px solid #ecd7d9;border-radius:12px;background:#fff8f8;color:#ad6472;font:24px/1 Arial,sans-serif;align-self:end;margin-bottom:4px}
+.functional-settings .drive-remove-leg[hidden] {display:none}
+.functional-settings .drive-add-leg {justify-self:start;min-height:36px;padding:5px 13px;border:1px dashed #b6d2c4;border-radius:10px;background:#f5faf7;color:#39765e;font:inherit;font-size:15px;box-shadow:none}
+.functional-settings .drive-add-leg:hover {background:#e8f4ed}
+.drive-multi-route {display:grid;gap:20px}
+.day-route-icon:has(svg + svg) {display:flex;flex-wrap:wrap;justify-content:center;align-items:center}
+.day-route-icon:has(svg + svg) svg {width:52px;height:52px}
+.drive-card-leg {display:block;padding-block:5px}
+.drive-card-leg + .drive-card-leg {border-top:1px dashed #d8e6de}
+.drive-card-leg small {display:block;font-size:14px;color:#688475}
+@media(max-width:1050px){
+ .drive-leg-editor {grid-template-columns:minmax(120px,1fr) 120px 30px;gap:12px}
+ .drive-leg-type {grid-column:1;grid-row:2;justify-content:start;padding:5px 10px;min-height:42px}
+ .drive-leg-type .settings-route-badge svg {width:34px;height:34px}
+ .drive-leg-editor > .field:nth-of-type(2) {grid-column:2;grid-row:1}
+ .drive-remove-leg {grid-column:3;grid-row:1}
+}
+@media(max-width:600px){
+ .drive-day-editor {grid-template-columns:minmax(0,1fr);padding:16px;gap:14px;border-radius:19px}
+ .drive-day-heading {flex-direction:row;justify-content:space-between;border-inline-end:0;border-bottom:1px solid #e3ebe5;padding:0 0 12px}
+ html[dir] body .drive-day-number {display:flex;gap:8px;min-width:0}
+ .drive-day-number strong {font-size:29px}
+ .drive-leg-editor {grid-template-columns:minmax(0,1fr) 100px 30px;gap:10px}
+ .drive-leg-editor > .field:first-child {grid-column:1/-1;grid-row:1}
+ .drive-leg-type {grid-column:1;grid-row:2;min-height:50px;align-self:end}
+ .drive-leg-editor > .field:nth-of-type(2) {grid-column:2;grid-row:2}
+ .functional-settings .drive-remove-leg {grid-column:3;grid-row:2;width:30px}
+ .drive-leg-type .settings-route-badge {font-size:14px;gap:5px}
+ .drive-leg-type .settings-route-badge svg {width:30px;height:30px}
+}
+
+.functional-settings .assessment-page-toolbar :is(.primary,.assessment-action) {height:44px;min-height:44px;padding-block:0;display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:600px){.drive-leg-editor > .field:nth-of-type(2) {font-size:14px;white-space:nowrap}}

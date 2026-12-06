@@ -32,5 +32,26 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM,VirtualC
  assert.equal(plan[3].routeMap.mapStops[0],'تهران');assert.equal(plan[3].routeMap.mapStops.at(-1),'قزوین');
  assert.equal(plan[21].routeMap.mapStops[0],'یزد');assert.equal(plan[21].routeMap.mapStops.at(-1),'تهران');
  api.open(structuredClone(prior),()=>{},true,()=>true,'drive');assert.equal(api.snapshot().config.driveKm,17);assert.equal(api.drivePlan().length,1);
+
+ const helper=w.BAMCO_DURABILITY_PLANNER;
+ const multi=structuredClone(approved);
+ multi.days[0]=helper.driveDay(multi.days[0],[helper.driveLegs(multi.days[0])[0],{...helper.driveLegs(multi.days[3])[0],km:60}]);
+ assert.equal(multi.days[0].km,210);assert.equal(multi.days[0].routeId,'mixed');assert.equal(multi.days[0].roadId,null);
+ api.setDriveSettings(multi);api.open(structuredClone(prior),()=>{},false,()=>true,'drive');
+ assert.equal(api.snapshot().config.driveKm,7060);
+ assert.equal(api.progressAppearance({tab:'drive',day:1}).road,'neutral');
+ const drawnLegs=[];w.BAMCO_ROUTE_BANK_TOOLS.mountRoute=(host,route)=>drawnLegs.push(route);
+ click('[data-open="drive"]');
+ const multiTile=d.querySelector('[data-day="1"]');
+ assert.equal(multiTile.querySelectorAll('.drive-card-leg').length,2);
+ assert.equal(multiTile.querySelectorAll('.day-route-icon svg').length,2);
+ click('[data-day="1"]');click('[data-daysection="route"]');await next();
+ assert.equal(d.querySelectorAll('.drive-bank-route').length,2);assert.equal(drawnLegs.length,2);
+ assert.equal(drawnLegs[1].origin,'تهران');assert.equal(drawnLegs[1].destination,'قزوین');
+ assert.equal(d.querySelectorAll('.drive-bank-route .route-day-target strong')[2].textContent,'۶۰ کیلومتر');
+ for(const key of ['records','mileage','missions'])assert.deepEqual(JSON.parse(JSON.stringify(api.snapshot()[key])),prior[key]);
+ multi.days[0]=helper.driveDay(multi.days[0],[helper.driveLegs(approved.days[0])[0],{...helper.driveLegs(approved.days[1])[0],km:50}]);
+ api.setDriveSettings(multi);api.open(structuredClone(prior),()=>{},false,()=>true,'drive');
+ assert.equal(api.progressAppearance({tab:'drive',day:1}).road,'urban');
  dom.window.close();console.log('PASS 26 approved days, 7,000 km total, stages, case settings sync, all daily cards/maps, reverse axes and existing answers preserved.');
 })().catch(error=>{console.error(error);process.exitCode=1});

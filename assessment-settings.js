@@ -158,94 +158,103 @@ const bankRoute=(row,reverse=false)=>{
 const routeLabel=value=>String(value||'').replace(/\s*[→←↔⟶⟵ـ–—]\s*/g,' - ');
 function driveForm(host,saved,catalogRequest){
  const database=window.BAMCO_DATA;
- const workbook=[...new Map(database.driveDays.map(row=>[row.route,row])).values()];
+ const workbook=[...new Map(database.driveDays.flatMap(planner.driveLegs).map(row=>[routeKey(row),row])).values()];
  const routes=new Map(workbook.map(row=>[routeKey(row),row]));
  function routeKey(row){return row.roadId?'bank:'+row.roadId:'workbook:'+row.route}
  const values=text('div','','functional-settings-values');
- const count=input((saved?.definition.days||database.driveDays).length,1,365);
- const days=(saved?.definition.days||database.driveDays).map(row=>({...row}));
+ const initial=saved?.definition.days||database.driveDays;
+ const count=input(initial.length,1,365);
+ const days=initial.map(row=>planner.driveDay(row));
  let visibleCount=days.length;
  const summary=text('div','','drive-settings-summary');
  const total=text('strong','','drive-settings-total');total.setAttribute('aria-live','polite');
  const totalBox=text('div','','drive-settings-metric');totalBox.append(text('span','جمع پیمایش برنامه'),total);
  summary.append(field('تعداد روزهای آزمون',count),totalBox);values.append(summary);
- const body=table(values,['روز','مرحله','روزِ مرحله','مسیر','نوع مسیر','میزان پیمایش (کیلومتر)']);
- const footer=body.closest('table').createTFoot().insertRow();
- const totalLabel=footer.insertCell();totalLabel.colSpan=5;totalLabel.textContent='جمع پیمایش';
- const totalCell=footer.insertCell();
+ const list=text('div','','drive-day-editors');values.append(list);
+ const selects=new Map();
+ const validLeg=leg=>Boolean(leg.route)&&Number.isFinite(leg.km)&&leg.km>=1&&leg.km<=200000;
  function updateTotal(){
-  const plan=Array.from({length:visibleCount},(_,i)=>days[i]);
-  const valid=plan.every(day=>day&&Number.isFinite(day.km)&&day.km>0);
-  const value=valid?number.format(planner.precision(plan.reduce((sum,day)=>sum+day.km,0))):'—';
-  total.textContent=value+' کیلومتر';totalCell.textContent=value;
+  const plan=days.slice(0,visibleCount);
+  const valid=plan.length===visibleCount&&plan.every(day=>day.legs.every(validLeg));
+  total.textContent=(valid?number.format(planner.precision(plan.reduce((sum,day)=>sum+day.km,0))):'—')+' کیلومتر';
  }
- function renderDays(){
-  body.replaceChildren();
-  for(let i=0;i<visibleCount;i++){
-   const current=days[i],row=body.insertRow(),select=document.createElement('select');
-   select.required=true;
-   select.setAttribute('aria-label','مسیر روز '+number.format(i+1));
-   const placeholder=new Option('انتخاب مسیر','');
-   placeholder.disabled=true;
-   select.add(placeholder);
-   for(const [key,route] of routes)select.add(new Option(routeLabel(route.route),key));
-   if(current&&!routes.has(routeKey(current)))select.add(new Option(routeLabel(current.route)+' (ثبت‌شده)','saved'));
-   select.value=current?(routes.has(routeKey(current))?routeKey(current):'saved'):'';
-   const km=input(current?.km??'',1,200000,'0.001');
-   km.setAttribute('aria-label','پیمایش روز '+number.format(i+1));
-   const category=routeBadge(current?.routeId,current?.type);
+ function populate(select,current){
+  select.replaceChildren(new Option('انتخاب مسیر',''));
+  for(const [key,route] of routes)select.add(new Option(routeLabel(route.route),key));
+  if(current.route&&!routes.has(routeKey(current)))select.add(new Option(routeLabel(current.route)+' (ثبت‌شده)','saved'));
+  select.value=current.route?(routes.has(routeKey(current))?routeKey(current):'saved'):'';
+  select._refreshDropdown?.();
+ }
+ function renderCard(card,index,focusLeg){
+  const day=days[index];card.replaceChildren();
+  for(const [select] of selects)if(!select.isConnected)selects.delete(select);
+  const heading=text('header','','drive-day-heading');
+  const title=text('h2','','drive-day-number');title.id='drive-day-'+index;
+  title.append(text('span','روز'),text('strong',number.format(index+1)));
+  card.setAttribute('aria-labelledby',title.id);heading.append(title);
+  const dayDistance=text('span','','drive-day-distance');heading.append(dayDistance);
+  const content=text('div','','drive-day-content'),legsHost=text('div','','drive-day-legs');
+  const sync=()=>{
+   days[index]=planner.driveDay(days[index],day.legs);
+   dayDistance.hidden=day.legs.length<2;
+   dayDistance.textContent=day.legs.every(validLeg)?number.format(days[index].km)+' کیلومتر':'—';
+   updateTotal();
+  };
+  day.legs.forEach((current,legIndex)=>{
+   const row=text('div','','drive-leg-editor');row.dataset.leg=legIndex;
+   const select=document.createElement('select');select.required=true;
+   const suffix='روز '+number.format(index+1)+'، مسیر '+number.format(legIndex+1);
+   select.setAttribute('aria-label','مسیر '+suffix);populate(select,current);
+   selects.set(select,{index,legIndex});
+   const km=input(current.km??'',1,200000,'0.001');km.setAttribute('aria-label','پیمایش '+suffix);
+   const category=routeBadge(current.routeId,current.type);
+   const badge=text('div','','drive-leg-type');badge.append(category.badge);
+   const refreshType=()=>{row.dataset.route=day.legs[legIndex].routeId||'neutral'};refreshType();
    select.onchange=()=>{
     const chosen=routes.get(select.value);
-    if(!chosen)return;
-    const standard=database.driveDays[i];
-    const previous=days[i];
-    // The test mileage is an independent target, never the bank's reference distance.
-    days[i]={...chosen,day:i+1,stage:previous?.stage||standard?.stage||1,stageDay:previous?.stageDay||standard?.stageDay||i+1,km:previous?.km??standard?.km??chosen.km};
-    category.update(chosen.routeId,chosen.type);
-    km.value=localDigits(days[i].km);
-    km.setCustomValidity('');
-    row.cells[1].textContent=number.format(days[i].stage);
-    row.cells[2].textContent=number.format(days[i].stageDay);
-    updateTotal();
+    // Route reference distances never replace the user's daily test targets.
+    day.legs[legIndex]=chosen?{...chosen,km:day.legs[legIndex].km}:{km:day.legs[legIndex].km};
+    category.update(chosen?.routeId,chosen?.type);refreshType();sync();
    };
-   km.oninput=()=>{if(days[i])days[i].km=numericValue(km);updateTotal()};
-   row.insertCell().textContent=number.format(i+1);
-   row.insertCell().textContent=current?number.format(current.stage||1):'—';
-   row.insertCell().textContent=current?number.format(current.stageDay||i+1):'—';
-   row.insertCell().append(select);
-   row.insertCell().append(category.badge);
-   row.insertCell().append(km);
+   km.oninput=()=>{day.legs[legIndex].km=numericValue(km);sync()};
+   const remove=button('×',()=>{
+    days[index].legs.splice(legIndex,1);days[index]=planner.driveDay(days[index]);
+    renderCard(card,index,Math.max(0,legIndex-1));updateTotal();
+   });
+   remove.classList.add('drive-remove-leg');remove.setAttribute('aria-label','حذف مسیر '+number.format(legIndex+1)+' از روز '+number.format(index+1));
+   remove.title=remove.getAttribute('aria-label');remove.hidden=day.legs.length===1;
+   row.append(field(day.legs.length>1?'مسیر '+number.format(legIndex+1):'مسیر',select),badge,field('پیمایش (کیلومتر)',km),remove);
+   legsHost.append(row);
+  });
+  const add=button('+ افزودن مسیر',()=>{
+   days[index].legs.push({km:null});renderCard(card,index,days[index].legs.length-1);updateTotal();
+  });add.classList.add('drive-add-leg');add.setAttribute('aria-label','افزودن مسیر به روز '+number.format(index+1));
+  content.append(legsHost,add);card.append(heading,content);sync();
+  if(focusLeg!==undefined)card.querySelectorAll('select')[focusLeg]?.focus();
+ }
+ function renderDays(){
+  list.replaceChildren();selects.clear();
+  for(let i=0;i<visibleCount;i++){
+   days[i]??={day:i+1,legs:[{km:null}]};
+   const card=text('article','','drive-day-editor');card.dataset.day=i+1;list.append(card);renderCard(card,i);
   }
   updateTotal();
  }
- count.oninput=()=>{
-  if(!count.validity.valid)return;
-  visibleCount=numericValue(count);
-  renderDays();
- };
+ count.oninput=()=>{if(count.validity.valid){visibleCount=numericValue(count);renderDays()}};
  renderDays();
  const catalogStatus=text('p','در حال دریافت مسیرهای بانک…','functional-settings-status');
- catalogStatus.setAttribute('role','status');
- values.append(catalogStatus);
+ catalogStatus.setAttribute('role','status');values.append(catalogStatus);
  catalogRequest.then(catalog=>{
   if(!host.isConnected)return;
   for(const entry of catalog)for(const reverse of entry.bidirectional&&entry.origin!==entry.destination?[false,true]:[false]){
-   const route=bankRoute(entry,reverse),key=routeKey(route);
-   routes.set(key,route);
-   [...body.rows].forEach((row,index)=>{
-    const select=row.querySelector('select');
-    if(![...select.options].some(option=>option.value===key))select.add(new Option(routeLabel(route.route),key));
-    if(select.value==='saved'&&routeKey(days[index])===key){
-     select.value=key;
-     select.querySelector('[value=saved]')?.remove();
-    }
-   });
+   const route=bankRoute(entry,reverse);routes.set(routeKey(route),route);
   }
+  for(const [select,{index,legIndex}] of selects)if(select.isConnected)populate(select,days[index].legs[legIndex]);
   catalogStatus.remove();
  }).catch(()=>{catalogStatus.textContent='مسیرهای بانک دریافت نشدند. مسیرهای برنامه پایه در دسترس‌اند.'});
  formFor(host,'drive',saved,values,()=>{
-  const plan=Array.from({length:visibleCount},(_,i)=>days[i]);
-  if(plan.some(day=>!day||!Number.isFinite(day.km)||day.km<=0))throw Error('مسیر و پیمایش همه روزها را مشخص کنید.');
+  const plan=days.slice(0,visibleCount).map((day,i)=>planner.driveDay({...day,day:i+1}));
+  if(plan.some(day=>!day.legs.every(validLeg)||day.km>200000))throw Error('مسیر و پیمایش همه روزها را مشخص کنید؛ پیمایش هر روز حداکثر ۲۰۰٬۰۰۰ کیلومتر است.');
   return {days:plan};
  });
 }

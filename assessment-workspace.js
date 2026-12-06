@@ -111,7 +111,12 @@ const labels = {
   welcomeAccent:['ارزیابی دقیق','precise assessment','精准评估'],
   welcomeAfter:[' آغاز می‌شود.','.','。'],
   routes:['بانک مسیرها','Route bank','路线库'],
-  routesCta:['تعریف مسیر و نوع مسیرهای دوام','Manage durability routes and types','管理耐久性路线和类型'],
+  routesCta:['مدیریت مسیرها، نقشه و نوع جاده','Manage routes, maps and road types','管理路线、地图和道路类型'],
+  'settings-driveCta':['برنامه روزانه، مسیرها و میزان پیمایش','Daily routes and mileage targets','每日路线与里程计划'],
+  'settings-durabilityCta':['تنظیم پیمایش و سهم انواع جاده','Mileage and road-type allocation','里程与道路类型分配'],
+  'settings-weightingCta':['انتخاب روش وزن‌دهی و خبرگان','Choose weighting methods and experts','选择权重方法与专家'],
+  usersCta:['تعریف کاربران و دسترسی بخش‌ها','Manage users and section access','管理用户及模块权限'],
+  logsCta:['مشاهده ورودها و مسیر فعالیت کاربران','Review sign-ins and user activity','查看登录与用户活动'],
   prompts:['بانک پرامپت‌ها','Prompt bank','提示词库'],
   promptsCta:['مدیریت دستورهای تحلیل هوش مصنوعی','Manage AI analysis instructions','管理AI分析指令'],
   activeCta:['ورود به ارزیابی‌ها','View active assessments','查看进行中的评估'],
@@ -401,7 +406,7 @@ function render() {
         const icon=node('span','','gate-illustration');
         icon.setAttribute('aria-hidden','true');
         icon.append(typeIcon(settingsIcons[key],'./assets/settings-icons.svg'));
-        control.replaceChildren(icon,node('strong',tr(key)));
+        control.replaceChildren(icon,node('strong',tr(key)),node('span',tr(key+'Cta'),'gate-cta'));
         grid.append(control);
       }
     } else if(screen==='settings-weighting'){

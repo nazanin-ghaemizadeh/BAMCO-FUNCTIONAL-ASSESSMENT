@@ -358,19 +358,40 @@ function customCard(test){
 }
 
 const vehicleArt={Sedan:'sedan',SUV:'suv',Crossover:'crossover',Pickup:'pickup','Station Wagon':'wagon',Hatchback:'hatchback','Off-road':'offroad'};
+// Rim centres in the approved artwork; rotate the actual rims, without replacing the cars.
+const wheelArt={sedan:[474,194,44,115,148,345,148],suv:[474,194,43,115,145,346,145],
+ crossover:[474,194,40,130,147,344,147],hatchback:[474,194,39,146,151,346,151],
+ wagon:[474,194,48,88,143,359,143],offroad:[474,194,46,109,142,346,142],
+ pickup:[237,97,18,41,70,182,71]};
+const roadImageCache=new Map();
+function prepareRoadImage(url){
+ if(!roadImageCache.has(url)){
+  const image=new Image();image.decoding='async';image.fetchPriority='high';image.src=url;
+  roadImageCache.set(url,image);image.decode?.().catch(()=>{});
+ }
+ return url;
+}
 function updateRoadArt(panel,context){
- const appearance=app.progressAppearance?.(context)||{};
+ const appearance=app.progressAppearance?.(context||{})||{};
  const vehicle=vehicleArt[appearance.body]||'sedan';
  const road=['urban','rural','hot','mountain','offroad'].includes(appearance.road)?appearance.road:'neutral';
  const imageUrl=path=>window.BAMCO_RELEASE?.asset(path)||path;
  if(panel.dataset.vehicle!==vehicle){
   panel.dataset.vehicle=vehicle;
   const path=vehicle==='pickup'?'./assets/rely-r8-trail.webp':`./assets/progress-car-${vehicle}.webp`;
-  panel.querySelector('.day-road-vehicle').src=imageUrl(path);
+  const url=prepareRoadImage(imageUrl(path));
+  panel.querySelector('.day-road-vehicle').src=url;
+  const [width,height,size,frontX,frontY,rearX,rearY]=wheelArt[vehicle];
+  for(const [name,x,y] of [['front',frontX,frontY],['rear',rearX,rearY]]){
+   const wheel=panel.querySelector('.day-road-wheel.'+name),left=x-size/2,top=y-size/2;
+   Object.assign(wheel.style,{width:size/width*100+'%',left:left/width*100+'%',top:top/height*100+'%',
+    backgroundImage:'url("'+url+'")',backgroundSize:width/size*100+'% '+height/size*100+'%',
+    backgroundPosition:left/(width-size)*100+'% '+top/(height-size)*100+'%'});
+  }
  }
  if(panel.dataset.road!==road){
   panel.dataset.road=road;
-  panel.querySelector('.day-road-scene').src=imageUrl(`./assets/progress-road-${road}.webp`);
+  panel.querySelector('.day-road-scene').src=prepareRoadImage(imageUrl(`./assets/progress-road-${road}.webp`));
  }
 }
 
@@ -378,8 +399,9 @@ function renderRoad(c, scheduled) {
   const panel = $('dayProgressRoad');
   if (!panel) return;
   panel.hidden = c?.section !== 'scores';
-  if (panel.hidden) return;
+  // Warm the selected vehicle and road on the day menu/form, before opening its questions.
   updateRoadArt(panel,c);
+  if (panel.hidden) return;
   const progress = scheduled || app.dayProgress();
   const extra = c.day ? customTests(app.mission(c.key)) : [];
   const total = progress.total + extra.length;

@@ -422,7 +422,7 @@ html[dir=ltr] #assessmentPageActions :is(#dayScoresExcel,#dayFormExcel){order:0}
   background:#80bd91b3; transition:width .55s ease;
 }
 .day-road-trail::after {
-  content:""; position:absolute; inset:6px -112px auto -112px; height:1px;
+  content:""; position:absolute; inset:6px -112px auto -112px; height:2px;
   background:repeating-linear-gradient(to right,#ede3bf 0 16px,transparent 16px 28px);
 }
 #dayProgressRoad[data-road=offroad] .day-road-trail::after {
@@ -431,7 +431,6 @@ html[dir=ltr] #assessmentPageActions :is(#dayScoresExcel,#dayFormExcel){order:0}
 }
 .day-road-body {position:relative}
 .day-road-vehicle {display:block;width:100%;height:auto}
-#dayProgressRoad:not([data-vehicle=pickup]) .day-road-wheel,
 #dayProgressRoad:not([data-road=offroad]) .day-road-dust {display:none}
 .day-road-wheel {
   position:absolute;width:7.6%;aspect-ratio:1;border-radius:50%;
@@ -465,25 +464,25 @@ html[dir=ltr] #assessmentPageActions :is(#dayScoresExcel,#dayFormExcel){order:0}
 }
 @media (prefers-reduced-motion:no-preference) {
   .day-road-meter:not([aria-valuenow="100"]) .day-road-trail::after {
-    animation:day-road-gravel 4.4s linear infinite;
+    animation:day-road-gravel 1.8s linear infinite;
   }
   [dir=rtl] .day-road-meter .day-road-trail::after {animation-direction:reverse}
   .day-road-meter:not([aria-valuenow="100"]) .day-road-body {
     transform-box:fill-box; transform-origin:center bottom;
-    animation:day-road-suspension 1.24s ease-in-out infinite;
+    animation:day-road-suspension .9s ease-in-out infinite;
   }
   .day-road-meter:not([aria-valuenow="100"]) .day-road-dust {
     transform-box:fill-box; transform-origin:left bottom;
     animation:day-road-dust 1.3s ease-out infinite;
   }
   .day-road-meter:not([aria-valuenow="100"]) .day-road-wheel {
-    animation:day-road-wheels 1.4s linear infinite reverse;
+    animation:day-road-wheels .75s linear infinite reverse;
   }
   @keyframes day-road-gravel {to {transform:translateX(-112px)}}
   @keyframes day-road-suspension {
     0%, 54%, 100% {transform:translateY(0) rotate(0)}
-    22% {transform:translateY(-2px) rotate(-.9deg)}
-    76% {transform:translateY(-1px) rotate(.65deg)}
+    22% {transform:translateY(-3px) rotate(-.9deg)}
+    76% {transform:translateY(-1.5px) rotate(.65deg)}
   }
   @keyframes day-road-dust {
     0% {opacity:0; transform:translate(0,0) scale(.65)}

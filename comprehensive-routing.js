@@ -92,27 +92,14 @@ function mount(host,actions){
  const readOnly=context.readOnly,bank=root.BAMCO_QUESTION_BANK||{},tests=context.tests;
  const save=button('ذخیره برنامه مسیر',savePlan,'primary');save.id='saveComprehensiveRoutes';if(!readOnly)actions.append(save);
  const notice=el('p','','cr-save-status');notice.setAttribute('role','status');
- const filters=el('section','','cr-filters'),overview=el('section','','cr-overview'),catalogNotice=el('div','','cr-catalog-notice'),cards=el('div','','cr-load-cards');
- host.append(filters,notice,overview,catalogNotice,cards);
- const field=(title,control)=>{const label=el('label',title);label.append(control);return label;};
- function selectFilter(key,title,values){
-  const select=el('select');select.setAttribute('aria-label',title);select.dataset.routingFilter=key;select.append(new Option('همه',''));
-  for(const [value,name] of values)select.append(new Option(name,value));
-  if(current.filters[key]&&!values.some(([value])=>value===current.filters[key]))select.append(new Option(current.filters[key],current.filters[key]));
-  select.value=current.filters[key]||'';select.onchange=()=>{current.filters[key]=select.value;filterChanged();};filters.append(field(title,select));
- }
- selectFilter('category','شاخص',[...new Set(tests.map(t=>t.cat))].map(value=>[value,value]));
- selectFilter('load','حالت بار',[...new Set(tests.flatMap(bank.loads||((t)=>t.loadConditions||[])))].map(value=>[value,value]));
- selectFilter('road','نوع جاده',Object.entries({...roadNames,stationary:'ایستا / کارگاهی'}));
- const search=el('input');search.type='search';search.value=current.filters.query||'';search.placeholder='عنوان یا کد سؤال';search.setAttribute('aria-label','جست‌وجوی سؤال');search.oninput=()=>{current.filters.query=search.value;filterChanged();};filters.append(field('جست‌وجوی سؤال',search));
- filters.append(button('پاک کردن فیلترها',()=>{current.filters={category:'',load:'',road:'',query:''};for(const select of filters.querySelectorAll('select')){select.value='';select._refreshDropdown?.();}search.value='';filterChanged();}));
+ const overview=el('section','','cr-overview'),catalogNotice=el('div','','cr-catalog-notice'),cards=el('div','','cr-load-cards');
+ host.append(notice,overview,catalogNotice,cards);
  function active(){return view===viewGeneration&&host.isConnected&&session===current&&app.routingContext().active&&app.routingContext().generation===current.generation;}
  current.refresh=()=>{if(active())paint();};
- function filterChanged(){app.setRoutingFilters(current.filters);current.external=JSON.stringify(current.filters);current.dirty=true;current.status='';paint();}
  function changed(){current.dirty=true;current.status='';paint();}
  function groupFor(load){let group=current.groups.find(g=>g.load===load);if(!group){group={load,itineraries:[]};current.groups.push(group);}return group;}
  function paint(){
-  clearMaps();overview.replaceChildren();cards.replaceChildren();catalogNotice.replaceChildren();cards.inert=Boolean(current.busy);filters.inert=Boolean(current.busy);
+  clearMaps();overview.replaceChildren();cards.replaceChildren();catalogNotice.replaceChildren();cards.inert=Boolean(current.busy);
   notice.textContent=current.status||(current.dirty?'تغییرات ذخیره نشده است.':'');
   const required=requirements(tests,current.filters,bank),result=coverage(required,current.groups,current.catalog||[],{archived:readOnly});
   for(const [title,value] of [['سؤال پس از فیلتر',required.questionCount],['حالت بار',required.groups.length],['ترکیب موردنیاز',result.total],['ترکیب دارای مسیر',result.covered]]){const metric=el('div','','cr-metric');metric.append(el('span',title),el('strong',n(value)));overview.append(metric);}

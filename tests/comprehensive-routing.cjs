@@ -64,15 +64,15 @@ assert.equal(model.coverage(model.requirements(all),[{load:loads[0],itineraries:
  click(first+' [data-add-itinerary]');change(first+' .cr-trip:nth-last-child(1) select','urban');
  assert.equal(d.querySelectorAll(first+' .cr-trip').length,2);assert.equal(d.querySelectorAll('[data-covered="true"]').length,3);
  assert.equal(d.querySelector('.cr-warnings'),null);assert(!find('#comprehensiveRoutingPanel').textContent.includes('بررسی پوشش مسیرها'));assert.equal(find('.cr-remove svg').getAttribute('aria-hidden'),'true');
- change('[data-routing-filter="road"]','urban');assert.equal(d.querySelectorAll('.cr-coverage-chip').length,5);
+ assert.equal(d.querySelector('.cr-filters'),null);click('#assessmentTabActions button');click('[data-comprehensive-section="scores"]');change('#comprehensiveRoad','urban');click('#assessmentTabActions button');click('[data-comprehensive-section="routing"]');assert.equal(d.querySelectorAll('.cr-coverage-chip').length,5);
  click('#saveComprehensiveRoutes');await tick();assert.equal(writes,1);assert.equal(stored.missions['comprehensive:routing'].groups[0].itineraries.length,2);
  assert.deepEqual(stored.records,base.records);assert.deepEqual(stored.missions['comprehensive:day-1'],base.missions['comprehensive:day-1']);
  assert.deepEqual(stored.missions['drive:1'],base.missions['drive:1']);
- open(stored);await tick();assert.equal(find('[data-routing-filter="road"]').value,'urban');assert.equal(d.querySelectorAll(first+' .cr-trip').length,2);
+ open(stored);await tick();assert.equal(app.routingContext().filters.road,'urban');assert.equal(d.querySelectorAll(first+' .cr-trip').length,2);
  click('#assessmentTabActions button');assert.equal(w.location.hash,'#types/comprehensive/start');assert.equal(d.querySelectorAll('[data-comprehensive-section]').length,3);
  click('[data-comprehensive-section="scores"]');assert.equal(find('#comprehensiveRoad').value,'urban');
  change('#comprehensiveRoad','mountain');click('#assessmentTabActions button');click('[data-comprehensive-section="routing"]');
- assert.equal(find('[data-routing-filter="road"]').value,'mountain');
+ assert.equal(app.routingContext().filters.road,'mountain');
  const original=structuredClone(stored.missions['comprehensive:routing']);online=false;
  click(first+' .cr-trip .cr-trip-head .cr-remove');click('#saveComprehensiveRoutes');await tick();
  assert.match(find('.cr-save-status').textContent,/تأیید نشد/);assert.equal(d.querySelectorAll(first+' .cr-trip').length,1);

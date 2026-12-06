@@ -4,9 +4,9 @@
 #comprehensiveRoutingPanel button{min-height:44px;font:inherit;white-space:normal}
 #comprehensiveRoutingPanel :is(input,select){min-height:46px;width:100%;font:inherit}
 #comprehensiveRoutingPanel button:focus-visible{outline:3px solid #a68bc0;outline-offset:3px}
-.cr-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:16px;align-items:end;padding:22px;background:#fff;border:1px solid #dce8e2;border-radius:22px}
-.cr-filters label{display:grid;gap:8px;min-width:0;color:#55756a}
-.cr-filters button{margin:0}
+
+
+
 .cr-save-status{margin:0;color:#527669;min-height:0}
 .cr-save-status:empty,.cr-catalog-notice:empty{display:none}
 .cr-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
@@ -55,5 +55,5 @@
 .cr-map .assessment-action{border:1px solid #bfd8cd;border-radius:12px;padding:8px 18px;background:#f4faf7;color:#386b57}
 .cr-map{margin-top:20px;padding:16px;overflow:hidden;border-radius:18px;border:1px solid #d5e4dc}
 .cr-map .bank-map-canvas{height:460px;width:100%;min-width:0;border-radius:14px;background:#edf5f2;direction:ltr;z-index:0;font-family:inherit}
-@media(max-width:1000px){.cr-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.cr-filters>button{grid-column:1/-1;justify-self:end}.cr-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){#comprehensiveRoutingPanel{gap:16px}.cr-load-card{padding:16px;border-radius:22px}.cr-load-head{gap:10px;flex-wrap:wrap}.cr-load-icon{width:86px;height:72px}.cr-load-heading h2{font-size:1.3rem}.cr-load-head>button{width:100%}.cr-metric{padding:14px 12px;gap:8px;flex-direction:column;align-items:start}.cr-metric strong{font-size:1.8rem}.cr-filters{padding:16px;gap:12px}.cr-filters label{font-size:.95rem}.cr-filters>button{justify-self:stretch}.cr-trip{padding:12px}.cr-leg{gap:8px;padding:10px}.cr-step{width:25px;height:25px}.cr-trip-km{padding-inline:10px;font-size:.9rem}.cr-trip-head{gap:8px}.cr-coverage-chip{gap:6px;padding:4px 8px;font-size:.9rem}.cr-road-icon,.cr-road-icon svg{width:30px;height:30px}.cr-trip-actions button{flex:1}}
+@media(max-width:1000px){.cr-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){#comprehensiveRoutingPanel{gap:16px}.cr-load-card{padding:16px;border-radius:22px}.cr-load-head{gap:10px;flex-wrap:wrap}.cr-load-icon{width:86px;height:72px}.cr-load-heading h2{font-size:1.3rem}.cr-load-head>button{width:100%}.cr-metric{padding:14px 12px;gap:8px;flex-direction:column;align-items:start}.cr-metric strong{font-size:1.8rem}.cr-trip{padding:12px}.cr-leg{gap:8px;padding:10px}.cr-step{width:25px;height:25px}.cr-trip-km{padding-inline:10px;font-size:.9rem}.cr-trip-head{gap:8px}.cr-coverage-chip{gap:6px;padding:4px 8px;font-size:.9rem}.cr-road-icon,.cr-road-icon svg{width:30px;height:30px}.cr-trip-actions button{flex:1}}

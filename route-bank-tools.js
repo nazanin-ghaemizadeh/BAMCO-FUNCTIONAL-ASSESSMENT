@@ -257,5 +257,45 @@ async function downloadExcel(records,options){
  const book=buildWorkbook(root.ExcelJS,records,options),buffer=await book.xlsx.writeBuffer(),url=URL.createObjectURL(new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
  const a=node('a');a.href=url;a.download='BAMCO-routes-'+new Date().toISOString().slice(0,10)+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
-const api={mountRoute,routeStops,roadDistance,resolveCity,knownPoint,resolveMapCoordinates,validPoint,palette,locate,mountMap,buildWorkbook,downloadExcel};if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_ROUTE_BANK_TOOLS=api;
+function buildDriveWorkbook(Excel,days,{now=new Date()}={}){
+ const records=days.flatMap((day,index)=>(day.legs?.length?day.legs:[day]).map(leg=>({...leg,day:index+1})));
+ if(!records.length||records.some(leg=>!leg.route||!Number.isFinite(leg.km)||leg.km<=0))throw Error('Invalid driving program');
+ const book=new Excel.Workbook();book.creator='BAMCO';book.created=now;book.modified=now;book.calcProperties.fullCalcOnLoad=true;
+ const sheet=book.addWorksheet('برنامه قابلیت رانندگی',{views:[{rightToLeft:true,state:'frozen',ySplit:2,showGridLines:false}],pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:2'}});
+ const widths=[9,48,20,20,23];sheet.columns=widths.map(width=>({width}));
+ const headers=['روز','مسیر','نوع جاده','نوع پیمایش','پیمایش (کیلومتر)'];
+ const rows=records.map(leg=>[leg.day,String(leg.route).replace(/\s*[→←↔⟶⟵ـ–—]\s*/g,' - '),leg.type||names[leg.routeId]?.[0]||'',leg.roundTrip===true?'رفت‌وبرگشت':'یک‌طرفه',leg.km]);
+ sheet.mergeCells('A1:E1');sheet.getCell('A1').value='برنامه آزمون قابلیت رانندگی';
+ sheet.addTable({name:'DrivingProgram',ref:'A2',headerRow:true,totalsRow:false,style:{theme:'TableStyleMedium4',showRowStripes:false},columns:headers.map(name=>({name,filterButton:true})),rows});
+ function styleRow(row,{header=false,fill='FFFFFF'}={}){
+  for(let col=1;col<=5;col++){
+   const cell=row.getCell(col);
+   cell.font={name:'B Nazanin',size:header?15:14,bold:header,color:{argb:header?'FFFFFFFF':'FF254C3E'}};
+   cell.alignment={horizontal:'center',vertical:'middle',wrapText:true,readingOrder:'rtl'};
+   cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:header?'FF1D584A':'FF'+fill}};
+   cell.border=Object.fromEntries(['top','bottom','left','right'].map(side=>[side,{style:'thin',color:{argb:'FFD5E4DC'}}]));
+  }
+ }
+ styleRow(sheet.getRow(1),{header:true});sheet.getCell('A1').font={name:'B Nazanin',size:20,bold:true,color:{argb:'FFFFFFFF'}};sheet.getRow(1).height=40;
+ styleRow(sheet.getRow(2),{header:true});sheet.getRow(2).height=32;
+ records.forEach((leg,index)=>{
+  const row=sheet.getRow(index+3);styleRow(row,{fill:(palette[leg.routeId]||palette.rural).fill.slice(1)});
+  row.height=Math.max(32,...rows[index].map((value,col)=>Math.ceil(String(value).length/widths[col])*21+10));
+  row.getCell(1).numFmt='0';row.getCell(5).numFmt='#,##0.###';
+ });
+ const last=records.length+3,total=Math.round(records.reduce((sum,leg)=>sum+leg.km,0)*1000)/1000;
+ sheet.mergeCells(last,1,last,4);sheet.getCell(last,1).value='جمع کل پیمایش';
+ sheet.getCell(last,5).value={formula:'SUM(E3:E'+(last-1)+')',result:total};
+ styleRow(sheet.getRow(last),{header:true});sheet.getRow(last).height=34;sheet.getCell(last,5).numFmt='#,##0.###';
+ sheet.pageSetup.printArea='A1:E'+last;
+ return book;
+}
+async function downloadDriveExcel(days){
+ await script('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',()=>root.ExcelJS);
+ const book=buildDriveWorkbook(root.ExcelJS,days),buffer=await book.xlsx.writeBuffer();
+ const url=URL.createObjectURL(new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+ const a=node('a');a.href=url;a.download='BAMCO-driving-program-'+new Date().toISOString().slice(0,10)+'.xlsx';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+const api={mountRoute,routeStops,roadDistance,resolveCity,knownPoint,resolveMapCoordinates,validPoint,palette,locate,mountMap,buildWorkbook,downloadExcel,buildDriveWorkbook,downloadDriveExcel};if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_ROUTE_BANK_TOOLS=api;
 })(typeof window!=='undefined'?window:globalThis);

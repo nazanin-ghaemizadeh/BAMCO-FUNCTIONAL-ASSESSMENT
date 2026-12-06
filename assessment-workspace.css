@@ -608,4 +608,11 @@ html[dir] body .drive-day-number {margin:0;display:grid;place-items:center;gap:2
 }
 
 .functional-settings .assessment-page-toolbar :is(.primary,.assessment-action) {height:44px;min-height:44px;padding-block:0;display:inline-flex;align-items:center;justify-content:center}
+.functional-settings .assessment-page-toolbar .drive-settings-excel {margin-inline-start:auto;flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;padding:10px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c7ddd3;border-radius:12px;background:#f5faf7;color:#276e59;box-shadow:none}
+.drive-settings-excel svg {width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.drive-settings-excel:disabled {opacity:.55;cursor:progress}
+@media(max-width:600px){
+ #assessmentHub .functional-settings .assessment-page-toolbar:has(.drive-settings-excel) {flex-wrap:nowrap;gap:8px}
+ #assessmentHub .functional-settings .assessment-page-toolbar:has(.drive-settings-excel) :is(.primary,.assessment-action) {min-width:0;width:auto;padding-inline:12px;white-space:nowrap}
+}
 @media(max-width:600px){.drive-leg-editor > .field:nth-of-type(2) {font-size:14px;white-space:nowrap}}

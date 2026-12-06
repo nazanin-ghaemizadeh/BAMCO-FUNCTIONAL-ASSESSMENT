@@ -185,5 +185,5 @@ function mount(host,{kind,language='fa',home}){
  }
  reload();
 }
-window.BAMCO_BANKS={mount,loadRoutes,activePrompt,promptText};
+window.BAMCO_BANKS={mount,loadRoutes,activePrompt,promptText,loadTools};
 })();

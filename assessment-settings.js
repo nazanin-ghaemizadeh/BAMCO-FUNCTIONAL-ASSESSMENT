@@ -70,6 +70,7 @@ function formFor(host,kind,saved,values,submitValues){
   }catch(error){status.textContent=error.message}
   finally{submit.disabled=false}
  };
+ return {form,status};
 }
 function table(container,headers){
  const table=text('table','','result-table');
@@ -286,11 +287,25 @@ function driveForm(host,saved,catalogRequest){
   for(const [select,{index,legIndex}] of selects)if(select.isConnected)populate(select,days[index].legs[legIndex]);
   catalogStatus.remove();
  }).catch(()=>{catalogStatus.textContent='مسیرهای بانک دریافت نشدند. مسیرهای برنامه پایه در دسترس‌اند.'});
- formFor(host,'drive',saved,values,()=>{
+ const currentDefinition=()=>{
   const plan=days.slice(0,visibleCount).map((day,i)=>planner.driveDay({...day,day:i+1}));
   if(plan.some(day=>!day.legs.every(validLeg)||day.km>200000))throw Error('مسیر و پیمایش همه روزها را مشخص کنید؛ پیمایش هر روز حداکثر ۲۰۰٬۰۰۰ کیلومتر است.');
   return {days:plan};
+ };
+ const {form,status}=formFor(host,'drive',saved,values,currentDefinition);
+ const excel=button('',async()=>{
+  if(excel.disabled||!form.reportValidity())return;
+  try{
+   const definition=structuredClone(currentDefinition());
+   excel.disabled=true;excel.setAttribute('aria-busy','true');status.textContent='در حال آماده‌سازی اکسل…';
+   const tools=await window.BAMCO_BANKS.loadTools();
+   await tools.downloadDriveExcel(definition.days);status.textContent='فایل اکسل آماده شد.';
+  }catch{status.textContent='خروجی اکسل آماده نشد. دوباره تلاش کنید.';status.scrollIntoView({block:'center'});}
+  finally{excel.disabled=false;excel.removeAttribute('aria-busy');}
  });
+ excel.classList.add('drive-settings-excel');excel.title='دانلود اکسل برنامه';excel.setAttribute('aria-label',excel.title);
+ excel.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l4 4v14H7zM17 3v5h4M3 8h11v11H3zM6 11l5 5m0-5-5 5"/></svg>';
+ host.querySelector('.assessment-page-toolbar').append(excel);
 }
 function activityName(item){
  const sections={case:'پرونده',home:'صفحه اصلی',active:'ارزیابی‌های فعال',history:'تاریخچه',observer:'نظارت موقعیت',

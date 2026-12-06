@@ -66,9 +66,10 @@ function visit(path,url,reply,options={}){
   assert(!l.querySelector('#caseView'));
   landing.close();
 
-  let savedSettings={},finishRouteBank;
+  let savedSettings={},finishRouteBank,exportFails=false,exportedPrograms=[];
   const settingsPage=visit('index.html','https://example.test/?view=settings',()=>[],{
     beforeStart(w){
+      w.BAMCO_ROUTE_BANK_TOOLS={downloadDriveExcel:async days=>{if(exportFails)throw Error('offline');exportedPrograms.push(structuredClone(days))}};
       const rpc=w.BAMCO_PORTAL.rpc;
       w.BAMCO_PORTAL.rpc=async(name,args)=>{
         if(name==='bamco_banks'&&args?.args?.kind==='routes')await new Promise(resolve=>{finishRouteBank=resolve});
@@ -105,6 +106,14 @@ function visit(path,url,reply,options={}){
   assert([...settingsForm.querySelectorAll('select option')].some(option=>option.textContent.includes(' - ')));
   assert(![...settingsForm.querySelectorAll('select option')].some(option=>option.textContent.includes('→')));
   assert(!settingsForm.textContent.includes('برنامه برای پرونده‌های جدید اعمال می‌شود'));
+  let excel=settingsPage.d.querySelector('.drive-settings-excel');
+  assert(excel.querySelector('svg'));assert.equal(excel.getAttribute('aria-label'),'دانلود اکسل برنامه');
+  exportFails=true;excel.click();await until(()=>settingsForm.querySelector('.functional-settings-submit').textContent.includes('خروجی اکسل آماده نشد'));
+  assert.equal(excel.disabled,false);exportFails=false;excel.click();
+  await until(()=>exportedPrograms.length===1);
+  assert.equal(exportedPrograms[0].length,26);
+  assert.equal(exportedPrograms[0].reduce((sum,day)=>sum+day.km,0),6895);
+  assert.deepEqual(savedSettings,{},'Export never saves settings');
   const count=settingsForm.querySelector('input');
   count.value='2';count.dispatchEvent(new settingsPage.w.Event('input'));
   assert.equal(count.value,'۲');
@@ -150,6 +159,7 @@ function visit(path,url,reply,options={}){
   firstDay.querySelector('.drive-add-leg').click();
   assert.equal(firstDay.querySelectorAll('.drive-leg-editor').length,2);
   assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'— کیلومتر');
+  excel.click();await tick();assert.equal(exportedPrograms.length,1,'Incomplete route rows cannot be exported');
   const secondLeg=firstDay.querySelectorAll('.drive-leg-editor')[1];
   const extraTrip=secondLeg.querySelector('.drive-leg-trip input');
   extraTrip.click();assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'— کیلومتر');
@@ -162,6 +172,11 @@ function visit(path,url,reply,options={}){
   extraTrip.click();assert.equal(extraDistance.value,selectedBankKm.toLocaleString('fa-IR'));
   extraDistance.value='۴۵';extraDistance.dispatchEvent(new settingsPage.w.Event('input'));
   extraTrip.click();assert.equal(extraDistance.value,'۹۰');
+  excel.click();await until(()=>exportedPrograms.length===2);
+  assert.equal(exportedPrograms[1][0].legs[1].roundTrip,true);
+  assert.equal(exportedPrograms[1][0].legs[1].km,90,'Export uses the displayed return mileage without doubling it again');
+  assert.equal(exportedPrograms[1].reduce((sum,day)=>sum+day.km,0),570,'Export includes unsaved edits and every route');
+  assert.equal(savedSettings.drive.revision,1);
   settingsForm.requestSubmit();
   await until(()=>savedSettings.drive.revision===2&&settingsForm.querySelector('.functional-settings-submit').textContent==='ذخیره شد.');
   assert.equal(savedSettings.drive.definition.days[0].km,390);

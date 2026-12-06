@@ -565,19 +565,17 @@ html[dir] body .drive-day-number {margin:0;display:grid;place-items:center;gap:2
 .drive-day-distance {font-size:14px;color:#5a7a6c;white-space:nowrap}
 .drive-day-content,.drive-day-legs {display:grid;gap:12px;min-width:0}
 .drive-leg-editor {display:grid;grid-template-columns:150px minmax(180px,1fr) 145px 34px;grid-template-areas:"type route km remove";align-items:end;gap:16px;min-width:0}
+.drive-leg-editor:has(.drive-add-leg) {grid-template-areas:"type route km remove" "type add . ."}
+.drive-leg-editor > .drive-add-leg {grid-area:add}
 .drive-leg-editor > .field:first-of-type {grid-area:route}
 .drive-leg-editor > .field:nth-of-type(2) {grid-area:km}
 .drive-leg-editor > .drive-remove-leg {grid-area:remove}
 .drive-leg-editor + .drive-leg-editor {border-top:1px dashed #dbe7df;padding-top:16px}
 .drive-leg-editor .field {margin:0;min-width:0;font-size:16px;color:#557267}
 .drive-leg-editor .field input {height:50px;text-align:center;border-radius:14px;font-size:20px}
-.drive-leg-type {grid-area:type;align-self:center;display:flex;align-items:center;justify-content:center;padding:8px;border-radius:16px;background:#f4f9f6;min-height:70px}
-.drive-leg-type .settings-route-badge {white-space:normal;line-height:1.4;font-size:15px}
-.drive-leg-type .settings-route-badge svg {width:52px;height:52px}
-.drive-leg-editor[data-route=mountain] .drive-leg-type {background:#f5f0fa}
-.drive-leg-editor[data-route=hot] .drive-leg-type {background:#fff8e9}
-.drive-leg-editor[data-route=rural] .drive-leg-type {background:#eef5fa}
-.drive-leg-editor[data-route=offroad] .drive-leg-type {background:#faf2e7}
+.drive-leg-type {grid-area:type;align-self:center;display:flex;align-items:center;justify-content:center;background:transparent}
+.drive-leg-type .settings-route-badge {flex-direction:column;gap:4px;text-align:center;white-space:normal;line-height:1.4;font-size:15px}
+.drive-leg-type .settings-route-badge svg {width:96px;height:96px}
 .functional-settings .drive-remove-leg {padding:0;width:34px;height:42px;min-height:42px;border:1px solid #ecd7d9;border-radius:12px;background:#fff8f8;color:#ad6472;font:24px/1 Arial,sans-serif;align-self:end;margin-bottom:4px}
 .functional-settings .drive-remove-leg[hidden] {display:none}
 .functional-settings .drive-add-leg {justify-self:start;min-height:36px;padding:5px 13px;border:1px dashed #b6d2c4;border-radius:10px;background:#f5faf7;color:#39765e;font:inherit;font-size:15px;box-shadow:none}
@@ -590,8 +588,7 @@ html[dir] body .drive-day-number {margin:0;display:grid;place-items:center;gap:2
 .drive-card-leg small {display:block;font-size:14px;color:#688475}
 @media(max-width:1050px){
  .drive-leg-editor {grid-template-columns:110px minmax(120px,1fr) 115px 30px;gap:12px}
- .drive-leg-type {padding:5px 10px;min-height:50px}
- .drive-leg-type .settings-route-badge svg {width:34px;height:34px}
+ .drive-leg-type .settings-route-badge svg {width:82px;height:82px}
 }
 @media(max-width:600px){
  .drive-day-editor {grid-template-columns:minmax(0,1fr);padding:40px 16px 16px;gap:14px;border-radius:19px}
@@ -599,10 +596,10 @@ html[dir] body .drive-day-number {margin:0;display:grid;place-items:center;gap:2
  html[dir] body .drive-day-number {display:flex;gap:8px;min-width:0}
  .drive-day-number strong {font-size:29px}
  .drive-leg-editor {grid-template-columns:76px minmax(0,1fr) 30px;grid-template-areas:"type route route" "type km remove";gap:10px}
- .drive-leg-type {padding:8px 4px;min-height:100px}
+ .drive-leg-editor:has(.drive-add-leg) {grid-template-areas:"type route route" "type add add" "type km remove"}
  .functional-settings .drive-remove-leg {width:30px}
  .drive-leg-type .settings-route-badge {flex-direction:column;text-align:center;font-size:14px;gap:5px}
- .drive-leg-type .settings-route-badge svg {width:42px;height:42px}
+ .drive-leg-type .settings-route-badge svg {width:70px;height:70px}
 }
 
 .functional-settings .assessment-page-toolbar :is(.primary,.assessment-action) {height:44px;min-height:44px;padding-block:0;display:inline-flex;align-items:center;justify-content:center}

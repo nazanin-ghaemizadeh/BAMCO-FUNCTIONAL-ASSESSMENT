@@ -172,6 +172,23 @@ function visit(path,url,reply,options={}){
   assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۱۸۰ کیلومتر');
 
   settingsPage.d.querySelector('.functional-settings-back').click();
+  clickSetting('بانک سؤالات');
+  await until(()=>settingsPage.d.querySelector('.qb-question'));
+  settingsPage.d.querySelector('[data-qb-action=create]').click();
+  assert.equal(settingsPage.d.querySelectorAll('.qb-days input').length,1);
+  settingsPage.d.querySelector('.qb-dialog [data-qb-action=cancel]').click();
+  settingsPage.d.querySelector('[data-qb-action=back]').click();
+  savedSettings.drive.definition.days=Array.from({length:31},(_,i)=>({...remainingDay,day:i+1}));
+  clickSetting('بانک سؤالات');
+  await until(()=>settingsPage.d.querySelector('.qb-question'));
+  settingsPage.d.querySelector('[data-qb-action=create]').click();
+  assert.equal(settingsPage.d.querySelectorAll('.qb-days input').length,31);
+  assert(settingsPage.d.querySelector('.qb-days input[value="31"]'));
+  assert(!settingsPage.d.querySelector('.qb-days input[value="32"]'));
+  settingsPage.d.querySelector('[data-qb-action=everyDay]').click();
+  assert.equal(settingsPage.d.querySelectorAll('.qb-days input:checked').length,31);
+  settingsPage.d.querySelector('.qb-dialog [data-qb-action=cancel]').click();
+  settingsPage.d.querySelector('[data-qb-action=back]').click();
   clickSetting('تنظیمات آزمون دوام');
   await until(()=>settingsPage.d.querySelector('.functional-settings form'));
   settingsForm=settingsPage.d.querySelector('.functional-settings form');

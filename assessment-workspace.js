@@ -444,7 +444,8 @@ function render() {
     hub.replaceChildren(host);
     const settings=requestRpc('bamco_functional_settings');
     const open = async () => {
-      const {data}=await settings;
+      const {data,error}=await settings;
+      if(error)throw error;
       if(host.isConnected) window.BAMCO_QUESTION_BANK.mount(host,{language,driveDays:data?.drive?.definition.days,home:()=>navigate('settings')});
     };
     host.textContent=tr('load');

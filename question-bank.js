@@ -307,16 +307,16 @@
       const active = choices('state', 'active', [['yes', text('active')]], test.active ? ['yes'] : []);
       fields.append(element('p', text('comprehensiveHint'), 'qb-help'));
       const placements = choices('placement', 'scope', ['drive','durability','supplementary'].map(key => [key,text(key)]), test.scope);
-      const dayRows=new Map(driveDays.map(day=>[day.day,day]));
-      for(const day of test.days)if(!dayRows.has(day))dayRows.set(day,{day});
-      const dayOptions=[...dayRows.values()].sort((a,b)=>a.day-b.day).map(day=>{
+      // Only days in the current saved driving plan are available for assignment.
+      const dayOptions=driveDays.map((row,index)=>{
+        const day={...row,day:index+1};
         const type=day.type&&(language==='fa'?day.type:text(day.routeId||'day'));
         return [String(day.day),text('day')+' '+number(day.day)+(type?' · '+type:'')];
       });
       const days = choices('days', 'days', dayOptions, test.days.map(String));
       days.classList.add('qb-days');
       const dayActions = element('div', '', 'qb-actions');
-      dayActions.append(editorButton('everyDay', () => days.querySelectorAll('input').forEach(control => { if(Number(control.value)<=driveDays.length)control.checked = true; })),
+      dayActions.append(editorButton('everyDay', () => days.querySelectorAll('input').forEach(control => { control.checked = true; })),
         editorButton('clearDays', () => days.querySelectorAll('input').forEach(control => { control.checked = false; })));
       days.append(dayActions);
       const updateDays = () => { days.hidden = !placements.querySelector('[value="drive"]').checked; };

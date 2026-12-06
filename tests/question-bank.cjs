@@ -71,6 +71,19 @@ async function until(condition) {
   assert(!bank.matches(edited, 'بار کامل', 'rural'));
   await bank.load(); assert.equal(w.BAMCO_DATA.tests[0].name, edited.name);
 
+  bank.mount(host,{home(){},driveDays:w.BAMCO_DATA.driveDays.slice(0,5)});
+  await until(()=>host.querySelector('.qb-question'));
+  firstEdit();
+  assert.deepEqual([...host.querySelectorAll('.qb-days input')].map(input=>Number(input.value)),[1,2,3,4,5]);
+  assert(host.querySelector('.qb-days input[value="3"]').checked);
+  assert(!host.querySelector('.qb-days input[value="26"]'),'Out-of-plan historical days are not offered for selection');
+  host.querySelector('[data-qb-action=everyDay]').click();
+  assert.equal(host.querySelectorAll('.qb-days input:checked').length,5);
+  host.querySelector('.qb-dialog [data-qb-action=cancel]').click();
+  assert.deepEqual([...w.BAMCO_DATA.tests[0].days],[3,26],'Opening or cancelling must not rewrite saved assignments');
+  bank.mount(host,{home(){}});
+  await until(()=>host.querySelector('.qb-question'));
+
   firstEdit();
   const remote = rows.get(original.id); remote.definition.name = 'Concurrent change'; remote.revision++;
   change('[name=name]', 'Stale change'); submit();

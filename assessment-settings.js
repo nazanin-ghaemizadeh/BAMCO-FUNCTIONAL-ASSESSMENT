@@ -239,7 +239,8 @@ function driveForm(host,saved,catalogRequest){
   const add=button('+ افزودن مسیر',()=>{
    days[index].legs.push({km:null});renderCard(card,index,days[index].legs.length-1);updateTotal();
   });add.classList.add('drive-add-leg');add.setAttribute('aria-label','افزودن مسیر به روز '+number.format(index+1));
-  content.append(legsHost,add);card.append(removeDay,heading,content);sync();
+  legsHost.lastElementChild.append(add);
+  content.append(legsHost);card.append(removeDay,heading,content);sync();
   if(focusLeg!==undefined)card.querySelectorAll('select')[focusLeg]?.focus();
  }
  function renderDays(){

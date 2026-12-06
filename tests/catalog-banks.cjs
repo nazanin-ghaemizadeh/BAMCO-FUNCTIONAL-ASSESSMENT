@@ -10,6 +10,13 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require
  await w.BAMCO_BANKS.loadRoutes();assert.equal(w.BAMCO_DATA.roadCatalog.length,1);assert.equal(w.BAMCO_DATA.roadCatalog[0].id,'custom');
  const tick=()=>new Promise(r=>setTimeout(r,0)),button=text=>[...d.querySelectorAll('button')].find(b=>b.textContent===text);
  w.BAMCO_BANKS.mount(host,{kind:'routes',language:'en',home(){}});await tick();assert.equal(host.querySelectorAll('.bank-card').length,2);assert(!host.querySelector('img'),'user text must not inject HTML');
+ button('Add route').click();
+ const draft=d.querySelector('dialog form');assert(draft.elements.name.readOnly);
+ const enter=(key,value,event='input')=>{draft.elements[key].value=value;draft.elements[key].dispatchEvent(new w.Event(event,{bubbles:true}))};
+ enter('origin','  آبادان  ');assert.equal(draft.elements.name.value,'');
+ enter('destination','بندر ماهشهر');assert.equal(draft.elements.name.value,'آبادان — بندر ماهشهر');
+ enter('destination','اهواز','change');assert.equal(draft.elements.name.value,'آبادان — اهواز');
+ enter('origin','');assert.equal(draft.elements.name.value,'');button('Cancel').click();
  button('Edit').click();const form=d.querySelector('dialog form');form.elements.name.value='Changed';form.dispatchEvent(new w.Event('submit',{cancelable:true}));await tick();assert(d.querySelector('dialog[open]'));assert.equal(form.elements.name.value,'Changed');assert.match(form.textContent,/another session/);assert.equal(last.args.revision,1);button('Cancel').click();
  assert.equal(host.querySelector('.bank-card .bank-actions').children.length,4);
  const beforeCancel=last;button('Delete').click();assert(d.querySelector('.bank-delete-dialog'));button('Cancel').click();assert.equal(last,beforeCancel,'cancel never calls deletion');

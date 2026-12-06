@@ -157,7 +157,6 @@ function mountRoute(host,d,{editable=false,onPoints=()=>{},language='fa'}={}){
  status.setAttribute('role','status');canvas.style.cssText='height:'+ (editable?420:320)+'px;width:100%;border-radius:14px;min-height:260px;';
  const heading=node('h3',fa?(editable?'رسم مسیر روی نقشه':'نقشه مسیر'):(editable?'Draw route on map':'Route map'));
  const controls=node('div','','bank-route-map-controls'),counter=node('span','','bank-map-point-count');
- const hint=node('p',fa?'نقاط مسیر را به‌ترتیب روی نقشه انتخاب کنید. برای افزودن نقطهٔ میانی، ابتدا نقطهٔ قبل از آن را انتخاب کنید. نقاط را می‌توانید جابه‌جا کنید.':'Click the route points in order. Select a point to insert after it. Drag points to adjust their position.','bank-map-hint');
  function action(label,fn){const b=node('button',label,'assessment-action');b.type='button';b.onclick=fn;controls.append(b);return b}
  let undo,remove,clear;
  if(editable){
@@ -166,7 +165,7 @@ function mountRoute(host,d,{editable=false,onPoints=()=>{},language='fa'}={}){
   clear=action(fa?'رسم مجدد':'Redraw',()=>{if(!points.length)return;remember();points=[];selected=-1;render()});
  }
  const fit=action(fa?'نمای مسیر':'Fit route',()=>{if(points.length)fitPoints();else focusEndpoints()});fit.disabled=true;
- controls.append(counter);host.replaceChildren(heading,...(editable?[hint]:[]),controls,canvas,status,...(d.notes?[info]:[]));
+ controls.append(counter);host.replaceChildren(heading,controls,canvas,status,...(d.notes?[info]:[]));
  const observer=new MutationObserver(()=>{if(!host.isConnected)cleanup()});observer.observe(document.body,{childList:true,subtree:true});
  function cleanup(){if(disposed)return;disposed=true;clearTimeout(routeTimer);routeController?.abort();controller.abort();observer.disconnect();resize?.disconnect();map?.remove();map=null;}
  cleanup.update=value=>{const previousKind=d.routeId;d={...d,...value};info.textContent=d.notes||'';if(!map)return;if(previousKind!==d.routeId)render();else{paintMarkers();if(!points.length)focusEndpoints()}};

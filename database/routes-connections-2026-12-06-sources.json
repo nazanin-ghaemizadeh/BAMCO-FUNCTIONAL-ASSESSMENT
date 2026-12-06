@@ -1,0 +1,240 @@
+[
+  {
+    "id": "9b025610-4e57-5f31-a5da-a755b79bbe72",
+    "name": "آبادان — بندر ماهشهر",
+    "checkedOn": "2026-12-06",
+    "source": "OSRM / OpenStreetMap",
+    "sourceUrl": "https://router.project-osrm.org/route/v1/driving/48.291974,30.349035;49.190037,30.560018?overview=full&geometries=geojson&steps=true",
+    "distanceMeters": 102819.6,
+    "displayKm": 103,
+    "maximumEndpointSnapMeters": 217.9072968,
+    "simplificationToleranceDegrees": 0.0005,
+    "classificationBasisFa": "آبادان، بلوار قدس و بلوار جمی، بزرگراه آبادان–بندر امام خمینی (۹۶)، ادامه از بزرگراه بندر امام–ماهشهر، بندر ماهشهر؛ مسیر جلگه‌ای و گرمسیری خوزستان.",
+    "roadRefs": [
+      "96"
+    ]
+  },
+  {
+    "id": "176df479-08fd-5803-82fc-351bdebc16aa",
+    "name": "آران و بیدگل — قم",
+    "checkedOn": "2026-12-06",
+    "source": "OSRM / OpenStreetMap",
+    "sourceUrl": "https://router.project-osrm.org/route/v1/driving/51.479886,34.059845;50.876183,34.641903?overview=full&geometries=geojson&steps=true",
+    "distanceMeters": 103283.7,
+    "displayKm": 103,
+    "maximumEndpointSnapMeters": 39.06171651,
+    "simplificationToleranceDegrees": 0.00152587890625,
+    "classificationBasisFa": "آران و بیدگل، محور نوش‌آباد–سفیدشهر، خروجی سفیدشهر به جاده ۷۱، اتصال به آزادراه امیرکبیر (قم–کاشان)، ورودی قم؛ مسیر برون‌شهری آسفالته در دشت قم–کاشان.",
+    "roadRefs": [
+      "71",
+      "7"
+    ]
+  },
+  {
+    "id": "85049e52-0478-5ea1-ad6a-21bd723506eb",
+    "name": "آزادبر — چالوس",
+    "checkedOn": "2026-12-06",
+    "source": "OSRM / OpenStreetMap",
+    "sourceUrl": "https://router.project-osrm.org/route/v1/driving/51.271098,36.121561;51.41995,36.650173?overview=full&geometries=geojson&steps=true",
+    "distanceMeters": 94873,
+    "displayKm": 95,
+    "maximumEndpointSnapMeters": 199.4289573,
+    "simplificationToleranceDegrees": 0.0029802322387695312,
+    "classificationBasisFa": "آزادبر، جاده دسترسی آزادبر–کهنه‌ده، اتصال به جاده چالوس (۵۹) در محدوده گچسر، تونل کندوان، مرزن‌آباد، قطعه مرزن‌آباد–چالوس آزادراه تهران–شمال، چالوس؛ مسیر کوهستانی با پیچ‌ها، تونل و تغییر ارتفاع.",
+    "roadRefs": [
+      "59",
+      "3",
+      "22"
+    ]
+  },
+  {
+    "id": "a8d98376-18e9-5a96-a066-5fac55649eb4",
+    "name": "اراک — همدان",
+    "checkedOn": "2026-12-06",
+    "source": "OSRM / OpenStreetMap",
+    "sourceUrl": "https://router.project-osrm.org/route/v1/driving/49.689269,34.091815;48.51665,34.798228?overview=full&geometries=geojson&steps=true",
+    "distanceMeters": 195065.9,
+    "displayKm": 195,
+    "maximumEndpointSnapMeters": 174.2731274,
+    "simplificationToleranceDegrees": 0.002384185791015625,
+    "classificationBasisFa": "اراک، کنارگذر شمالی اراک، بزرگراه اراک–ملایر (۵۶)، ملایر، بزرگراه ملایر–همدان (۳۷)، همدان؛ دارای بخش‌های کوهستانی و تغییر ارتفاع در محور اراک–ملایر و ادامه از راه اصلی به همدان.",
+    "roadRefs": [
+      "47",
+      "5",
+      "56",
+      "37"
+    ]
+  },
+  {
+    "id": "9f854985-b855-526f-8145-277ea7aa1976",
+    "name": "ارومیه — بوکان",
+    "checkedOn": "2026-12-06",
+    "source": "OSRM / OpenStreetMap",
+    "sourceUrl": "https://router.project-osrm.org/route/v1/driving/45.07,37.55;46.0993809,36.9695588;46.2111837,36.5215096?overview=full&geometries=geojson&steps=true",
+    "distanceMeters": 199510.6,
+    "displayKm": 200,
+    "maximumEndpointSnapMeters": 36.88689131,
+    "classificationBasisFa": "ارومیه، محور ارومیه–مهاباد (۱۱)، اتصال به محور مهاباد–میاندوآب (۲۶)، میاندوآب، بزرگراه میاندوآب–بوکان (۲۱)، بوکان؛ مسیر برون‌شهری از محورهای اصلی، بدون ورود به جاده برهان.",
+    "roadRefs": [
+      "11",
+      "26",
+      "21"
+    ],
+    "geometryReview": "Uses Miandoab as an explicit named waypoint. Dense controls on divided-road junctions produced false rerouting detours and were removed.",
+    "verifiedRenderedDistanceMeters": 199510.6
+  },
+  {
+    "id": "f9e7df5b-a594-5394-afc0-3ae178b2ab06",
+    "name": "جیرفت — کرمان",
+    "checkedOn": "2026-12-06",
+    "source": "OSRM / OpenStreetMap",
+    "sourceUrl": "https://router.project-osrm.org/route/v1/driving/57.738195,28.675095;57.645401,28.965632;57.436708,29.598125;57.078787,30.283895?overview=full&geometries=geojson&steps=true",
+    "distanceMeters": 227261.1,
+    "displayKm": 227,
+    "maximumEndpointSnapMeters": 21.32145658,
+    "simplificationToleranceDegrees": 0.004656612873077393,
+    "classificationBasisFa": "جیرفت، محور جیرفت–دلفارد، جاده جیرفت–راین (۸۸)، راین، اتصال به محور بم–کرمان (۸۴/۹۱)، بزرگراه هفت‌باغ، کرمان؛ عبور از ارتفاعات دلفارد و راین، سپس ورود به دشت کرمان.",
+    "roadRefs": [
+      "91",
+      "88",
+      "84; 91"
+    ]
+  },
+  {
+    "id": "d5d58e67-88db-59f1-a48a-25d095be9d37",
+    "name": "چلگرد — اصفهان",
+    "checkedOn": "2026-12-06",
+    "source": "OSRM / OpenStreetMap",
+    "sourceUrl": "https://router.project-osrm.org/route/v1/driving/50.120418,32.460269;50.629055,32.768029;51.66597,32.653903?overview=full&geometries=geojson&steps=true",
+    "distanceMeters": 190905.2,
+    "displayKm": 191,
+    "maximumEndpointSnapMeters": 49.33384267,
+    "simplificationToleranceDegrees": 0.003725290298461914,
+    "classificationBasisFa": "چلگرد، جاده چشمه دیمه، محور دیمه–چادگان، چادگان، اتصال به محور داران–تیران (۶۲)، تیران، نجف‌آباد، اصفهان؛ بخش آغازین کوهستانی و پرپیچ‌وخم و ادامه مسیر از راه اصلی به اصفهان.",
+    "roadRefs": [
+      "62"
+    ]
+  },
+  {
+    "id": "1a98e9ca-aa5a-5036-8566-d0ebdbbd5e76",
+    "name": "دیزین — چالوس",
+    "checkedOn": "2026-12-06",
+    "source": "OSRM / OpenStreetMap",
+    "sourceUrl": "https://router.project-osrm.org/route/v1/driving/51.422759,36.049814;51.41995,36.650173?overview=full&geometries=geojson&steps=true",
+    "distanceMeters": 102195.6,
+    "displayKm": 102,
+    "maximumEndpointSnapMeters": 29.96359278,
+    "simplificationToleranceDegrees": 0.0029802322387695312,
+    "classificationBasisFa": "دیزین، جاده دیزین–ولایت‌رود (۴۲۵)، اتصال به جاده چالوس (۵۹) در محدوده گچسر، تونل کندوان، مرزن‌آباد، قطعه مرزن‌آباد–چالوس آزادراه تهران–شمال، چالوس؛ دسترسی از سمت گچسر و بدون عبور از جاده شمشک–دیزین.",
+    "roadRefs": [
+      "425",
+      "59",
+      "3",
+      "22"
+    ]
+  },
+  {
+    "id": "e0e269b2-ea98-5e1b-ad5e-dd4b861be3fe",
+    "name": "طالقان — قزوین",
+    "checkedOn": "2026-12-06",
+    "source": "OSRM / OpenStreetMap",
+    "sourceUrl": "https://router.project-osrm.org/route/v1/driving/50.769147,36.170274;50.005128,36.268832?overview=full&geometries=geojson&steps=true",
+    "distanceMeters": 90318.9,
+    "displayKm": 90,
+    "maximumEndpointSnapMeters": 92.43363159,
+    "simplificationToleranceDegrees": 0.0019073486328125,
+    "classificationBasisFa": "طالقان، جاده طالقان–زیاران، اتصال به آزادراه کرج–قزوین در محدوده آبیک، ادامه آزادراه به سمت قزوین؛ بخش طالقان–زیاران کوهستانی و بخش پایانی آزادراهی است.",
+    "roadRefs": [
+      "2"
+    ]
+  },
+  {
+    "id": "d9b09f4b-b2b5-5ee3-9a75-4b0afe823291",
+    "name": "کنگان — شیراز",
+    "checkedOn": "2026-12-06",
+    "source": "OSRM / OpenStreetMap",
+    "sourceUrl": "https://router.project-osrm.org/route/v1/driving/52.060228,27.839751;52.531423,29.592436?overview=full&geometries=geojson&steps=true",
+    "distanceMeters": 344562.8,
+    "displayKm": 345,
+    "maximumEndpointSnapMeters": 36.19344131,
+    "simplificationToleranceDegrees": 0.011368683772161603,
+    "classificationBasisFa": "کنگان، کمربندی کنگان و بزرگراه کنگان–عسلویه (۹۶)، خروجی سیراف–جم (۶۵)، جم، محور جم–فیروزآباد، فیروزآباد، کوار، شیراز؛ آغاز در ناحیه گرمسیری ساحلی و ادامه از ارتفاعات و گردنه‌های زاگرس.",
+    "roadRefs": [
+      "96",
+      "65",
+      "65; 67",
+      "65; 86",
+      "86"
+    ]
+  },
+  {
+    "id": "37781241-1468-5f86-89ca-e602443c0e95",
+    "name": "گناوه — برازجان",
+    "checkedOn": "2026-12-06",
+    "source": "OSRM / OpenStreetMap",
+    "sourceUrl": "https://router.project-osrm.org/route/v1/driving/50.520157,29.579938;51.212321,29.266131?overview=full&geometries=geojson&steps=true",
+    "distanceMeters": 83690.7,
+    "displayKm": 84,
+    "maximumEndpointSnapMeters": 25.39879987,
+    "simplificationToleranceDegrees": 0.0005,
+    "classificationBasisFa": "گناوه، بزرگراه گناوه–برازجان (۹۶)، محور آب‌پخش، ورودی برازجان؛ مسیر آسفالته در ناحیه کم‌ارتفاع و گرمسیری استان بوشهر.",
+    "roadRefs": [
+      "96"
+    ]
+  },
+  {
+    "id": "187cd874-d2fe-5d63-b679-eb50abf1e904",
+    "name": "لواسان — کرج",
+    "checkedOn": "2026-12-06",
+    "source": "OSRM / OpenStreetMap",
+    "sourceUrl": "https://router.project-osrm.org/route/v1/driving/51.630122,35.820239;50.991593,35.839923?overview=full&geometries=geojson&steps=true",
+    "distanceMeters": 79627.4,
+    "displayKm": 80,
+    "maximumEndpointSnapMeters": 28.71864211,
+    "simplificationToleranceDegrees": 0.00152587890625,
+    "classificationBasisFa": "لواسان، جاده لشکرک، بزرگراه سیدعلی روته، بابایی، امام علی، زین‌الدین، همت، شیخ فضل‌الله نوری و حجازی، آزادراه تهران–کرج، کرج؛ بخش کوتاه آغازین کوهستانی و ادامه عمدتاً بزرگراهی و آزادراهی است.",
+    "roadRefs": [
+      "1222",
+      "111",
+      "22",
+      "13",
+      "14",
+      "44",
+      "2"
+    ]
+  },
+  {
+    "id": "e4bf7358-4f94-593f-ad58-aa6cd230d5f2",
+    "name": "مریوان — بوکان",
+    "checkedOn": "2026-12-06",
+    "source": "OSRM / OpenStreetMap",
+    "sourceUrl": "https://router.project-osrm.org/route/v1/driving/46.18049,35.53009;46.211229,36.521687?overview=full&geometries=geojson&steps=true",
+    "distanceMeters": 174479.1,
+    "displayKm": 174,
+    "maximumEndpointSnapMeters": 45.55157719,
+    "simplificationToleranceDegrees": 0.005820766091346741,
+    "classificationBasisFa": "مریوان، محور مریوان–گاران، جاده مریوان–سقز (۱۵)، اتصال به محور دیواندره–سقز (۲۱)، سقز، محور سقز–بوکان (۲۱)، بوکان؛ عبور از راه‌های کوهستانی کردستان و ادامه به جنوب آذربایجان غربی.",
+    "roadRefs": [
+      "15; 46",
+      "15",
+      "21"
+    ]
+  },
+  {
+    "id": "2d7dccb3-cb59-500e-aa10-6f7e612cbddb",
+    "name": "وردیج — کرج",
+    "checkedOn": "2026-12-06",
+    "source": "OSRM / OpenStreetMap",
+    "sourceUrl": "https://router.project-osrm.org/route/v1/driving/51.130002,35.799973;50.991593,35.839923?overview=full&geometries=geojson&steps=true",
+    "distanceMeters": 35997.6,
+    "displayKm": 36,
+    "maximumEndpointSnapMeters": 8.56697692,
+    "simplificationToleranceDegrees": 0.0009765625,
+    "classificationBasisFa": "وردیج، جاده وردیج–واریش به سمت خروجی جنوبی، بزرگراه خرازی، بزرگراه همدانی، آزادراه تهران–کرج، کرج؛ جاده دسترسی وردیج کوهستانی و پرپیچ‌وخم است و بخش پایانی بزرگراهی است.",
+    "roadRefs": [
+      "539",
+      "14",
+      "2"
+    ]
+  }
+]

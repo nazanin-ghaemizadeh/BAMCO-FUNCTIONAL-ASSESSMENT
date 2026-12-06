@@ -34,6 +34,21 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM,VirtualC
  api.open(structuredClone(prior),()=>{},true,()=>true,'drive');assert.equal(api.snapshot().config.driveKm,17);assert.equal(api.drivePlan().length,1);
 
  const helper=w.BAMCO_DURABILITY_PLANNER;
+ const returnPlan=structuredClone(approved);
+ const returnLeg={...helper.driveLegs(returnPlan.days[3])[0],roundTrip:true,oneWayKm:150,km:300};
+ returnPlan.days[3]=helper.driveDay(returnPlan.days[3],[returnLeg]);
+ api.setDriveSettings(returnPlan);api.open(structuredClone(prior),()=>{},false,()=>true,'drive');
+ assert.equal(api.snapshot().config.driveKm,7045);
+ assert.equal(api.drivePlan()[3].km,300);
+ assert.equal(api.drivePlan()[3].legs[0].roundTrip,true);
+ click('[data-open="drive"]');assert.match(d.querySelector('[data-day="4"]').textContent,/رفت‌وبرگشت/);
+ click('[data-day="4"]');click('[data-daysection="route"]');await next();
+ assert.match(d.querySelector('.drive-bank-route .drive-stage').textContent,/رفت‌وبرگشت/);
+ assert.equal(d.querySelector('.drive-bank-route .route-day-target strong').textContent,'۳۰۰ کیلومتر');
+ assert.equal(drawn.km,150,'Return travel does not change the route-bank reference length');
+ const returnSnapshot=JSON.parse(JSON.stringify(api.snapshot()));
+ api.open(returnSnapshot,()=>{},false,()=>true,'drive');assert.equal(api.snapshot().config.driveKm,7045,'Reopening must not double the distance again');
+ for(const key of ['records','mileage','missions'])assert.deepEqual(JSON.parse(JSON.stringify(api.snapshot()[key])),prior[key]);
  const multi=structuredClone(approved);
  multi.days[0]=helper.driveDay(multi.days[0],[helper.driveLegs(multi.days[0])[0],{...helper.driveLegs(multi.days[3])[0],km:60}]);
  assert.equal(multi.days[0].km,360);assert.equal(multi.days[0].routeId,'mixed');assert.equal(multi.days[0].roadId,null);

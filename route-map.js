@@ -225,7 +225,7 @@ let bankMapId=0;
 function bankHtml(d){const id='bank-assessment-map-'+(++bankMapId);queueMicrotask(()=>{const host=document.getElementById(id);if(host)window.BAMCO_ROUTE_BANK_TOOLS.mountRoute(host,d,{language:document.documentElement.lang})});return '<section id="'+id+'" class="bank-assessment-map"></section>'}
 function bankDriveHtml(p,d){
  const metric=(label,value)=>'<div class="route-day-target"><span>'+label+'</span><strong>'+number(value)+' <small>کیلومتر</small></strong></div>';
- return '<section class="drive-bank-route" data-drive-day="'+p.day+'"><div class="route-info"><h3>'+esc(p.route)+'</h3><p class="drive-stage">'+(p.legNumber?'مسیر '+number(p.legNumber)+' · ':'')+esc(p.type)+'</p><div class="drive-metrics">'+metric(p.legNumber?'پیمایش این مسیر':'پیمایش برنامه این روز',p.km)+metric('پیمایش تجمعی برنامه',p.cum)+'</div></div>'+bankHtml({...d,routeId:p.routeId})+'</section>';
+ return '<section class="drive-bank-route" data-drive-day="'+p.day+'"><div class="route-info"><h3>'+esc(p.route)+'</h3><p class="drive-stage">'+(p.legNumber?'مسیر '+number(p.legNumber)+' · ':'')+esc(p.type)+(p.roundTrip?' · رفت‌وبرگشت':'')+'</p><div class="drive-metrics">'+metric(p.legNumber?'پیمایش این مسیر':'پیمایش برنامه این روز',p.km)+metric('پیمایش تجمعی برنامه',p.cum)+'</div></div>'+bankHtml({...d,routeId:p.routeId})+'</section>';
 }
 window.BAMCO_ROUTE_MAP={bankHtml,bankDriveHtml,html,driveHtml,points,coords,mount,trim,last:null};
 })();

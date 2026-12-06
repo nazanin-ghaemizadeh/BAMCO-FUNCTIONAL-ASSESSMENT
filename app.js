@@ -473,7 +473,7 @@ function renderDayNavigation(){
    return '<button type="button" class="assessment-day-tile" data-route="'+esc(theme.kind)+'" data-needs-route="'+Boolean(p.needsRoute)+'" data-day="'+p.day+'"'+(pending?' disabled':'')+'>'+
     '<span class="day-card-top"><strong><span class="day-word">روز </span>'+number(p.day)+'</strong></span>'+
     '<span class="day-route-icon">'+theme.icon+'</span><span class="day-card-footer">'+category+
-    '<span class="day-route-label">'+(drive&&p.legs?.length>1?p.legs.map(leg=>'<span class="drive-card-leg">'+esc(leg.route)+'<small>'+number(leg.km)+' کیلومتر</small></span>').join(''):esc(title))+'</span><small>'+number(p.km)+' کیلومتر</small>'+
+    '<span class="day-route-label">'+(drive&&p.legs?.length>1?p.legs.map(leg=>'<span class="drive-card-leg">'+esc(leg.route)+'<small>'+number(leg.km)+' کیلومتر'+(leg.roundTrip?' · رفت‌وبرگشت':'')+'</small></span>').join(''):esc(title))+'</span><small>'+number(p.km)+' کیلومتر'+(drive&&p.legs?.length===1&&p.legs[0].roundTrip?' · رفت‌وبرگشت':'')+'</small>'+
     (p.needsRoute?'<small>نیازمند انتخاب مسیر</small>':'')+'</span></button>';
   }).join('')+'</div>';
  }else if(dayScreen==='menu'){

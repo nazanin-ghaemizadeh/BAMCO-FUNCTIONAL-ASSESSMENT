@@ -217,24 +217,45 @@ function driveForm(host,saved,catalogRequest){
    select.setAttribute('aria-label','مسیر '+suffix);populate(select,current);
    selects.set(select,{index,legIndex});
    const km=input(current.km??'',1,200000,'0.001');km.setAttribute('aria-label','پیمایش '+suffix);
+   const roundTrip=document.createElement('input');roundTrip.type='checkbox';roundTrip.checked=current.roundTrip===true;
+   roundTrip.setAttribute('aria-label','رفت‌وبرگشت '+suffix);
+   const trip=text('label','','drive-leg-trip');trip.append(roundTrip,text('span','رفت‌وبرگشت'));
+   const refreshDistance=()=>{
+    const distance=day.legs[legIndex].km;
+    km.value=Number.isFinite(distance)?localDigits(distance):'';
+    km.setCustomValidity(!km.value||distance>=1&&distance<=200000?'':'پیمایش باید بین ۱ تا ۲۰۰٬۰۰۰ کیلومتر باشد.');
+   };
    const category=routeBadge(current.routeId,current.type);
    const badge=text('div','','drive-leg-type');badge.append(category.badge);
    const refreshType=()=>{row.dataset.route=day.legs[legIndex].routeId||'neutral'};refreshType();
    select.onchange=()=>{
     const chosen=routes.get(select.value);
-    // A selected route starts at its bank distance; the mileage field remains editable.
-    day.legs[legIndex]=chosen?{...chosen,km:chosen.roadKm??chosen.km}:{km:null};
-    km.value=localDigits(day.legs[legIndex].km??'');km.setCustomValidity('');
+    // Bank distance is one-way; km always stores the editable total for this leg.
+    const oneWayKm=chosen?.roadKm??chosen?.km??null;
+    day.legs[legIndex]={...chosen,roundTrip:roundTrip.checked,oneWayKm,
+     km:oneWayKm===null?null:planner.precision(oneWayKm*(roundTrip.checked?2:1))};
+    refreshDistance();
     category.update(chosen?.routeId,chosen?.type);refreshType();sync();
    };
-   km.oninput=()=>{day.legs[legIndex].km=numericValue(km);sync()};
+   km.oninput=()=>{
+    const leg=day.legs[legIndex];leg.km=numericValue(km);
+    leg.oneWayKm=leg.km/(roundTrip.checked?2:1);sync();
+   };
+   roundTrip.onchange=()=>{
+    const leg=day.legs[legIndex];
+    // Preserve the base between toggles instead of repeatedly doubling a saved total.
+    const base=Number.isFinite(leg.oneWayKm)?leg.oneWayKm:Number.isFinite(leg.km)?leg.km/(leg.roundTrip===true?2:1):null;
+    leg.oneWayKm=base;leg.roundTrip=roundTrip.checked;
+    leg.km=base===null?null:planner.precision(base*(leg.roundTrip?2:1));
+    refreshDistance();sync();
+   };
    const remove=button('×',()=>{
     days[index].legs.splice(legIndex,1);days[index]=planner.driveDay(days[index]);
     renderCard(card,index,Math.max(0,legIndex-1));updateTotal();
    });
    remove.classList.add('drive-remove-leg');remove.setAttribute('aria-label','حذف مسیر '+number.format(legIndex+1)+' از روز '+number.format(index+1));
    remove.title=remove.getAttribute('aria-label');remove.hidden=day.legs.length===1;
-   row.append(badge,field(day.legs.length>1?'مسیر '+number.format(legIndex+1):'مسیر',select),field('پیمایش (کیلومتر)',km),remove);
+   row.append(badge,field(day.legs.length>1?'مسیر '+number.format(legIndex+1):'مسیر',select),field('پیمایش (کیلومتر)',km),remove,trip);
    legsHost.append(row);
   });
   const add=button('+ افزودن مسیر',()=>{

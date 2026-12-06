@@ -564,8 +564,12 @@ html[dir] body .drive-day-number {margin:0;display:grid;place-items:center;gap:2
 .drive-day-number strong {font-size:38px;line-height:1.15;font-weight:700}
 .drive-day-distance {font-size:14px;color:#5a7a6c;white-space:nowrap}
 .drive-day-content,.drive-day-legs {display:grid;gap:12px;min-width:0}
-.drive-leg-editor {display:grid;grid-template-columns:150px minmax(180px,1fr) 145px 34px;grid-template-areas:"type route km remove";align-items:end;gap:16px;min-width:0}
-.drive-leg-editor:has(.drive-add-leg) {grid-template-areas:"type route km remove" "type add . ."}
+.drive-leg-editor {display:grid;grid-template-columns:150px minmax(180px,1fr) 145px 34px;grid-template-areas:"type route km remove" "type . trip .";align-items:end;gap:16px;min-width:0}
+.drive-leg-editor:has(.drive-add-leg) {grid-template-areas:"type route km remove" "type add trip ."}
+.drive-leg-trip {grid-area:trip;display:flex;align-items:center;justify-content:center;gap:8px;min-height:36px;margin:0;color:#557267;font-size:16px;cursor:pointer;white-space:nowrap}
+.functional-settings .drive-leg-trip input {appearance:auto;width:18px;min-width:18px;height:18px;min-height:0;margin:0;padding:0;accent-color:#28745c;flex-shrink:0;cursor:pointer}
+.drive-leg-trip:has(:checked) {color:#28745c;font-weight:700}
+.drive-leg-trip input:focus-visible {outline:2px solid #28745c;outline-offset:3px}
 .drive-leg-editor > .drive-add-leg {grid-area:add}
 .drive-leg-editor > .field:first-of-type {grid-area:route}
 .drive-leg-editor > .field:nth-of-type(2) {grid-area:km}
@@ -595,8 +599,9 @@ html[dir] body .drive-day-number {margin:0;display:grid;place-items:center;gap:2
  .drive-day-heading {flex-direction:row;justify-content:space-between;border-inline-end:0;border-bottom:1px solid #e3ebe5;padding:0 0 12px}
  html[dir] body .drive-day-number {display:flex;gap:8px;min-width:0}
  .drive-day-number strong {font-size:29px}
- .drive-leg-editor {grid-template-columns:76px minmax(0,1fr) 30px;grid-template-areas:"type route route" "type km remove";gap:10px}
- .drive-leg-editor:has(.drive-add-leg) {grid-template-areas:"type route route" "type add add" "type km remove"}
+ .drive-leg-editor {grid-template-columns:76px minmax(0,1fr) 30px;grid-template-areas:"type route route" "type km remove" "type trip trip";gap:10px}
+ .drive-leg-editor:has(.drive-add-leg) {grid-template-areas:"type route route" "type add add" "type km remove" "type trip trip"}
+ .drive-leg-trip {justify-content:flex-start}
  .functional-settings .drive-remove-leg {width:30px}
  .drive-leg-type .settings-route-badge {flex-direction:column;text-align:center;font-size:14px;gap:5px}
  .drive-leg-type .settings-route-badge svg {width:70px;height:70px}

@@ -98,7 +98,7 @@ function visit(path,url,reply,options={}){
   clickSetting('تنظیمات آزمون قابلیت رانندگی');
   await until(()=>settingsPage.d.querySelector('.functional-settings form'));
   let settingsForm=settingsPage.d.querySelector('.functional-settings form');
-  assert.deepEqual([...settingsForm.querySelectorAll('th')].map(e=>e.textContent),['روز','مسیر','نوع مسیر','میزان پیمایش (کیلومتر)']);
+  assert.deepEqual([...settingsForm.querySelectorAll('th')].map(e=>e.textContent),['روز','مرحله','روزِ مرحله','مسیر','نوع مسیر','میزان پیمایش (کیلومتر)']);
   assert([...settingsForm.querySelectorAll('select option')].some(option=>option.textContent.includes(' - ')));
   assert(![...settingsForm.querySelectorAll('select option')].some(option=>option.textContent.includes('→')));
   assert(!settingsForm.textContent.includes('برنامه برای پرونده‌های جدید اعمال می‌شود'));
@@ -106,14 +106,15 @@ function visit(path,url,reply,options={}){
   count.value='2';count.dispatchEvent(new settingsPage.w.Event('input'));
   assert.equal(count.value,'۲');
   const route=settingsForm.querySelectorAll('select')[1];
-  assert(![...route.options].some(option=>option.value.startsWith('bank:')));
+  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۳۰۰ کیلومتر');
   finishRouteBank();
-  await until(()=>[...route.options].some(option=>option.value.startsWith('bank:')));
+  await until(()=>!settingsForm.textContent.includes('در حال دریافت مسیرهای بانک…'));
   route.value=[...route.options].find(option=>option.value.startsWith('bank:')).value;
   route.dispatchEvent(new settingsPage.w.Event('change'));
   const distance=settingsForm.querySelectorAll('tbody input')[1];
   distance.value='۱۸۰';distance.dispatchEvent(new settingsPage.w.Event('input'));
   assert.equal(distance.value,'۱۸۰');
+  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۳۳۰ کیلومتر');
   assert.equal(settingsPage.d.querySelector('.assessment-page-toolbar button[type=submit]').form,settingsForm);
   settingsForm.requestSubmit();
   await until(()=>savedSettings.drive);

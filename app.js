@@ -5,9 +5,9 @@ const DB=window.BAMCO_DATA;
 const KEY='bamco-functional-assessment-v1';
 const scoreWords=['','غیرقابل قبول','بحرانی','بسیار ضعیف','ضعیف','حداقل پذیرش','مرزی','قابل قبول','رضایت‌بخش','بسیار عالی','ممتاز'];
 const planner=window.BAMCO_DURABILITY_PLANNER;
-const defaultConfig={vclass:'M1',body:'Sedan',power:'ICE',gear:'Automatic',driveType:'FWD',twoDiff:'no',driveKm:6930,durKm:5000,durDays:20,startOdo:5000,durabilityPlannerVersion:2};
+const defaultConfig={vclass:'M1',body:'Sedan',power:'ICE',gear:'Automatic',driveType:'FWD',twoDiff:'no',driveKm:DB.driveDays.reduce((sum,day)=>sum+day.km,0),durKm:5000,durDays:20,startOdo:5000,durabilityPlannerVersion:2};
 const vehicleKeys=['vclass','body','power','gear','driveType','twoDiff'];
-let caseType=null,startAfterSetup=false,liveDurabilitySettings=null;
+let caseType=null,startAfterSetup=false,liveDurabilitySettings=null,liveDriveSettings=null;
 const phases=window.BAMCO_DURABILITY_PHASES;
 const phaseView=()=>Boolean(phases)&&state.tab==='durability'&&['phases','phase','phaseScores'].includes(dayScreen);
 const hasDurabilitySetup=()=>!caseType||caseType==='durability';
@@ -16,7 +16,16 @@ function normalizeConfig(config={},complete=false){
  const range=config.durabilitySettings?.range||planner.defaultRange;
  const defaultTarget=range.min+Math.max(0,Math.min((range.max-range.min)/range.step,Math.round((35000-range.min)/range.step)))*range.step;
  const result={...defaultConfig,...(caseType==='durability'?{durKm:defaultTarget}:{}),...config,routeCaps:{...config.routeCaps}};
- result.driveKm=(config.driveDays||DB.driveDays).reduce((sum,day)=>sum+day.km,0);
+ const days=caseType==='drive'&&!readOnly&&liveDriveSettings?.days||config.driveDays||DB.driveDays;
+ const resolvedDays=days.map(day=>{
+  const source=caseType==='drive'&&!readOnly&&DB.roadCatalog.find(route=>route.id===day.roadId?.replace(/:reverse$/,''));
+  if(!source)return {...day};
+  const reverse=source.origin!==day.origin&&source.destination===day.origin;
+  const routeMap=reverse?{...source,origin:source.destination,destination:source.origin,originPoint:source.destinationPoint,destinationPoint:source.originPoint,mapPoints:source.mapPoints?.slice().reverse(),mapStops:source.mapStops?.slice().reverse(),name:source.destination+' — '+source.origin}:{...source};
+  return {...day,roadKm:source.km,routeMap};
+ });
+ if(config.driveDays||caseType==='drive')result.driveDays=resolvedDays;
+ result.driveKm=planner.precision(resolvedDays.reduce((sum,day)=>sum+day.km,0));
  if(config.twoDiff===undefined)result.twoDiff=['AWD','4WD'].includes(result.driveType)?'yes':'no';
  if(complete&&config.durDays!==undefined&&!config.durabilityPlannerVersion)result.durabilityPlannerVersion=0;
  return result;
@@ -313,7 +322,7 @@ function renderSetup(){
 }
 
 function mapHtml(p){
- if(p.roadId){const id=p.roadId.replace(/:reverse$/,''),source=p.routeMap||DB.roadCatalog.find(r=>r.id===id);if(source){let d={...source};if(d.origin!==p.origin&&d.destination===p.origin)d={...d,origin:d.destination,destination:d.origin,mapStops:d.mapStops?.slice().reverse(),mapPoints:d.mapPoints?.slice().reverse()};return (!phases&&state.tab!=='drive'?routeEditor(p):'')+progressBars(p)+window.BAMCO_ROUTE_MAP.bankHtml(d)}}
+ if(p.roadId){const id=p.roadId.replace(/:reverse$/,''),source=p.routeMap||DB.roadCatalog.find(r=>r.id===id);if(source){let d={...source};if(d.origin!==p.origin&&d.destination===p.origin)d={...d,origin:d.destination,destination:d.origin,originPoint:d.destinationPoint,destinationPoint:d.originPoint,mapStops:d.mapStops?.slice().reverse(),mapPoints:d.mapPoints?.slice().reverse()};return state.tab==='drive'?window.BAMCO_ROUTE_MAP.bankDriveHtml(p,d):(!phases?routeEditor(p):'')+progressBars(p)+window.BAMCO_ROUTE_MAP.bankHtml(d)}}
  if(phases&&state.tab==='durability')return progressBars(p)+window.BAMCO_ROUTE_MAP.html(p);
  if(state.tab==='drive')return p.roadId?window.BAMCO_ROUTE_MAP.html({...p,driveBankRoute:true}):window.BAMCO_ROUTE_MAP.driveHtml(p);
  return routeEditor(p)+progressBars(p)+window.BAMCO_ROUTE_MAP.html(p);
@@ -448,7 +457,7 @@ function renderDayNavigation(){
  if(!c){host.replaceChildren();return}
  if(dayScreen==='days'){
   const plan=state.tab==='drive'?driveProgram():dayCategoryPlan().filter(p=>!phases||p.phase===state.durPhase);
-  host.innerHTML='<div class="assessment-days-grid">'+plan.map(p=>{
+  host.innerHTML=(state.tab==='drive'?'<div class="drive-plan-summary"><span>'+number(plan.length)+' روز</span><strong>جمع پیمایش برنامه: '+number(plan.reduce((sum,day)=>sum+day.km,0))+' کیلومتر</strong></div>':'')+'<div class="assessment-days-grid">'+plan.map(p=>{
    const theme=dayRouteAppearance(p),drive=state.tab==='drive';
    const pending=!drive&&phases&&!phases.assigned(p)&&p.day>phases.protectedDay(snapshot());
    const title=pending?'ابتدا مسیر این روز را تعیین کن':drive?p.route:theme.label;
@@ -945,6 +954,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{if(e.target.id==='questionSearch'){state.query=e.target.value;state.page=0;const field=e.target;const pos=field.selectionStart;renderQuestions();const newField=byId('questionSearch');newField.focus();newField.setSelectionRange(pos,pos)}});
 byId('importBackup').addEventListener('change',e=>{const file=e.target.files?.[0];if(!file)return;const assessment=cloudSave;const fr=new FileReader();fr.onload=()=>{if(assessment!==cloudSave)return;try{const obj=JSON.parse(fr.result);if(!obj||!obj.records||!obj.config)throw Error('Invalid');if(!confirm('اطلاعات موجود با فایل پشتیبان جایگزین شود؟'))return;state.config=normalizeConfig(obj.config,true);state.records=obj.records;state.mileage=obj.mileage||{drive:{},durability:{}};state.missions=obj.missions||{};state.durabilitySchedule=obj.durabilitySchedule;state.checkpointAssignments=obj.checkpointAssignments||{};state.setupComplete=true;save();render();toast('بازیابی پشتیبان انجام شد.')}catch(err){toast('فایل JSON معتبر نیست.')}};fr.readAsText(file);e.target.value=''});
 window.BAMCO_ASSESSMENT={
+  setDriveSettings(settings){liveDriveSettings=settings},
   setDurabilitySettings(settings){liveDurabilitySettings=settings},
   open(data,onSave,locked,permission=()=>true,type=null){
     caseType=type||null;startAfterSetup=false;hasPermission=permission;

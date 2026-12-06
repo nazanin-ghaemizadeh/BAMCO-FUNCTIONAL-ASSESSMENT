@@ -586,6 +586,23 @@ function openCreate(){
   const title=field('text','name');title.maxLength=120;
   const label=node('label',tr('name'));label.append(title);
   const choices=node('fieldset','','assessment-type-picker');choices.append(node('legend',tr('chooseType')));
+  const drivePreview=node('p','','drive-create-summary');drivePreview.hidden=true;drivePreview.setAttribute('role','status');
+  let settingsPreview;
+  const previewSettings=()=>settingsPreview||(settingsPreview=requestRpc('bamco_functional_settings').then(async result=>{
+    if(!result.error&&!result.data?.drive?.definition){await loadExternal('./data.js');result={...result,data:{...result.data,drive:{definition:{days:window.BAMCO_DATA.driveDays}}}}}
+    if(result.error)settingsPreview=null;
+    return result;
+  }));
+  choices.onchange=async()=>{
+    const drive=form.elements.assessmentType.value==='drive';drivePreview.hidden=!drive;if(!drive)return;
+    drivePreview.textContent=tr('load');
+    try{
+      const {data,error}=await previewSettings();if(!dialog.isConnected||form.elements.assessmentType.value!=='drive')return;
+      if(error)throw error;
+      const days=data.drive.definition.days,total=days.reduce((sum,day)=>sum+day.km,0);
+      drivePreview.textContent=language==='fa'?days.length.toLocaleString('fa-IR')+' روز · جمع پیمایش '+total.toLocaleString('fa-IR')+' کیلومتر':days.length+' days · '+total.toLocaleString('en-US')+' km';
+    }catch{drivePreview.textContent=tr('error')}
+  };
   for(const type of types){
     const option=node('label'),radio=node('input');radio.type='radio';radio.name='assessmentType';radio.value=type;radio.required=true;
     option.append(radio,typeIcon(type),node('span',tr(type)));choices.append(option);
@@ -594,18 +611,18 @@ function openCreate(){
   submit.type='submit';
   const status=node('p');status.setAttribute('role','status');
   const back=button('back',()=>dialog.close());back.className='portal-secondary';
-  const section=node('div','','portal-section assessment-create-section');section.append(label,choices);
+  const section=node('div','','portal-section assessment-create-section');section.append(label,choices,drivePreview);
   actions.append(submit,back);form.append(section,status,actions);
   dialog.append(head,form);hub.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   form.onsubmit=async event=>{
     event.preventDefault();const type=form.elements.assessmentType.value,name=title.value.trim();
     if(!types.includes(type)||!name||submit.disabled)return;
     submit.disabled=true;status.textContent=tr('saving');
-    const settings=type==='drive'||type==='durability'?await requestRpc('bamco_functional_settings'):{};
+    const settings=type==='drive'||type==='durability'?await previewSettings():{};
     if(!dialog.isConnected||!dialog.open)return;
     if(settings.error){submit.disabled=false;status.textContent=tr('error');return}
     const definition=settings.data?.[type]?.definition;
-    const config=definition?(type==='drive'?{driveDays:definition.days}:{durabilitySettings:definition}):null;
+    const config=definition?(type==='drive'?{driveDays:definition.days,driveKm:definition.days.reduce((sum,day)=>sum+day.km,0)}:{durabilitySettings:definition}):null;
     const {data,error}=await ownerRequest('create',{title:name,assessment_type:type,...(config?{snapshot:{config}}:{})});
     if(!dialog.isConnected||!dialog.open)return;
     submit.disabled=false;
@@ -676,7 +693,7 @@ async function openAssessment(id) {
     const [result]=await Promise.all([ownerRequest('open',{id}),loadEditor(),loadDictionary(language)]);
     if(result.error || result.data?.id!==id)throw result.error || new Error('Case unavailable');
     const data=result.data;
-    if(!data.assessment_type||data.assessment_type==='durability')await window.BAMCO_BANKS.loadRoutes();
+    if(!data.assessment_type||['drive','durability'].includes(data.assessment_type))await window.BAMCO_BANKS.loadRoutes();
     if(!data.snapshot || typeof data.snapshot!=='object' || Array.isArray(data.snapshot))throw new Error('Invalid case snapshot');
     let requested;
     do {requested=language;await loadDictionary(requested)} while(requested!==language);
@@ -688,9 +705,12 @@ async function openAssessment(id) {
     $('assessmentStop').disabled=true;
     $('assessmentGps').classList.toggle('hidden',data.status!=='active'||!canTrack(current?.assessment_type));
     window.BAMCO_I18N?.setLanguage(language);
-    if(data.assessment_type==='durability'&&data.status==='active'){
-      const {data:settings}=await requestRpc('bamco_functional_settings');
-      app.setDurabilitySettings(settings?.durability?.definition||null);
+    app.setDriveSettings(null);
+    if(['drive','durability'].includes(data.assessment_type)&&data.status==='active'){
+      const {data:settings,error}=await requestRpc('bamco_functional_settings');
+      if(error)throw error;
+      if(data.assessment_type==='drive')app.setDriveSettings(settings?.drive?.definition||null);
+      else app.setDurabilitySettings(settings?.durability?.definition||null);
     }
     const policy=await window.BAMCO_WEIGHTING_POLICY.request(requestRpc);
     window.BAMCO_WEIGHTING_POLICY.active=policy.effective;

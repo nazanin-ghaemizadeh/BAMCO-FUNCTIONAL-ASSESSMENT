@@ -8,7 +8,7 @@ declare
 begin
   if not (g ?| array['setup','drive','durability','static','comprehensive','results']) then return out_doc; end if;
   select coalesce(jsonb_object_agg(key,value),'{}') into cfg from jsonb_each(coalesce(source->'config','{}'))
-    where g ? 'setup' or key=any(array['vclass','body','power','gear','driveType','twoDiff','driveKm','durKm','durDays','startOdo','durabilityPlannerVersion','durabilityPhaseVersion','durabilityPhaseTargets','routeCaps','routeShares','startCity']);
+    where g ? 'setup' or (key='driveDays' and g ?| array['drive','results']) or key=any(array['vclass','body','power','gear','driveType','twoDiff','driveKm','durKm','durDays','startOdo','durabilityPlannerVersion','durabilityPhaseVersion','durabilityPhaseTargets','routeCaps','routeShares','startCity']);
   if g ? 'results' then visible:=g || '["drive","durability","static","comprehensive"]'::jsonb; end if;
   foreach k in array array['drive','durability'] loop
     if visible ? k or (g ? 'setup' and k='durability') then distance:=jsonb_set(distance,array[k],coalesce(source->'mileage'->k,'{}')); end if;

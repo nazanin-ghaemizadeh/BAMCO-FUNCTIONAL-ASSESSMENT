@@ -150,23 +150,35 @@ function durabilityForm(host,saved){
   return {range,profiles};
  });
 }
-const bankRoute=row=>({
- routeMap:{...row},
- route:row.name||row.origin+' — '+row.destination, type:planner.routes.find(route=>route.id===row.routeId)?.name||'',
- routeId:row.routeId, roadId:row.id, origin:row.origin,destination:row.destination,km:row.km==null?null:planner.precision(row.km)
-});
+const bankRoute=(row,reverse=false)=>{
+ const routeMap=reverse?{...row,origin:row.destination,destination:row.origin,originPoint:row.destinationPoint,destinationPoint:row.originPoint,mapPoints:row.mapPoints?.slice().reverse(),mapStops:row.mapStops?.slice().reverse(),name:row.destination+' — '+row.origin}:{...row};
+ return {routeMap,route:routeMap.name||routeMap.origin+' — '+routeMap.destination,type:planner.routes.find(route=>route.id===row.routeId)?.name||'',
+  routeId:row.routeId,roadId:row.id+(reverse?':reverse':''),origin:routeMap.origin,destination:routeMap.destination,roadKm:row.km,km:row.km==null?null:planner.precision(row.km)};
+};
 const routeLabel=value=>String(value||'').replace(/\s*[→←↔⟶⟵ـ–—]\s*/g,' - ');
 function driveForm(host,saved,catalogRequest){
  const database=window.BAMCO_DATA;
  const workbook=[...new Map(database.driveDays.map(row=>[row.route,row])).values()];
- const routes=new Map(workbook.map(row=>['workbook:'+row.route,row]));
+ const routes=new Map(workbook.map(row=>[routeKey(row),row]));
  function routeKey(row){return row.roadId?'bank:'+row.roadId:'workbook:'+row.route}
  const values=text('div','','functional-settings-values');
  const count=input((saved?.definition.days||database.driveDays).length,1,365);
  const days=(saved?.definition.days||database.driveDays).map(row=>({...row}));
  let visibleCount=days.length;
- values.append(field('تعداد روزهای آزمون',count));
- const body=table(values,['روز','مسیر','نوع مسیر','میزان پیمایش (کیلومتر)']);
+ const summary=text('div','','drive-settings-summary');
+ const total=text('strong','','drive-settings-total');total.setAttribute('aria-live','polite');
+ const totalBox=text('div','','drive-settings-metric');totalBox.append(text('span','جمع پیمایش برنامه'),total);
+ summary.append(field('تعداد روزهای آزمون',count),totalBox);values.append(summary);
+ const body=table(values,['روز','مرحله','روزِ مرحله','مسیر','نوع مسیر','میزان پیمایش (کیلومتر)']);
+ const footer=body.closest('table').createTFoot().insertRow();
+ const totalLabel=footer.insertCell();totalLabel.colSpan=5;totalLabel.textContent='جمع پیمایش';
+ const totalCell=footer.insertCell();
+ function updateTotal(){
+  const plan=Array.from({length:visibleCount},(_,i)=>days[i]);
+  const valid=plan.every(day=>day&&Number.isFinite(day.km)&&day.km>0);
+  const value=valid?number.format(planner.precision(plan.reduce((sum,day)=>sum+day.km,0))):'—';
+  total.textContent=value+' کیلومتر';totalCell.textContent=value;
+ }
  function renderDays(){
   body.replaceChildren();
   for(let i=0;i<visibleCount;i++){
@@ -186,18 +198,25 @@ function driveForm(host,saved,catalogRequest){
     const chosen=routes.get(select.value);
     if(!chosen)return;
     const standard=database.driveDays[i];
-    const original=standard?.route===chosen.route&&!chosen.roadId;
-    days[i]={...chosen,day:i+1,stage:standard?.stage||1,stageDay:standard?.stageDay||i+1,km:original?standard.km:chosen.km};
+    const previous=days[i];
+    // The test mileage is an independent target, never the bank's reference distance.
+    days[i]={...chosen,day:i+1,stage:previous?.stage||standard?.stage||1,stageDay:previous?.stageDay||standard?.stageDay||i+1,km:previous?.km??standard?.km??chosen.km};
     category.update(chosen.routeId,chosen.type);
     km.value=localDigits(days[i].km);
     km.setCustomValidity('');
+    row.cells[1].textContent=number.format(days[i].stage);
+    row.cells[2].textContent=number.format(days[i].stageDay);
+    updateTotal();
    };
-   km.oninput=()=>{if(days[i])days[i].km=numericValue(km)};
+   km.oninput=()=>{if(days[i])days[i].km=numericValue(km);updateTotal()};
    row.insertCell().textContent=number.format(i+1);
+   row.insertCell().textContent=current?number.format(current.stage||1):'—';
+   row.insertCell().textContent=current?number.format(current.stageDay||i+1):'—';
    row.insertCell().append(select);
    row.insertCell().append(category.badge);
    row.insertCell().append(km);
   }
+  updateTotal();
  }
  count.oninput=()=>{
   if(!count.validity.valid)return;
@@ -210,12 +229,12 @@ function driveForm(host,saved,catalogRequest){
  values.append(catalogStatus);
  catalogRequest.then(catalog=>{
   if(!host.isConnected)return;
-  for(const entry of catalog){
-   const route=bankRoute(entry),key='bank:'+entry.id;
+  for(const entry of catalog)for(const reverse of entry.bidirectional&&entry.origin!==entry.destination?[false,true]:[false]){
+   const route=bankRoute(entry,reverse),key=routeKey(route);
    routes.set(key,route);
    [...body.rows].forEach((row,index)=>{
     const select=row.querySelector('select');
-    select.add(new Option(routeLabel(route.route),key));
+    if(![...select.options].some(option=>option.value===key))select.add(new Option(routeLabel(route.route),key));
     if(select.value==='saved'&&routeKey(days[index])===key){
      select.value=key;
      select.querySelector('[value=saved]')?.remove();
@@ -226,7 +245,7 @@ function driveForm(host,saved,catalogRequest){
  }).catch(()=>{catalogStatus.textContent='مسیرهای بانک دریافت نشدند. مسیرهای برنامه پایه در دسترس‌اند.'});
  formFor(host,'drive',saved,values,()=>{
   const plan=Array.from({length:visibleCount},(_,i)=>days[i]);
-  if(plan.some(day=>!day||!Number.isFinite(day.km)))throw Error('مسیر و پیمایش همه روزها را مشخص کنید.');
+  if(plan.some(day=>!day||!Number.isFinite(day.km)||day.km<=0))throw Error('مسیر و پیمایش همه روزها را مشخص کنید.');
   return {days:plan};
  });
 }

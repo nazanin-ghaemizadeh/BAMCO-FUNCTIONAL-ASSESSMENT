@@ -472,6 +472,13 @@ html[lang=fa] .functional-settings :is(h1,h2,button,input,select,th,td) {font-fa
 }
 .functional-settings-form {display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:clamp(14px,3vw,26px)}
 .functional-settings-values {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0}
+.drive-settings-summary {display:grid;grid-template-columns:minmax(160px,1fr) minmax(180px,1fr);gap:18px;align-items:stretch}
+.drive-settings-summary > .field,.drive-settings-metric {margin:0;padding:16px 20px;border:1px solid #d6e5de;border-radius:18px;background:linear-gradient(125deg,#f3faf6,#fcfaff);display:flex;flex-direction:column;justify-content:center;gap:8px}
+.drive-settings-metric strong {font-size:28px;color:#226853;font-weight:700;font-variant-numeric:tabular-nums}
+.drive-create-summary,.drive-plan-summary {padding:14px 20px;border:1px solid #d5e5dd;border-radius:16px;background:linear-gradient(115deg,#eef8f3,#faf7fc);color:#285f50}
+.drive-plan-summary {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.functional-settings-values tfoot {background:#e8f3ed;color:#225c4b;font-weight:700}
+@media(max-width:600px){.drive-settings-summary{grid-template-columns:1fr}.functional-settings-values .result-table{min-width:720px}}
 .functional-settings-values p {margin:0;color:#44665b}
 .functional-settings-range {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:14px;padding:14px;background:#f4f9f6}
 .functional-settings-profile {min-width:0;padding:clamp(10px,2vw,18px)}

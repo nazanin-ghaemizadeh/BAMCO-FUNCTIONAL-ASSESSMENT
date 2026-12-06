@@ -20,6 +20,8 @@ html[dir="ltr"] .route-editor select,html[dir="ltr"] .static-test-builder input{
 .drive-card-category {color:var(--route-color);font-weight:bold;line-height:1.15}
 .assessment-day-tile:has(.drive-card-category) .day-card-footer {gap:3px}
 .drive-route-view .drive-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.drive-bank-route .drive-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.drive-bank-route .bank-assessment-map {margin-top:20px}
 .drive-route-view .route-day-target {margin:0;padding:10px 6px}
 .drive-route-view .route-day-target strong {font-size:1.45em}
 .drive-route-view .route-info {min-width:0}

@@ -222,8 +222,9 @@ function driveForm(host,saved,catalogRequest){
    const refreshType=()=>{row.dataset.route=day.legs[legIndex].routeId||'neutral'};refreshType();
    select.onchange=()=>{
     const chosen=routes.get(select.value);
-    // Route reference distances never replace the user's daily test targets.
-    day.legs[legIndex]=chosen?{...chosen,km:day.legs[legIndex].km}:{km:day.legs[legIndex].km};
+    // A selected route starts at its bank distance; the mileage field remains editable.
+    day.legs[legIndex]=chosen?{...chosen,km:chosen.roadKm??chosen.km}:{km:null};
+    km.value=localDigits(day.legs[legIndex].km??'');km.setCustomValidity('');
     category.update(chosen?.routeId,chosen?.type);refreshType();sync();
    };
    km.oninput=()=>{day.legs[legIndex].km=numericValue(km);sync()};

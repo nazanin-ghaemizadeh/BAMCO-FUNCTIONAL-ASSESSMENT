@@ -109,15 +109,24 @@ function visit(path,url,reply,options={}){
   count.value='2';count.dispatchEvent(new settingsPage.w.Event('input'));
   assert.equal(count.value,'۲');
   const route=settingsForm.querySelectorAll('select')[1];
-  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۳۰۰ کیلومتر');
+  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۶۰۰ کیلومتر');
+  const firstDistance=settingsForm.querySelector('.drive-leg-editor input');
+  firstDistance.value='۳۱۵';firstDistance.dispatchEvent(new settingsPage.w.Event('input'));
   finishRouteBank();
   await until(()=>!settingsForm.textContent.includes('در حال دریافت مسیرهای بانک…'));
-  route.value=[...route.options].find(option=>option.value.startsWith('bank:')).value;
+  assert.equal(firstDistance.value,'۳۱۵');
+  firstDistance.value='۳۰۰';firstDistance.dispatchEvent(new settingsPage.w.Event('input'));
+  route.value='bank:'+settingsPage.w.BAMCO_DATA.roadCatalog.find(row=>Number.isFinite(row.km)&&row.km>0).id;
   route.dispatchEvent(new settingsPage.w.Event('change'));
   const distance=settingsForm.querySelectorAll('.drive-leg-editor input')[1];
+  const selectedRoad=settingsPage.w.BAMCO_DATA.roadCatalog.find(row=>route.value==='bank:'+row.id);
+  assert.equal(distance.value,selectedRoad.km.toLocaleString('fa-IR'));
+  distance.value='۱۸۱';distance.dispatchEvent(new settingsPage.w.Event('input'));
+  route.dispatchEvent(new settingsPage.w.Event('change'));
+  assert.equal(distance.value,selectedRoad.km.toLocaleString('fa-IR'),'Selecting a route again restores its bank distance');
   distance.value='۱۸۰';distance.dispatchEvent(new settingsPage.w.Event('input'));
   assert.equal(distance.value,'۱۸۰');
-  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۳۳۰ کیلومتر');
+  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۴۸۰ کیلومتر');
   assert.equal(settingsPage.d.querySelector('.assessment-page-toolbar button[type=submit]').form,settingsForm);
   settingsForm.requestSubmit();
   await until(()=>savedSettings.drive&&settingsForm.querySelector('.functional-settings-submit').textContent==='ذخیره شد.');
@@ -130,14 +139,15 @@ function visit(path,url,reply,options={}){
   assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'— کیلومتر');
   const secondLeg=firstDay.querySelectorAll('.drive-leg-editor')[1];
   const extraSelect=secondLeg.querySelector('select');
-  extraSelect.value=[...extraSelect.options].find(option=>option.value.startsWith('bank:')).value;
+  extraSelect.value='bank:'+settingsPage.w.BAMCO_DATA.roadCatalog.find(row=>Number.isFinite(row.km)&&row.km>0).id;
   extraSelect.dispatchEvent(new settingsPage.w.Event('change'));
   const extraDistance=secondLeg.querySelector('input');
-  assert.equal(extraDistance.value,''); // Adding a road cannot silently invent a target.
+  const selectedBankKm=extraSelect.value.startsWith('bank:')?settingsPage.w.BAMCO_DATA.roadCatalog.find(row=>extraSelect.value==='bank:'+row.id)?.km:undefined;
+  assert.equal(extraDistance.value,selectedBankKm.toLocaleString('fa-IR')); // Route selection prefills the bank distance.
   extraDistance.value='۴۵';extraDistance.dispatchEvent(new settingsPage.w.Event('input'));
   settingsForm.requestSubmit();
   await until(()=>savedSettings.drive.revision===2&&settingsForm.querySelector('.functional-settings-submit').textContent==='ذخیره شد.');
-  assert.equal(savedSettings.drive.definition.days[0].km,195);
+  assert.equal(savedSettings.drive.definition.days[0].km,345);
   assert.equal(savedSettings.drive.definition.days[0].legs.length,2);
   assert.equal(savedSettings.drive.definition.days[0].legs[1].km,45);
   settingsPage.d.querySelector('.functional-settings-back').click();
@@ -145,13 +155,13 @@ function visit(path,url,reply,options={}){
   clickSetting('تنظیمات آزمون قابلیت رانندگی');
   await until(()=>settingsPage.d.querySelector('.functional-settings form'));
   settingsForm=settingsPage.d.querySelector('.functional-settings form');
-  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۳۷۵ کیلومتر');
+  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۵۲۵ کیلومتر');
   assert.equal(settingsForm.querySelectorAll('.drive-day-editor')[0].querySelectorAll('select').length,2);
   settingsForm.querySelectorAll('.drive-remove-leg')[1].click();
-  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۳۳۰ کیلومتر');
+  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۴۸۰ کیلومتر');
   settingsForm.requestSubmit();
   await until(()=>savedSettings.drive.revision===3&&settingsForm.querySelector('.functional-settings-submit').textContent==='ذخیره شد.');
-  assert.equal(savedSettings.drive.definition.days[0].km,150);
+  assert.equal(savedSettings.drive.definition.days[0].km,300);
   assert.equal(savedSettings.drive.definition.days[0].legs.length,1);
 
   const remainingDay=structuredClone(savedSettings.drive.definition.days[1]);

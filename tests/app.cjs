@@ -7,9 +7,9 @@ for(const f of ['data.js','durability-planner.js','legacy-planner.js','route-map
 const api=w.BAMCO_ASSESSMENT;let saved;
 const click=s=>{require('./navigation.cjs')(d,s);if(s==='[data-open="results"]'&&d.getElementById('assessmentDashboard'))return;assert(d.querySelector(s),s);d.querySelector(s).click()},set=(id,v)=>{d.getElementById(id).value=v;d.getElementById(id).dispatchEvent(new w.Event('change',{bubbles:true}))},submit=id=>d.getElementById(id).dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
 api.open({setupComplete:false},v=>saved=structuredClone(v),false);d.querySelector('[data-open="setup"]').click();
-assert.equal(d.getElementById('driveKm').value,'۷۰۰۰');assert(d.getElementById('driveKm').readOnly);
+assert.equal(d.getElementById('driveKm').value,'۶۸۹۵');assert(d.getElementById('driveKm').readOnly);
 set('twoDiff','yes');set('driveType','4WD');set('body','Pickup');set('gear','Manual');set('share-urban','20');set('share-hot','20');submit('vehicleForm');assert(saved);assert.equal(saved.durabilitySchedule.length,saved.config.durDays);
-assert.equal(api.drivePlan().reduce((s,p)=>s+p.km,0),7000);assert.equal(api.drivePlan().length,26);
+assert.equal(api.drivePlan().reduce((s,p)=>s+p.km,0),6895);assert.equal(api.drivePlan().length,26);
 assert(api.eligibleTests('drive').every(t=>t.vehicle.gear.includes('Manual')));
 assert(!api.eligibleTests('drive').some(t=>t.sourceId==='T6.11.36'));
 // Case navigation follows the same hierarchy for every assessment type.

@@ -315,6 +315,13 @@
       });
       const days = choices('days', 'days', dayOptions, test.days.map(String));
       days.classList.add('qb-days');
+      const dayGrid = element('div', '', 'qb-days-grid');
+      const dayLabels = [...days.querySelectorAll('label')];
+      for (let index = 0; index < dayLabels.length; index += 3) {
+        const column = element('div', '', 'qb-day-column');
+        column.append(...dayLabels.slice(index, index + 3)); dayGrid.append(column);
+      }
+      days.append(dayGrid);
       const dayActions = element('div', '', 'qb-actions');
       dayActions.append(editorButton('everyDay', () => days.querySelectorAll('input').forEach(control => { control.checked = true; })),
         editorButton('clearDays', () => days.querySelectorAll('input').forEach(control => { control.checked = false; })));

@@ -192,6 +192,16 @@ function driveForm(host,saved,catalogRequest){
   const title=text('h2','','drive-day-number');title.id='drive-day-'+index;
   title.append(text('span','روز'),text('strong',number.format(index+1)));
   card.setAttribute('aria-labelledby',title.id);heading.append(title);
+  const removeDay=button('×',()=>{
+   if(visibleCount<=1)return;
+   days.splice(index,1);visibleCount--;
+   count.value=localDigits(visibleCount);count.setCustomValidity('');renderDays();
+   list.children[Math.min(index,visibleCount-1)]?.querySelector('.drive-remove-day')?.focus();
+  });
+  removeDay.classList.add('drive-remove-day');
+  removeDay.setAttribute('aria-label','حذف روز '+number.format(index+1));
+  removeDay.disabled=visibleCount<=1;
+  removeDay.title=removeDay.disabled?'حداقل یک روز باید باقی بماند.':removeDay.getAttribute('aria-label');
   const dayDistance=text('span','','drive-day-distance');heading.append(dayDistance);
   const content=text('div','','drive-day-content'),legsHost=text('div','','drive-day-legs');
   const sync=()=>{
@@ -223,19 +233,20 @@ function driveForm(host,saved,catalogRequest){
    });
    remove.classList.add('drive-remove-leg');remove.setAttribute('aria-label','حذف مسیر '+number.format(legIndex+1)+' از روز '+number.format(index+1));
    remove.title=remove.getAttribute('aria-label');remove.hidden=day.legs.length===1;
-   row.append(field(day.legs.length>1?'مسیر '+number.format(legIndex+1):'مسیر',select),badge,field('پیمایش (کیلومتر)',km),remove);
+   row.append(badge,field(day.legs.length>1?'مسیر '+number.format(legIndex+1):'مسیر',select),field('پیمایش (کیلومتر)',km),remove);
    legsHost.append(row);
   });
   const add=button('+ افزودن مسیر',()=>{
    days[index].legs.push({km:null});renderCard(card,index,days[index].legs.length-1);updateTotal();
   });add.classList.add('drive-add-leg');add.setAttribute('aria-label','افزودن مسیر به روز '+number.format(index+1));
-  content.append(legsHost,add);card.append(heading,content);sync();
+  content.append(legsHost,add);card.append(removeDay,heading,content);sync();
   if(focusLeg!==undefined)card.querySelectorAll('select')[focusLeg]?.focus();
  }
  function renderDays(){
   list.replaceChildren();selects.clear();
   for(let i=0;i<visibleCount;i++){
    days[i]??={day:i+1,legs:[{km:null}]};
+   days[i].day=i+1;
    const card=text('article','','drive-day-editor');card.dataset.day=i+1;list.append(card);renderCard(card,i);
   }
   updateTotal();

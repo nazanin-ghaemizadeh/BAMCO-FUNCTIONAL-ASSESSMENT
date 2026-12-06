@@ -154,6 +154,23 @@ function visit(path,url,reply,options={}){
   assert.equal(savedSettings.drive.definition.days[0].km,150);
   assert.equal(savedSettings.drive.definition.days[0].legs.length,1);
 
+  const remainingDay=structuredClone(savedSettings.drive.definition.days[1]);
+  settingsForm.querySelector('.drive-remove-day').click();
+  assert.equal(settingsForm.querySelectorAll('.drive-day-editor').length,1);
+  assert.equal(settingsForm.querySelector('input').value,'۱');
+  assert.equal(settingsForm.querySelector('.drive-day-number strong').textContent,'۱');
+  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۱۸۰ کیلومتر');
+  assert(settingsForm.querySelector('.drive-remove-day').disabled);
+  settingsForm.requestSubmit();
+  await until(()=>savedSettings.drive.revision===4&&settingsForm.querySelector('.functional-settings-submit').textContent==='ذخیره شد.');
+  assert.deepEqual(savedSettings.drive.definition.days,[{...remainingDay,day:1}]);
+  settingsPage.d.querySelector('.functional-settings-back').click();
+  clickSetting('تنظیمات آزمون قابلیت رانندگی');
+  await until(()=>settingsPage.d.querySelector('.functional-settings form'));
+  settingsForm=settingsPage.d.querySelector('.functional-settings form');
+  assert.equal(settingsForm.querySelectorAll('.drive-day-editor').length,1);
+  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۱۸۰ کیلومتر');
+
   settingsPage.d.querySelector('.functional-settings-back').click();
   clickSetting('تنظیمات آزمون دوام');
   await until(()=>settingsPage.d.querySelector('.functional-settings form'));

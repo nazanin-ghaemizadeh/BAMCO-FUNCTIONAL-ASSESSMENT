@@ -100,7 +100,7 @@ function mount(host,{kind,language='fa',home}){
  }
  function showRoute(row){
   const dialog=el('dialog','','portal-dialog bank-dialog'),head=el('div','','portal-dialog-head'),heading=el('h2',row.definition.name,'portal-heading'),body=el('div','','portal-dialog-body'),close=button('close',()=>dialog.close());heading.id='bank-map-title';dialog.setAttribute('aria-labelledby',heading.id);close.className='portal-dialog-close';close.textContent='×';close.setAttribute('aria-label',t('close'));head.append(heading,close);dialog.append(head,body);document.body.append(dialog);dialog.showModal();let dispose;
-  loadTools().then(tools=>{if(dialog.open)dispose=tools.mountRoute(body,row.definition,{language})}).catch(()=>{body.textContent=t('mapError')});dialog.addEventListener('close',()=>{dispose?.();dialog.remove()},{once:true});
+  loadTools().then(tools=>{if(dialog.open)dispose=tools.mountRoute(body,row.definition,{language,showDetails:false})}).catch(()=>{body.textContent=t('mapError')});dialog.addEventListener('close',()=>{dispose?.();dialog.remove()},{once:true});
  }
  function removeRoute(row){
   if(!editable()||busy||kind!=='routes')return;
@@ -135,7 +135,7 @@ function mount(host,{kind,language='fa',home}){
      let tools;try{tools=await loadTools()}catch{preview.textContent=t('mapError');return}if(!dialog.open||generation!==previewGeneration)return;
      const value={...d,origin:controls.origin.value.trim(),destination:controls.destination.value.trim(),notes:controls.notes.value,routeId:controls.routeId.value,km:kmNumber(controls.km.value),mapStops:mapNames,mapPoints};
      if(previewDispose?.update){previewDispose.update(value);return}
-     previewDispose?.();previewDispose=tools.mountRoute(preview,value,{language,editable:true,onPoints:(points,names)=>{mapPoints=points;mapNames=names||[];if(mapValidationFailed){notice.textContent='';mapValidationFailed=false}}});
+     previewDispose?.();previewDispose=tools.mountRoute(preview,value,{language,editable:true,showDetails:false,onPoints:(points,names)=>{mapPoints=points;mapNames=names||[];if(mapValidationFailed){notice.textContent='';mapValidationFailed=false}}});
     },200);
    };
    for(const key of ['origin','destination'])controls[key].addEventListener('input',update);

@@ -147,7 +147,7 @@ async function resolveStop(name,{signal}={}){
  if(unique.length!==1)throw Error('موقعیت دقیق «'+name+'» مشخص نیست؛ نقطه را روی نقشه تعیین کنید.');
  return rememberCity(name,unique[0].geometry.coordinates);
 }
-function mountRoute(host,d,{editable=false,onPoints=()=>{},language='fa'}={}){
+function mountRoute(host,d,{editable=false,onPoints=()=>{},language='fa',showDetails=true}={}){
  const fa=language==='fa',controller=new AbortController(),number=n=>Number(n).toLocaleString(fa?'fa-IR':'en');
  let disposed=false,map,revision=0,markersLayer,pathLayer,routeController,routeTimer,resize,selected=-1,roadLine,ignoreMapClickUntil=0;
  let points=(d.mapPoints||[]).map((p,i)=>validPoint(p)?{point:[...p],name:d.mapStops?.[i]||''}:null).filter(Boolean),history=[];
@@ -163,7 +163,7 @@ function mountRoute(host,d,{editable=false,onPoints=()=>{},language='fa'}={}){
   clear=action(fa?'رسم مجدد':'Redraw',()=>{if(!points.length)return;remember();points=[];selected=-1;render()});
  }
  const fit=action(fa?'نمای مسیر':'Fit route',()=>{if(points.length)fitPoints();else focusEndpoints()});fit.disabled=true;
- controls.append(counter);host.replaceChildren(heading,controls,canvas,status,...(d.notes?[info]:[]));
+ controls.append(counter);host.replaceChildren(heading,controls,canvas,...(showDetails?[status,...(d.notes?[info]:[])]:[]));
  const observer=new MutationObserver(()=>{if(!host.isConnected)cleanup()});observer.observe(document.body,{childList:true,subtree:true});
  function cleanup(){if(disposed)return;disposed=true;clearTimeout(routeTimer);routeController?.abort();controller.abort();observer.disconnect();resize?.disconnect();map?.remove();map=null;}
  cleanup.update=value=>{const previousKind=d.routeId;d={...d,...value};info.textContent=d.notes||'';if(!map)return;if(previousKind!==d.routeId)render();else{paintMarkers();if(!points.length)focusEndpoints()}};
@@ -219,13 +219,13 @@ function mountRoute(host,d,{editable=false,onPoints=()=>{},language='fa'}={}){
   pathLayer=root.L.layerGroup().addTo(map);markersLayer=root.L.layerGroup().addTo(map);fit.disabled=false;
   if(editable)map.on('click',event=>{
    const value=[event.latlng.lng,event.latlng.lat];if(Date.now()<ignoreMapClickUntil||!validPoint(value))return;
-   if(points.length>=64){status.textContent=fa?'برای این مسیر حداکثر ۶۴ نقطه می‌توانید انتخاب کنید.':'A route can contain up to 64 points.';return}
+   if(points.length>=64){(showDetails?status:counter).textContent=fa?'برای این مسیر حداکثر ۶۴ نقطه می‌توانید انتخاب کنید.':'A route can contain up to 64 points.';return}
    remember();const index=selected<0?points.length:selected+1;points.splice(index,0,{point:value,name:''});selected=index;render();
   });
   if(!editable&&!points.length){for(const name of routeStops(d).filter(Boolean)){try{points.push({point:await resolveStop(name,{signal:controller.signal}),name})}catch{}}}
   if(disposed)return;selected=points.length-1;render();if(points.length)fitPoints();else focusEndpoints();
   if(typeof ResizeObserver==='function'){resize=new ResizeObserver(()=>map?.invalidateSize());resize.observe(canvas)}
- }catch{if(!disposed)status.textContent=fa?'نقشه بارگیری نشد.':'Map unavailable.'}})();
+ }catch{if(!disposed)(showDetails?status:canvas).textContent=fa?'نقشه بارگیری نشد.':'Map unavailable.'}})();
  return cleanup;
 }
 

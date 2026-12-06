@@ -19,3 +19,37 @@
 
 .phase-day-dialog .portal-dialog-head h2{color:#fff!important}.phase-editor-actions{position:sticky;top:8px;z-index:4;padding:12px;background:#ffffffed;backdrop-filter:blur(10px);border:1px solid #dce8e0;border-radius:15px;box-shadow:0 8px 20px -14px #204c3650}
 html[lang="fa"] body .phase-day-dialog :is(input,select,button,h2,label,p),html[lang="fa"] body .durability-phases :is(input,select,button){font-family:'B Nazanin','BNazanin','Daily Mileage Nazanin',Tahoma,serif!important}
+.phase-program .phase-coverage{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:20px}
+.phase-program .phase-bar-row{display:flex;flex-direction:column;gap:12px;padding:14px;min-width:0}
+.phase-program .phase-bar-label{flex-direction:column;justify-content:center;text-align:center;flex:1}
+.phase-program .phase-bar-label .phase-route-icon{width:58px;height:58px}
+.phase-program .phase-bar-numbers{align-items:center;text-align:center}
+.phase-program .phase-bar-numbers strong{font-size:1.05rem}
+.phase-program .phase-bar-track{width:100%;height:9px;flex-shrink:0}
+.phase-load-editor{display:grid;gap:18px}
+.phase-start-label{display:grid;gap:8px;min-width:210px;color:#527569}
+.phase-load-days{display:grid;gap:22px}
+.phase-load-day{min-width:0;padding:22px;border:1.5px solid transparent;border-radius:26px;background:linear-gradient(145deg,#fff,#fbfdfc) padding-box,linear-gradient(125deg,#75baa6,#b7ced9 38%,#c7abd7 70%,#dfbb88) border-box;box-shadow:0 12px 30px #345d4c0b}
+.phase-load-day-head{display:flex;align-items:center;gap:18px;margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid #e6eee9}
+.phase-day-badge{display:grid;place-items:center;gap:2px;min-width:65px;padding:9px 16px;border-radius:18px;background:linear-gradient(130deg,#eef8f3,#f7f2fa);color:#58816f}
+.phase-day-badge strong{font-size:2rem;line-height:1.2}.phase-day-badge small{font-size:.9rem}
+.phase-load-day-title{flex:1;min-width:0}.phase-load-day-title h3{margin:0 0 6px;font-size:1.3rem;color:#355f51}.phase-load-day-title span{font-size:.95rem;color:#83988d}
+.phase-leg-list{display:grid;gap:14px}
+.phase-load-leg{display:flex;align-items:center;gap:18px;padding:18px;min-width:0;border:1px solid #e0eae4;border-radius:20px;background:#fbfdfc}
+.phase-load-leg>.cr-load-icon{width:100px;height:82px;flex-shrink:0}
+.phase-leg-fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) minmax(110px,.75fr);gap:14px;flex:1;min-width:0}
+.phase-leg-fields label{display:grid;gap:7px;min-width:0;color:#658172;font-size:1rem}
+.phase-leg-fields input,.phase-start-label select{width:100%;min-height:48px;padding:10px 12px;border:1px solid #cfe0d6;background:#f6faf8;border-radius:12px;font:inherit;color:#315b4c;box-sizing:border-box}
+.phase-leg-fields input{text-align:center;font-size:1.2rem}
+.phase-leg-fields .vehicle-dropdown{width:100%;min-width:0}.phase-leg-fields .vehicle-dropdown-trigger{min-width:0;white-space:normal;text-align:start}
+.phase-leg-road{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.95rem;color:#8a9b91}
+.phase-leg-road:empty{display:none}.phase-leg-road .phase-route-icon{width:32px;height:32px}.phase-leg-road>span:last-child:not(:nth-child(2)){margin-inline-start:auto}
+.phase-load-leg .phase-leg-remove{display:grid;place-items:center;flex-shrink:0;width:34px;height:34px;min-height:34px;padding:0;border:1px solid #ead3d4;border-radius:11px;background:#fff7f7;color:#bc626d}
+.phase-leg-remove svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;pointer-events:none}
+.phase-day-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}.phase-day-actions button{min-height:44px;border-radius:12px;padding:8px 18px;font:inherit}
+.phase-day-warning{font-size:1rem;color:#a1674e;line-height:1.7;margin:12px 0 0}
+.phase-day-map .bank-map-caption{display:none}
+@media(max-width:1000px){.phase-program .phase-coverage{grid-template-columns:repeat(3,minmax(0,1fr))}.phase-load-leg>.cr-load-icon{width:70px;height:65px}.phase-leg-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.phase-leg-fields>label:first-child{grid-column:1/-1}}
+@media(max-width:600px){.phase-program .phase-coverage{grid-template-columns:repeat(2,minmax(0,1fr))}.phase-load-day{padding:14px}.phase-load-day-head{gap:10px;flex-wrap:wrap}.phase-day-badge{min-width:46px;padding:8px}.phase-load-day-head>.phase-total{margin-inline-start:auto}.phase-load-leg{padding:12px;gap:10px;flex-wrap:wrap;position:relative}.phase-load-leg>.cr-load-icon{width:78px;height:65px}.phase-leg-fields{flex-basis:100%}.phase-load-leg>.phase-leg-remove{position:absolute;inset-inline-end:12px;top:24px}.phase-leg-road>span:last-child:not(:nth-child(2)){margin-inline-start:0}.phase-start-label{width:100%;min-width:0}.phase-load-editor>.phase-heading>.phase-total{width:100%;text-align:center;box-sizing:border-box}.phase-day-actions button{flex:1}}
+
+.phase-daily-summary>div{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 0;border-top:1px solid #e3ece6}.phase-daily-summary>div>strong{flex:1;min-width:120px}.phase-daily-summary>div>b{color:#39765d}.phase-daily-summary>div>span:not(.chip){color:#718879}

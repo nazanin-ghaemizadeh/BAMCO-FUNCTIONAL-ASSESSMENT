@@ -27,6 +27,25 @@ const old89=planner.calculate({target:35000,fixed:true,catalog});const retained=
 let across=P.manualPlan(base,false,rows);for(let day=1;day<=32;day++)across=P.assignDay(base,across,day,day===32?link:edge,300).plan;
 assert.equal(P.originForDay(across,33),'رشت');assert.throws(()=>P.assignDay(base,across,33,edge,300),/رشت/);
 across=P.assignDay(base,across,33,rasht,300).plan;assert.deepEqual(P.assignDay(base,across,32,edge,300).cleared,[33]);
+// A phase can be planned independently, while every segment and subsequent day stays connected.
+const kerman={...edge,id:'kerman',origin:'کرمان',destination:'کرمان',name:'کرمان',km:150};catalog.push(kerman);
+const fresh=P.manualPlan(base,false,rows),v3={...base,config:{...base.config,durabilityPhaseVersion:3},missions:{'durability:phase-plan-2':{startCity:'کرمان'}},durabilitySchedule:fresh};
+let multi=fresh.map(d=>({...d}));
+multi[0]=P.buildDay(1,1,[{...P.leg(edge,100,1),loadCondition:'فقط راننده'},{...P.leg(link,200,1),loadCondition:'بار کامل'}]);
+multi[1]=P.buildDay(2,1,[{...P.leg(rasht,150,1),loadCondition:'نیمه بار'}]);
+multi[32]=P.buildDay(33,2,[{...P.leg(kerman,100,2),loadCondition:'بار کامل'}]);
+assert.equal(multi[0].km,300);assert.equal(multi[0].routeId,'mixed');assert(P.assigned(multi[0]));
+assert.equal(P.dayOrigin(v3,multi,2),'رشت');assert.equal(P.dayOrigin(v3,multi,33),'کرمان');
+assert.equal(P.validatePlan(v3,multi,rows)[32].origin,'کرمان');
+assert.deepEqual(P.coverage(multi,1,targets[0]).slice(0,2).map(p=>p.selected),[250,200]);
+assert.equal(P.manualPlan({...v3,durabilitySchedule:multi},false,rows)[0].legs[1].loadCondition,'بار کامل');
+const broken=structuredClone(multi);broken[0].legs[1].origin='کرمان';assert.throws(()=>P.validatePlan(v3,broken,rows),/شروع/);
+broken[0]=structuredClone(multi[0]);broken[0].legs[1].loadCondition='';assert.throws(()=>P.validatePlan(v3,broken,rows),/حالت بار/);
+broken[0]=P.buildDay(1,1,[{...P.leg(edge,200,1),loadCondition:'بار کامل'},{...P.leg(edge,200,1),loadCondition:'بار کامل'}]);assert.throws(()=>P.validatePlan(v3,broken,rows),/سقف/);
+const used={...v3,durabilitySchedule:multi,mileage:{durability:{1:240}},records:{'durability:1:test':{score:8}}};
+assert.deepEqual(P.validatePlan(used,multi,rows)[0],multi[0]);
+assert.throws(()=>P.validatePlan(used,broken,rows),/ثبت‌شده/);
+assert.equal(used.mileage.durability[1],240);
 (async()=>{
  const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
  const dom=new JSDOM(fs.readFileSync('case.html','utf8'),{url:'https://example.test/case.html?id=fixture',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc}),w=dom.window,d=w.document;
@@ -41,27 +60,37 @@ across=P.assignDay(base,across,33,rasht,300).plan;assert.deepEqual(P.assignDay(b
  w.BAMCO_CASES={current:()=>({id:'fixture'}),saveNow:async snap=>{if(online)stored=structuredClone(snap);return online}};
  const open=(snap=base,locked=false)=>{w.history.replaceState(null,'','/case.html?id=fixture');app.open(structuredClone(snap),s=>stored=structuredClone(s),locked,()=>true,'durability')};
  const click=selector=>{const e=d.querySelector(selector);assert(e,selector);e.click()};const tick=()=>new Promise(r=>setTimeout(r,0));
- function choose(day,id,km){click('[data-choose-day="'+day+'"]');const choice=d.getElementById('phaseRoute');choice.value=id;choice.dispatchEvent(new w.Event('change'));if(km!==undefined){const input=d.getElementById('phaseDistance');input.value=km;input.dispatchEvent(new w.Event('input'))}d.querySelector('.phase-day-dialog form').dispatchEvent(new w.Event('submit',{cancelable:true}));}
+ const field=(day,kind,index=0)=>d.querySelector('[data-phase-day="'+day+'"] [data-phase-leg="'+index+'"] [data-phase-'+kind+']');
+ const change=(e,val)=>{assert(e);e.value=val;e.dispatchEvent(new w.Event('change',{bubbles:true}))};
+ function choose(day,id,km,index=0){change(field(day,'route',index),id);const load=field(day,'load',index);change(load,[...load.options].find(o=>o.value)?.value);if(km!==undefined)change(field(day,'distance',index),km);}
  open();assert.equal(d.querySelectorAll('#moduleLanding .gate-card').length,3);assert.equal(app.durabilityPlan().length,128);
  click('[data-open=durability]');assert.equal(d.querySelectorAll('.phase-card').length,4);assert.match(d.querySelector('.phase-card').textContent,/۳۲ روز/);
  click('[data-phase="1"]');assert.equal(d.querySelectorAll('[data-phase-coverage]').length,5);assert.equal(d.querySelectorAll('[data-phase-day]').length,32);
- assert(!d.querySelector('[data-phase-goal]'));assert(!d.body.textContent.includes('تنظیم سهم چهار فاز'));assert(d.querySelector('[data-choose-day="2"]').disabled);
- choose(1,'tehran','300');assert.equal(d.querySelector('.phase-day-dialog'),null);assert.match(d.querySelector('[data-phase-day="1"]').textContent,/۳۰۰/);
- click('[data-choose-day="2"]');assert(![...d.querySelector('#phaseRoute').options].some(o=>o.value==='rasht'));d.querySelector('.phase-day-dialog').close();
- choose(2,'link');choose(3,'rasht','۳۰۰');assert.equal(d.querySelectorAll('.phase-day-card.is-planned').length,3);
+ assert(!d.querySelector('[data-phase-goal]'));assert(!d.body.textContent.includes('تنظیم سهم چهار فاز'));assert(field(2,'route').disabled);
+ choose(1,'tehran','300');assert.match(d.querySelector('[data-phase-day="1"]').textContent,/۳۰۰/);
+ assert(![...field(2,'route').options].some(o=>o.value==='rasht'));
+ choose(2,'link');choose(3,'rasht','۳۰۰');assert.equal([1,2,3].filter(day=>field(day,'route').value).length,3);
  online=false;click('[data-phase-save]');await tick();assert.match(d.querySelector('.phase-save-status').textContent,/تأیید نشد/);assert.equal(app.durabilityPlan().filter(P.assigned).length,0);
  online=true;click('[data-phase-save]');await tick();assert.equal(stored.durabilitySchedule.length,128);assert.equal(stored.durabilitySchedule[2].destination,'رشت');assert.equal(stored.config.durabilityPhaseTargets[0].urban,3125);
+ // Multiple loads and routes within a single day survive cloud save/reopen; actual mileage stays empty.
+ click('[data-phase-add-route="1"]');choose(1,'tehran','۵۰',1);change(field(1,'distance',0),'۲۰۰');
+ const alternate=[...field(1,'load',1).options].find(o=>o.value&&o.value!==field(1,'load',0).value);assert(alternate);change(field(1,'load',1),alternate.value);
+ click('[data-phase-save]');await tick();assert.equal(stored.durabilitySchedule[0].legs.length,2);assert.equal(stored.durabilitySchedule[0].km,250);assert.deepEqual(Object.keys(stored.mileage.durability),[]);
+ assert.notEqual(stored.durabilitySchedule[0].legs[0].loadCondition,stored.durabilitySchedule[0].legs[1].loadCondition);
+ app.openPhase(2);change(d.getElementById('phaseStartCity'),'کرمان');choose(33,'kerman','۱۰۰');click('[data-phase-save]');await tick();
+ assert.equal(stored.missions['durability:phase-plan-2'].startCity,'کرمان');assert.equal(stored.durabilitySchedule[32].origin,'کرمان');
+ const reopen=structuredClone(stored);open(reopen);click('[data-open=durability]');app.openPhase(1);assert.equal(d.querySelectorAll('[data-phase-day="1"] [data-phase-leg]').length,2);
  click('[data-phase-scores]');assert.equal(app.scoreContext().key,'durability:phase-1');const test=app.currentTests()[0];click('[data-test="'+test.id+'"][data-score="8"]');await app.saveDraft();
  app.openPhase(2,'phaseScores');click('[data-test="'+test.id+'"][data-score="6"]');await app.saveDraft();
  const model=w.BAMCO_REPORT.build(stored,{mode:'durability'}),unit=model.units.find(u=>u.test.id===test.id);assert.equal(unit.total,4);assert.equal(unit.answered,2);assert.equal(unit.avg,7);
  app.openPhase(1,'days');assert.equal(d.querySelectorAll('[data-day]').length,32);
- const saved=structuredClone(stored);open(saved);click('[data-open=durability]');click('[data-phase="1"]');assert.equal(d.querySelectorAll('.phase-day-card.is-planned').length,3);
- open(saved,true);click('[data-open=durability]');click('[data-phase="1"]');assert(d.querySelector('[data-phase-save]').disabled);assert(d.querySelector('[data-choose-day="1"]').disabled);
+ const saved=structuredClone(stored);open(saved);click('[data-open=durability]');click('[data-phase="1"]');assert.equal([1,2,3].filter(day=>field(day,'route').value).length,3);
+ open(saved,true);click('[data-open=durability]');click('[data-phase="1"]');assert(d.querySelector('[data-phase-save]').disabled);assert(field(1,'route').disabled);
  open({...base,durabilitySchedule:planner.calculate({target:50000,fixed:true,catalog}).schedule});assert.equal(app.durabilityPlan().filter(P.assigned).length,0);
  const old={...base,durabilitySchedule:[{...P.leg(edge,100,1),day:1,cum:100,odo:100}],records:{'durability:1:CR-0002@urban-1':{score:9,note:'historic'}},mileage:{drive:{},durability:{1:90}}};
- open(old);click('[data-open=durability]');click('[data-phase="1"]');assert(d.querySelector('[data-choose-day="1"]').disabled);
+ open(old);click('[data-open=durability]');click('[data-phase="1"]');assert(field(1,'route').disabled);
  app.openPhase(1,'days');click('[data-day="1"]');click('[data-daysection=scores]');assert(app.currentTests().some(t=>t.id==='CR-0002@urban-1'));
  app.openPhase(1);click('[data-phase-save]');await tick();assert.equal(stored.records['durability:1:CR-0002@urban-1'].score,9);assert.equal(stored.mileage.durability[1],90);
  app.setDayMileage('durability',1,110);assert.equal(app.durabilityPlan()[0].km,100);
- assert(!/[ۀ]|ه[ٔٴ]/.test(d.body.textContent));assert.deepEqual(errors,[]);dom.window.close();console.log('PASS equal targets, 128 fixed daily cards, continuity across days and phases, Persian inputs, save/retry/reopen, preserved history and phase scores');
+ assert(!/[ۀ]|ه[ٔٴ]/.test(d.body.textContent));assert.deepEqual(errors,[]);dom.window.close();console.log('PASS equal targets, 128 fixed daily cards, planned loads and continuity within each phase, Persian inputs, save/retry/reopen, preserved history and phase scores');
 })().catch(e=>{console.error(e);process.exitCode=1});

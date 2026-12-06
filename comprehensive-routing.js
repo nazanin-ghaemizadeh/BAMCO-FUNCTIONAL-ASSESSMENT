@@ -172,5 +172,5 @@ function mount(host,actions){
  if(current.dirty)notice.textContent='تغییرات ذخیره نشده است.';
  paint();if(!current.catalog&&!current.loading)loadCatalog();
 }
-api.mount=mount;api.unmount=unmount;root.BAMCO_COMPREHENSIVE_ROUTING=api;
+api.mount=mount;api.unmount=unmount;api.loadIcon=loadIcon;root.BAMCO_COMPREHENSIVE_ROUTING=api;
 })(typeof window==='object'?window:globalThis);

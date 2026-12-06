@@ -168,10 +168,12 @@ function syncFormActions() {
 
 function formMarkup(c,meta){
   const comprehensive=c.tab==='comprehensive';
+  const planned=c.tab==='durability'?window.BAMCO_DURABILITY_PHASES?.dayLegs(app.durabilityPlan().find(day=>day.day===c.day))||[]:[];
+  const program=planned.length?'<section class="bamco-day-block phase-daily-summary"><h3>برنامه این روز</h3>'+planned.map((leg,i)=>'<div><span class="chip">'+number(i+1)+'</span><strong>'+esc(leg.route)+'</strong><span>'+esc(leg.loadCondition||'')+'</span><b>'+number(leg.km)+' کیلومتر</b></div>').join('')+'</section>':'';
   const routeFields=comprehensive?'<div class="bamco-day-block"><h3>مسیر پیمایش</h3><div class="bamco-day-fields"><label>مبدا<input name="origin" required maxlength="160" value="'+esc(meta.origin)+'"></label><label>مقصد<input name="destination" required maxlength="160" value="'+esc(meta.destination)+'"></label><label class="bamco-span-2">نوع جاده<select name="roadType" required><option value="">انتخاب کنید</option>'+[['urban','شهری'],['rural','برون‌شهری'],['hot','گرمسیری'],['mountain','کوهستانی'],['offroad','خارج‌جاده / خاکی']].map(([id,label])=>'<option value="'+id+'" '+(meta.roadType===id?'selected':'')+'>'+label+'</option>').join('')+'</select></label></div></div>':'';
   const passengerCount=Math.max(1,meta.passengers.length);
   return '<div class="section-heading"><div><h2>گزارش پیمایش روز '+number(c.day)+'</h2><p>اطلاعات پیمایش، شرایط روز و رخدادهای خودرو را ثبت کنید.</p></div><span class="chip">فرم روزانه</span></div>'+
-    '<form id="bamco-day-form" novalidate><div class="bamco-day-block"><h3>زمان و پیمایش</h3><div class="bamco-day-fields">'+
+    program+'<form id="bamco-day-form" novalidate><div class="bamco-day-block"><h3>زمان و پیمایش</h3><div class="bamco-day-fields">'+
     '<label>تاریخ شمسی<input name="date" type="text" inputmode="numeric" dir="ltr" required value="'+esc(meta.date)+'" placeholder="۱۴۰۵/۰۸/۱۹" aria-label="تاریخ شمسی"></label>'+
     '<label>ساعت شروع پیمایش<input name="startTime" type="text" inputmode="numeric" dir="ltr" required value="'+esc(meta.startTime)+'" placeholder="۰۸:۳۰"></label>'+
     '<label>ساعت پایان پیمایش<input name="endTime" type="text" inputmode="numeric" dir="ltr" required value="'+esc(meta.endTime)+'" placeholder="۱۷:۳۰"></label>'+

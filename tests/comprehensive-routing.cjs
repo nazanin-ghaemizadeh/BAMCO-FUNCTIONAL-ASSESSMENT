@@ -63,7 +63,7 @@ assert.equal(model.coverage(model.requirements(all),[{load:loads[0],itineraries:
  change(first+' [data-leg-index="0"] select','mountain');assert.equal(d.querySelectorAll('[data-covered="true"]').length,2);
  click(first+' [data-add-itinerary]');change(first+' .cr-trip:nth-last-child(1) select','urban');
  assert.equal(d.querySelectorAll(first+' .cr-trip').length,2);assert.equal(d.querySelectorAll('[data-covered="true"]').length,3);
- assert.match(find('.cr-warnings').textContent,/نیمه بار:.*هنوز/);
+ assert.equal(d.querySelector('.cr-warnings'),null);assert(!find('#comprehensiveRoutingPanel').textContent.includes('بررسی پوشش مسیرها'));assert.equal(find('.cr-remove svg').getAttribute('aria-hidden'),'true');
  change('[data-routing-filter="road"]','urban');assert.equal(d.querySelectorAll('.cr-coverage-chip').length,5);
  click('#saveComprehensiveRoutes');await tick();assert.equal(writes,1);assert.equal(stored.missions['comprehensive:routing'].groups[0].itineraries.length,2);
  assert.deepEqual(stored.records,base.records);assert.deepEqual(stored.missions['comprehensive:day-1'],base.missions['comprehensive:day-1']);

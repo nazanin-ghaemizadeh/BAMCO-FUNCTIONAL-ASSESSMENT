@@ -27,6 +27,21 @@ const symbol=kind=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 async function loadRoutes(){const records=await rpc('list',{kind:'routes'});if(!Array.isArray(records))throw Error('routes');window.BAMCO_DATA.roadCatalog=records.filter(r=>r.definition.active).map(r=>({id:r.id,...r.definition}));return records}
 async function activePrompt(){const row=await rpc('active_prompt');if(!row?.id||!row?.definition?.content)throw Error('no_active_prompt');return row}
 function promptText(row,language='fa'){return window.BAMCO_REVIEW_CONTRACT.composePrompt(row.definition.content,language)}
+function routeCard(row,{language='fa',popup=false}={}){
+ const li={fa:0,en:1,zh:2}[language]??0,t=k=>words[k]?.[li]||k,number=n=>new Intl.NumberFormat(language==='fa'?'fa-IR':language).format(n);
+ const d=row.definition,routeKind=Object.hasOwn(routes,d.routeId)?d.routeId:'rural';
+ const card=el('article','','bank-card bank-route-card'+(d.active?'':' is-inactive')),top=el('div','','bank-card-top'),mark=el('span','','bank-route-illustration');
+ card.dataset.route=routeKind;mark.setAttribute('aria-hidden','true');
+ mark.innerHTML='<svg viewBox="0 0 96 96"><use href="./assets/route-types.svg?v=06b7be2620213e0f#'+routeKind+'"></use></svg>';
+ const identity=el('div','','bank-route-identity'),meta=el('div','','bank-route-meta');
+ meta.append(el('span',routes[routeKind][li],'bank-type'));
+ if(d.km)meta.append(el('span',number(d.km)+' '+(li===0?'کیلومتر':li===1?'km':'公里'),'bank-distance'));
+ identity.append(mark,meta);top.append(identity,el('span',t(d.active?'active':'inactive'),'bank-badge'+(d.active?' active':'')));
+ card.append(top,el('h2',d.name||d.title));
+ const journey=el('div','','bank-journey');for(const k of ['origin','destination']){const part=el('div');part.append(el('small',t(k)),el('strong',d[k]));journey.append(part)}card.append(journey);
+ if(d.notes&&!popup)card.append(el('p',d.notes,'bank-notes'));
+ return card;
+}
 function mount(host,{kind,language='fa',home}){
  const li={fa:0,en:1,zh:2}[language]??0,t=k=>words[k]?.[li]||k,number=n=>new Intl.NumberFormat(language==='fa'?'fa-IR':language).format(n);
  let records=[],query='',type='',status='',page=0,busy=false;
@@ -78,21 +93,11 @@ function mount(host,{kind,language='fa',home}){
   if(sorted.length>12){const nav=el('nav','','bank-pager'),prev=button('previous',()=>{page--;draw()}),next=button('next',()=>{page++;draw()});prev.disabled=page===0;next.disabled=(page+1)*12>=sorted.length;nav.append(prev,el('span',number(page+1)+' / '+number(Math.ceil(sorted.length/12))),next);results.append(nav)}
  }
  function makeCard(row,popup=false){
-   const d=row.definition,card=el('article','','bank-card'+(d.active?'':' is-inactive')),top=el('div','','bank-card-top'),mark=el('span','','bank-symbol');mark.innerHTML=symbol(kind);
-   const badge=el('span',t(d.active?'active':'inactive'),'bank-badge'+(d.active?' active':''));top.append(mark,badge);
-   const title=el('h2',d.name||d.title);card.append(top,title);
-   if(kind==='routes'){
-    const routeKind=Object.hasOwn(routes,d.routeId)?d.routeId:'rural';
-    card.classList.add('bank-route-card');card.dataset.route=routeKind;
-    mark.className='bank-route-illustration';mark.setAttribute('aria-hidden','true');
-    mark.innerHTML='<svg viewBox="0 0 96 96"><use href="./assets/route-types.svg?v=06b7be2620213e0f#'+routeKind+'"></use></svg>';
-    const identity=el('div','','bank-route-identity'),meta=el('div','','bank-route-meta');
-    meta.append(el('span',routes[routeKind][li],'bank-type'));
-    if(d.km)meta.append(el('span',number(d.km)+' '+(li===0?'کیلومتر':li===1?'km':'公里'),'bank-distance'));
-    identity.append(mark,meta);top.replaceChildren(identity,badge);
-    const journey=el('div','','bank-journey');for(const k of ['origin','destination']){const part=el('div');part.append(el('small',t(k)),el('strong',d[k]));journey.append(part)}card.append(journey);
-    if(d.notes&&!popup)card.append(el('p',d.notes,'bank-notes'));
-   }else{
+   const d=row.definition;let card;
+   if(kind==='routes')card=routeCard(row,{language,popup});
+   else{
+    card=el('article','','bank-card'+(d.active?'':' is-inactive'));const top=el('div','','bank-card-top'),mark=el('span','','bank-symbol');mark.innerHTML=symbol(kind);
+    top.append(mark,el('span',t(d.active?'active':'inactive'),'bank-badge'+(d.active?' active':'')));card.append(top,el('h2',d.name||d.title));
     card.append(el('span',t('version')+' '+number(d.version),'bank-type'));
    }
    if(popup)return card;
@@ -185,5 +190,5 @@ function mount(host,{kind,language='fa',home}){
  }
  reload();
 }
-window.BAMCO_BANKS={mount,loadRoutes,activePrompt,promptText,loadTools};
+window.BAMCO_BANKS={mount,loadRoutes,activePrompt,promptText,loadTools,routeCard};
 })();

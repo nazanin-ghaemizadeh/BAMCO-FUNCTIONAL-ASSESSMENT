@@ -61,6 +61,7 @@ if(typeof module==='object'&&module.exports){module.exports=api;return;}
 const n=value=>Number(value).toLocaleString('fa-IR',{maximumFractionDigits:3});
 const el=(tag,value='',className='')=>{const node=document.createElement(tag);node.textContent=value;if(className)node.className=className;return node;};
 const button=(label,handler,className='secondary')=>{const node=el('button',label,className);node.type='button';node.onclick=handler;return node;};
+const removeButton=(label,handler)=>{const node=button('',handler,'cr-remove');node.setAttribute('aria-label',label);node.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';return node;};
 const clone=value=>structuredClone(value);
 function loadIcon(load){
  const visual=el('span','','cr-load-icon');
@@ -91,8 +92,8 @@ function mount(host,actions){
  const readOnly=context.readOnly,bank=root.BAMCO_QUESTION_BANK||{},tests=context.tests;
  const save=button('ذخیره برنامه مسیر',savePlan,'primary');save.id='saveComprehensiveRoutes';if(!readOnly)actions.append(save);
  const notice=el('p','','cr-save-status');notice.setAttribute('role','status');
- const filters=el('section','','cr-filters'),overview=el('section','','cr-overview'),catalogNotice=el('div','','cr-catalog-notice'),cards=el('div','','cr-load-cards'),warnings=el('section','','cr-warnings');
- host.append(filters,notice,overview,catalogNotice,cards,warnings);
+ const filters=el('section','','cr-filters'),overview=el('section','','cr-overview'),catalogNotice=el('div','','cr-catalog-notice'),cards=el('div','','cr-load-cards');
+ host.append(filters,notice,overview,catalogNotice,cards);
  const field=(title,control)=>{const label=el('label',title);label.append(control);return label;};
  function selectFilter(key,title,values){
   const select=el('select');select.setAttribute('aria-label',title);select.dataset.routingFilter=key;select.append(new Option('همه',''));
@@ -111,7 +112,7 @@ function mount(host,actions){
  function changed(){current.dirty=true;current.status='';paint();}
  function groupFor(load){let group=current.groups.find(g=>g.load===load);if(!group){group={load,itineraries:[]};current.groups.push(group);}return group;}
  function paint(){
-  clearMaps();overview.replaceChildren();cards.replaceChildren();warnings.replaceChildren();catalogNotice.replaceChildren();cards.inert=Boolean(current.busy);filters.inert=Boolean(current.busy);
+  clearMaps();overview.replaceChildren();cards.replaceChildren();catalogNotice.replaceChildren();cards.inert=Boolean(current.busy);filters.inert=Boolean(current.busy);
   notice.textContent=current.status||(current.dirty?'تغییرات ذخیره نشده است.':'');
   const required=requirements(tests,current.filters,bank),result=coverage(required,current.groups,current.catalog||[],{archived:readOnly});
   for(const [title,value] of [['سؤال پس از فیلتر',required.questionCount],['حالت بار',required.groups.length],['ترکیب موردنیاز',result.total],['ترکیب دارای مسیر',result.covered]]){const metric=el('div','','cr-metric');metric.append(el('span',title),el('strong',n(value)));overview.append(metric);}
@@ -133,13 +134,6 @@ function mount(host,actions){
    group.itineraries.forEach((trip,index)=>card.append(tripCard(load,trip,index)));
    cards.append(card);
   }
-  warnings.hidden=!required.questionCount;
-  const missing=result.groups.filter(g=>g.roads.some(r=>!r.covered));
-  warnings.classList.toggle('is-complete',result.complete);
-  warnings.append(el('h2',result.complete?'تمام ترکیب‌های موردنیاز مسیر دارند':'بررسی پوشش مسیرها'));
-  for(const group of missing)warnings.append(el('p',group.load+': برای '+group.roads.filter(r=>!r.covered).map(r=>roadNames[r.id]).join('، ')+' هنوز مسیر پیوستهٔ کامل انتخاب نشده است.'));
-  if(required.stationary)warnings.append(el('p',n(required.stationary)+' سؤال دارای حالت ایستا / کارگاهی است؛ این حالت مسیر جاده‌ای نمی‌خواهد.','cr-static-note'));
-  if(required.unclassified.length){const details=el('details');details.append(el('summary',n(required.unclassified.length)+' سؤال نیازمند تعیین نوع جاده یا حالت بار در بانک سؤالات است.'));const list=el('ul');for(const issue of required.unclassified)list.append(el('li',issue.id+' · '+issue.name+' — '+issue.reason));details.append(list);warnings.append(details);}
   save.disabled=readOnly||current.busy||!current.catalog;
   root.BAMCO_DROPDOWNS?.(host);
  }
@@ -147,7 +141,7 @@ function mount(host,actions){
   const card=el('section','','cr-trip');card.dataset.itinerary=trip.id;
   const info=inspectTrip(trip,current.catalog||[],{archived:readOnly});
   const header=el('div','','cr-trip-head');header.append(el('h3','مسیر پیوسته '+n(index+1)),el('span',n(info.km)+' کیلومتر','cr-trip-km'));
-  if(!readOnly){const remove=button('×',()=>{const group=groupFor(load);group.itineraries=group.itineraries.filter(item=>item.id!==trip.id);changed();},'cr-remove');remove.setAttribute('aria-label','حذف مسیر پیوسته '+n(index+1)+' برای '+load);header.append(remove);}
+  if(!readOnly)header.append(removeButton('حذف مسیر پیوسته '+n(index+1)+' برای '+load,()=>{const group=groupFor(load);group.itineraries=group.itineraries.filter(item=>item.id!==trip.id);changed();}));
   card.append(header);
   const chain=el('div','','cr-chain');
   trip.legs.forEach((leg,i)=>{if(!leg)return;if(!i||normalize(trip.legs[i-1]?.destination)!==normalize(leg.origin)){if(i)chain.append(el('b',' / ','cr-chain-break'));chain.append(el('span',leg.origin));}chain.append(el('i','—'),el('span',leg.destination));});
@@ -164,14 +158,14 @@ function mount(host,actions){
    select.value=leg?.roadId||'';select.disabled=readOnly||current.busy||!current.catalog||Boolean(i&&!previous);
    select.onchange=()=>{trip.legs[i]=snapshotLeg(available.find(edge=>edge.roadId===select.value));changed();};
    const control=el('div','','cr-leg-choice');control.append(select,el('small',leg?roadNames[leg.routeId]+' · '+n(leg.km)+' کیلومتر':i&&previous?'ادامه از '+previous.destination:'مسیر را مشخص کنید'));row.append(control);
-   if(!readOnly){const remove=button('×',()=>{trip.legs.splice(i,1);if(!trip.legs.length)trip.legs.push(null);changed();},'cr-remove');remove.setAttribute('aria-label','حذف بخش '+n(i+1)+' از مسیر '+n(index+1));row.append(remove);}
+   if(!readOnly)row.append(removeButton('حذف بخش '+n(i+1)+' از مسیر '+n(index+1),()=>{trip.legs.splice(i,1);if(!trip.legs.length)trip.legs.push(null);changed();}));
    list.append(row);
   });card.append(list);
   if(current.catalog||readOnly)for(const issue of info.issues){const leg=trip.legs[issue.index],prior=trip.legs[issue.index-1];const messages={missing:'بخش '+n(issue.index+1)+' هنوز انتخاب نشده است.',distance:'مسافت بخش '+n(issue.index+1)+' در بانک مشخص نیست.',unavailable:'بخش '+n(issue.index+1)+' دیگر در مسیرهای فعال بانک موجود نیست.',changed:'مشخصات بخش '+n(issue.index+1)+' در بانک تغییر کرده؛ دوباره انتخابش کنید.',disconnected:'اتصال قطع است: پایان بخش قبل «'+(prior?.destination||'')+'» و شروع این بخش «'+(leg?.origin||'')+'» است.'};card.append(el('p',messages[issue.kind],'cr-trip-warning'));}
   const footer=el('div','','cr-trip-actions');
   if(!readOnly){const add=button('+ افزودن بخش مسیر',()=>{trip.legs.push(null);changed();});add.disabled=!trip.legs.at(-1)||current.busy||!current.catalog;add.dataset.addLeg=trip.id;footer.append(add);}
   const selected=trip.legs.filter(Boolean);
-  if(selected.length){const map=el('div','','cr-map');map.hidden=true;let dispose;const toggle=button('نمایش نقشه',()=>{map.hidden=!map.hidden;toggle.textContent=map.hidden?'نمایش نقشه':'بستن نقشه';if(map.hidden){dispose?.();map.replaceChildren();}else{dispose=root.BAMCO_ROUTE_BANK_TOOLS.mountMap(map,selected.map((leg,i)=>({id:trip.id+'-'+i,definition:{...leg,id:leg.roadId,active:true}})),{language:'fa',fitRoutes:true,renderCard:row=>el('p',row.definition.name)});disposeMaps.push(dispose);}});footer.append(toggle);card.append(footer,map);}else card.append(footer);
+  if(selected.length){const map=el('div','','cr-map');map.hidden=true;let dispose;const toggle=button('نمایش نقشه',()=>{map.hidden=!map.hidden;toggle.textContent=map.hidden?'نمایش نقشه':'بستن نقشه';if(map.hidden){dispose?.();map.replaceChildren();}else{dispose=root.BAMCO_ROUTE_BANK_TOOLS.mountMap(map,selected.map((leg,i)=>({id:trip.id+'-'+i,definition:{...leg,id:leg.roadId,active:true}})),{language:'fa',fitRoutes:true,renderCard:row=>root.BAMCO_BANKS.routeCard(row,{language:'fa',popup:true})});disposeMaps.push(dispose);}});footer.append(toggle);card.append(footer,map);}else card.append(footer);
   return card;
  }
  async function loadCatalog(){

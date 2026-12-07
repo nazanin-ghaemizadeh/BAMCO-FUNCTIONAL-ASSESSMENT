@@ -18,7 +18,7 @@ function render(host,screen,phase){
  if(screen==='phases'){
   const grid=el('div','','phase-grid');
   for(let p=1;p<=4;p++){
-   const days=plan.filter(day=>day.phase===p),chosen=days.filter(P.assigned).length,totals=P.coverage(plan,p,allocations[p-1],snapshot.mileage?.durability),good=chosen===days.length&&totals.every(r=>r.status==='ready'),answered=tests.filter(t=>Number(snapshot.records?.['durability:phase-'+p+':'+t.id]?.score)>0).length;
+   const days=plan.filter(day=>day.phase===p&&(P.dayLegs(day).length||day.day<=P.protectedDay(snapshot))),chosen=days.filter(P.assigned).length,totals=P.coverage(plan,p,allocations[p-1],snapshot.mileage?.durability),good=chosen===days.length&&totals.every(r=>r.status==='ready'),answered=tests.filter(t=>Number(snapshot.records?.['durability:phase-'+p+':'+t.id]?.score)>0).length;
    const card=button('',()=>app.openPhase(p),'phase-card');card.dataset.phase=p;
    const top=el('span','','phase-card-top');top.append(el('span','فاز '+n(p),'phase-card-title'),el('span',!chosen?'آماده برنامه‌ریزی':good?'برنامه تکمیل است':'در حال برنامه‌ریزی','phase-status '+(good?'ready':'')));
    const art=el('span','','phase-card-art');for(const id of P.ids)art.append(icon(id));
@@ -27,77 +27,92 @@ function render(host,screen,phase){
   }
   host.append(grid);return;
  }
- let draft=structuredClone(plan),dirty=false,busy=false,startCity=P.phaseStart(snapshot,plan,phase);
- const generation=app.phaseState().generation,last=P.protectedDay(snapshot),days=()=>draft.filter(p=>p.phase===phase),firstDay=days()[0]?.day;
- const loadOptions=[...new Set([...tests.flatMap(t=>window.BAMCO_QUESTION_BANK?.loads(t)||t.loadConditions||window.BAMCO_WORKBOOK?.tests[t.sourceId]?.loads||[]),...plan.flatMap(P.dayLegs).map(p=>p.loadCondition).filter(Boolean)])];
- const originSnapshot=()=>({...snapshot,config:{...snapshot.config,durabilityPhaseVersion:3},missions:{...snapshot.missions,['durability:phase-plan-'+phase]:{...snapshot.missions?.['durability:phase-plan-'+phase],startCity}}});
+ const programs=P.circuitPrograms({...snapshot,durabilitySchedule:plan}),draft=programs[phase-1],last=P.protectedDay(snapshot),generation=app.phaseState().generation;
+ const lockedRows=plan.filter(d=>d.day<=last),lockedIds=new Set(lockedRows.map(d=>d.planLegId).filter(Boolean)),legacy=lockedRows.filter(d=>d.phase===phase&&!d.planLegId);
+ const phaseLocked=readOnly||phase<(lockedRows.at(-1)?.phase||0),originLocked=phaseLocked||lockedRows.some(d=>d.phase===phase);
+ const loadOptions=[...new Set([...tests.flatMap(t=>window.BAMCO_QUESTION_BANK?.loads(t)||t.loadConditions||window.BAMCO_WORKBOOK?.tests[t.sourceId]?.loads||[]),...draft.groups.map(g=>g.load).filter(Boolean)])];
+ let dirty=false,busy=false,preview=[];
  const current=()=>{const state=app.phaseState();return host.isConnected&&host.phaseRenderKey===renderKey&&state.generation===generation&&state.active&&state.phase===phase;};
- const hero=el('section','','phase-program surface panel'),head=el('div','','phase-heading');
- head.append(el('h2','برنامه فاز '+n(phase)),el('span',n(days().length)+' روز · '+n(Object.values(allocations[phase-1]).reduce((a,b)=>a+b,0))+' کیلومتر','phase-total'));
+ const hero=el('section','','phase-program surface panel'),head=el('div','','phase-heading'),summary=el('span','','phase-total');head.append(el('h2','برنامه فاز '+n(phase)),summary);
  const chart=el('div','','phase-coverage');chart.setAttribute('aria-label','پیمایش انتخاب‌شده و هدف هر نوع جاده');hero.append(head,chart);host.append(hero);
- const editor=el('section','','phase-load-editor'),editorHead=el('div','','phase-heading surface panel'),progress=el('span','','phase-total');
- const startLabel=el('label','مبدأ فاز','phase-start-label'),start=el('select');start.id='phaseStartCity';
- for(const city of [...new Set(['تهران','کرمان',startCity])])start.append(new Option(city,city));start.value=startCity;start.disabled=readOnly||firstDay<=last;startLabel.append(start);
- editorHead.append(startLabel,progress);
- const list=el('div','','phase-load-days'),notice=el('p','','phase-save-status');notice.setAttribute('role','status');
+ const editor=el('section','','phase-load-editor'),editorHead=el('div','','phase-heading surface panel'),status=el('span','','phase-total');
+ const startLabel=el('label','شهر شروع و پایان مسیرها','phase-start-label'),start=el('select');start.id='phaseStartCity';
+ for(const city of [...new Set(['تهران','کرمان',draft.startCity])])start.append(new Option(city,city));start.value=draft.startCity;start.disabled=originLocked;startLabel.append(start);editorHead.append(startLabel,status);
+ const notice=el('p','','phase-save-status');notice.setAttribute('role','status');const cards=el('div','','cr-load-cards phase-circuit-cards');editor.append(editorHead,notice,cards);host.append(editor);
  const save=button('ذخیره برنامه فاز',savePlan,'primary'),calendar=button('تقویم روزانه',()=>openSaved('days')),scores=button('امتیازدهی فاز',()=>openSaved('phaseScores'));
  save.dataset.phaseSave='';calendar.dataset.phaseCalendar='';scores.dataset.phaseScores='';pendingActions=[save,calendar,scores];
- editor.append(editorHead,notice,list);host.append(editor);
- function updateDay(day,legs){draft[day.day-1]=P.buildDay(day.day,phase,legs);dirty=true;notice.textContent='تغییرات برنامه فاز ذخیره نشده است.';paintCoverage();}
- function paintCoverage(){
-  chart.replaceChildren();for(const info of P.coverage(draft,phase,allocations[phase-1],snapshot.mileage?.durability)){
+ const groupFor=load=>{let group=draft.groups.find(g=>g.load===load);if(!group){group={load,itineraries:[]};draft.groups.push(group)}return group;};
+ const remove=(label,action)=>{const b=button('',action,'cr-remove');b.setAttribute('aria-label',label);b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';return b};
+ const changed=()=>{dirty=true;notice.textContent='تغییرات برنامه فاز ذخیره نشده است.';paint();};
+ function addLeg(trip,edge){trip.legs.push({...P.leg(edge,edge.km||rows.find(r=>r.id===edge.routeId)?.cap||1,phase),id:crypto.randomUUID()});changed();}
+ function paint(){
+  disposeMaps();preview=P.circuitSchedule({...snapshot,durabilitySchedule:plan},programs,rows,catalog);cards.replaceChildren();chart.replaceChildren();cards.inert=busy;start.disabled=originLocked||busy;save.disabled=phaseLocked||busy;
+  const days=preview.filter(d=>d.phase===phase),trips=P.circuitTrips(draft),closed=trips.filter(({group,trip})=>!P.circuitIssues(draft,group,trip,rows,catalog,lockedIds).length).length;
+  summary.textContent=n(days.length)+' روز · '+n(days.reduce((sum,d)=>sum+d.km,0))+' کیلومتر';status.textContent=n(closed)+' از '+n(trips.length)+' مسیر حلقه‌ای کامل';
+  for(const info of P.coverage(preview,phase,allocations[phase-1],snapshot.mileage?.durability)){
    const row=rows.find(r=>r.id===info.id),box=el('div','','phase-bar-row '+info.status);theme(box,info.id);box.dataset.phaseCoverage=info.id;
    const label=el('div','','phase-bar-label');label.append(icon(info.id),el('strong',row.name));
-   const numbers=el('div','','phase-bar-numbers');numbers.append(el('strong',n(info.selected)+' از '+n(info.target)+' کیلومتر'));
-   const track=el('div','','phase-bar-track');track.setAttribute('role','meter');track.setAttribute('aria-label',row.name);track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax',String(Math.max(info.target,info.selected,1)));track.setAttribute('aria-valuenow',String(info.selected));const fill=el('i');fill.style.width=Math.max(0,Math.min(100,info.target?info.selected/info.target*100:0))+'%';track.append(fill);
-   box.append(label,numbers,track);if(info.delta>0)box.append(el('p',n(info.delta)+' کیلومتر بیشتر از هدف','phase-bar-status'));chart.append(box);
+   const numbers=el('div','','phase-bar-numbers');numbers.append(el('strong',n(info.selected)+' از '+n(info.target)+' کیلومتر'),el('span',info.delta>0?n(info.delta)+' کیلومتر بیشتر':n(-info.delta)+' کیلومتر باقی‌مانده'));
+   const track=el('div','','phase-bar-track'),fill=el('i');fill.style.width=Math.max(0,Math.min(100,info.target?info.selected/info.target*100:0))+'%';track.append(fill);box.append(label,numbers,track);chart.append(box);
   }
-  save.disabled=readOnly||busy;progress.textContent=n(days().filter(P.assigned).length)+' از '+n(days().length)+' روز مشخص شده';
+  if(legacy.length){const history=el('details','','phase-circuit-history surface panel');history.append(el('summary',n(legacy.length)+' روز ثبت‌شدهٔ قبلی'));for(const day of legacy)history.append(el('p','روز '+n(day.day)+' · '+day.route+' · '+n(day.km)+' کیلومتر'));cards.append(history);}
+  const shown=[...new Set([...loadOptions,...draft.groups.map(g=>g.load)])];
+  if(!shown.length)cards.append(el('p','برای سؤال‌های این خودرو، حالت بار تعریف نشده است.','cr-empty'));
+  for(const load of shown){
+   const group=draft.groups.find(g=>g.load===load)||{load,itineraries:[]},card=el('article','','cr-load-card');card.dataset.phaseLoadCard=load;
+   const header=el('header','','cr-load-head'),heading=el('div','','cr-load-heading');heading.append(el('h2',load||'تعیین حالت بار'),el('p',n(group.itineraries.length)+' مسیر حلقه‌ای · '+n(group.itineraries.reduce((sum,t)=>sum+t.legs.filter(l=>l?.roadId).length,0))+' روز'));
+   header.append(window.BAMCO_COMPREHENSIVE_ROUTING.loadIcon(load),heading);
+   if(!phaseLocked&&load){const add=button('+ افزودن مسیر حلقه‌ای',()=>{groupFor(load).itineraries.push({id:crypto.randomUUID(),order:Math.max(0,...P.circuitTrips(draft).map(({trip})=>trip.order||0))+1,legs:[null]});changed();});add.dataset.phaseAddCircuit=load;header.append(add);}
+   card.append(header);
+   if(!load&&!phaseLocked){const select=el('select');select.setAttribute('aria-label','حالت بار مسیرهای قبلی');select.append(new Option('انتخاب حالت بار',''));for(const name of loadOptions)select.append(new Option(name,name));select.onchange=()=>{const target=groupFor(select.value);target.itineraries.push(...group.itineraries);draft.groups=draft.groups.filter(g=>g!==group);changed();};card.append(select);}
+   if(!group.itineraries.length)card.append(el('p','هنوز مسیری انتخاب نشده است.','cr-empty'));
+   group.itineraries.forEach((trip,index)=>card.append(tripCard(group,trip,index)));cards.append(card);
+  }
+  window.BAMCO_DROPDOWNS?.(host);
  }
- function paintDays(){disposeMaps();list.replaceChildren();for(const day of days())list.append(dayCard(day));window.BAMCO_DROPDOWNS?.(host);}
- function dayCard(day){
-  const frozen=readOnly||day.day<=last,origin=P.dayOrigin(originSnapshot(),draft,day.day),stored=P.dayLegs(day),legs=stored.length?structuredClone(stored):[{loadCondition:'',km:0}];
-  const card=el('article','','phase-load-day');card.dataset.phaseDay=day.day;theme(card,day.routeId);
-  const header=el('div','','phase-load-day-head'),dayBadge=el('div','','phase-day-badge');dayBadge.append(el('small','روز'),el('strong',n(day.day-firstDay+1)));
-  const heading=el('div','','phase-load-day-title');heading.append(el('h3','برنامه روز '+n(day.day-firstDay+1)),el('span','روز '+n(day.day)+' آزمون'+(frozen?' · ثبت‌شده':origin?' · شروع از '+origin:'')));
-  const total=el('strong',n(day.km)+' کیلومتر','phase-total');header.append(dayBadge,heading,total);card.append(header);
-  const body=el('div','','phase-leg-list');
-  legs.forEach((leg,index)=>{
-   const row=el('div','','phase-load-leg');row.dataset.phaseLeg=index;
-   const art=window.BAMCO_COMPREHENSIVE_ROUTING?.loadIcon(leg.loadCondition||'حالت بار')||el('span','','cr-load-icon');row.append(art);
-   const fields=el('div','','phase-leg-fields');
-   const routeLabel=el('label','مسیر'),route=el('select');route.dataset.phaseRoute='';route.setAttribute('aria-label','مسیر بخش '+n(index+1)+' روز '+n(day.day));
-   const from=index?legs[index-1].destination:origin,choices=P.optionsFrom(catalog,from);
-   route.append(new Option(from?'انتخاب مسیر از '+from:'ابتدا مسیر روز قبل را مشخص کنید',''));
-   for(const edge of choices)route.append(new Option((edge.name||edge.origin+' — '+edge.destination)+' · '+(rows.find(r=>r.id===edge.routeId)?.name||''),edge.id));
-   if(leg.roadId&&!choices.some(r=>r.id===leg.roadId))route.append(new Option(leg.route||leg.name,leg.roadId));route.value=leg.roadId||'';route.disabled=frozen||!from;
-   routeLabel.append(route);
-   const loadLabel=el('label','حالت بار'),load=el('select');load.dataset.phaseLoad='';load.setAttribute('aria-label','حالت بار بخش '+n(index+1)+' روز '+n(day.day));load.append(new Option('انتخاب حالت بار',''));for(const name of loadOptions)load.append(new Option(name,name));load.value=leg.loadCondition||'';load.disabled=frozen;loadLabel.append(load);
-   const distanceLabel=el('label','پیمایش (کیلومتر)'),km=el('input');km.dataset.phaseDistance='';km.setAttribute('aria-label','پیمایش بخش '+n(index+1)+' روز '+n(day.day));km.type='text';km.inputMode='decimal';km.autocomplete='off';km.value=leg.km?n(leg.km):'';km.disabled=frozen;distanceLabel.append(km);
-   fields.append(routeLabel,loadLabel,distanceLabel);row.append(fields);
-   const detail=el('div','','phase-leg-road');if(leg.routeId){detail.append(icon(leg.routeId),el('span',(rows.find(r=>r.id===leg.routeId)?.name||'')+' · سقف روزانه '+n(rows.find(r=>r.id===leg.routeId)?.cap)+' کیلومتر'));if(leg.roadKm)detail.append(el('span','مسافت بانک: '+n(leg.roadKm)+' کیلومتر'));}fields.append(detail);
-   route.onchange=()=>{const edge=choices.find(e=>e.id===route.value);legs[index]=edge?{...P.leg(edge,edge.km||rows.find(r=>r.id===edge.routeId)?.cap||1,phase),loadCondition:leg.loadCondition||''}:{loadCondition:leg.loadCondition||'',km:0};updateDay(day,legs);paintDays();};
-   load.onchange=()=>{legs[index].loadCondition=load.value;updateDay(day,legs);paintDays();};
-   km.oninput=()=>{const pos=km.selectionStart;km.value=km.value.replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]).replace(/[٠-٩]/g,d=>'۰۱۲۳۴۵۶۷۸۹'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]).replace(/\./g,'٫');km.setSelectionRange(pos,pos);};
-   km.onchange=()=>{legs[index].km=value(km.value);updateDay(day,legs);paintDays();};
-   if(!frozen){const remove=button('',()=>{legs.splice(index,1);updateDay(day,legs);paintDays();},'phase-leg-remove');remove.setAttribute('aria-label','حذف بخش '+n(index+1)+' روز '+n(day.day));remove.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';row.append(remove);}
-   body.append(row);
-  });card.append(body);
-  if(!frozen&&stored.length)for(const issue of P.dayIssues(originSnapshot(),draft,day,rows))card.append(el('p',issue,'phase-day-warning'));
-  const actions=el('div','','phase-day-actions'),add=button('+ افزودن مسیر',()=>{legs.push({loadCondition:legs.at(-1)?.loadCondition||'',km:0});updateDay(day,legs);paintDays();});add.dataset.phaseAddRoute=day.day;add.disabled=frozen||!legs.at(-1)?.roadId||!origin;if(!frozen)actions.append(add);
-  if(legs.some(p=>p.roadId)){
-   const map=el('div','','cr-map phase-day-map');map.hidden=true;let dispose;
-   const toggle=button('نمایش نقشه',()=>{map.hidden=!map.hidden;toggle.textContent=map.hidden?'نمایش نقشه':'بستن نقشه';if(map.hidden){dispose?.();map.replaceChildren();}else{const records=legs.filter(l=>l.roadId).map((l,i)=>({id:day.day+'-'+i,definition:mapDefinition(l)}));dispose=window.BAMCO_ROUTE_BANK_TOOLS.mountMap(map,records,{language:'fa',fitRoutes:true,renderCard:row=>window.BAMCO_BANKS.routeCard(row,{language:'fa',popup:true})});disposers.push(dispose);}});actions.append(toggle);card.append(actions,map);
-  }else card.append(actions);
+ function tripCard(group,trip,index){
+  const card=el('section','','cr-trip phase-circuit');card.dataset.phaseCircuit=trip.id;
+  const issues=P.circuitIssues(draft,group,trip,rows,catalog,lockedIds),selected=trip.legs.filter(l=>l?.roadId),closed=!issues.length;
+  const header=el('div','','cr-trip-head');header.append(el('h3','مسیر حلقه‌ای '+n(index+1)),el('span',closed?'حلقه کامل':'در حال تکمیل','phase-loop-status '+(closed?'is-closed':'')),el('span',n(selected.reduce((sum,l)=>sum+(Number(l.km)||0),0))+' کیلومتر','cr-trip-km'));
+  if(!phaseLocked){const del=remove('حذف مسیر حلقه‌ای '+n(index+1)+' برای '+group.load,()=>{group.itineraries=group.itineraries.filter(t=>t!==trip);changed();});del.disabled=trip.legs.some(l=>lockedIds.has(l?.id));header.append(del)}card.append(header);
+  const graph=el('div','','phase-circuit-graph');graph.setAttribute('aria-label','گراف مسیر حلقه‌ای '+n(index+1));
+  const node=(name,end=false)=>{const item=el('span','','phase-graph-node'+(end?' is-return':''));item.append(el('i'),el('strong',name));return item;};graph.append(node(draft.startCity));
+  selected.forEach((leg,i)=>{
+   const day=preview.find(d=>d.planLegId===leg.id),edge=button('',()=>card.querySelector('[data-circuit-leg-id="'+leg.id+'"]')?.scrollIntoView({block:'center',behavior:'smooth'}),'phase-graph-edge');
+   edge.append(el('span','روز '+n(day?.day||i+1)),icon(leg.routeId),el('small',n(leg.km)+' کیلومتر'));edge.setAttribute('aria-label','مشاهده روز '+n(day?.day||i+1)+'، '+leg.route);graph.append(edge,node(leg.destination,i===selected.length-1&&P.circuitIssues(draft,group,trip,[],catalog,lockedIds).every(issue=>!issue.includes('مسیر باز'))&&leg.destination===draft.startCity));
+  });card.append(graph);
+  const list=el('div','','cr-legs');trip.legs.forEach((leg,i)=>{
+   const row=el('div','','phase-circuit-leg');row.dataset.circuitLegId=leg?.id||'';row.dataset.circuitLegIndex=i;
+   const frozen=phaseLocked||lockedIds.has(leg?.id),from=i?trip.legs[i-1]?.destination:draft.startCity,choices=P.optionsFrom(catalog,from),day=preview.find(d=>d.planLegId===leg?.id);
+   const badge=el('div','','phase-circuit-day');badge.append(icon(leg?.routeId||'rural'),el('strong',day?'روز '+n(day.day):'بخش '+n(i+1)));row.append(badge);
+   const label=el('label','مسیر'),route=el('select');route.dataset.circuitRoute='';route.setAttribute('aria-label','مسیر بخش '+n(i+1)+' برای '+group.load);
+   route.append(new Option(from?'انتخاب مسیر از '+from:'ابتدا بخش قبل را انتخاب کنید',''));for(const edge of choices)route.append(new Option((edge.name||edge.origin+' — '+edge.destination)+' · '+rows.find(r=>r.id===edge.routeId)?.name,edge.id));
+   if(leg?.roadId&&!choices.some(e=>e.id===leg.roadId))route.append(new Option(leg.route,leg.roadId));route.value=leg?.roadId||'';route.disabled=frozen||!from;
+   route.onchange=()=>{const edge=choices.find(e=>e.id===route.value);trip.legs[i]=edge?{...P.leg(edge,edge.km||rows.find(r=>r.id===edge.routeId)?.cap||1,phase),id:leg?.id||crypto.randomUUID()}:null;changed();};label.append(route);row.append(label);
+   const distance=el('label','پیمایش (کیلومتر)'),km=el('input');km.dataset.circuitDistance='';km.setAttribute('aria-label','پیمایش بخش '+n(i+1)+' برای '+group.load);km.type='text';km.inputMode='decimal';km.autocomplete='off';km.value=leg?.km?n(leg.km):'';km.disabled=frozen||!leg;
+   km.oninput=()=>{const pos=km.selectionStart;km.value=km.value.replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]).replace(/[٠-٩]/g,d=>'۰۱۲۳۴۵۶۷۸۹'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]).replace(/\./g,'٫');km.setSelectionRange(pos,pos);};km.onchange=()=>{leg.km=value(km.value);changed();};distance.append(km);row.append(distance);
+   if(!phaseLocked){const del=remove('حذف بخش '+n(i+1)+' از مسیر '+n(index+1),()=>{trip.legs.splice(i,1);if(!trip.legs.length)trip.legs.push(null);changed();});del.disabled=frozen;row.append(del)}
+   if(leg){const detail=el('small',rows.find(r=>r.id===leg.routeId)?.name+' · سقف روزانه '+n(rows.find(r=>r.id===leg.routeId)?.cap)+' کیلومتر'+(leg.roadKm?' · مسافت بانک '+n(leg.roadKm)+' کیلومتر':''),'phase-circuit-detail');row.append(detail)}
+   list.append(row);
+  });card.append(list);
+  for(const issue of issues)card.append(el('p',issue,'cr-trip-warning'));
+  const actions=el('div','','cr-trip-actions');
+  if(!phaseLocked){
+   const add=button('+ افزودن بخش مسیر',()=>{trip.legs.push(null);changed();});add.dataset.circuitAddLeg=trip.id;add.disabled=!trip.legs.at(-1)?.roadId;actions.append(add);
+   const end=trip.legs.at(-1)?.destination,returns=P.optionsFrom(catalog,end).filter(r=>r.destination===draft.startCity);
+   if(end&&end!==draft.startCity&&returns.length===1){const back=button('افزودن مسیر برگشت',()=>addLeg(trip,returns[0]));back.dataset.circuitReturn=trip.id;actions.append(back)}
+   else if(end&&end!==draft.startCity&&returns.length>1){const back=el('select');back.dataset.circuitReturnChoice=trip.id;back.setAttribute('aria-label','انتخاب مسیر برگشت');back.append(new Option('انتخاب مسیر برگشت',''));for(const edge of returns)back.append(new Option(edge.name+' · '+rows.find(r=>r.id===edge.routeId)?.name,edge.id));back.onchange=()=>{const edge=returns.find(r=>r.id===back.value);if(edge)addLeg(trip,edge)};actions.append(back)}
+  }
+  if(selected.length){const map=el('div','','cr-map phase-day-map');map.hidden=true;let dispose;const toggle=button('نمایش نقشه',()=>{map.hidden=!map.hidden;toggle.textContent=map.hidden?'نمایش نقشه':'بستن نقشه';if(map.hidden){dispose?.();map.replaceChildren()}else{dispose=window.BAMCO_ROUTE_BANK_TOOLS.mountMap(map,selected.map((leg,i)=>({id:trip.id+'-'+i,definition:mapDefinition(leg)})),{language:'fa',fitRoutes:true,renderCard:row=>window.BAMCO_BANKS.routeCard(row,{language:'fa',popup:true})});disposers.push(dispose)}});actions.append(toggle);card.append(actions,map)}else card.append(actions);
   return card;
  }
- start.onchange=()=>{startCity=start.value;dirty=true;notice.textContent='تغییر مبدأ ذخیره نشده است.';paintDays();};
+ start.onchange=()=>{draft.startCity=start.value;changed();};
  async function openSaved(section){if(busy||!current())return;if(dirty&&!await savePlan())return;const state=app.phaseState();if(state.generation===generation&&state.active&&state.phase===phase)app.openPhase(phase,section)}
- async function savePlan(){if(busy||readOnly||!current())return false;try{
-  const next=P.validatePlan({...originSnapshot(),durabilitySchedule:plan},draft,rows);busy=true;save.disabled=true;list.inert=true;start.disabled=true;notice.textContent='در حال ذخیره برنامه…';
-  if(!await app.savePhasePlan(next,allocations,{phase,startCity}))throw Error('ذخیره تأیید نشد؛ دوباره تلاش کنید.');dirty=false;if(!current())return true;render(host,'phase',phase);window.BAMCO_PHASE_UI.actions(document.getElementById('assessmentTabActions'));host.querySelector('.phase-save-status').textContent='برنامه فاز ذخیره شد.';return true;
- }catch(error){if(current())notice.textContent=error.message;return false}finally{busy=false;save.disabled=readOnly;list.inert=false;start.disabled=readOnly||firstDay<=last}}
- paintDays();paintCoverage();
+ async function savePlan(){if(busy||phaseLocked||!current())return false;try{
+  P.circuitSchedule({...snapshot,durabilitySchedule:plan},programs,rows,catalog,phase);busy=true;paint();notice.textContent='در حال ذخیره برنامه…';
+  if(!await app.savePhaseCircuit(draft))throw Error('ذخیره تأیید نشد؛ دوباره تلاش کنید.');dirty=false;if(!current())return true;render(host,'phase',phase);window.BAMCO_PHASE_UI.actions(document.getElementById('assessmentTabActions'));host.querySelector('.phase-save-status').textContent='برنامه فاز ذخیره شد.';return true;
+ }catch(error){if(current())notice.textContent=error.message;return false}finally{busy=false;if(current())paint();save.disabled=phaseLocked}}
+ paint();
 }
-window.BAMCO_PHASE_UI={render,unmount,actions(host){if(pendingActions){host.querySelectorAll('[data-phase-save],[data-phase-calendar],[data-phase-scores]').forEach(n=>n.remove());host.append(...pendingActions);}}};
+window.BAMCO_PHASE_UI={render,unmount,actions(host){if(pendingActions&&host){host.querySelectorAll('[data-phase-save],[data-phase-calendar],[data-phase-scores]').forEach(n=>n.remove());host.append(...pendingActions);}}};
 })();

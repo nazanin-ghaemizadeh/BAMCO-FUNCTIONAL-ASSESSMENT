@@ -469,7 +469,8 @@ function renderDayNavigation(){
  host.classList.toggle('hidden',!c||!['days','menu'].includes(dayScreen));
  if(!c){host.replaceChildren();return}
  if(dayScreen==='days'){
-  const plan=state.tab==='drive'?driveProgram():dayCategoryPlan().filter(p=>!phases||p.phase===state.durPhase);
+  const plan=state.tab==='drive'?driveProgram():dayCategoryPlan().filter(p=>!phases||p.phase===state.durPhase&&(phases.dayLegs(p).length||p.day<=phases.protectedDay(snapshot())));
+  if(state.tab==='durability'&&phases&&!plan.length){host.innerHTML='<div class="surface panel cr-empty">هنوز مسیری برای این فاز ثبت نشده است.</div>';return}
   host.innerHTML=(state.tab==='drive'?'<div class="drive-plan-summary"><span>'+number(plan.length)+' روز</span><strong>جمع پیمایش برنامه: '+number(plan.reduce((sum,day)=>sum+day.km,0))+' کیلومتر</strong></div>':'')+'<div class="assessment-days-grid">'+plan.map(p=>{
    const theme=dayRouteAppearance(p),drive=state.tab==='drive';
    const pending=!drive&&phases&&!phases.assigned(p)&&p.day>phases.protectedDay(snapshot());
@@ -1040,24 +1041,21 @@ window.BAMCO_ASSESSMENT={
   phaseState(){return {active:state.tab==='durability'&&dayScreen==='phase',generation:caseGeneration,snapshot:workingSnapshot(),plan:dayCategoryPlan(),rows:targetRows(),phase:state.durPhase,tests:candidates('durability'),catalog:DB.roadCatalog,readOnly:readOnly||!hasPermission('durability')}},
   openPhase(phase,section='phase'){if(!phases||!Number.isInteger(phase)||phase<1||phase>4)return;state.durPhase=phase;dayScreen=section;state.category='همه';state.query='';state.page=0;finishNavigation()},
   phaseIllustration:dayRouteAppearance,
-  async savePhasePlan(plan,targets,program){
-    if(readOnly||!cloudSave||!hasPermission('durability'))return false;
-    const original=snapshot(),generation=caseGeneration;
-    let key,entry;
-    const config={...state.config,durabilityPhaseVersion:program?3:Math.max(2,Number(state.config.durabilityPhaseVersion)||0),durabilityPhaseTargets:phases.targets(targetRows()),durDays:plan.length},missions={...state.missions};
-    if(program){
-      if(program.phase!==state.durPhase||![1,2,3,4].includes(program.phase))throw Error('فاز معتبر نیست.');
-      const currentPlan=dayCategoryPlan(),priorCity=phases.phaseStart(original,currentPlan,program.phase),first=currentPlan.find(d=>d.phase===program.phase);
-      if(!['تهران','کرمان',priorCity].includes(program.startCity))throw Error('مبدأ باید تهران یا کرمان باشد.');
-      if(first.day<=phases.protectedDay(original)&&program.startCity!==priorCity)throw Error('مبدأ فاز دارای روز ثبت‌شده قابل تغییر نیست.');
-      key='durability:phase-plan-'+program.phase;entry={...missions[key],startCity:program.startCity,updatedAt:new Date().toISOString()};missions[key]=entry;
-    }
-    plan=phases.validatePlan({...original,config,missions,durabilitySchedule:dayCategoryPlan()},plan,targetRows());
-    state.config=config;state.missions=missions;state.durabilitySchedule=plan;
+  async savePhaseCircuit(program){
+    if(readOnly||!cloudSave||!hasPermission('durability')||state.tab!=='durability'||dayScreen!=='phase')return false;
+    const original=snapshot(),generation=caseGeneration,phase=program.phase;
+    if(phase!==state.durPhase||![1,2,3,4].includes(phase))throw Error('فاز معتبر نیست.');
+    const base={...original,durabilitySchedule:dayCategoryPlan()},programs=phases.circuitPrograms(base),prior=programs[phase-1];
+    if(!['تهران','کرمان',prior.startCity].includes(program.startCity))throw Error('مبدأ باید تهران یا کرمان باشد.');
+    if(base.durabilitySchedule.some(d=>d.phase===phase&&d.day<=phases.protectedDay(base))&&program.startCity!==prior.startCity)throw Error('مبدأ فاز دارای روز ثبت‌شده قابل تغییر نیست.');
+    programs[phase-1]=structuredClone({...program,version:4});
+    const plan=phases.circuitSchedule(base,programs,targetRows(),DB.roadCatalog,phase),missions={...state.missions},entries={};
+    for(const entry of programs){const key='durability:phase-plan-'+entry.phase;entries[key]={...entry,updatedAt:entry.phase===phase?new Date().toISOString():entry.updatedAt};missions[key]=entries[key]}
+    state.config={...state.config,durabilityPhaseVersion:4,durabilityPhaseTargets:phases.targets(targetRows()),durDays:plan.length};state.missions=missions;state.durabilitySchedule=plan;
     const submitted=snapshot();let ok=false;
     try{ok=window.BAMCO_CASES?.saveNow?await window.BAMCO_CASES.saveNow(submitted):save(submitted)}
-    finally{if(!ok&&generation===caseGeneration){if(state.config===submitted.config)state.config=original.config;if(state.durabilitySchedule===submitted.durabilitySchedule)state.durabilitySchedule=original.durabilitySchedule;if(key&&state.missions[key]===entry){if(original.missions[key])state.missions[key]=original.missions[key];else delete state.missions[key]}}}
-    return ok&&generation===caseGeneration;
+    finally{if(!ok&&generation===caseGeneration){if(state.config===submitted.config)state.config=original.config;if(state.durabilitySchedule===submitted.durabilitySchedule)state.durabilitySchedule=original.durabilitySchedule;for(const [key,entry]of Object.entries(entries))if(state.missions[key]===entry){if(original.missions[key])state.missions[key]=original.missions[key];else delete state.missions[key]}}}
+    return Boolean(ok&&generation===caseGeneration);
   },
 
   mission,

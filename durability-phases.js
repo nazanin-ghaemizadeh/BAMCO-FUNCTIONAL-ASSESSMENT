@@ -3,7 +3,7 @@ const precision=n=>Math.round(Number(n)*1000)/1000;
 const ids=['urban','rural','hot','offroad','mountain'];
 const fa=n=>Number(n).toLocaleString('fa-IR');
 const city=s=>String(s||'').trim().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ');
-// Every phase has the same mileage targets and the same number of day slots.
+// Phase targets stay equal. Version 4 derives days from load-based route circuits.
 function targets(rows){return Array.from({length:4},()=>Object.fromEntries(rows.map(r=>[r.id,precision(r.km/4)])))}
 function daysPerPhase(rows){return rows.reduce((sum,r)=>sum+Math.ceil(precision(r.km/4)/r.cap),0)}
 function phaseOf(day,plan){if(day.phase>=1&&day.phase<=4)return Number(day.phase);if(day.cycle>=1&&day.cycle<=4)return Number(day.cycle);return Math.min(4,Math.floor((day.day-1)/Math.max(1,plan.length/4))+1)}
@@ -37,6 +37,7 @@ function dayIssues(snapshot,plan,day,rows=[]){
 function protectedDay(snapshot){const used=new Set(Object.keys(snapshot.mileage?.durability||{}).map(Number));for(const [key,value]of Object.entries(snapshot.records||{}))if(key.startsWith('durability:')&&Object.keys(value||{}).length)used.add(Number(key.split(':')[1]));for(const [key,value]of Object.entries(snapshot.missions||{}))if(key.startsWith('durability:')&&Object.keys(value||{}).length)used.add(Number(key.split(':')[1]));return Math.max(0,...[...used].filter(Number.isFinite))}
 function recalculate(plan,startOdo=0,last=0){let cumulative=0;return plan.map(p=>{cumulative=precision(cumulative+Number(p.km||0));return p.day<=last?p:{...p,cum:cumulative,odo:precision(Number(startOdo||0)+cumulative)}})}
 function manualPlan(snapshot,readOnly=false,rows){
+ if(Number(snapshot.config?.durabilityPhaseVersion)>=4)return normalize(snapshot.durabilitySchedule||[]);
  const old=normalize(snapshot.durabilitySchedule||[]),last=protectedDay(snapshot),count=Math.max(daysPerPhase(rows),Math.ceil(last/4));
  const slots=Array.from({length:count*4},(_,i)=>emptyDay(i+1,Math.floor(i/count)+1));
  const manual=Number(snapshot.config?.durabilityPhaseVersion)>=1||Array.isArray(snapshot.config?.durabilityPhaseTargets);
@@ -78,6 +79,67 @@ function validatePlan(snapshot,plan,rows=[]){
  }return recalculate(plan,snapshot.config?.startOdo,last);
 }
 function replacePhase(snapshot,phase,legs){const next=normalize(snapshot.durabilitySchedule||[]).map(p=>p.phase===phase?legs.find(l=>l.day===p.day):p);if(next.some(p=>!p))throw Error('تعداد روزهای فاز ثابت است.');return validatePlan(snapshot,next)}
-const api={ids,precision,targets,daysPerPhase,phaseOf,normalize,coverage,protectedDay,manualPlan,replacePhase,leg,emptyDay,assigned,originForDay,optionsFrom,assignDay,validatePlan,dayLegs,phaseStart,dayOrigin,buildDay,dayIssues};
+// Load-based circuits generate one day for each bank-route segment.
+function circuitPrograms(snapshot){
+ const plan=normalize(snapshot.durabilitySchedule||[]),last=protectedDay(snapshot);
+ return Array.from({length:4},(_,i)=>{
+  const phase=i+1,saved=snapshot.missions?.['durability:phase-plan-'+phase];
+  if(saved?.version===4&&Array.isArray(saved.groups))return structuredClone({...saved,phase});
+  const program={version:4,phase,startCity:phaseStart(snapshot,plan,phase),groups:[]};let previous=null,order=0;
+  for(const day of plan.filter(p=>p.phase===phase&&p.day>last))for(const [index,source]of dayLegs(day).entries()){
+   if(!source.roadId)continue;
+   const load=source.loadCondition||'',id='legacy-'+phase+'-'+day.day+'-'+index;
+   let group=program.groups.find(g=>g.load===load);if(!group){group={load,itineraries:[]};program.groups.push(group)}
+   if(!previous||previous.load!==load||city(previous.trip.legs.at(-1)?.destination)!==city(source.origin)||city(previous.trip.legs.at(-1)?.destination)===city(program.startCity)){
+    const trip={id:'trip-'+id,order:++order,legs:[]};group.itineraries.push(trip);previous={load,trip};
+   }
+   previous.trip.legs.push({...structuredClone(source),id});
+  }
+  return program;
+ });
+}
+function circuitTrips(program){return program.groups.flatMap(group=>group.itineraries.map(trip=>({group,trip}))).sort((a,b)=>(a.trip.order||0)-(b.trip.order||0))}
+function circuitIssues(program,group,trip,rows=[],catalog=[],lockedIds=new Set()){
+ const issues=[],legs=trip.legs||[],start=city(program.startCity);
+ if(!group.load?.trim())issues.push('حالت بار را مشخص کنید.');
+ if(!legs.length)issues.push('یک مسیر از بانک انتخاب کنید.');
+ legs.forEach((p,i)=>{
+  if(!p?.roadId){issues.push('مسیر بخش '+fa(i+1)+' را انتخاب کنید.');return}
+  const from=i?legs[i-1]?.destination:start;
+  if(!from||city(p.origin)!==city(from))issues.push('بخش '+fa(i+1)+' باید از '+(from||'مقصد بخش قبل')+' شروع شود.');
+  if(lockedIds.has(p.id))return;
+  const current=optionsFrom(catalog,p.origin).find(r=>r.id===p.roadId);
+  if(!current||city(current.destination)!==city(p.destination)||current.routeId!==p.routeId)issues.push('مسیر بخش '+fa(i+1)+' در بانک تغییر کرده یا غیرفعال است؛ دوباره انتخاب کنید.');
+  if(!Number.isFinite(p.km)||p.km<=0||p.km>200000)issues.push('پیمایش بخش '+fa(i+1)+' باید بیشتر از صفر و حداکثر ۲۰۰٬۰۰۰ کیلومتر باشد.');
+  const row=rows.find(r=>r.id===p.routeId);if(row&&p.km>row.cap+.001)issues.push('پیمایش بخش '+fa(i+1)+' از سقف روزانه '+fa(row.cap)+' کیلومتر بیشتر است.');
+ });
+ if(legs.length&&legs.every(p=>p?.roadId)&&city(legs.at(-1).destination)!==start)issues.push('مسیر باز است؛ از '+legs.at(-1).destination+' به '+program.startCity+' برگردید.');
+ return [...new Set(issues)];
+}
+function circuitSchedule(snapshot,programs,rows=[],catalog=[],strictPhase=0){
+ const old=normalize(snapshot.durabilitySchedule||[]),last=protectedDay(snapshot),protectedRows=old.filter(d=>d.day<=last),locked=new Map(protectedRows.filter(d=>d.planLegId).map(d=>[d.planLegId,d])),lockedIds=new Set(locked.keys());
+ const output=[],seen=new Set();
+ for(const program of programs.slice().sort((a,b)=>a.phase-b.phase)){
+  for(const day of protectedRows.filter(d=>d.phase===program.phase&&!d.planLegId))output.push(structuredClone(day));
+  for(const {group,trip}of circuitTrips(program)){
+   const issues=circuitIssues(program,group,trip,rows,catalog,lockedIds);
+   if(strictPhase===program.phase&&issues.length)throw Error(group.load+' · '+issues[0]);
+   for(const source of trip.legs){
+    if(!source?.roadId)continue;
+    if(!source.id||seen.has(source.id))throw Error('شناسه بخش‌های مسیر تکراری یا نامعتبر است.');seen.add(source.id);
+    const leg={...structuredClone(source),loadCondition:group.load},day=output.length+1,recorded=locked.get(source.id);
+    if(recorded){
+     const before=dayLegs(recorded)[0];
+     if(strictPhase&&(['roadId','origin','destination','routeId','km','loadCondition'].some(k=>before[k]!==leg[k])||recorded.day!==day||recorded.phase!==program.phase||recorded.planTripId!==trip.id))throw Error('مسیر، بار و شماره روزهای ثبت‌شده قابل تغییر نیستند.');
+     output.push(structuredClone(recorded));
+    }else output.push({...buildDay(day,program.phase,[leg]),planLegId:source.id,planTripId:trip.id,needsRoute:issues.length>0});
+   }
+  }
+ }
+ if(strictPhase)for(const day of protectedRows)if(JSON.stringify(output[day.day-1])!==JSON.stringify(day))throw Error('این تغییر، روزهای ثبت‌شده را جابه‌جا یا حذف می‌کند. مسیر جدید را پس از روزهای ثبت‌شده اضافه کنید.');
+ return recalculate(output,snapshot.config?.startOdo,last);
+}
+
+const api={circuitPrograms,circuitTrips,circuitIssues,circuitSchedule,ids,precision,targets,daysPerPhase,phaseOf,normalize,coverage,protectedDay,manualPlan,replacePhase,leg,emptyDay,assigned,originForDay,optionsFrom,assignDay,validatePlan,dayLegs,phaseStart,dayOrigin,buildDay,dayIssues};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_DURABILITY_PHASES=api;
 })(typeof window==='object'?window:globalThis);

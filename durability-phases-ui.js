@@ -13,7 +13,7 @@ function disposeMaps(){for(const dispose of disposers)dispose?.();disposers=[]}
 function unmount(){disposeMaps();pendingActions=null}
 function render(host,screen,phase){
  unmount();
- const {rows,tests,snapshot,readOnly,catalog,plan:source,phaseCount,origins,settingsNotice}=app.phaseState(),plan=P.normalize(source,snapshot),allocations=P.targets(rows,snapshot);
+ const {rows,tests,snapshot,readOnly,catalog,plan:source,phaseCount,origins,destinations,settingsNotice}=app.phaseState(),plan=P.normalize(source,snapshot),allocations=P.targets(rows,snapshot);
  const renderKey={};host.phaseRenderKey=renderKey;host.replaceChildren();host.classList.add('durability-phases');
  if(settingsNotice)host.append(el('p',settingsNotice,'phase-settings-notice'));
  if(screen==='phases'){
@@ -40,8 +40,8 @@ function render(host,screen,phase){
  const startLabel=el('label','مبدأ فاز','phase-start-label'),start=el('select');start.id='phaseStartCity';
  for(const city of [...new Set([...origins,draft.startCity])])start.append(new Option(city,city));start.value=draft.startCity;start.disabled=originLocked;startLabel.append(start);
  const endLabel=el('label','مقصد فاز','phase-start-label'),end=el('select');end.id='phaseEndCity';
- for(const city of window.BAMCO_DURABILITY_PLANNER.destinations)end.append(new Option(city,city));
- const refreshEnd=()=>{end.querySelector('option[data-legacy]')?.remove();const saved=P.programEnd(draft);if(!window.BAMCO_DURABILITY_PLANNER.destinations.includes(saved)){const old=new Option('مقصد قبلی: '+saved,'');old.disabled=true;old.dataset.legacy='';end.prepend(old);end.value='';}else end.value=saved;end._refreshDropdown?.();};refreshEnd();end.disabled=originLocked;endLabel.append(end);editorHead.append(startLabel,endLabel,status);
+ for(const city of destinations)end.append(new Option(city,city));
+ const refreshEnd=()=>{end.querySelector('option[data-legacy]')?.remove();const saved=P.programEnd(draft);if(!destinations.includes(saved)){const old=new Option('مقصد قبلی: '+saved,'');old.disabled=true;old.dataset.legacy='';end.prepend(old);end.value='';}else end.value=saved;end._refreshDropdown?.();};refreshEnd();end.disabled=originLocked;endLabel.append(end);editorHead.append(startLabel,endLabel,status);
  const notice=el('p','','phase-save-status');notice.setAttribute('role','status');const cards=el('div','','cr-load-cards phase-circuit-cards');editor.append(editorHead,notice,cards);host.append(editor);
  const save=button('ذخیره برنامه فاز',savePlan,'primary'),calendar=button('تقویم روزانه',()=>openSaved('days')),scores=button('امتیازدهی فاز',()=>openSaved('phaseScores'));
  save.dataset.phaseSave='';calendar.dataset.phaseCalendar='';scores.dataset.phaseScores='';pendingActions=[save,calendar,scores];
@@ -118,7 +118,7 @@ function render(host,screen,phase){
   if(selected.length){const map=el('div','','cr-map phase-day-map');map.hidden=true;let dispose;const toggle=button('نمایش نقشه',()=>{map.hidden=!map.hidden;toggle.textContent=map.hidden?'نمایش نقشه':'بستن نقشه';if(map.hidden){dispose?.();map.replaceChildren()}else{dispose=window.BAMCO_ROUTE_BANK_TOOLS.mountMap(map,selected.map((leg,i)=>({id:trip.id+'-'+i,definition:mapDefinition(leg)})),{language:'fa',fitRoutes:true,renderCard:row=>window.BAMCO_BANKS.routeCard(row,{language:'fa',popup:true})});disposers.push(dispose)}});actions.append(toggle);card.append(actions,map)}else card.append(actions);
   return card;
  }
- start.onchange=()=>{draft.startCity=start.value;if(!draft.endCity&&!window.BAMCO_DURABILITY_PLANNER.destinations.includes(start.value))draft.endCity=window.BAMCO_DURABILITY_PLANNER.endCity();refreshEnd();changed();};
+ start.onchange=()=>{draft.startCity=start.value;if(!draft.endCity&&!destinations.includes(start.value))draft.endCity=window.BAMCO_DURABILITY_PLANNER.endCity();refreshEnd();changed();};
  end.onchange=()=>{draft.endCity=end.value;changed();};
  async function openSaved(section){if(busy||!current())return;if(dirty&&!await savePlan())return;const state=app.phaseState();if(state.generation===generation&&state.active&&state.phase===phase)app.openPhase(phase,section)}
  async function savePlan(){if(busy||phaseLocked||!current())return false;try{

@@ -21,6 +21,8 @@ const planned={...base,missions:{'durability:phase-plan-4':{version:4,phase:4,st
 assert.equal(P.count(P.configure(planned,{...settings,phaseCount:2}).snapshot),4);
 const extended=P.configure(planned,settings).snapshot;assert.equal(P.count(extended),6);assert.equal(extended.durabilitySchedule[0].phase,4);assert.equal(extended.durabilitySchedule[0].km,150);
 assert.deepEqual(planner.origins({origins:['  شيراز ','شیراز','بم']}),['تهران','بم','شیراز']);
+assert.deepEqual(planner.destinationOptions({origins:['شیراز'],destinations:[' كاشان ','کاشان','بم']}),['تهران','بم','کاشان']);
+assert.equal(planner.endCity({destinations:['یزد'],endCity:'یزد'}),'یزد');
 
 (async()=>{
  const errors=[],vc=new VirtualConsole();vc.on('jsdomError',error=>errors.push(error.message));
@@ -41,18 +43,26 @@ assert.deepEqual(planner.origins({origins:['  شيراز ','شیراز','بم']}
  change(d.getElementById('durabilityDefaultDestination'),'بم','change');
  host.querySelector('form').dispatchEvent(new w.Event('submit',{cancelable:true,bubbles:true}));await tick();
  assert.deepEqual([...d.getElementById('durabilityDefaultDestination').options].map(o=>o.value),['تهران','بم']);assert.equal(savedSettings.endCity,'بم');assert.equal(savedSettings.phaseCount,6);assert.equal(savedSettings.startCity,'شیراز');assert.deepEqual(savedSettings.origins,['تهران','بم','شیراز']);
- host.innerHTML='<div class="assessment-page-toolbar"></div>';await w.BAMCO_SETTINGS.mount(host,'settings-durability');assert.equal(d.getElementById('durabilityPhaseCount').value,'۶');assert.equal(d.getElementById('durabilityDefaultOrigin').value,'شیراز');assert.equal(d.getElementById('durabilityDefaultDestination').value,'بم');host.remove();
- w.BAMCO_DATA.roadCatalog=[edge,{...edge,id:'shiraz',origin:'شیراز',destination:'بم',routeId:'rural'}];
+ host.innerHTML='<div class="assessment-page-toolbar"></div>';await w.BAMCO_SETTINGS.mount(host,'settings-durability');assert.equal(d.getElementById('durabilityPhaseCount').value,'۶');assert.equal(d.getElementById('durabilityDefaultOrigin').value,'شیراز');assert.equal(d.getElementById('durabilityDefaultDestination').value,'بم');
+ change(d.getElementById('durabilityNewDestination'),' یزد ');d.getElementById('durabilityAddDestination').click();
+ assert.equal(d.getElementById('durabilityDefaultDestination').value,'یزد');
+ assert.deepEqual([...d.getElementById('durabilityDefaultOrigin').options].map(o=>o.value),['تهران','بم','شیراز']);
+ change(d.getElementById('durabilityNewDestination'),'یزد');d.getElementById('durabilityNewDestination').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+ assert.equal(host.querySelectorAll('.durability-destination-chip').length,3);assert.equal(revision,1);
+ host.querySelector('form').dispatchEvent(new w.Event('submit',{cancelable:true,bubbles:true}));await tick();
+ assert.equal(savedSettings.endCity,'یزد');assert.deepEqual(savedSettings.destinations,['تهران','بم','یزد']);
+ host.innerHTML='<div class="assessment-page-toolbar"></div>';await w.BAMCO_SETTINGS.mount(host,'settings-durability');assert.equal(d.getElementById('durabilityDefaultDestination').value,'یزد');assert.equal(host.querySelectorAll('.durability-destination-chip').length,3);host.remove();
+ w.BAMCO_DATA.roadCatalog=[edge,{...edge,id:'shiraz',origin:'شیراز',destination:'یزد',routeId:'rural'}];
  const app=w.BAMCO_ASSESSMENT;w.BAMCO_CASES={current:()=>({id:'fixture'}),saveNow:async snapshot=>{stored=clone(snapshot);return true}};
  const open=(snapshot=base,hash='')=>{w.history.replaceState(null,'','/case.html?id=fixture'+hash);app.open(clone(snapshot),s=>stored=clone(s),false,()=>true,'durability')};
- app.setDurabilitySettings(savedSettings);open({...base,config:{...base.config,startCity:null}});d.querySelector('[data-open=durability]').click();
- assert.equal(d.querySelectorAll('.phase-card').length,6);app.openPhase(6);assert.equal(d.querySelector('#phaseStartCity').value,'شیراز');assert.equal(d.querySelector('#phaseEndCity').value,'بم');assert.deepEqual([...d.querySelector('#phaseEndCity').options].map(o=>o.value),['تهران','بم']);
+ app.setDurabilitySettings(savedSettings);open({...base,config:{...base.config,startCity:null}});d.querySelector('[data-open=setup]').click();assert.equal(d.getElementById('endCity').value,'یزد');assert.deepEqual([...d.getElementById('endCity').options].map(o=>o.value),['تهران','بم','یزد']);app.navigateModule('durability');d.querySelector('[data-open=durability]').click();
+ assert.equal(d.querySelectorAll('.phase-card').length,6);app.openPhase(6);assert.equal(d.querySelector('#phaseStartCity').value,'شیراز');assert.equal(d.querySelector('#phaseEndCity').value,'یزد');assert.deepEqual([...d.querySelector('#phaseEndCity').options].map(o=>o.value),['تهران','بم','یزد']);
  assert.equal(d.querySelectorAll('[data-phase-optimize],.phase-optimizer').length,0);
  const add=d.querySelector('[data-phase-add-circuit]');add.click();change(d.querySelector('[data-circuit-route]'),'shiraz','change');d.querySelector('[data-phase-save]').click();await tick();
- assert.equal(stored.config.durabilityPhaseCount,6);assert.equal(stored.durabilitySchedule[0].phase,6);assert.equal(stored.durabilitySchedule[0].origin,'شیراز');assert.equal(stored.durabilitySchedule[0].destination,'بم');assert.equal(stored.missions['durability:phase-plan-6'].endCity,'بم');assert.equal(stored.config.durabilityPhaseTargets.length,6);
- const invalid=clone(stored.missions['durability:phase-plan-6']);invalid.endCity='شیراز';await assert.rejects(app.savePhaseCircuit(invalid),/تهران یا بم/);
- const daily={version:5,phase:6,startCity:'شیراز',endCity:'بم',groups:[],days:[{id:'manual-day',load:stored.durabilitySchedule[0].legs[0].loadCondition,legs:clone(stored.durabilitySchedule[0].legs)}]};
- assert.equal(await app.savePhaseCircuit(daily),true);assert.equal(stored.durabilitySchedule[0].destination,'بم');assert.equal(stored.config.durabilityPhaseVersion,5);
+ assert.equal(stored.config.durabilityPhaseCount,6);assert.equal(stored.durabilitySchedule[0].phase,6);assert.equal(stored.durabilitySchedule[0].origin,'شیراز');assert.equal(stored.durabilitySchedule[0].destination,'یزد');assert.equal(stored.missions['durability:phase-plan-6'].endCity,'یزد');assert.equal(stored.config.durabilityPhaseTargets.length,6);
+ const invalid=clone(stored.missions['durability:phase-plan-6']);invalid.endCity='شیراز';await assert.rejects(app.savePhaseCircuit(invalid),/فهرست تنظیمات/);
+ const daily={version:5,phase:6,startCity:'شیراز',endCity:'یزد',groups:[],days:[{id:'manual-day',load:stored.durabilitySchedule[0].legs[0].loadCondition,legs:clone(stored.durabilitySchedule[0].legs)}]};
+ assert.equal(await app.savePhaseCircuit(daily),true);assert.equal(stored.durabilitySchedule[0].destination,'یزد');assert.equal(stored.config.durabilityPhaseVersion,5);
  open(stored,'#types/durability/phases/6/scores');assert.equal(app.scoreContext().phase,6);
  const test=app.currentTests()[0];const scored=clone(stored);scored.records['durability:phase-6:'+test.id]={score:8};
  const model=w.BAMCO_REPORT.build(scored,{mode:'durability'}),unit=model.units.find(u=>u.test.id===test.id);assert.equal(unit.total,6);assert.equal(unit.answered,1);assert.equal(unit.entries[0].phase,6);

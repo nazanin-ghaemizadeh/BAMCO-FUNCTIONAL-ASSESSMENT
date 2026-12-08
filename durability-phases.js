@@ -186,7 +186,7 @@ function configure(snapshot,settings,readOnly=false){
  const history=protectedDay(snapshot)>0||Object.entries(snapshot.records||{}).some(([k,v])=>k.startsWith('durability:')&&Object.keys(v||{}).length)||Object.entries(snapshot.missions||{}).some(([k,v])=>/^durability:phase-\d+$/.test(k)&&Object.keys(v||{}).length);
  const wouldDrop=programs.some(p=>p.phase>requested&&((p.days||[]).length||p.groups.some(g=>g.itineraries.some(t=>t.legs.some(l=>l?.roadId)))))||plan.some(d=>d.phase>requested&&dayLegs(d).length);
  const keep=readOnly||!settings||history||wouldDrop,phases=keep?before:requested;
- const layout=settings&&!readOnly?{phaseCount:phases,origins:planner.origins(settings),startCity:planner.startCity(settings),endCity:planner.endCity(settings)}:{};
+ const layout=settings&&!readOnly?{phaseCount:phases,origins:planner.origins(settings),destinations:planner.destinationOptions(settings),startCity:planner.startCity(settings),endCity:planner.endCity(settings)}:{};
  const config={...snapshot.config,durabilityPhaseCount:phases,durabilitySettings:{...snapshot.config?.durabilitySettings,...layout}};
  if(!config.startCity||!readOnly&&!history&&!hasRoutes&&!planner.origins(config.durabilitySettings).includes(config.startCity))config.startCity=planner.startCity(config.durabilitySettings);
  if(!config.endCity&&!readOnly&&!history&&!hasRoutes&&config.durabilitySettings?.endCity)config.endCity=planner.endCity(config.durabilitySettings,config.startCity);

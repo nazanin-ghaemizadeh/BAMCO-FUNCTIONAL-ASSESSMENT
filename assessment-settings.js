@@ -107,27 +107,30 @@ function durabilityForm(host,saved){
  const phaseCount=input(planner.phaseCount(definition),1,100);phaseCount.id='durabilityPhaseCount';
  const start=document.createElement('select');start.id='durabilityDefaultOrigin';
  const end=document.createElement('select');end.id='durabilityDefaultDestination';
- end.append(...planner.destinations.map(city=>new Option(city,city)));end.value=planner.endCity(definition);
- const originNames=planner.origins(definition);
- const originList=text('div','','durability-origin-list');
- const newCity=document.createElement('input');newCity.type='text';newCity.maxLength=80;newCity.placeholder='نام شهر';newCity.id='durabilityNewOrigin';
- const cityStatus=text('p','','durability-origin-status');cityStatus.setAttribute('role','status');
- function renderOrigins(selected){
-  start.replaceChildren(...originNames.map(city=>new Option(city,city)));start.value=selected;
-  originList.replaceChildren(...originNames.map(city=>text('span',city,'durability-origin-chip')));
-  start._refreshDropdown?.();
+ function cityEditor(select,kind,label,names,selected){
+  const editor=text('div','','durability-city-editor'),list=text('div','','durability-origin-list');
+  const newCity=document.createElement('input');newCity.type='text';newCity.maxLength=80;newCity.placeholder='نام شهر';newCity.id='durabilityNew'+kind;
+  const status=text('p','','durability-origin-status');status.setAttribute('role','status');
+  function render(value){
+   select.replaceChildren(...names.map(city=>new Option(city,city)));select.value=value;
+   list.replaceChildren(...names.map(city=>text('span',city,'durability-city-chip durability-'+kind.toLowerCase()+'-chip')));
+   select._refreshDropdown?.();
+  }
+  function add(){
+   const name=planner.cityName(newCity.value);
+   if(!name||name.length>80){status.textContent='نام شهر را بین ۱ تا ۸۰ حرف وارد کنید.';newCity.focus();return;}
+   if(names.includes(name)){status.textContent='این '+label+' در فهرست وجود دارد.';return;}
+   names.push(name);render(name);newCity.value='';status.textContent='';
+  }
+  newCity.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();add();}});
+  const control=button('+ افزودن '+label,add);control.id='durabilityAdd'+kind;
+  const row=text('div','','durability-origin-add');row.append(field(label+' جدید',newCity),control);
+  editor.append(row,list,status);render(selected);return {editor,names};
  }
- function addOrigin(){
-  const name=planner.cityName(newCity.value);
-  if(!name){cityStatus.textContent='نام شهر را وارد کنید.';newCity.focus();return;}
-  if(originNames.includes(name)){cityStatus.textContent='این مبدأ در فهرست وجود دارد.';return;}
-  originNames.push(name);renderOrigins(name);newCity.value='';cityStatus.textContent='';
- }
- newCity.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();addOrigin();}});
- const add=button('+ افزودن مبدأ',addOrigin);add.id='durabilityAddOrigin';
- const addRow=text('div','','durability-origin-add');addRow.append(field('مبدأ جدید',newCity),add);
- setup.append(field('تعداد فازهای آزمون',phaseCount),field('مبدأ پیش‌فرض شروع',start),field('مقصد پیش‌فرض پایان',end),addRow,originList,cityStatus);
- renderOrigins(planner.startCity(definition));values.append(setup);
+ const origin=cityEditor(start,'Origin','مبدأ',planner.origins(definition),planner.startCity(definition));
+ const destination=cityEditor(end,'Destination','مقصد',planner.destinationOptions(definition),planner.endCity(definition));
+ const cities=text('div','','durability-city-editors');cities.append(origin.editor,destination.editor);
+ setup.append(field('تعداد فازهای آزمون',phaseCount),field('مبدأ پیش‌فرض شروع',start),field('مقصد پیش‌فرض پایان',end),cities);values.append(setup);
  const range=text('div','','formgrid functional-settings-range');
  const [min,max,step]=['min','max','step'].map(key=>input((definition?.range||planner.defaultRange)[key],1,200000));
  range.append(field('حداقل پیمایش (کیلومتر)',min),field('حداکثر پیمایش (کیلومتر)',max),field('گام پیمایش (کیلومتر)',step));
@@ -175,8 +178,8 @@ function durabilityForm(host,saved){
   }
   const count=numericValue(phaseCount);
   if(!Number.isInteger(count)||count<1||count>100)throw Error('تعداد فازها باید عدد صحیح بین ۱ تا ۱۰۰ باشد.');
-  if(!planner.destinations.includes(end.value))throw Error('مقصد باید تهران یا بم باشد.');
-  return {range,profiles,phaseCount:count,origins:originNames.slice(),startCity:start.value,endCity:end.value};
+  if(!destination.names.includes(end.value))throw Error('مقصد را از فهرست انتخاب کنید.');
+  return {range,profiles,phaseCount:count,origins:origin.names.slice(),destinations:destination.names.slice(),startCity:start.value,endCity:end.value};
  });
 }
 const bankRoute=(row,reverse=false)=>{

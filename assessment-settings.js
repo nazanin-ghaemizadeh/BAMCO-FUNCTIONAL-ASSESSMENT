@@ -106,6 +106,8 @@ function durabilityForm(host,saved){
  const setup=text('section','','durability-settings-plan');
  const phaseCount=input(planner.phaseCount(definition),1,100);phaseCount.id='durabilityPhaseCount';
  const start=document.createElement('select');start.id='durabilityDefaultOrigin';
+ const end=document.createElement('select');end.id='durabilityDefaultDestination';
+ end.append(...planner.destinations.map(city=>new Option(city,city)));end.value=planner.endCity(definition);
  const originNames=planner.origins(definition);
  const originList=text('div','','durability-origin-list');
  const newCity=document.createElement('input');newCity.type='text';newCity.maxLength=80;newCity.placeholder='نام شهر';newCity.id='durabilityNewOrigin';
@@ -124,7 +126,7 @@ function durabilityForm(host,saved){
  newCity.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();addOrigin();}});
  const add=button('+ افزودن مبدأ',addOrigin);add.id='durabilityAddOrigin';
  const addRow=text('div','','durability-origin-add');addRow.append(field('مبدأ جدید',newCity),add);
- setup.append(field('تعداد فازهای آزمون',phaseCount),field('مبدأ پیش‌فرض شروع',start),addRow,originList,cityStatus);
+ setup.append(field('تعداد فازهای آزمون',phaseCount),field('مبدأ پیش‌فرض شروع',start),field('مقصد پیش‌فرض پایان',end),addRow,originList,cityStatus);
  renderOrigins(planner.startCity(definition));values.append(setup);
  const range=text('div','','formgrid functional-settings-range');
  const [min,max,step]=['min','max','step'].map(key=>input((definition?.range||planner.defaultRange)[key],1,200000));
@@ -173,7 +175,8 @@ function durabilityForm(host,saved){
   }
   const count=numericValue(phaseCount);
   if(!Number.isInteger(count)||count<1||count>100)throw Error('تعداد فازها باید عدد صحیح بین ۱ تا ۱۰۰ باشد.');
-  return {range,profiles,phaseCount:count,origins:originNames.slice(),startCity:start.value};
+  if(!planner.destinations.includes(end.value))throw Error('مقصد باید تهران یا بم باشد.');
+  return {range,profiles,phaseCount:count,origins:originNames.slice(),startCity:start.value,endCity:end.value};
  });
 }
 const bankRoute=(row,reverse=false)=>{

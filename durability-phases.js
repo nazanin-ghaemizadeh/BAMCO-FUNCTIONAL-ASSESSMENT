@@ -89,6 +89,7 @@ function circuitPrograms(snapshot){
   const phase=i+1,saved=snapshot.missions?.['durability:phase-plan-'+phase];
   if(saved?.version>=4&&Array.isArray(saved.groups))return structuredClone({...saved,phase});
   const program={version:4,phase,startCity:phaseStart(snapshot,plan,phase),groups:[]};let previous=null,order=0;
+  if(snapshot.config?.endCity&&!plan.some(d=>d.phase===phase&&dayLegs(d).length))program.endCity=snapshot.config.endCity;
   for(const day of plan.filter(p=>p.phase===phase&&p.day>last))for(const [index,source]of dayLegs(day).entries()){
    if(!source.roadId)continue;
    const load=source.loadCondition||'',id='legacy-'+phase+'-'+day.day+'-'+index;
@@ -102,8 +103,10 @@ function circuitPrograms(snapshot){
  });
 }
 function circuitTrips(program){return program.groups.flatMap(group=>group.itineraries.map(trip=>({group,trip}))).sort((a,b)=>(a.trip.order||0)-(b.trip.order||0))}
+function programEnd(program){return city(program.endCity||program.startCity)}
+function tripEnd(program,trip){return circuitTrips(program).at(-1)?.trip===trip?programEnd(program):city(program.startCity)}
 function circuitIssues(program,group,trip,rows=[],catalog=[],lockedIds=new Set()){
- const issues=[],legs=trip.legs||[],start=city(program.startCity);
+ const issues=[],legs=trip.legs||[],start=city(program.startCity),end=tripEnd(program,trip);
  if(!group.load?.trim())issues.push('حالت بار را مشخص کنید.');
  if(!legs.length)issues.push('یک مسیر از بانک انتخاب کنید.');
  legs.forEach((p,i)=>{
@@ -116,7 +119,27 @@ function circuitIssues(program,group,trip,rows=[],catalog=[],lockedIds=new Set()
   if(!Number.isFinite(p.km)||p.km<=0||p.km>200000)issues.push('پیمایش بخش '+fa(i+1)+' باید بیشتر از صفر و حداکثر ۲۰۰٬۰۰۰ کیلومتر باشد.');
   const row=rows.find(r=>r.id===p.routeId);if(row&&p.km>row.cap+.001)issues.push('پیمایش بخش '+fa(i+1)+' از سقف روزانه '+fa(row.cap)+' کیلومتر بیشتر است.');
  });
- if(legs.length&&legs.every(p=>p?.roadId)&&city(legs.at(-1).destination)!==start)issues.push('مسیر باز است؛ از '+legs.at(-1).destination+' به '+program.startCity+' برگردید.');
+ if(legs.length&&legs.every(p=>p?.roadId)&&city(legs.at(-1).destination)!==end)issues.push(end===start?'مسیر باز است؛ از '+legs.at(-1).destination+' به '+program.startCity+' برگردید.':'مسیر کامل نیست؛ پایان این مسیر باید '+end+' باشد.');
+ return [...new Set(issues)];
+}
+function dailyProgramIssues(program,rows=[],catalog=[],locked=new Set()){
+ const issues=[];let from=city(program.startCity);
+ for(const [index,day]of (program.days||[]).entries()){
+  const legs=day.legs||[],totals={};
+  if(!day.load?.trim())issues.push('حالت بار روز '+fa(index+1)+' را مشخص کنید.');
+  if(!legs.length)issues.push('مسیر روز '+fa(index+1)+' را انتخاب کنید.');
+  for(const leg of legs){
+   if(city(leg.origin)!==from)issues.push('مسیر روز '+fa(index+1)+' باید از '+from+' ادامه یابد.');
+   if(!locked.has(day.id)&&!locked.has(day.lockedDay)){
+    const edge=optionsFrom(catalog,leg.origin).find(r=>r.id===leg.roadId);
+    if(!edge||city(edge.destination)!==city(leg.destination)||edge.routeId!==leg.routeId)issues.push('مسیر روز '+fa(index+1)+' در بانک تغییر کرده است؛ دوباره انتخاب کنید.');
+    if(!Number.isFinite(leg.km)||leg.km<=0||leg.km>200000)issues.push('پیمایش روز '+fa(index+1)+' معتبر نیست.');
+   }
+   totals[leg.routeId]=(totals[leg.routeId]||0)+Number(leg.km||0);from=city(leg.destination);
+  }
+  if(!locked.has(day.id)&&!locked.has(day.lockedDay)&&rows.reduce((sum,r)=>sum+(totals[r.id]||0)/r.cap,0)>1.000001)issues.push('پیمایش روز '+fa(index+1)+' از ظرفیت روزانه بیشتر است.');
+ }
+ if(program.days?.length&&from!==programEnd(program))issues.push('پایان برنامهٔ فاز باید '+programEnd(program)+' باشد.');
  return [...new Set(issues)];
 }
 function circuitSchedule(snapshot,programs,rows=[],catalog=[],strictPhase=0){
@@ -163,12 +186,13 @@ function configure(snapshot,settings,readOnly=false){
  const history=protectedDay(snapshot)>0||Object.entries(snapshot.records||{}).some(([k,v])=>k.startsWith('durability:')&&Object.keys(v||{}).length)||Object.entries(snapshot.missions||{}).some(([k,v])=>/^durability:phase-\d+$/.test(k)&&Object.keys(v||{}).length);
  const wouldDrop=programs.some(p=>p.phase>requested&&((p.days||[]).length||p.groups.some(g=>g.itineraries.some(t=>t.legs.some(l=>l?.roadId)))))||plan.some(d=>d.phase>requested&&dayLegs(d).length);
  const keep=readOnly||!settings||history||wouldDrop,phases=keep?before:requested;
- const layout=settings&&!readOnly?{phaseCount:phases,origins:planner.origins(settings),startCity:planner.startCity(settings)}:{};
+ const layout=settings&&!readOnly?{phaseCount:phases,origins:planner.origins(settings),startCity:planner.startCity(settings),endCity:planner.endCity(settings)}:{};
  const config={...snapshot.config,durabilityPhaseCount:phases,durabilitySettings:{...snapshot.config?.durabilitySettings,...layout}};
  if(!config.startCity||!readOnly&&!history&&!hasRoutes&&!planner.origins(config.durabilitySettings).includes(config.startCity))config.startCity=planner.startCity(config.durabilitySettings);
+ if(!config.endCity&&!readOnly&&!history&&!hasRoutes&&config.durabilitySettings?.endCity)config.endCity=planner.endCity(config.durabilitySettings,config.startCity);
  let result={...snapshot,config};
  if(phases!==before&&hasRoutes&&!history){
-  const updated=Array.from({length:phases},(_,i)=>programs[i]||{version:4,phase:i+1,startCity:config.startCity,groups:[]});
+  const updated=Array.from({length:phases},(_,i)=>programs[i]||{version:4,phase:i+1,startCity:config.startCity,...(config.endCity?{endCity:config.endCity}:{}),groups:[]});
   result={...result,config:{...config,durabilityPhaseVersion:updated.some(p=>p.version===5)?5:4},missions:{...snapshot.missions}};
   for(const p of updated)result.missions['durability:phase-plan-'+p.phase]=p;
   result.durabilitySchedule=circuitSchedule(snapshot,updated);
@@ -176,6 +200,6 @@ function configure(snapshot,settings,readOnly=false){
  return {snapshot:result,notice:!readOnly&&settings&&requested!==phases?'تعداد فازهای این پرونده '+fa(phases)+' باقی مانده است؛ تغییر به '+fa(requested)+' فاز با سوابق یا مسیرهای ذخیره‌شدهٔ آن تداخل دارد.':''};
 }
 
-const api={count,configure,circuitPrograms,circuitTrips,circuitIssues,circuitSchedule,ids,precision,targets,daysPerPhase,phaseOf,normalize,coverage,protectedDay,manualPlan,replacePhase,leg,emptyDay,assigned,originForDay,optionsFrom,assignDay,validatePlan,dayLegs,phaseStart,dayOrigin,buildDay,dayIssues};
+const api={count,configure,circuitPrograms,circuitTrips,programEnd,tripEnd,dailyProgramIssues,circuitIssues,circuitSchedule,ids,precision,targets,daysPerPhase,phaseOf,normalize,coverage,protectedDay,manualPlan,replacePhase,leg,emptyDay,assigned,originForDay,optionsFrom,assignDay,validatePlan,dayLegs,phaseStart,dayOrigin,buildDay,dayIssues};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_DURABILITY_PHASES=api;
 })(typeof window==='object'?window:globalThis);

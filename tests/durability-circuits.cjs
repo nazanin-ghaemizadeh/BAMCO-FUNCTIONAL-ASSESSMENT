@@ -25,4 +25,17 @@ const laterActual={...saved,mileage:{durability:{4:90}}};assert.throws(()=>P.cir
 const previous={...base,config:{...base.config,durabilityPhaseVersion:3},durabilitySchedule:[P.buildDay(1,1,trip.legs.map(l=>({...l,loadCondition:'فقط راننده'}))),P.buildDay(2,1,[{...leg('urban'),loadCondition:'بار کامل'}]),P.emptyDay(3,1)]};
 const migrated=P.circuitPrograms(previous);assert.equal(P.circuitSchedule(previous,migrated,rows,catalog,1).length,3);
 const recordedPrevious={...previous,mileage:{durability:{1:280}}};const preserved=P.circuitSchedule(recordedPrevious,P.circuitPrograms(recordedPrevious),rows,catalog,1);assert.equal(preserved.length,2);assert.deepEqual(preserved[0],previous.durabilitySchedule[0]);
+// Intermediate trips still reconnect at the origin; only the last ends at the phase destination.
+catalog.push({id:'bam',origin:'تهران',destination:'بم',routeId:'hot',km:400,active:true,bidirectional:true});
+const destinationPlan=structuredClone(programs);destinationPlan[0].endCity='بم';
+destinationPlan[0].groups[1].itineraries[0].legs.push({...leg('bam'),id:'last-leg'});
+const destinationSchedule=P.circuitSchedule(base,destinationPlan,rows,catalog,1);
+assert.equal(destinationSchedule[1].destination,'تهران');assert.equal(destinationSchedule.filter(d=>d.phase===1).at(-1).destination,'بم');
+assert.equal(P.tripEnd(destinationPlan[0],destinationPlan[0].groups[0].itineraries[0]),'تهران');
+assert.equal(P.tripEnd(destinationPlan[0],destinationPlan[0].groups[1].itineraries[0]),'بم');
+destinationPlan[0].groups[1].itineraries[0].legs.pop();assert.throws(()=>P.circuitSchedule(base,destinationPlan,rows,catalog,1),/پایان.*بم/);
+const daily={phase:1,version:5,startCity:'تهران',endCity:'بم',groups:[],days:[{id:'one',load:'بار کامل',legs:[leg('bam')]}]};
+assert.deepEqual(P.dailyProgramIssues(daily,rows,catalog),[]);
+assert(P.dailyProgramIssues({...daily,endCity:'تهران'},rows,catalog).some(message=>message.includes('پایان')));
+daily.days[0].legs[0].origin='قم';assert(P.dailyProgramIssues(daily,rows,catalog).some(message=>message.includes('ادامه')));
 console.log('PASS load circuits: closed loops, one edge per day, dynamic numbering, one-way roads, editable km, independent phases, migration and protected history');

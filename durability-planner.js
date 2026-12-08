@@ -2,10 +2,12 @@
 const routes=[{id:'urban',name:'شهری',weights:[25,25],cap:300},{id:'rural',name:'جاده برون‌شهری',weights:[40,40],cap:700},{id:'hot',name:'جاده گرمسیری',weights:[25,15],cap:500},{id:'offroad',name:'خارج‌جاده/مسیر خاکی',weights:[0,2],cap:200},{id:'mountain',name:'جاده کوهستانی',weights:[10,18],cap:350}];
 const precision=n=>Math.round(n*1000)/1000;
 const defaultOrigins=['تهران','بم'];
+const destinations=['تهران','بم'];
 const cityName=value=>String(value||'').trim().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ');
 function phaseCount(value){const config=value?.config||value;const n=Number(typeof config==='object'?config?.durabilityPhaseCount??config?.durabilitySettings?.phaseCount??config?.phaseCount:config);return Number.isInteger(n)&&n>=1&&n<=100?n:4;}
 function origins(settings){return [...new Set([...defaultOrigins,...(Array.isArray(settings?.origins)?settings.origins:[])].map(cityName).filter(name=>name&&name.length<=80))];}
 function startCity(settings){const choices=origins(settings),selected=cityName(settings?.startCity);return choices.includes(selected)?selected:choices[0];}
+function endCity(settings,origin=startCity(settings)){const selected=cityName(settings?.endCity);return destinations.includes(selected)?selected:destinations.includes(origin)?origin:destinations[0];}
 function allocate(target,weights){const total=weights.reduce((a,b)=>a+b,0);let before=0;return weights.map(weight=>{const km=Math.round(target*(before+weight)/total)-Math.round(target*before/total);before+=weight;return km})}
 function optionsFrom(catalog,origin,routeId){catalog=catalog.filter(r=>r.active!==false);const edges=catalog.filter(r=>r.routeId===routeId&&r.origin===origin).map(r=>({...r}));for(const r of catalog.filter(r=>r.routeId===routeId&&r.destination===origin&&r.origin!==origin&&r.bidirectional!==false))if(!edges.some(e=>e.id===r.id+':reverse'))edges.push({...r,id:r.id+':reverse',origin,destination:r.origin,referenceReverse:true});return edges;}
 function suggestedEdge(catalog,origin,routeId){const choices=optionsFrom(catalog,origin,routeId);const coverage=city=>routes.filter(r=>optionsFrom(catalog,city,r.id).length>0).length;return choices.sort((a,b)=>coverage(b.destination)-coverage(a.destination))[0]}
@@ -69,5 +71,5 @@ function driveDay(day,legs=driveLegs(day)){
    origin:first.origin,destination:legs.at(-1).destination}:{}),
   km:precision(legs.reduce((sum,leg)=>sum+Number(leg.km),0))};
 }
-const api={routes,defaultRange,defaultOrigins,phaseCount,origins,startCity,cityName,fixedShares,calculate,optionsFrom,totals,checkpoints,replan,precision,driveLegs,driveDay};if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_DURABILITY_PLANNER=api;
+const api={routes,defaultRange,defaultOrigins,destinations,phaseCount,origins,startCity,endCity,cityName,fixedShares,calculate,optionsFrom,totals,checkpoints,replan,precision,driveLegs,driveDay};if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_DURABILITY_PLANNER=api;
 })(typeof window==='object'?window:globalThis);

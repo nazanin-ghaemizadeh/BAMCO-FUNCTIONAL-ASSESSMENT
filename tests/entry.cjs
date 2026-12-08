@@ -370,8 +370,8 @@ function visit(path,url,reply,options={}){
       assert.deepEqual([target.min,target.max,target.step,target.value],['9000','51000','2000','35000']);
       const update=el=>el.dispatchEvent(new typed.w.Event('input',{bubbles:true}));
       const days=()=>doc.getElementById('durDays').value;
-      assert.equal(days(),'۸۴');assert.deepEqual([...doc.getElementById('startCity').options].map(o=>o.value),['تهران','کرمان']);
-      assert.equal(doc.getElementById('startCity').value,'تهران');doc.getElementById('startCity').value='کرمان';update(doc.getElementById('startCity'));
+      assert.equal(days(),'۸۴');assert.deepEqual([...doc.getElementById('startCity').options].map(o=>o.value),['تهران','بم']);
+      assert.equal(doc.getElementById('startCity').value,'تهران');doc.getElementById('startCity').value='بم';update(doc.getElementById('startCity'));
       const shares=[...doc.querySelectorAll('[id^=share-]')];
       assert(shares.every(el=>el.readOnly));
       assert.deepEqual(shares.map(el=>el.value),['۲۵','۴۰','۲۵','۰','۱۰']);
@@ -384,7 +384,7 @@ function visit(path,url,reply,options={}){
     }
     doc.getElementById('vehicleForm').requestSubmit();
     await until(()=>doc.body.dataset.view===mode);
-    if(kind==='durability')assert.equal(stored.config.startCity,'کرمان');
+    if(kind==='durability')assert.equal(stored.config.startCity,'بم');
     if(kind==='drive'){
       assert.equal(stored.config.driveKm,123);
       assert.equal(typed.w.BAMCO_ASSESSMENT.drivePlan().length,1);

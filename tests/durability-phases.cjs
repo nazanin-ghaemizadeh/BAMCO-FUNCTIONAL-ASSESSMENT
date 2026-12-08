@@ -28,7 +28,7 @@ let across=P.manualPlan(base,false,rows);for(let day=1;day<=32;day++)across=P.as
 assert.equal(P.originForDay(across,33),'رشت');assert.throws(()=>P.assignDay(base,across,33,edge,300),/رشت/);
 across=P.assignDay(base,across,33,rasht,300).plan;assert.deepEqual(P.assignDay(base,across,32,edge,300).cleared,[33]);
 // A phase can be planned independently, while every segment and subsequent day stays connected.
-const kerman={...edge,id:'kerman',origin:'کرمان',destination:'کرمان',name:'کرمان',km:150};catalog.push(kerman);
+const kerman={...edge,id:'kerman',origin:'کرمان',destination:'کرمان',name:'کرمان',km:150};catalog.push(kerman,{...kerman,id:'bam',origin:'بم',destination:'بم',name:'بم'});
 const fresh=P.manualPlan(base,false,rows),v3={...base,config:{...base.config,durabilityPhaseVersion:3},missions:{'durability:phase-plan-2':{startCity:'کرمان'}},durabilitySchedule:fresh};
 let multi=fresh.map(d=>({...d}));
 multi[0]=P.buildDay(1,1,[{...P.leg(edge,100,1),loadCondition:'فقط راننده'},{...P.leg(link,200,1),loadCondition:'بار کامل'}]);
@@ -75,7 +75,7 @@ assert.equal(used.mileage.durability[1],240);
  assert.equal(d.querySelectorAll('.phase-graph-edge').length,3);assert.equal(d.querySelectorAll('.phase-loop-status.is-closed').length,2);
  online=false;click('[data-phase-save]');await tick();assert.match(d.querySelector('.phase-save-status').textContent,/تأیید نشد/);assert.equal(app.durabilityPlan().filter(P.assigned).length,0);
  online=true;click('[data-phase-save]');await tick();assert.equal(stored.durabilitySchedule.length,3);assert.equal(stored.config.durDays,3);assert.equal(stored.config.durabilityPhaseVersion,4);assert.equal(stored.durabilitySchedule[1].destination,'تهران');assert.equal(stored.durabilitySchedule[2].legs[0].loadCondition,other);assert.deepEqual(Object.keys(stored.mileage.durability),[]);
- app.openPhase(2);change(d.getElementById('phaseStartCity'),'کرمان');group(load).querySelector('[data-phase-add-circuit]').click();change(choice(load),'kerman');click('[data-phase-save]');await tick();assert.equal(stored.durabilitySchedule.length,4);assert.equal(stored.durabilitySchedule[3].phase,2);
+ app.openPhase(2);change(d.getElementById('phaseStartCity'),'بم');group(load).querySelector('[data-phase-add-circuit]').click();change(choice(load),'bam');click('[data-phase-save]');await tick();assert.equal(stored.durabilitySchedule.length,4);assert.equal(stored.durabilitySchedule[3].phase,2);
  click('[data-phase-scores]');assert.equal(app.scoreContext().key,'durability:phase-2');const test=app.currentTests()[0];click('[data-test="'+test.id+'"][data-score="8"]');await app.saveDraft();
  app.openPhase(1,'phaseScores');click('[data-test="'+test.id+'"][data-score="6"]');await app.saveDraft();const model=w.BAMCO_REPORT.build(stored,{mode:'durability'}),unit=model.units.find(u=>u.test.id===test.id);assert.equal(unit.total,4);assert.equal(unit.answered,2);assert.equal(unit.avg,7);
  app.openPhase(1,'days');assert.equal(d.querySelectorAll('[data-day]').length,3);

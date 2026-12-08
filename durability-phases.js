@@ -3,11 +3,13 @@ const precision=n=>Math.round(Number(n)*1000)/1000;
 const ids=['urban','rural','hot','offroad','mountain'];
 const fa=n=>Number(n).toLocaleString('fa-IR');
 const city=s=>String(s||'').trim().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ');
-// Phase targets stay equal. Version 4 derives days from load-based route circuits.
-function targets(rows){return Array.from({length:4},()=>Object.fromEntries(rows.map(r=>[r.id,precision(r.km/4)])))}
-function daysPerPhase(rows){return rows.reduce((sum,r)=>sum+Math.ceil(precision(r.km/4)/r.cap),0)}
-function phaseOf(day,plan){if(day.phase>=1&&day.phase<=4)return Number(day.phase);if(day.cycle>=1&&day.cycle<=4)return Number(day.cycle);return Math.min(4,Math.floor((day.day-1)/Math.max(1,plan.length/4))+1)}
-function normalize(plan){return plan.map(p=>({...p,phase:phaseOf(p,plan)}))}
+const planner=typeof module==='object'&&module.exports?require('./durability-planner.js'):root.BAMCO_DURABILITY_PLANNER;
+const count=value=>planner.phaseCount(value);
+// Spread metre rounding between phases so every road's total is preserved.
+function targets(rows,value){const n=count(value);return Array.from({length:n},(_,i)=>Object.fromEntries(rows.map(r=>[r.id,precision(precision(r.km*(i+1)/n)-precision(r.km*i/n))])))}
+function daysPerPhase(rows,value){return Math.max(...targets(rows,value).map(target=>rows.reduce((sum,r)=>sum+Math.ceil(target[r.id]/r.cap),0)))}
+function phaseOf(day,plan,value){if(Number.isInteger(Number(day.phase))&&day.phase>=1&&day.phase<=100)return Number(day.phase);if(Number.isInteger(Number(day.cycle))&&day.cycle>=1&&day.cycle<=100)return Number(day.cycle);const n=count(value);return Math.min(n,Math.floor((day.day-1)/Math.max(1,plan.length/n))+1)}
+function normalize(plan,value){return plan.map(p=>({...p,phase:phaseOf(p,plan,value)}))}
 function emptyDay(day,phase){return {day,phase,cycle:phase,routeId:null,roadId:null,origin:'',destination:'',route:'',km:0,needsRoute:true}}
 function dayLegs(day){return Array.isArray(day?.legs)?day.legs:day?.roadId?[day]:[]}
 function assigned(day){return Boolean(!day?.needsRoute&&(Array.isArray(day?.legs)?day.legs.length&&day.legs.every(p=>p.roadId&&p.loadCondition&&p.km>0):day?.roadId))}
@@ -37,9 +39,10 @@ function dayIssues(snapshot,plan,day,rows=[]){
 function protectedDay(snapshot){const used=new Set(Object.keys(snapshot.mileage?.durability||{}).map(Number));for(const [key,value]of Object.entries(snapshot.records||{}))if(key.startsWith('durability:')&&Object.keys(value||{}).length)used.add(Number(key.split(':')[1]));for(const [key,value]of Object.entries(snapshot.missions||{}))if(key.startsWith('durability:')&&Object.keys(value||{}).length)used.add(Number(key.split(':')[1]));return Math.max(0,...[...used].filter(Number.isFinite))}
 function recalculate(plan,startOdo=0,last=0){let cumulative=0;return plan.map(p=>{cumulative=precision(cumulative+Number(p.km||0));return p.day<=last?p:{...p,cum:cumulative,odo:precision(Number(startOdo||0)+cumulative)}})}
 function manualPlan(snapshot,readOnly=false,rows){
- if(Number(snapshot.config?.durabilityPhaseVersion)>=4)return normalize(snapshot.durabilitySchedule||[]);
- const old=normalize(snapshot.durabilitySchedule||[]),last=protectedDay(snapshot),count=Math.max(daysPerPhase(rows),Math.ceil(last/4));
- const slots=Array.from({length:count*4},(_,i)=>emptyDay(i+1,Math.floor(i/count)+1));
+ const phases=count(snapshot);
+ if(Number(snapshot.config?.durabilityPhaseVersion)>=4)return normalize(snapshot.durabilitySchedule||[],phases);
+ const old=normalize(snapshot.durabilitySchedule||[],phases),last=protectedDay(snapshot),slotsPerPhase=Math.max(daysPerPhase(rows,phases),Math.ceil(last/phases));
+ const slots=Array.from({length:slotsPerPhase*phases},(_,i)=>emptyDay(i+1,Math.floor(i/slotsPerPhase)+1));
  const manual=Number(snapshot.config?.durabilityPhaseVersion)>=1||Array.isArray(snapshot.config?.durabilityPhaseTargets);
  for(const p of old){
   if(p.day<=last){slots[p.day-1]={...p,phase:slots[p.day-1].phase,cycle:slots[p.day-1].phase};continue}
@@ -69,7 +72,7 @@ function assignDay(snapshot,plan,day,edge,km){
 }
 function validatePlan(snapshot,plan,rows=[]){
  const previous=snapshot.durabilitySchedule||[],last=protectedDay(snapshot);
- if(plan.length!==previous.length)throw Error('تعداد روزهای چهار فاز ثابت است.');
+ if(plan.length!==previous.length)throw Error('تعداد روزهای برنامهٔ ذخیره‌شده ثابت است.');
  for(let i=0;i<plan.length;i++){const p=plan[i],old=previous[i];if(p.day!==i+1||p.phase!==old.phase)throw Error('شماره روزها و فازها ثابت است.');
   if(p.day<=last){if(JSON.stringify(p)!==JSON.stringify(old))throw Error('روزهای ثبت‌شده قابل تغییر نیستند.');continue}
   if(Number(snapshot.config?.durabilityPhaseVersion)>=3&&dayLegs(p).length){const issues=dayIssues(snapshot,plan,p,rows);if(issues.length)throw Error('روز '+fa(p.day)+': '+issues[0]);continue}
@@ -81,8 +84,8 @@ function validatePlan(snapshot,plan,rows=[]){
 function replacePhase(snapshot,phase,legs){const next=normalize(snapshot.durabilitySchedule||[]).map(p=>p.phase===phase?legs.find(l=>l.day===p.day):p);if(next.some(p=>!p))throw Error('تعداد روزهای فاز ثابت است.');return validatePlan(snapshot,next)}
 // Load-based circuits generate one day for each bank-route segment.
 function circuitPrograms(snapshot){
- const plan=normalize(snapshot.durabilitySchedule||[]),last=protectedDay(snapshot);
- return Array.from({length:4},(_,i)=>{
+ const plan=normalize(snapshot.durabilitySchedule||[],snapshot),last=protectedDay(snapshot);
+ return Array.from({length:count(snapshot)},(_,i)=>{
   const phase=i+1,saved=snapshot.missions?.['durability:phase-plan-'+phase];
   if(saved?.version>=4&&Array.isArray(saved.groups))return structuredClone({...saved,phase});
   const program={version:4,phase,startCity:phaseStart(snapshot,plan,phase),groups:[]};let previous=null,order=0;
@@ -153,6 +156,26 @@ function circuitSchedule(snapshot,programs,rows=[],catalog=[],strictPhase=0){
  return recalculate(output,snapshot.config?.startOdo,last);
 }
 
-const api={circuitPrograms,circuitTrips,circuitIssues,circuitSchedule,ids,precision,targets,daysPerPhase,phaseOf,normalize,coverage,protectedDay,manualPlan,replacePhase,leg,emptyDay,assigned,originForDay,optionsFrom,assignDay,validatePlan,dayLegs,phaseStart,dayOrigin,buildDay,dayIssues};
+// Global layout changes never delete recorded days, phase scores or planned routes.
+function configure(snapshot,settings,readOnly=false){
+ const before=count(snapshot),requested=count(settings),plan=normalize(snapshot.durabilitySchedule||[],before);
+ const programs=circuitPrograms(snapshot),hasRoutes=plan.some(d=>dayLegs(d).length)||programs.some(p=>(p.days||[]).length||p.groups.some(g=>g.itineraries.some(t=>t.legs.some(l=>l?.roadId))));
+ const history=protectedDay(snapshot)>0||Object.entries(snapshot.records||{}).some(([k,v])=>k.startsWith('durability:')&&Object.keys(v||{}).length)||Object.entries(snapshot.missions||{}).some(([k,v])=>/^durability:phase-\d+$/.test(k)&&Object.keys(v||{}).length);
+ const wouldDrop=programs.some(p=>p.phase>requested&&((p.days||[]).length||p.groups.some(g=>g.itineraries.some(t=>t.legs.some(l=>l?.roadId)))))||plan.some(d=>d.phase>requested&&dayLegs(d).length);
+ const keep=readOnly||!settings||history||wouldDrop,phases=keep?before:requested;
+ const layout=settings&&!readOnly?{phaseCount:phases,origins:planner.origins(settings),startCity:planner.startCity(settings)}:{};
+ const config={...snapshot.config,durabilityPhaseCount:phases,durabilitySettings:{...snapshot.config?.durabilitySettings,...layout}};
+ if(!config.startCity||!readOnly&&!history&&!hasRoutes&&!planner.origins(config.durabilitySettings).includes(config.startCity))config.startCity=planner.startCity(config.durabilitySettings);
+ let result={...snapshot,config};
+ if(phases!==before&&hasRoutes&&!history){
+  const updated=Array.from({length:phases},(_,i)=>programs[i]||{version:4,phase:i+1,startCity:config.startCity,groups:[]});
+  result={...result,config:{...config,durabilityPhaseVersion:updated.some(p=>p.version===5)?5:4},missions:{...snapshot.missions}};
+  for(const p of updated)result.missions['durability:phase-plan-'+p.phase]=p;
+  result.durabilitySchedule=circuitSchedule(snapshot,updated);
+ }
+ return {snapshot:result,notice:!readOnly&&settings&&requested!==phases?'تعداد فازهای این پرونده '+fa(phases)+' باقی مانده است؛ تغییر به '+fa(requested)+' فاز با سوابق یا مسیرهای ذخیره‌شدهٔ آن تداخل دارد.':''};
+}
+
+const api={count,configure,circuitPrograms,circuitTrips,circuitIssues,circuitSchedule,ids,precision,targets,daysPerPhase,phaseOf,normalize,coverage,protectedDay,manualPlan,replacePhase,leg,emptyDay,assigned,originForDay,optionsFrom,assignDay,validatePlan,dayLegs,phaseStart,dayOrigin,buildDay,dayIssues};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_DURABILITY_PHASES=api;
 })(typeof window==='object'?window:globalThis);

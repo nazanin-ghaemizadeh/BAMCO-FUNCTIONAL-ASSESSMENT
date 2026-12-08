@@ -712,6 +712,7 @@ async function openAssessment(id) {
     $('assessmentGps').classList.toggle('hidden',data.status!=='active'||!canTrack(current?.assessment_type));
     window.BAMCO_I18N?.setLanguage(language);
     app.setDriveSettings(null);
+    app.setDurabilitySettings(null);
     if(['drive','durability'].includes(data.assessment_type)&&data.status==='active'){
       const {data:settings,error}=await requestRpc('bamco_functional_settings');
       if(error)throw error;

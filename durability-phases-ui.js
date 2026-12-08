@@ -8,16 +8,17 @@ const button=(text,action,cls='secondary')=>{const b=el('button',text,cls);b.typ
 function theme(node,id){const colors=palette[id]||['#77968a','#f5f9f7'];node.style.setProperty('--phase-route-color',colors[0]);node.style.setProperty('--phase-route-bg',colors[1]);}
 function icon(id){const mark=el('span','','phase-route-icon');mark.innerHTML=app.phaseIllustration({routeId:id}).icon;return mark}
 function mapDefinition(leg){const d={...(leg.routeMap||leg)};if(d.origin!==leg.origin&&d.destination===leg.origin){[d.originPoint,d.destinationPoint]=[d.destinationPoint,d.originPoint];}return {...d,name:leg.route,origin:leg.origin,destination:leg.destination,routeId:leg.routeId,km:leg.roadKm||leg.km,active:true}}
-let disposers=[],pendingActions=null,disposeOptimizer=null;
+let disposers=[],pendingActions=null;
 function disposeMaps(){for(const dispose of disposers)dispose?.();disposers=[]}
-function unmount(){disposeMaps();disposeOptimizer?.();disposeOptimizer=null;pendingActions=null}
+function unmount(){disposeMaps();pendingActions=null}
 function render(host,screen,phase){
  unmount();
- const {rows,tests,snapshot,readOnly,catalog,plan:source}=app.phaseState(),plan=P.normalize(source),allocations=P.targets(rows);
+ const {rows,tests,snapshot,readOnly,catalog,plan:source,phaseCount,origins,settingsNotice}=app.phaseState(),plan=P.normalize(source,snapshot),allocations=P.targets(rows,snapshot);
  const renderKey={};host.phaseRenderKey=renderKey;host.replaceChildren();host.classList.add('durability-phases');
+ if(settingsNotice)host.append(el('p',settingsNotice,'phase-settings-notice'));
  if(screen==='phases'){
   const grid=el('div','','phase-grid');
-  for(let p=1;p<=4;p++){
+  for(let p=1;p<=phaseCount;p++){
    const days=plan.filter(day=>day.phase===p&&(P.dayLegs(day).length||day.day<=P.protectedDay(snapshot))),chosen=days.filter(P.assigned).length,totals=P.coverage(plan,p,allocations[p-1],snapshot.mileage?.durability),good=chosen===days.length&&totals.every(r=>r.status==='ready'),answered=tests.filter(t=>Number(snapshot.records?.['durability:phase-'+p+':'+t.id]?.score)>0).length;
    const card=button('',()=>app.openPhase(p),'phase-card');card.dataset.phase=p;
    const top=el('span','','phase-card-top');top.append(el('span','فاز '+n(p),'phase-card-title'),el('span',!chosen?'آماده برنامه‌ریزی':good?'برنامه تکمیل است':'در حال برنامه‌ریزی','phase-status '+(good?'ready':'')));
@@ -37,23 +38,18 @@ function render(host,screen,phase){
  const chart=el('div','','phase-coverage');chart.setAttribute('aria-label','پیمایش انتخاب‌شده و هدف هر نوع جاده');hero.append(head,chart);host.append(hero);
  const editor=el('section','','phase-load-editor'),editorHead=el('div','','phase-heading surface panel'),status=el('span','','phase-total');
  const startLabel=el('label','شهر شروع و پایان مسیرها','phase-start-label'),start=el('select');start.id='phaseStartCity';
- for(const city of [...new Set(['تهران','کرمان',draft.startCity])])start.append(new Option(city,city));start.value=draft.startCity;start.disabled=originLocked;startLabel.append(start);editorHead.append(startLabel,status);
+ for(const city of [...new Set([...origins,draft.startCity])])start.append(new Option(city,city));start.value=draft.startCity;start.disabled=originLocked;startLabel.append(start);editorHead.append(startLabel,status);
  const notice=el('p','','phase-save-status');notice.setAttribute('role','status');const cards=el('div','','cr-load-cards phase-circuit-cards');editor.append(editorHead,notice,cards);host.append(editor);
  const save=button('ذخیره برنامه فاز',savePlan,'primary'),calendar=button('تقویم روزانه',()=>openSaved('days')),scores=button('امتیازدهی فاز',()=>openSaved('phaseScores'));
  save.dataset.phaseSave='';calendar.dataset.phaseCalendar='';scores.dataset.phaseScores='';pendingActions=[save,calendar,scores];
  const groupFor=load=>{let group=draft.groups.find(g=>g.load===load);if(!group){group={load,itineraries:[]};draft.groups.push(group)}return group;};
  const remove=(label,action)=>{const b=button('',action,'cr-remove');b.setAttribute('aria-label',label);b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';return b};
  const changed=()=>{dirty=true;notice.textContent='تغییرات برنامه فاز ذخیره نشده است.';paint();};
- const optimizerInput=options=>({...options,phase,origin:draft.startCity,loads:loadOptions,required:rows.filter(r=>r.km>0).map(r=>r.id),targets:allocations[phase-1],caps:Object.fromEntries(rows.map(r=>[r.id,r.cap])),catalog,prefix:lockedRows.filter(d=>d.phase===phase)});
- if(window.BAMCO_OPTIMIZER_UI){
-  const optimizerHost=el('div');hero.before(optimizerHost);
-  disposeOptimizer=window.BAMCO_OPTIMIZER_UI.mount(optimizerHost,{input:optimizerInput,saved:draft.optimizer,disabled:phaseLocked,busy(value){busy=value;if(current())paint();},apply(program){Object.keys(draft).forEach(k=>delete draft[k]);Object.assign(draft,program);changed();},});
- }
  function addLeg(trip,edge){trip.legs.push({...P.leg(edge,edge.km||rows.find(r=>r.id===edge.routeId)?.cap||1,phase),id:crypto.randomUUID()});changed();}
  function paint(){
   disposeMaps();preview=P.circuitSchedule({...snapshot,durabilitySchedule:plan},programs,rows,catalog);cards.replaceChildren();chart.replaceChildren();cards.inert=busy;start.disabled=originLocked||busy;save.disabled=phaseLocked||busy;
   const days=preview.filter(d=>d.phase===phase),trips=P.circuitTrips(draft),closed=trips.filter(({group,trip})=>!P.circuitIssues(draft,group,trip,rows,catalog,lockedIds).length).length;
-  summary.textContent=n(days.length)+' روز · '+n(days.reduce((sum,d)=>sum+d.km,0))+' کیلومتر';status.textContent=draft.version===5?'برنامهٔ روزانهٔ پیشنهادی':n(closed)+' از '+n(trips.length)+' مسیر حلقه‌ای کامل';
+  summary.textContent=n(days.length)+' روز · '+n(days.reduce((sum,d)=>sum+d.km,0))+' کیلومتر';status.textContent=draft.version===5?'برنامهٔ روزانه':n(closed)+' از '+n(trips.length)+' مسیر حلقه‌ای کامل';
   for(const info of P.coverage(preview,phase,allocations[phase-1],snapshot.mileage?.durability)){
    const row=rows.find(r=>r.id===info.id),box=el('div','','phase-bar-row '+info.status);theme(box,info.id);box.dataset.phaseCoverage=info.id;
    const label=el('div','','phase-bar-label');label.append(icon(info.id),el('strong',row.name));
@@ -66,7 +62,6 @@ function render(host,screen,phase){
     const map=el('div','','cr-map phase-day-map');map.hidden=true;let dispose;
     const toggle=button('نمایش نقشه',()=>{map.hidden=!map.hidden;toggle.textContent=map.hidden?'نمایش نقشه':'بستن نقشه';if(map.hidden){dispose?.();map.replaceChildren();}else{dispose=window.BAMCO_ROUTE_BANK_TOOLS.mountMap(map,day.legs.map((leg,i)=>({id:day.id+'-'+i,definition:mapDefinition(leg)})),{language:'fa',fitRoutes:true,renderCard:row=>window.BAMCO_BANKS.routeCard(row,{language:'fa',popup:true})});disposers.push(dispose);}});body.append(toggle,map);
    }});
-   if(window.BAMCO_DURABILITY_OPTIMIZER){const O=window.BAMCO_DURABILITY_OPTIMIZER,input=O.prepare(optimizerInput(draft.optimizer||{})),fixed=lockedRows.filter(d=>d.phase===phase),issues=[...input.errors,...O.validate(input,draft.days.filter(d=>!fixed.some(p=>d.lockedDay===p.day||d.id===p.planDayId)))];if(issues.length){const warning=el('ul','','phase-optimizer-errors');for(const issue of [...new Set(issues)])warning.append(el('li',issue));cards.prepend(warning);}}
    return;
   }
   if(legacy.length){const history=el('details','','phase-circuit-history surface panel');history.append(el('summary',n(legacy.length)+' روز ثبت‌شدهٔ قبلی'));for(const day of legacy)history.append(el('p','روز '+n(day.day)+' · '+day.route+' · '+n(day.km)+' کیلومتر'));cards.append(history);}

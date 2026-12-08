@@ -15,7 +15,7 @@ function criterionAverage(rated,id){
  return window.BAMCO_WEIGHTING_POLICY?.score(rated.map(u=>({sub:u.test.sub||u.test.id,value:u.avg})),Number(id.slice(1)))||{avg:mean(rated.map(u=>u.avg)),fallback:false};
 }
 function build(snapshot={},filter={}){
- const phaseMode=Boolean(snapshot.config?.durabilityPhaseVersion);
+ const phaseMode=Boolean(snapshot.config?.durabilityPhaseVersion),phaseCount=window.BAMCO_DURABILITY_PLANNER.phaseCount(snapshot.config);
  const config={vclass:'M1',body:'Sedan',power:'ICE',gear:'Automatic',driveType:'FWD',...snapshot.config};
  const staticTests=snapshot.missions?.['supplementary:general']?.customTests||[];
  const testMap=new Map([...DB.tests,...staticTests].map(t=>[t.id,t]));
@@ -29,12 +29,12 @@ function build(snapshot={},filter={}){
   const unit=ensure(tab,test);
   if(tab==='drive')for(const day of test.days||[])if(driveDays.has(day))expect(unit,'drive:'+day+':'+test.id);
   if(tab==='supplementary')expect(unit,'supplementary:general:'+test.id);
-  if(tab==='durability'&&phaseMode)for(let phase=1;phase<=4;phase++)expect(unit,'durability:phase-'+phase+':'+test.id);
+  if(tab==='durability'&&phaseMode)for(let phase=1;phase<=phaseCount;phase++)expect(unit,'durability:phase-'+phase+':'+test.id);
   if(tab==='durability'&&!phaseMode)for(const route of routes)if(test.routeIds?.includes(route)||(!test.routeIds?.length&&test.stationary))for(let quarter=1;quarter<=4;quarter++)expect(unit,'durability:'+test.id+'@'+route+'-'+quarter);
  }
  function add(tab,day,id,record,test,custom=false){
   if(!included(tab)||!test||!valid(record.score))return;
-  const phase=tab==='durability'&&/^phase-[1-4]$/.test(day)?Number(day.slice(-1)):null;
+  const phase=tab==='durability'&&/^phase-[1-9][0-9]*$/.test(day)?Number(day.slice(6)):null;
   const match=id.match(/@([a-z]+)-([1-4])$/),routeId=match?.[1]||routeKind(plan[tab]?.find(p=>p.day===Number(day))),quarter=match?Number(match[2]):null;
   const key=tab==='durability'&&match?'durability:'+test.id+'@'+match[1]+'-'+match[2]:tab+':'+day+':'+id;
   const unit=ensure(tab,test);if(!expected.has(key)&&!(phaseMode&&tab==='durability'&&!phase))expect(unit,key);
@@ -65,7 +65,7 @@ function trends(model,unitKey,route='all'){
  const unit=model.units.find(u=>u.key===unitKey);if(!unit)return {entries:[],days:[],first:null,last:null,delta:null};
  const entries=unit.entries.filter(e=>route==='all'||e.routeId===route),groups=new Map();
  for(const entry of entries){const day=entry.phase?'phase-'+entry.phase:entry.day??'general';if(!groups.has(day))groups.set(day,[]);groups.get(day).push(entry)}
- const days=[...groups].map(([day,items])=>({day:day==='general'?null:String(day).startsWith('phase-')?Number(day.slice(-1)):Number(day),phase:String(day).startsWith('phase-'),avg:mean(items.map(e=>e.score)),count:items.length,min:Math.min(...items.map(e=>e.score)),max:Math.max(...items.map(e=>e.score))})).sort((a,b)=>(a.day??0)-(b.day??0));
+ const days=[...groups].map(([day,items])=>({day:day==='general'?null:String(day).startsWith('phase-')?Number(day.slice(6)):Number(day),phase:String(day).startsWith('phase-'),avg:mean(items.map(e=>e.score)),count:items.length,min:Math.min(...items.map(e=>e.score)),max:Math.max(...items.map(e=>e.score))})).sort((a,b)=>(a.day??0)-(b.day??0));
  const first=days[0]?.avg??null,last=days.at(-1)?.avg??null;return {unit,entries,days,first,last,delta:days.length>1?last-first:null};
 }
 function validateWeights(rows){

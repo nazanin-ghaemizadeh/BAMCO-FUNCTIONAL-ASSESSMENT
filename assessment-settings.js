@@ -103,6 +103,29 @@ function routeBadge(kind,name){
 function durabilityForm(host,saved){
  const definition=saved?.definition;
  const values=text('div','','functional-settings-values');
+ const setup=text('section','','durability-settings-plan');
+ const phaseCount=input(planner.phaseCount(definition),1,100);phaseCount.id='durabilityPhaseCount';
+ const start=document.createElement('select');start.id='durabilityDefaultOrigin';
+ const originNames=planner.origins(definition);
+ const originList=text('div','','durability-origin-list');
+ const newCity=document.createElement('input');newCity.type='text';newCity.maxLength=80;newCity.placeholder='نام شهر';newCity.id='durabilityNewOrigin';
+ const cityStatus=text('p','','durability-origin-status');cityStatus.setAttribute('role','status');
+ function renderOrigins(selected){
+  start.replaceChildren(...originNames.map(city=>new Option(city,city)));start.value=selected;
+  originList.replaceChildren(...originNames.map(city=>text('span',city,'durability-origin-chip')));
+  start._refreshDropdown?.();
+ }
+ function addOrigin(){
+  const name=planner.cityName(newCity.value);
+  if(!name){cityStatus.textContent='نام شهر را وارد کنید.';newCity.focus();return;}
+  if(originNames.includes(name)){cityStatus.textContent='این مبدأ در فهرست وجود دارد.';return;}
+  originNames.push(name);renderOrigins(name);newCity.value='';cityStatus.textContent='';
+ }
+ newCity.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();addOrigin();}});
+ const add=button('+ افزودن مبدأ',addOrigin);add.id='durabilityAddOrigin';
+ const addRow=text('div','','durability-origin-add');addRow.append(field('مبدأ جدید',newCity),add);
+ setup.append(field('تعداد فازهای آزمون',phaseCount),field('مبدأ پیش‌فرض شروع',start),addRow,originList,cityStatus);
+ renderOrigins(planner.startCity(definition));values.append(setup);
  const range=text('div','','formgrid functional-settings-range');
  const [min,max,step]=['min','max','step'].map(key=>input((definition?.range||planner.defaultRange)[key],1,200000));
  range.append(field('حداقل پیمایش (کیلومتر)',min),field('حداکثر پیمایش (کیلومتر)',max),field('گام پیمایش (کیلومتر)',step));
@@ -148,7 +171,9 @@ function durabilityForm(host,saved){
     throw Error('جمع سهم مسیرها برای هر نوع خودرو باید ۱۰۰ درصد باشد.');
    profiles[key]=Object.fromEntries(routes);
   }
-  return {range,profiles};
+  const count=numericValue(phaseCount);
+  if(!Number.isInteger(count)||count<1||count>100)throw Error('تعداد فازها باید عدد صحیح بین ۱ تا ۱۰۰ باشد.');
+  return {range,profiles,phaseCount:count,origins:originNames.slice(),startCity:start.value};
  });
 }
 const bankRoute=(row,reverse=false)=>{

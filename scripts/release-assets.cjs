@@ -15,6 +15,7 @@ module.exports = function prepareRelease(pages, root = process.cwd()) {
       if (/\.(js|css|json)$/.test(name) || /^progress-(car|road)-[a-z]+\.webp$/.test(name) || name === 'rely-r8-trail.webp' || name === 'settings-icons.svg') add(dir + '/' + name);
     }
   }
+  if (fs.existsSync(path.join(root,'vendor/highs'))) for (const name of ['highs.js','highs.wasm']) add('vendor/highs/' + name);
   const manager = 'manager-reference/view/manager.html';
   if (fs.existsSync(path.join(root, manager))) add(manager);
   const runtime = fs.readFileSync(path.join(root, 'release.js'), 'utf8');

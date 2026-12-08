@@ -84,7 +84,7 @@ function circuitPrograms(snapshot){
  const plan=normalize(snapshot.durabilitySchedule||[]),last=protectedDay(snapshot);
  return Array.from({length:4},(_,i)=>{
   const phase=i+1,saved=snapshot.missions?.['durability:phase-plan-'+phase];
-  if(saved?.version===4&&Array.isArray(saved.groups))return structuredClone({...saved,phase});
+  if(saved?.version>=4&&Array.isArray(saved.groups))return structuredClone({...saved,phase});
   const program={version:4,phase,startCity:phaseStart(snapshot,plan,phase),groups:[]};let previous=null,order=0;
   for(const day of plan.filter(p=>p.phase===phase&&p.day>last))for(const [index,source]of dayLegs(day).entries()){
    if(!source.roadId)continue;
@@ -120,6 +120,19 @@ function circuitSchedule(snapshot,programs,rows=[],catalog=[],strictPhase=0){
  const old=normalize(snapshot.durabilitySchedule||[]),last=protectedDay(snapshot),protectedRows=old.filter(d=>d.day<=last),locked=new Map(protectedRows.filter(d=>d.planLegId).map(d=>[d.planLegId,d])),lockedIds=new Set(locked.keys());
  const output=[],seen=new Set();
  for(const program of programs.slice().sort((a,b)=>a.phase-b.phase)){
+  if(program.version===5){
+   for(const source of program.days||[]){
+    const day=output.length+1,recorded=protectedRows.find(d=>source.lockedDay===d.day||source.id&&source.id===d.planDayId);
+    if(recorded){
+     if(strictPhase&&(recorded.day!==day||recorded.phase!==program.phase||JSON.stringify(dayLegs(recorded))!==JSON.stringify(source.legs)))throw Error('مسیر و شماره روزهای ثبت‌شده قابل تغییر نیستند.');
+     output.push(structuredClone(recorded));
+    }else{
+     if(!source.id||seen.has(source.id))throw Error('شناسه روزها تکراری یا نامعتبر است.');seen.add(source.id);
+     output.push({...buildDay(day,program.phase,(source.legs||[]).map(l=>({...l,loadCondition:source.load}))),planDayId:source.id});
+    }
+   }
+   continue;
+  }
   for(const day of protectedRows.filter(d=>d.phase===program.phase&&!d.planLegId))output.push(structuredClone(day));
   for(const {group,trip}of circuitTrips(program)){
    const issues=circuitIssues(program,group,trip,rows,catalog,lockedIds);

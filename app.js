@@ -1048,10 +1048,20 @@ window.BAMCO_ASSESSMENT={
     const base={...original,durabilitySchedule:dayCategoryPlan()},programs=phases.circuitPrograms(base),prior=programs[phase-1];
     if(!['تهران','کرمان',prior.startCity].includes(program.startCity))throw Error('مبدأ باید تهران یا کرمان باشد.');
     if(base.durabilitySchedule.some(d=>d.phase===phase&&d.day<=phases.protectedDay(base))&&program.startCity!==prior.startCity)throw Error('مبدأ فاز دارای روز ثبت‌شده قابل تغییر نیست.');
-    programs[phase-1]=structuredClone({...program,version:4});
+    if(program.version===5){
+      const optimizer=window.BAMCO_DURABILITY_OPTIMIZER;
+      if(!optimizer)throw Error('مدل برنامه‌ریزی بارگذاری نشده است.');
+      const fixed=base.durabilitySchedule.filter(d=>d.phase===phase&&d.day<=phases.protectedDay(base));
+      const loads=[...new Set(candidates('durability').flatMap(t=>window.BAMCO_QUESTION_BANK?.loads(t)||t.loadConditions||window.BAMCO_WORKBOOK?.tests[t.sourceId]?.loads||[]))];
+      const input=optimizer.prepare({...program.optimizer,origin:program.startCity,phase,prefix:fixed,loads,required:targetRows().filter(r=>r.km>0).map(r=>r.id),targets:phases.targets(targetRows())[phase-1],caps:Object.fromEntries(targetRows().map(r=>[r.id,r.cap])),catalog:DB.roadCatalog});
+      if(input.errors.length)throw Error(input.errors[0]);
+      const issues=optimizer.validate(input,program.days.filter(d=>!fixed.some(p=>d.lockedDay===p.day||d.id===p.planDayId)));
+      if(issues.length)throw Error(issues[0]);
+    }
+    programs[phase-1]=structuredClone({...program,version:program.version===5?5:4});
     const plan=phases.circuitSchedule(base,programs,targetRows(),DB.roadCatalog,phase),missions={...state.missions},entries={};
     for(const entry of programs){const key='durability:phase-plan-'+entry.phase;entries[key]={...entry,updatedAt:entry.phase===phase?new Date().toISOString():entry.updatedAt};missions[key]=entries[key]}
-    state.config={...state.config,durabilityPhaseVersion:4,durabilityPhaseTargets:phases.targets(targetRows()),durDays:plan.length};state.missions=missions;state.durabilitySchedule=plan;
+    state.config={...state.config,durabilityPhaseVersion:programs.some(p=>p.version===5)?5:4,durabilityPhaseTargets:phases.targets(targetRows()),durDays:plan.length};state.missions=missions;state.durabilitySchedule=plan;
     const submitted=snapshot();let ok=false;
     try{ok=window.BAMCO_CASES?.saveNow?await window.BAMCO_CASES.saveNow(submitted):save(submitted)}
     finally{if(!ok&&generation===caseGeneration){if(state.config===submitted.config)state.config=original.config;if(state.durabilitySchedule===submitted.durabilitySchedule)state.durabilitySchedule=original.durabilitySchedule;for(const [key,entry]of Object.entries(entries))if(state.missions[key]===entry){if(original.missions[key])state.missions[key]=original.missions[key];else delete state.missions[key]}}}

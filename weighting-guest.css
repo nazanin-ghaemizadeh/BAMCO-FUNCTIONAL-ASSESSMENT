@@ -1,0 +1,47 @@
+html[lang=fa] body {
+  --assessment-fa: 'Assessment Latin','B Nazanin',BNazanin,'Daily Mileage Nazanin',Tahoma,serif;
+}
+#expertForm .guest-state {
+  margin: clamp(24px,8vh,84px) auto;
+  max-width: 38rem;
+  text-align: center;
+}
+#expertForm .guest-state [role=alert] { color: #85422e }
+#expertForm .guest-state p { text-align: center !important }
+#expertHint {
+  margin: 20px auto 0;
+  color: #446457;
+  font-size: 17px;
+  line-height: 1.8;
+  text-align: center !important;
+}
+body[data-view=home] #landing #assessmentHub .weighting-workspace h1.welcome-title { overflow-wrap: anywhere }
+@media (max-width: 720px) {
+  body[data-view=home] .app-header {
+    padding: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .app-header .brand { gap: 12px; min-width: 0 }
+  .app-header .brand-logo.original-brand-logo { width: clamp(65px,18vw,100px) }
+  .app-header .brand #brandName { font-size: 20px }
+  .app-header .brand #brandTitle { margin: 3px 0; font-size: 16px }
+  #assessmentLanguages button { width: 44px; height: 40px }
+  #assessmentLanguages svg { width: 26px; height: 17px }
+  body[data-view=home] #landing #assessmentHub .weighting-workspace h1.welcome-title { font-size: 24px }
+}
+#expertForm .bw-guest-home {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  max-width: 42rem;
+  margin-inline: auto;
+}
+#expertForm .bw-guest-home p { width: 100%; margin: 0 0 4px }
+#expertForm .bw-guest-home button { flex: 1 1 13rem }
+#expertForm:has(.bw-guest-home) + #expertHint { display: none }
+@media (max-width: 720px) {
+  body[data-view=home] #landing { padding-top: 20px }
+  #expertForm .assessment-page-toolbar .assessment-action { flex: 1 1 auto }
+}

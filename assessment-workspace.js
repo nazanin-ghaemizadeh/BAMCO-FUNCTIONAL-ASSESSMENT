@@ -124,7 +124,7 @@ const labels = {
   evaluatorCta:['ثبت و مدیریت ارزیابی','Record and manage assessments','记录和管理评估'],
   observerCta:['مشاهده موقعیت خودرو','View vehicle location','查看车辆位置'],
   weighting:['وزن‌دهی','Weighting','权重设置'],
-  weightingCta:['وزن‌دهی زیرشاخص‌ها','Subcriterion weights','子指标权重'],
+  weightingCta:['وزن‌دهی شاخص‌ها و زیرشاخص‌ها','Criterion and subcriterion weights','主指标和子指标权重'],
   questions:['بانک سؤالات','Question bank','题库'],
   questionsCta:['مشاهده، ویرایش و زمان‌بندی آزمون‌ها','View, edit and schedule tests','查看、编辑和安排测试'],
   newAssessmentCta:['ایجاد پرونده و انتخاب نوع ارزیابی','Create a case and choose assessment type','创建档案并选择评估类型'],
@@ -469,11 +469,11 @@ function render() {
     const open = () => {
       if (host.isConnected) window.BAMCO_WEIGHTING.mount(host,{language,requestRpc,home:()=>navigate('home')});
     };
-    if (window.BAMCO_WEIGHTING) open();
+    if (window.BAMCO_WEIGHTING && window.BAMCO_BAYES_RESULTS && window.BAMCO_WEIGHTING_CATALOG && window.BAMCO_WEIGHTING_COPY && window.BAMCO_WEIGHTING_POLICY) open();
     else {
       host.textContent=tr('load');
       Promise.all([loadExternal('./weighting-catalog.js'),loadExternal('./weighting-policy.js'),loadExternal('./weighting-content.js?v=subcriteria-1'),
-        loadExternal('./weighting.js?v=portal-access-1'),loadStyles('weighting')]).then(open).catch(()=>{
+        loadExternal('./weighting-results.js'),loadExternal('./weighting.js'),loadStyles('weighting')]).then(open).catch(()=>{
           if(host.isConnected) host.replaceChildren(node('p',tr('error')),button('retry',render));
         });
     }

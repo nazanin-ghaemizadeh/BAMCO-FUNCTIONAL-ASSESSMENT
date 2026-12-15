@@ -342,3 +342,51 @@ body[data-view=home] #landing #assessmentHub .bw-group-tile strong {font-size: c
 .bw-expert-pick input:checked::after {content:'✓';font-family:Arial,sans-serif;color:white;font-size:16px;line-height:1}
 .bw-expert-pick span {min-width:0;overflow-wrap:anywhere;font-size:20px}
 @media(max-width:700px){.bw-policy-choice {padding:16px;gap:12px;min-height:82px}.bw-policy-choice strong {font-size:20px}.bw-policy-experts {margin:0 14px 16px}.bw-expert-heading {gap:12px}.bw-policy-choice > .bw-policy-icon {width:40px;height:40px;border-radius:12px}}
+
+/* The main comparison precedes the existing grid of subcriterion groups. */
+#assessmentHub .weighting-workspace .bw-main-tile {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+  gap:clamp(12px,2vw,24px);width:100%;padding:clamp(14px,2vw,24px);
+  border-radius:22px;border:1.5px solid transparent;
+  background:linear-gradient(125deg,#fff,#f8fcf9) padding-box,
+    linear-gradient(125deg,#6cb69f,#bdd6e5,#d8c6e5,#e6cd9e) border-box;
+  box-shadow:0 6px 20px #254d3e09;font:inherit;color:#294e42;text-align:start;
+}
+#assessmentHub .weighting-workspace .bw-main-tile:hover {box-shadow:0 9px 24px #214e4212;transform:translateY(-2px)}
+#assessmentHub .bw-main-tile .bw-stamp {width:64px;height:64px;border-radius:20px}
+#assessmentHub .bw-main-tile .bw-stamp svg {width:36px;height:36px}
+#assessmentHub .bw-main-caption {display:grid;gap:4px;line-height:1.45;text-align:start}
+#assessmentHub .bw-main-caption strong {font-size:clamp(19px,2vw,24px);text-align:start}
+#assessmentHub .bw-main-state {font-size:17px;color:#527360;text-align:start}
+#assessmentHub .bw-main-action {padding:.6rem 1.3rem;background:#226c54;border-radius:12px;color:#fff;font-size:18px;text-align:center;line-height:1.45}
+#assessmentHub .bw-main-tile:hover .bw-main-action {background:#195840}
+#assessmentHub .bw-level-divider {
+  height:2px;border:0;margin:clamp(23px,3vw,36px) 0;
+  background:linear-gradient(90deg,#d6e7dc,#68ab97 35%,#97b6ce 65%,#e0d1ea);
+}
+#assessmentHub .bw-level-divider + section .assessment-count {direction:ltr;unicode-bidi:isolate}
+@media (max-width:560px){
+  #assessmentHub .weighting-workspace .bw-main-tile {grid-template-columns:auto minmax(0,1fr)}
+  #assessmentHub .bw-main-tile .bw-stamp {width:48px;height:48px;border-radius:15px}
+  #assessmentHub .bw-main-tile .bw-stamp svg {width:28px;height:28px}
+  #assessmentHub .bw-main-action {grid-column:1/-1}
+}
+
+/* Expert invitations and the guest's private resume screen. */
+.weighting-workspace .bw-issue {background:#e2f4ee;color:#165947;border-color:#a6d2c2}
+.weighting-workspace .bw-links {padding:16px 21px}
+.bw-links summary{font-weight:bold;cursor:pointer;color:#245b4e}
+.bw-link-list{display:grid;gap:14px}
+.bw-link-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid #dae7e3;padding-top:14px}
+.bw-link-meta{display:grid;gap:2px;line-height:1.45;color:#416257;font-size:16px}
+.bw-link-remote,.bw-link-row input{flex:1 1 270px;min-width:0}
+.weighting-workspace .bw-link-row input[readonly]{font-family:system-ui,sans-serif;font-size:14px;background:#f7fbfa;min-height:44px}
+.bw-links .bw-link-feedback:empty{display:none}
+.bw-link-feedback,.bw-invite-origin{color:#21694f}
+.bw-guest-home button{margin:4px 0;margin-inline-end:12px}
+@media(max-width:640px){
+ .bw-link-meta{width:100%;display:flex;justify-content:space-between}
+ .bw-link-row button{flex:1 1 auto}
+ .weighting-workspace .assessment-page-toolbar:has(.bw-issue){display:flex;flex-wrap:wrap;gap:8px}
+ .weighting-workspace .assessment-page-toolbar:has(.bw-issue) button{flex:auto;margin:0}
+}

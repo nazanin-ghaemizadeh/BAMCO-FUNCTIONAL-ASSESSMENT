@@ -20,6 +20,7 @@ const {JSDOM} = require('jsdom');
   const panels = new Map();
   async function requestRpc(name, {operation,args}={}) {
     if(name==='bamco_weighting_policy'){const rows=[...sets.values()].filter(r=>!r.is_example).map(r=>({id:r.id,name:r.profile.name,weights:r.weights}));return {data:{definition:{mode:'equal',expertWeights:{}},revision:0,canEdit:false,experts:null,aggregate:w.BAMCO_WEIGHTING_POLICY.aggregate(rows)}}}
+    if (operation==='list_invites')return {data:[]};
     if (operation==='create') {
       panels.set(args.panel,args.manager);
       sets.set(args.id,{id:args.id,panel:args.panel,key:args.key,respondent:sets.size+1,profile:structuredClone(args.profile),forms:{},weights:{},analyses:{}});
@@ -33,8 +34,8 @@ const {JSDOM} = require('jsdom');
     const rec=sets.get(args.id);
     assert(rec&&(w.BAMCO_PORTAL?.user?.admin || args.key===rec.key));
     if(operation==='delete'){assert.equal(args.revision,'v1');sets.delete(args.id);return {data:{id:args.id}}}
-    if(operation==='save_subcriteria'){
-      assert(args.group>0&&args.group<=15);
+    if(operation==='save_subcriteria'||operation==='save'){
+      assert(operation==='save'?args.group===0:args.group>0&&args.group<=15);
       assert.equal(JSON.stringify(args.previous),JSON.stringify(rec.forms[args.group]||null));
       rec.forms[args.group]=structuredClone(args.form);
       const f=args.form;
@@ -90,14 +91,25 @@ const {JSDOM} = require('jsdom');
     assert.equal(w.location.hash,'#e/'+id);
   }
   assert.equal(Object.keys(sets.get(id).weights).length,15);
-  // Previously saved main weights must never enter the report.
-  sets.get(id).weights[0]=[];
-  nav('e/'+id+'/g/0');await wait();assert.equal(w.location.hash,'#e/'+id);
+  // Main criteria use the historic group 0 in addition to the 15 local groups.
+  assert.equal(d.querySelector('progress').max,16);
+  assert.equal(d.querySelector('progress').value,15);
+  d.querySelector('.bw-main-tile').click();await wait();
+  assert.equal(w.location.hash,'#e/'+id+'/g/0');
+  assert.equal(d.querySelectorAll('input[name=best]').length,15);
+  d.querySelector('input[name=best][value="0"]').click();
+  d.querySelector('input[name=worst][value="14"]').click();
+  for(let i=1;i<15;i++)d.querySelector('input[name=bo-'+i+'][value="2"]').click();
+  for(let i=1;i<14;i++)d.querySelector('input[name=ow-'+i+'][value="1"]').click();
+  byText('button','ذخیره').click();await wait();
+  assert.equal(d.querySelector('progress').value,16);
+  assert.equal(sets.get(id).weights[0].length,15);
+  assert.equal(w.location.hash,'#e/'+id);
   nav('e/'+id+'/g/5');await wait();
   assert(!d.querySelector('.bw-pie-legend,.bw-selection,.bw-metrics'));
   assert(!d.querySelector('main').textContent.includes('نتیجه‌ی آخرین پاسخ‌های ذخیره‌شده'));
   assert(d.querySelector('input[name=best][value="0"]').checked);
-  nav('results');await wait();
+  nav('classic');await wait();
   assert.equal(d.querySelectorAll('select').length,2);
   assert.deepEqual([...d.querySelectorAll('.bw-result-filters label:first-child option')].map(o=>o.textContent),['وزن تجمیعی','QA']);
   assert.equal(d.querySelectorAll('.bw-result-filters label:last-child option').length,15);
@@ -117,7 +129,7 @@ const {JSDOM} = require('jsdom');
   sets.set(other.id,other);
   sets.set('example',{...other,id:'example',is_example:true});
   sets.set('empty',{...other,id:'empty',weights:{0:[1]}});
-  nav('results');await wait();
+  nav('classic');await wait();
   const sel=d.querySelector('.bw-result-filters label:first-child select');
   assert.deepEqual([...sel.options].map(o=>o.textContent),['وزن تجمیعی','QA','QA 2']);
   sel.value=other.id;sel.dispatchEvent(new w.Event('change'));
@@ -127,11 +139,11 @@ const {JSDOM} = require('jsdom');
   assert(d.querySelector('.bw-unscored')); assert(!d.querySelector('.bw-pie-figure'));
   selectGroup(11); assert(d.querySelector('.bw-pie-figure'));
   for(const key of ['second','empty','example'])sets.delete(key);
-  nav('forms');await wait();assert(!/پیوند|دعوت‌نامه/.test(d.querySelector('main').textContent));
+  nav('forms');await wait();assert(d.querySelector('.bw-issue'));
   w.confirm=()=>false;byText('button','حذف').click();await wait();assert.equal(sets.size,1);
   w.confirm=()=>true;byText('button','حذف').click();await wait();assert.equal(sets.size,0);
   assert.equal(d.querySelector('.assessment-row'),null);
-  nav('results');await wait();assert.equal(d.querySelector('.bw-pie-figure'),null);
+  nav('classic');await wait();assert.equal(d.querySelector('.bw-pie-figure'),null);
   nav('sample');await wait();
   assert.equal(w.location.hash,'#results');
   assert(!d.querySelector('main').textContent.includes('نمونه'));

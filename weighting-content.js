@@ -1,9 +1,9 @@
-// Adapted from Questionnaire.docx for the 15 subcriterion groups.
+// The general comparison and the subcriterion comparisons use the same BWM scale.
 window.BAMCO_WEIGHTING_COPY = {
  "0": [
-  "پرسش‌نامه‌ی تعیین وزن زیرشاخص‌های ارزیابی عملکرد فنی خودرو با روش بهترین–بدترین",
-  "Questionnaire for weighting vehicle performance subcriteria using the Best–Worst Method",
-  "采用最佳–最差法确定车辆技术性能评价子指标权重的问卷"
+  "راهنمای وزن‌دهی شاخص‌های اصلی و زیرشاخص‌ها",
+  "Guide to weighting main criteria and subcriteria",
+  "主指标和子指标赋权指南"
  ],
  "2": [
   "خبره محترم،",
@@ -16,14 +16,14 @@ window.BAMCO_WEIGHTING_COPY = {
   "您好！"
  ],
  "5": [
-  "این پرسش‌نامه با هدف تعیین اهمیت نسبی زیرشاخص‌های هر یک از ۱۵ گروه ارزیابی عملکرد فنی خودرو بر اساس قضاوت تخصصی خبرگان طراحی شده است. نتایج در مدل ارزیابی و تحلیل عملکرد خودرو استفاده می‌شود.",
-  "This questionnaire uses expert judgment to weight the subcriteria within each of the 15 vehicle performance groups. These weights are used in the vehicle performance assessment model.",
-  "本问卷通过专家判断确定车辆技术性能评价15个组内各子指标的相对权重，用于车辆性能评价与分析。"
+  "ابتدا اهمیت شاخص‌های اصلی ارزیابی عملکرد خودرو را با یکدیگر مقایسه کنید. سپس در بخش زیرشاخص‌ها، هر گروه را باز کنید و زیرشاخص‌های همان گروه را با هم بسنجید.",
+  "First compare the main vehicle performance criteria. Then open each group under Subcriteria and compare the subcriteria within that group.",
+  "请先比较车辆性能评价的各项主指标，再在子指标部分逐一打开各组，对同组内的子指标进行比较。"
  ],
  "6": [
-  "با توجه به تعدد و تنوع شاخص‌های مؤثر بر عملکرد فنی خودرو، در این مطالعه از روش تصمیم‌گیری چندمعیاره بهترین–بدترین استفاده شده است. در این روش، برخلاف روش‌های مقایسه زوجی کامل، تنها مقایسات مربوط به مهم‌ترین و کم‌اهمیت‌ترین شاخص‌ها انجام می‌شود که موجب کاهش تعداد مقایسات و افزایش تمرکز خبره در ارزیابی می‌گردد.",
-  "Given the number and variety of criteria, this study uses the Best–Worst Method. Comparing criteria with the most and least important ones reduces the number of pairwise comparisons and helps experts focus their judgments.",
-  "鉴于指标数量多且类型多样，本研究采用最佳–最差多准则决策法。仅与最重要和最不重要的指标进行比较，可减少比较次数，使专家更专注于判断。"
+  "برای تعیین وزن‌ها از روش بهترین–بدترین بیزی استفاده می‌شود. در هر بخش می‌توانید پاسخ‌های خود را ذخیره کنید و بعداً به همان بخش برگردید. فقط بخش‌هایی که همه‌ی مقایسه‌هایشان کامل شده‌اند در محاسبه‌ی وزن‌های همان بخش وارد می‌شوند.",
+  "Weights are calculated using the Bayesian Best–Worst Method. You can save a draft and return to it later. Your comparisons contribute to a section’s weights once all answers in that section are complete.",
+  "采用贝叶斯最佳–最差法计算权重。每个部分都可保存草稿，稍后继续。完成某一部分的所有比较后，您的答卷才会用于计算该部分的权重。"
  ],
  "7": [
   "در فرآیند تکمیل پرسش‌نامه، ابتدا از میان شاخص‌های هر گروه، مهم‌ترین شاخص و کم‌اهمیت‌ترین شاخص از دیدگاه شما تعیین می‌شود. سپس میزان اهمیت شاخص بهترین نسبت به سایر شاخص‌ها و همچنین میزان اهمیت سایر شاخص‌ها نسبت به شاخص بدترین مورد ارزیابی قرار می‌گیرد.",
@@ -161,9 +161,9 @@ window.BAMCO_WEIGHTING_COPY = {
   "答案无对错之分。目标是根据专家判断提取指标权重，建立可靠的评价模型。"
  ],
  "53": [
-  "اطلاعات ارائه‌شده صرفاً در راستای اهداف علمی، توسعه مدل ارزیابی و تحلیل نتایج استفاده شده و نتایج به‌صورت تجمیعی بررسی خواهد شد.",
-  "The information provided will be used solely for scientific purposes, model development and analysis. The results will be examined in aggregate.",
-  "所提供的信息仅用于研究、模型开发和分析，结果将进行汇总分析。"
+  "مدیران مجاز سامانه می‌توانند مشخصات و پاسخ‌های ذخیره‌شده‌ی شما را ببینند و نتایج را به‌صورت فردی یا گروهی بررسی کنند.",
+  "Authorized managers can view your profile and saved responses and analyze results individually or as a group.",
+  "获授权的管理员可以查看您的个人资料和已保存的答卷，并进行个人或群体分析。"
  ],
  "55": [
   "از همکاری و مشارکت ارزشمند شما در تکمیل این پرسش‌نامه سپاسگزاریم.",
@@ -191,9 +191,9 @@ window.BAMCO_WEIGHTING_COPY = {
   "第 1 部分：评估员信息"
  ],
  "81": [
-  "بخش ۲: ارزیابی گروه شاخص‌ها",
-  "Section 2. Evaluate the group of criteria",
-  "第 2 部分：指标组评价"
+  "مقایسه‌ی زیرشاخص‌ها",
+  "Compare subcriteria",
+  "比较子指标"
  ],
  "84": [
   "لطفاً اهمیت شاخص‌های زیر را در ارزیابی عملکرد فنی خودرو بررسی نمایید.",

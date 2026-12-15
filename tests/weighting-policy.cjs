@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require('jsdom');
 (async()=>{
 const w=new JSDOM('<main><div class="assessment-page-toolbar"></div></main>',{runScripts:'outside-only',url:'https://test.example/'}).window;
-for(const file of ['weighting-policy.js','weighting-catalog.js','data.js','workbook-metadata.js','review-contract.js','report-model.js'])w.eval(fs.readFileSync(file,'utf8'));
+for(const file of ['weighting-policy.js','weighting-catalog.js','durability-planner.js','data.js','workbook-metadata.js','review-contract.js','report-model.js'])w.eval(fs.readFileSync(file,'utf8'));
 const P=w.BAMCO_WEIGHTING_POLICY,R=w.BAMCO_REPORT;
 const experts=[{id:'a',name:'Expert A',weights:{11:[.8,.2],1:[.6,.4]}},{id:'b',name:'Expert B',weights:{11:[.2,.8]}},{id:'excluded',name:'Excluded',weights:{11:[0,1]}}];
 let result=P.aggregate(experts,{a:3,b:1,excluded:0});
@@ -28,7 +28,7 @@ w.document.querySelector('input[name=weight-expert][value=b]').click();w.documen
 // Results must reject out-of-range weights and non-unit totals before saving.
 state={...state,definition:{mode:'aggregate',expertWeights:{a:.75,b:.25,excluded:0}},aggregate:P.aggregate(experts,{a:.75,b:.25,excluded:0})};
 for(const file of ['weighting-content.js','weighting.js'])w.eval(fs.readFileSync(file,'utf8'));
-w.scrollTo=()=>{};w.location.hash='#results';
+w.scrollTo=()=>{};w.location.hash='#classic';
 w.BAMCO_WEIGHTING.mount(w.document.querySelector('main'),{language:'fa',home(){},requestRpc:async(name,args)=>name==='bamco_weighting'?{data:experts}:rpc(name,args)});
 await new Promise(r=>setTimeout(r,0));
 const fields=[...w.document.querySelectorAll('.bw-expert-field input')],save=w.document.querySelector('.assessment-create-action');

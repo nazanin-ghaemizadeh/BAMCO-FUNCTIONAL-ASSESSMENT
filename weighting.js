@@ -9,7 +9,7 @@ const words = {
   conflict:['این فرم در جای دیگری تغییر کرده است. برای دیدن آخرین نسخه، دوباره آن را باز کنید.','This form changed elsewhere. Reopen it to see the saved version.','此问卷已在其他位置更改，请重新打开以查看已保存版本。'],
   denied:['این پرسش‌نامه در دسترس نیست.','This questionnaire is unavailable.','此问卷不可用。'],
   storage:['برای ثبت پرسش‌نامه، ذخیره‌سازی مرورگر را فعال کنید.','Enable browser storage to save questionnaires.','请启用浏览器存储以保存问卷。'],
-  empty:['هنوز پرسش‌نامه‌ای در این مرورگر ایجاد یا باز نشده است.','No questionnaires have been created or opened in this browser.','此浏览器尚未创建或打开问卷。'],
+  empty:['هنوز پرسش‌نامه‌ای ثبت نشده است.','No questionnaires yet.','暂无问卷。'],
   noResults:['هنوز وزنی برای نمایش ثبت نشده است.','No weights have been recorded yet.','暂无已记录的权重。'],
   subgroup:['زیرشاخص‌ها','Subcriteria','子指标'],
   group:['گروه شاخص','Criterion group','指标组'], criterion:['شاخص','Criterion','指标'],
@@ -30,7 +30,7 @@ const words = {
   halfWidth:['نیم‌عرض بازه','Half-width','半宽'], rank:['رتبه','Rank','排名'], point:['وزن خطی','Linear weight','线性权重'],
   savedAnalysis:['نتیجه‌ی آخرین پاسخ‌های ذخیره‌شده','Results of the last saved answers','上次保存的答卷结果'],
   formsAction:['مدیریت پرسش‌نامه‌ها','Manage questionnaires','管理问卷'],
-  resultsAction:['مشاهده‌ی وزن زیرشاخص‌ها','View subcriterion weights','查看子指标权重']
+  resultsAction:['وزن شاخص‌ها و زیرشاخص‌ها','Criterion and subcriterion weights','查看主指标和子指标权重']
 };
 const legacyPrefix='bamco-bwm-v1:';
 let storePrefix=legacyPrefix;
@@ -44,8 +44,9 @@ const num = n => Number(n).toLocaleString(locales[li]);
 const pct = n => new Intl.NumberFormat(locales[li],{style:'percent',maximumFractionDigits:2}).format(n);
 const text = (fa,en,zh) => [fa,en,zh][li];
 const groupCount = () => window.BAMCO_WEIGHTING_CATALOG.length;
-const groupTitle = i => window.BAMCO_WEIGHTING_CATALOG[i-1].title[li];
-const items = i => window.BAMCO_WEIGHTING_CATALOG[i-1].items.map(c=>c[li]);
+// Storage group 0 compares the main criteria in the same order used by groups 1…N.
+const groupTitle = i => i===0 ? text('شاخص‌های اصلی','Main criteria','主指标') : window.BAMCO_WEIGHTING_CATALOG[i-1].title[li];
+const items = i => i===0 ? window.BAMCO_WEIGHTING_CATALOG.map(c=>c.title[li]) : window.BAMCO_WEIGHTING_CATALOG[i-1].items.map(c=>c[li]);
 const groupIcons=['layers','shield','lock','seat','wind','wheel','bolt','leaf','sound','chip','sun','balance','tool','cycle','gem','wallet'];
 const tones=['mint','violet','apricot','blue','rose'];
 function icon(name,viewBox='0 0 24 24') {
@@ -74,7 +75,10 @@ function known(type) {
 }
 function secret() {return Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')}
 function link(path) {
-  const url=new URL(location.href);url.searchParams.set('view','weighting');url.hash=path;return url.href;
+  const url=new URL(location.href);
+  if(service.guest)url.hash='invite/'+service.guest.panel+'/'+service.guest.invite+'/'+path;
+  else{url.searchParams.set('view','weighting');url.hash=path}
+  return url.href;
 }
 function go(path,replace=false) {
   history[replace?'replaceState':'pushState'](null,'',link(path));
@@ -110,11 +114,11 @@ function emptyState(section,message){
   box.append(art);reportStatus(box,tr(message),'bw-empty-copy');host.append(box);
 }
 function groupProgress(completed) {
-  const total = groupCount();
+  const total = groupCount()+1;
   const label = text(
-    num(completed)+' از '+num(total)+' گروه تکمیل شده',
-    num(completed)+' of '+num(total)+' groups completed',
-    '已完成 '+num(completed)+' / '+num(total)+' 组'
+    num(completed)+' از '+num(total)+' بخش تکمیل شده',
+    num(completed)+' of '+num(total)+' sections completed',
+    '已完成 '+num(completed)+' / '+num(total)+' 部分'
   );
   const progress = el('progress');
   progress.max = total;
@@ -157,9 +161,102 @@ function overview() {
   }
   host.append(grid);
 }
+// A single invitation may be sent to a panel. Only each respondent's own
+// browser holds the unrelated edit key for their questionnaire.
+function invitationBox(v,toolbar){
+  const area=el('details',null,'surface bw-card bw-links'),summary=el('summary');
+  const list=el('div',null,'bw-link-list'),feedback=el('p',null,'bw-link-feedback');
+  feedback.setAttribute('role','status');
+  const tip=el('p',text('یک لینک را می‌توانید برای چند خبره بفرستید. هر نفر پاسخ جداگانه دارد و پس از ذخیره، پاسخ او در همین فهرست ثبت می‌شود.','Share one link with multiple experts. Each saved response appears separately in this list.','一个链接可供多位专家使用，每位专家保存后的答卷会分别显示在这里。'));
+  area.append(summary,tip,list,feedback);
+  toolbar.after(area);
+  const issue=action(text('ساخت لینک خبرگان','Create expert link','创建专家链接'),createLink,'assessment-action bw-issue');
+  toolbar.append(issue);
+  const current=()=>v===version&&area.isConnected;
+  let revision=0, pending;
+  async function createLink(){
+    if(issue.disabled)return;
+    issue.disabled=true;feedback.replaceChildren();area.hidden=false;area.open=true;summary.textContent=text('لینک‌های خبرگان','Expert links','专家链接');
+    try{
+      ++revision;
+      pending ||= {panel:crypto.randomUUID(),invite:secret()};
+      keep('invitation/'+pending.panel,pending.invite);
+      const entry=await rpc('issue_invite',pending);
+      if(!current())return;
+      pending=null;
+      await refresh(entry.panel);
+    }catch(error){if(current())errorBox(feedback,error,createLink)}
+    finally{issue.disabled=false}
+  }
+  async function refresh(highlight){
+    const rev=++revision;
+    try{
+      const rows=await rpc('list_invites');
+      if(!current()||rev!==revision)return;
+      summary.textContent=text('لینک‌های فعال خبرگان','Active expert links','已启用的专家链接')+' ('+num(rows.length)+')';
+      area.hidden=!rows.length;list.replaceChildren();
+      for(const row of rows){
+        const id=row.panel,key=stored('invitation/'+id);
+        const block=el('div',null,'bw-link-row');
+        const date=new Date(row.createdAt).toLocaleString(locales[li],{dateStyle:'short',timeStyle:'short'});
+        const meta=el('div',null,'bw-link-meta');
+        meta.append(el('span',date),el('span',num(row.responses)+' '+text('پرسش‌نامه','responses','份问卷')));
+        block.append(meta);
+        if(token.test(key)){
+          const url=new URL('./expert.html',location.href);url.searchParams.set('lang',language);
+          url.hash='invite/'+id+'/'+key;
+          const input=el('input');input.type='text';input.readOnly=true;input.dir='ltr';input.value=url.href;
+          input.setAttribute('aria-label',text('لینک پاسخ‌دهی خبرگان','Expert response link','专家答卷链接'));
+          input.onclick=()=>input.select();
+          const copy=action(text('کپی لینک','Copy link','复制链接'),async()=>{
+            try{
+              await navigator.clipboard.writeText(input.value);
+              feedback.textContent=text('لینک کپی شد.','Link copied.','链接已复制。');
+            }catch{
+              input.focus();input.select();
+              feedback.textContent=text('لینک را از کادر بالا کپی کنید.','Copy the selected link.','请复制选中的链接。');
+            }
+          },'assessment-action assessment-create-action bw-copy-invite');
+          block.append(input,copy);
+        }else block.append(el('span',text('این لینک را در مرورگر سازنده کپی کنید.','Copy this link from the browser that created it.','请在创建链接的浏览器中复制。'),'bw-link-remote'));
+        const revoke=action(text('غیرفعال‌سازی','Deactivate','停用'),async()=>{
+          if(!confirm(text('این لینک غیرفعال شود؟ پاسخ‌های ثبت‌شده باقی می‌مانند و خبرگان دیگر نمی‌توانند از این لینک استفاده کنند.','Deactivate this link? Existing responses will remain. Experts will lose access through this link.','确认停用链接？已保存的答卷将保留，专家将无法再使用该链接。')))return;
+          revoke.disabled=true;
+          try{
+            await rpc('revoke_invite',{panel:id});
+            if(!current())return;
+            localStorage.removeItem(storePrefix+'invitation/'+id);
+            block.remove();feedback.replaceChildren();await refresh();
+          }catch(error){if(current()){revoke.disabled=false;errorBox(feedback,error)}}
+        },'assessment-action assessment-delete-action bw-revoke-invite');
+        block.append(revoke);list.append(block);
+        if(id===highlight){block.classList.add('bw-new-invitation');area.open=true}
+      }
+    }catch(error){if(current()&&rev===revision){area.hidden=false;area.open=true;errorBox(feedback,error,()=>{feedback.replaceChildren();refresh()})}}
+  }
+  area.hidden=true;
+  refresh();
+}
+function guestHome(){
+  const id=stored('respondent');
+  if(!id)return go('new',true);
+  const section=el('section',null,'surface bw-card bw-guest-home');
+  const resume=action(text('ادامه‌ی پرسش‌نامه','Resume questionnaire','继续填写'),()=>go('e/'+id),'assessment-action assessment-create-action');
+  const reset=action(text('خروج از این دستگاه','Leave this device','退出此设备'),()=>{
+    if(!confirm(text('پاسخ‌های ثبت‌شده در سامانه باقی می‌مانند. پس از خروج، دسترسی به ویرایش این پاسخ در این مرورگر حذف می‌شود. ادامه می‌دهید؟','Saved responses will remain. This browser will lose access to edit your answers. Continue?','已保存的答卷将保留。退出后此浏览器将无法编辑原答卷。继续吗？')))return;
+    localStorage.removeItem(storePrefix+'edit/'+id);
+    localStorage.removeItem(storePrefix+'respondent');
+    go('new',true);
+  });
+  const title=el('h1',tr('forms'),'gate-title welcome-title');
+  section.append(el('p',text('هر بخشی که ذخیره کرده‌اید به سامانه ارسال شده است. می‌توانید این صفحه را ببندید یا پاسخ‌دهی را ادامه دهید.','All saved sections have been received. Close this page or continue answering.','已收到所有保存的部分。您可以关闭此页或继续填写。')),resume,reset);
+  host.replaceChildren(title,section);
+}
+
 async function listForms(v) {
   const create = action(text('ایجاد پرسش‌نامه جدید','Create new questionnaire','创建新问卷'), () => go('new'), 'assessment-action assessment-create-action bw-new-form');
-  header(tr('forms'),()=>go(''),[create]);
+  const toolbar=header(tr('forms'),()=>go(''),[create]);
+  invitationBox(v,toolbar);
   const keys=Object.fromEntries(known('edit'));
   const wait=reportStatus(host,tr('load'));
   const rows=await rpc('list_subcriteria',{keys});
@@ -174,7 +271,7 @@ async function listForms(v) {
     const title=el('div',null,'bw-form-heading');
     const name=el('h3',null,'bw-form-name');
     name.append(el('bdi',row.name));
-    const complete=row.completed===groupCount();
+    const complete=row.completed===groupCount()+1;
     title.append(stamp('person'),name,el('span',tr(complete?'done':'draft'),'assessment-status '+(complete?'is-completed':'is-active')));
     const actions=el('div',null,'assessment-row-actions bw-row-actions');
     const open=action(text('باز کردن','Open','打开'),()=>go('e/'+row.id),'assessment-action assessment-open-action');
@@ -191,7 +288,10 @@ async function listForms(v) {
         if(v===version&&host.isConnected){item.querySelector('[role=alert]')?.remove();errorBox(item,e,()=>draw())}
       }finally{remove.disabled=false}
     },'assessment-action assessment-delete-action');
-    actions.append(open,edit,remove);item.append(title,groupProgress(row.completed),actions);grid.append(item);
+    actions.append(open);if(!row.readOnly)actions.append(edit,remove);
+    item.append(title);
+    if(row.invited)item.append(el('span',text('ثبت از طریق لینک خبرگان','Via expert link','专家链接提交')+' · '+num(row.respondent),'bw-invite-origin'));
+    item.append(groupProgress(row.completed),actions);grid.append(item);
   }
   list.append(listHeading,grid);host.append(list);
 }
@@ -200,12 +300,13 @@ function profileUI(rec) {
   const isNew=!rec;
   if(!editing){editingBase=rec?clone(rec.profile):null;editing=clone(rec?.profile||emptyProfile())}
   const data=editing;
-  header(tr(isNew?'create':'profile'),()=>go(isNew?'forms':'e/'+rec.id));
-  host.append(guide(isNew));
-  const form=el('form',null,'surface bw-card');form.append(el('h2',tr(65)),el('h3',tr(67)));
+  if(isNew&&service.guest)host.replaceChildren(el('h1',tr('forms'),'gate-title welcome-title'));
+  else header(tr(isNew?'create':'profile'),()=>go(isNew?'forms':'e/'+rec.id));
+  host.append(guide(isNew&&!service.guest));
+  const form=el('form',null,'surface bw-card');form.append(el('h2',text('مشخصات ارزیاب','Evaluator details','评估员资料')));
   const fields=el('div',null,'bw-fields');
   for(const key of ['name','org','position']){
-    const label=el('label',tr(key)),input=el('input');input.value=data[key]||'';input.required=key==='name';input.maxLength=150;
+    const label=el('label',tr(key)+(key==='name'?' *':'')),input=el('input');input.value=data[key]||'';input.required=key==='name';input.maxLength=150;
     input.oninput=()=>data[key]=input.value;label.append(input);fields.append(label);
   }
   form.append(fields);
@@ -223,18 +324,18 @@ function profileUI(rec) {
     if(multiple){other.hidden=!(data.specialty||[]).includes(4);other.maxLength=200;other.value=data.other||'';other.setAttribute('aria-label',window.BAMCO_WEIGHTING_COPY.fields[4][li]);other.oninput=()=>data.other=other.value;set.append(other)}
     form.append(set);
   }
-  const save=el('button',tr(isNew?'create':'save'),'assessment-action assessment-create-action');save.type='submit';form.append(save);
+  const save=el('button',isNew&&service.guest?tr('start'):tr(isNew?'create':'save'),'assessment-action assessment-create-action');save.type='submit';form.append(save);
   form.onsubmit=async event=>{
     event.preventDefault();if(!data.name.trim()){fields.querySelector('input').focus();return}
     const v=version;save.disabled=true;form.querySelectorAll('.bw-status').forEach(n=>n.remove());
     try{
       let result;
       if(isNew){
-        let p=panel();if(!p){p={panel:crypto.randomUUID(),invite:secret(),manager:secret(),ready:false};activate(p)}
+        let p=service.guest||panel();if(!p){p={panel:crypto.randomUUID(),invite:secret(),manager:secret(),ready:false};activate(p)}
         pendingNew ||= {id:crypto.randomUUID(),key:secret()};
         keep('edit/'+pendingNew.id,pendingNew.key);
         result=await rpc('create',{...p,...pendingNew,profile:{...data,name:data.name.trim()}});
-        activate({...p,ready:true});
+        if(service.guest)keep('respondent',result.id);else activate({...p,ready:true});
       }else result=await rpc('profile',{...auth(rec.id),profile:data,previous:editingBase});
       if(v===version&&host.isConnected)go('e/'+result.id,true);
     }catch(e){if(v===version&&host.isConnected)errorBox(form,e,e.code==='40001'?()=>{editing=null;draw()}:null)}
@@ -242,44 +343,95 @@ function profileUI(rec) {
   };host.append(form);
 }
 function auth(id){return {id,key:stored('edit/'+id)}}
-function mark(g,rec){return rec.weights[g]?'done':rec.forms[g]?'draft':'fresh'}
+function validDraft(f,n){
+  const index=i=>i===null||(Number.isInteger(i)&&i>=0&&i<n);
+  const ratings=values=>Array.isArray(values)&&values.length===n&&values.every(v=>v===null||(Number.isInteger(v)&&v>=1&&v<=9));
+  return index(f.best)&&index(f.worst)&&ratings(f.bo)&&ratings(f.ow)
+    &&(f.best===null||f.bo[f.best]===1)&&(f.worst===null||f.ow[f.worst]===1)
+    &&(f.best===null||f.worst===null||(f.best!==f.worst&&f.bo[f.worst]===f.ow[f.best]));
+}
+function mark(g,rec){
+  const f=rec.forms[g];
+  if(!f)return 'fresh';
+  return rec.weights[g]&&validDraft(f,items(g).length)&&f.best!==null&&f.worst!==null&&!f.bo.includes(null)&&!f.ow.includes(null)?'done':'draft';
+}
+let savedSection;
 function dossier(rec) {
-  const id=rec.id;header(rec.profile.name,()=>go('forms'),[action(tr('profile'),()=>go('e/'+id+'/profile'))]);
-  const count=window.BAMCO_WEIGHTING_CATALOG.filter((_,i)=>rec.weights[i+1]).length;
+  const id=rec.id;const toolbar=header(rec.profile.name,()=>go('forms'),rec.readOnly?[]:[action(tr('profile'),()=>go('e/'+id+'/profile'))]);
+  if(service.guest)toolbar.firstElementChild.textContent=text('پایان پاسخ‌دهی','Finish','结束');
+  if(savedSection?.id===id){
+    const g=savedSection.group,title=groupTitle(g);
+    reportStatus(host,mark(g,rec)==='done'
+      ? text('پاسخ‌های بخش «'+title+'» ذخیره شد.','Answers saved for “'+title+'”.','已保存“'+title+'”的答卷。')
+      : text('پیش‌نویس بخش «'+title+'» ذخیره شد. برای محاسبه‌ی وزن‌ها، پاسخ‌های این بخش را کامل کنید.','Draft saved for “'+title+'”. Complete this section to calculate its weights.','已保存“'+title+'”的草稿。请完成此部分以计算权重。'));
+  }
+  savedSection=null;
+  const mainState=mark(0,rec);
+  const subCount=window.BAMCO_WEIGHTING_CATALOG.filter((_,i)=>mark(i+1,rec)==='done').length;
+  const main=el('section',null,'assessment-list-section'),mainHeading=el('div',null,'assessment-list-heading');
+  mainHeading.append(el('h2',groupTitle(0)),groupProgress(subCount+Number(mainState==='done')));
+  const tile=action('',()=>go('e/'+id+'/g/0'),'bw-main-tile');
+  const caption=el('span',null,'bw-main-caption');
+  caption.append(el('strong',text('مقایسه‌ی '+num(groupCount())+' شاخص اصلی','Compare all '+num(groupCount())+' main criteria','比较全部 '+num(groupCount())+' 项主指标')),el('span',tr(mainState),'bw-main-state'));
+  const next=rec.readOnly||mainState==='done'?text('بازبینی پاسخ‌ها','Review answers','查看答卷'):mainState==='draft'?text('ادامه‌ی پاسخ‌دهی','Continue answering','继续填写'):tr('start');
+  tile.append(stamp(groupIcons[0]),caption,el('span',next,'bw-main-action'));
+  main.append(mainHeading,tile);
   const section=el('section',null,'assessment-list-section'),heading=el('div',null,'assessment-list-heading');
-  heading.append(el('h2',tr('subgroup')),groupProgress(count));
+  heading.append(el('h2',tr('subgroup')),el('span',num(subCount)+' / '+num(groupCount()),'assessment-count'));
   const grid=el('div',null,'gate-grid three bw-groups');
   for(let g=1;g<=groupCount();g++){
     const card=action('',()=>go('e/'+rec.id+'/g/'+g),'gate-card bw-group-tile');
     const art=el('span',null,'gate-illustration');art.append(stamp(groupIcons[g],tones[(g-1)%tones.length]));
     card.append(art,el('strong',groupTitle(g)),el('span',tr(mark(g,rec)),'gate-cta'));grid.append(card);
   }
-  section.append(heading,grid);host.append(section,guide());
+  section.append(heading,grid);host.append(main,el('hr',null,'bw-level-divider'),section,guide());
 }
 function newForm(n){return {best:null,worst:null,bo:Array(n).fill(null),ow:Array(n).fill(null)}}
 function groupForm(rec,g) {
   const parent='e/'+rec.id;
   const names=items(g), base=rec.forms[g]||null;
+  if(base&&!validDraft(base,names.length)){
+    header(groupTitle(g),()=>go(parent));
+    reportStatus(host,text('پاسخ‌های ذخیره‌شده با فهرست فعلی شاخص‌ها هم‌خوانی ندارند. برای بررسی با مدیر سامانه تماس بگیرید.','Saved responses do not match the current criteria. Please contact the administrator.','已保存的答卷与当前指标列表不符，请联系管理员。'));
+    return;
+  }
   if(!editing){editingBase=base?clone(base):null;editing=clone(base||newForm(names.length))}
   const data=editing;
   const save=action(tr('save'),async()=>{
+    if(rec.readOnly||save.disabled)return;
     const v=version;save.disabled=true;form.inert=true;
     status.replaceChildren();
-    try{await rpc('save_subcriteria',{...auth(rec.id),group:g,form:data,previous:editingBase});if(v===version&&host.isConnected)go(parent,true)}
-    catch(e){if(v===version&&host.isConnected)errorBox(status,e,e.code==='40001'?()=>{editing=null;draw()}:null)}
+    try{
+      await rpc(g===0?'save':'save_subcriteria',{...auth(rec.id),group:g,form:data,previous:editingBase});
+      if(v===version&&host.isConnected){savedSection={id:rec.id,group:g};go(parent,true)}
+    }
+    catch(e){if(v===version&&host.isConnected){errorBox(status,e,e.code==='40001'?()=>{editing=null;draw()}:null);status.scrollIntoView?.({block:'center'})}}
     finally{save.disabled=false;form.inert=false}
   },'assessment-action assessment-create-action');
-  header(groupTitle(g),()=>go(parent),[save]);
+  header(groupTitle(g),()=>go(parent),rec.readOnly?[]:[save]);
   const status=el('div');host.append(status,guide());
+  if(rec.readOnly)reportStatus(status,text('پاسخ‌ها فقط برای مشاهده در دسترس هستند.','These responses are read-only.','此答卷仅供查看。'));
   const form=el('div');host.append(form);
-  const group=window.BAMCO_WEIGHTING_CATALOG[g-1];
-  const introduction=table(
-    [tr('number'),text('زیرشاخص','Subcriterion','子指标'),text('تعریف','Definition','定义')],
-    group.items.map((item,i)=>[num(i+1),names[i],group.definitions[item[0]][li]])
-  );
-  introduction.classList.add('bw-definitions');
-  const head=el('section',null,'surface bw-card');
-  head.append(el('h2',tr(81)),el('h3',tr('group')+' · '+groupTitle(g)),el('p',tr(84)),introduction);
+  const head=el(g===0?'details':'section',null,'surface bw-card');
+  if(g===0){
+    head.classList.add('bw-guide');
+    const summary=el('summary',text('زیرشاخص‌های هر شاخص اصلی','Subcriteria for each main criterion','各主指标包含的子指标'));
+    summary.prepend(stamp('layers'));
+    const introduction=table(
+      [tr('number'),tr('criterion'),tr('subgroup')],
+      names.map((name,i)=>[num(i+1),name,items(i+1).join(['، ',', ','、'][li])])
+    );
+    introduction.classList.add('bw-definitions');
+    head.append(summary,introduction);
+  }else{
+    const group=window.BAMCO_WEIGHTING_CATALOG[g-1];
+    const introduction=table(
+      [tr('number'),text('زیرشاخص','Subcriterion','子指标'),text('تعریف','Definition','定义')],
+      group.items.map((item,i)=>[num(i+1),names[i],group.definitions[item[0]][li]])
+    );
+    introduction.classList.add('bw-definitions');
+    head.append(el('h2',tr(81)),el('h3',tr('group')+' · '+groupTitle(g)),el('p',tr(84)),introduction);
+  }
   form.append(head);
   const stage=el('section',null,'surface bw-card');const stageTitle=el('h2',tr(87));stageTitle.prepend(stamp('balance'));stage.append(stageTitle);form.append(stage);
   const choices=el('div',null,'bw-choices');stage.append(choices);
@@ -308,7 +460,7 @@ function groupForm(rec,g) {
         const self=i===(key==='bo'?data.best:data.worst);
         const common=i===(key==='bo'?data.worst:data.best);
         for(let j=1;j<=9;j++){
-          const l=el('label'),r=el('input');r.type='radio';r.name=key+'-'+i;r.value=j;r.checked=data[key][i]===j;r.disabled=self;
+          const l=el('label'),r=el('input');r.type='radio';r.name=key+'-'+i;r.value=j;r.checked=data[key][i]===j;r.disabled=self||rec.readOnly;
           r.onchange=()=>{data[key][i]=j;if(common){data.bo[data.worst]=j;data.ow[data.best]=j;for(const m of mirrors)m.checked=+m.value===j}};
           if(common)mirrors.push(r);
           l.append(r,el('span',num(j)));row.append(l);
@@ -317,7 +469,7 @@ function groupForm(rec,g) {
     }
   }
   function syncAnchors(){
-    for(const [key,i,r] of selectors){r.checked=data[key]===i;r.disabled=data[key==='best'?'worst':'best']===i}
+    for(const [key,i,r] of selectors){r.checked=data[key]===i;r.disabled=rec.readOnly||data[key==='best'?'worst':'best']===i}
     updateComparisons();
   }
   for(const [key,title] of [['best',88],['worst',95]]){
@@ -334,8 +486,10 @@ function groupForm(rec,g) {
       selectors.push([key,i,r]);l.append(r,document.createTextNode(name));set.append(l);
     });choices.append(set);
   }syncAnchors();
-  const endSave=action(tr('save'),()=>save.click(),'assessment-action assessment-create-action');
-  const foot=el('div',null,'assessment-page-toolbar');foot.append(endSave);form.append(foot);
+  if(!rec.readOnly){
+    const endSave=action(tr('save'),()=>save.click(),'assessment-action assessment-create-action');
+    const foot=el('div',null,'assessment-page-toolbar');foot.append(endSave);form.append(foot);
+  }
 }
 const sectorColors=['#388478','#a17bc1','#e3aa60','#678fc3','#d48399','#53979b',
   '#a9ae65','#af8190','#5979a2','#d19470','#7f88b6','#78a183',
@@ -359,7 +513,7 @@ function weightChart(g,weights){
     sliceParts.forEach(({elements,dx,dy},j)=>{
       for(const part of elements)part.style.transform=j===i?'translate('+dx+'px,'+dy+'px)':'translate(0,0)';
     });
-    centerValue.textContent=pct(weights[i]);centerNumber.textContent=text('زیرشاخص','Subcriterion','子指标')+' '+num(i+1);
+    centerValue.textContent=pct(weights[i]);centerNumber.textContent=(g===0?tr('criterion'):text('زیرشاخص','Subcriterion','子指标'))+' '+num(i+1);
     figure.style.setProperty('--slice-color',sectorColors[i]);
   }
   const total=weights.reduce((sum,w)=>sum+w,0);let angle=-Math.PI/2;
@@ -425,7 +579,18 @@ function respondentChart(record,groupSelect){
   return report;
 }
 async function results(v){
-  header(tr('results'),()=>go(''));
+  header(tr('results'),()=>go(''),[action(text('به‌روزرسانی فهرست','Refresh respondents','刷新答卷列表'),()=>draw())]);
+  const wait=reportStatus(host,tr('load'));
+  const managers=Object.fromEntries(known('panel').filter(([,p])=>p.ready&&p.manager).map(([id,p])=>[id,p.manager]));
+  const rows=await rpc('bayes_inputs',{managers,keys:Object.fromEntries(known('edit'))});
+  if(v!==version||!host.isConnected)return;
+  wait.remove();
+  const content=el('div');host.append(content);
+  window.BAMCO_BAYES_RESULTS.mount(content,{rows,li,weightChart,groupTitle,items,
+    workerUrl:window.BAMCO_RELEASE?.asset('./bayes-bwm.js')||'./bayes-bwm.js',classic:()=>go('classic')});
+}
+async function classicResults(v){
+  header(text('نتایج روش کلاسیک','Classic results','经典结果'),()=>go('results'));
   const wait=reportStatus(host,tr('load'));
   const managers=Object.fromEntries(known('panel').filter(([,p])=>p.ready&&p.manager).map(([id,p])=>[id,p.manager]));
   const model=window.BAMCO_WEIGHTING_POLICY;
@@ -502,19 +667,28 @@ function consume(route) {
 async function draw(){
   const v=++version;
   try{
-    const route=consume(location.hash.slice(1));
+    let route;
+    if(service.guest){
+      const guestPrefix='#invite/'+service.guest.panel+'/'+service.guest.invite;
+      if(!location.hash.startsWith(guestPrefix))throw Object.assign(new Error(),{code:'42501'});
+      route=location.hash.slice(guestPrefix.length+1);
+      const current=stored('respondent');
+      if(!route||(route==='new'&&current))route=current?'e/'+current:'new';
+      if(route!=='new'&&route!=='forms'&&(!current||route.split('/')[0]!=='e'||route.split('/')[1]!==current))return go('forms',true);
+    }else route=consume(location.hash.slice(1));
     if(route!==activeRoute){editing=null;pendingNew=null;selectedResult=null;selectedGroup=null;activeRoute=route}
     if(!route)return overview();
-    if(route==='forms')return await listForms(v);
+    if(route==='forms')return service.guest?guestHome():await listForms(v);
     if(route==='new')return profileUI(null);
     if(route==='results')return await results(v);
+    if(route==='classic')return await classicResults(v);
     if(route==='sample')return go('results',true);
     const [kind,id,section,index]=route.split('/');
     if(kind!=='e'||!uuid.test(id))return go('',true);
     header(tr('forms'),()=>go('forms'));reportStatus(host,tr('load'));
     const rec=await rpc('open',auth(id));if(v!==version||!host.isConnected)return;
-    if(section==='profile')profileUI(rec);
-    else if(section==='g'&&/^(?:[1-9]|1[0-5])$/.test(index))groupForm(rec,+index);
+    if(section==='profile'&&!rec.readOnly)profileUI(rec);
+    else if(section==='g'&&/^(?:0|[1-9]\d*)$/.test(index)&&+index<=groupCount())groupForm(rec,+index);
     else if(section==='sub'||section==='g')return go('e/'+id,true);
     else dossier(rec);
   }catch(e){if(v===version&&host.isConnected){header(tr(activeRoute==='results'?'results':'forms'),()=>go(''));errorBox(host,e,()=>{editing=null;draw()})}}
@@ -523,7 +697,9 @@ window.BAMCO_WEIGHTING={mount(container,options){
   host=container;service=options;language=options.language;li=['fa','en','zh'].indexOf(language);
   try{
     const account=window.BAMCO_PORTAL?.user;
-    storePrefix=account?'bamco-bwm-account:'+account.id+':':legacyPrefix;
+    const scope=options.guest?'bamco-bwm-guest:'+options.guest.panel+':':account?'bamco-bwm-account:'+account.id+':':legacyPrefix;
+    if(scope!==storePrefix){activeRoute=null;editing=null;pendingNew=null;savedSection=null}
+    storePrefix=scope;
     if(account?.admin){
       for(const key of Object.keys(localStorage).filter(k=>k.startsWith(legacyPrefix))){
         const target=storePrefix+key.slice(legacyPrefix.length);

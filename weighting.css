@@ -373,20 +373,127 @@ body[data-view=home] #landing #assessmentHub .bw-group-tile strong {font-size: c
 }
 
 /* Expert invitations and the guest's private resume screen. */
-.weighting-workspace .bw-issue {background:#e2f4ee;color:#165947;border-color:#a6d2c2}
-.weighting-workspace .bw-links {padding:16px 21px}
-.bw-links summary{font-weight:bold;cursor:pointer;color:#245b4e}
-.bw-link-list{display:grid;gap:14px}
-.bw-link-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid #dae7e3;padding-top:14px}
-.bw-link-meta{display:grid;gap:2px;line-height:1.45;color:#416257;font-size:16px}
-.bw-link-remote,.bw-link-row input{flex:1 1 270px;min-width:0}
-.weighting-workspace .bw-link-row input[readonly]{font-family:system-ui,sans-serif;font-size:14px;background:#f7fbfa;min-height:44px}
-.bw-links .bw-link-feedback:empty{display:none}
-.bw-link-feedback,.bw-invite-origin{color:#21694f}
+.bw-invite-origin{color:#21694f}
 .bw-guest-home button{margin:4px 0;margin-inline-end:12px}
+#assessmentHub .bw-invite-glyph {
+  width:19px;height:19px;display:block;flex:none;fill:none;stroke:currentColor;
+  stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;
+}
+#assessmentHub .assessment-page-toolbar .bw-issue {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  background:#e5f5ee;color:#165947;border-color:#a6d2c2;
+}
+#assessmentHub .assessment-page-toolbar .bw-issue:hover {background:#d7eee4}
+html:has(dialog.bw-links[open]) {overflow:hidden}
+#assessmentHub dialog.bw-links {
+  position:fixed;inset:0;margin:auto;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;
+  width:min(540px,100vw - 28px);max-width:none;max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px);
+  border:1px solid #fff;border-radius:26px;padding:24px 30px 16px;
+  background:radial-gradient(ellipse 75% 48% at 15% 0%,#ede9f987,transparent),
+             radial-gradient(ellipse 92% 50% at 80% 0%,#dcf6ec,transparent),#fff;
+  color:#204d43;font:inherit;text-align:center!important;
+  box-shadow:0 32px 95px #0e2f2c40,0 6px 24px #0e2f2c18;
+}
+#assessmentHub .bw-links::backdrop {background:#112e2b69;backdrop-filter:blur(5px)}
+@media(prefers-reduced-motion:no-preference) {
+  #assessmentHub .bw-links[open] {animation:bw-invite-in .22s ease-out}
+  @keyframes bw-invite-in {from{opacity:0;transform:translateY(12px) scale(.98)}}
+}
+#assessmentHub .bw-links button {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;
+  border:1px solid transparent;border-radius:12px;margin:0;padding:7px 12px;min-height:44px;
+  background:transparent;box-shadow:none;color:#18654f;font:inherit;font-weight:bold;
+  font-size:18px;line-height:1.4;transition:background .16s,color .16s;
+}
+#assessmentHub .bw-links button:hover {background:#edf7f3}
+#assessmentHub .bw-links button:focus-visible {outline:2px solid #317866;outline-offset:3px}
+#assessmentHub .bw-links .bw-close-invite,
+#assessmentHub .bw-links .bw-invite-nav button {
+  padding:0;width:38px;min-height:38px;border-radius:50%;background:#ffffffc9;
+  border-color:#245a4e1f;color:#40675f;
+}
+#assessmentHub .bw-links .bw-close-invite:hover,
+#assessmentHub .bw-links .bw-invite-nav button:hover {background:#e5f5ef;color:#185845}
+#assessmentHub .bw-links .bw-close-invite {position:absolute;top:17px;inset-inline-end:18px}
+.bw-invite-active {
+  position:absolute;top:20px;inset-inline-start:20px;display:flex;align-items:center;gap:8px;
+  background:#f6fffbcc;color:#1b7159;font-size:16px;line-height:1.4;font-weight:bold;
+  padding:3px 12px;border:1px solid #cae9dd;border-radius:30px;
+}
+.bw-invite-active::before {content:'';width:7px;height:7px;border-radius:50%;background:#269870;box-shadow:0 0 0 3px #def5ec}
+.bw-invite-art {display:block;margin:auto;width:min(240px,70%);height:auto;aspect-ratio:280/128}
+html[dir] #assessmentHub .weighting-workspace .bw-links :is(h2,p) {text-align:center!important;text-wrap:balance;text-align-last:auto}
+#assessmentHub .bw-links h2 {margin:5px auto 4px;font:inherit;font-size:29px;font-weight:bold;line-height:1.4;color:#16483d}
+#assessmentHub .bw-invite-description {margin:0 auto 20px;max-width:365px;color:#516c66;font-size:19px;line-height:1.55}
+.bw-invite-nav,.bw-link-meta,.bw-link-meta span {display:flex;align-items:center;justify-content:center}
+.bw-invite-nav {gap:16px;margin:0 auto 14px;color:#395e54;font-size:17px}
+.bw-link-row {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;
+  padding:6px;padding-inline-start:15px;background:#f7fbfa;border-radius:17px;
+  border:1px solid #bfdbd2;color:#427c6d;
+}
+.bw-link-row:has(input:focus) {border-color:#438672;box-shadow:0 0 0 3px #2881611a}
+/* Keep the real URL selectable. Show its distinct ending when the field is idle. */
+.bw-link-address {display:grid;min-width:0;align-items:center;direction:ltr}
+.bw-link-address input,.bw-link-preview {grid-area:1/1}
+.bw-link-preview {
+  display:flex;align-items:center;min-width:0;pointer-events:none;user-select:none;direction:ltr;
+  font:14px/1.5 system-ui,sans-serif;color:#314f49;
+}
+.bw-link-preview span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bw-link-preview bdi {flex:none;font-weight:600;color:#316958}
+.bw-link-address input:not(:focus) {opacity:0}
+.bw-link-address input:focus+.bw-link-preview {visibility:hidden}
+#assessmentHub .bw-links .bw-link-row input[readonly] {
+  direction:ltr!important;text-align:left!important;text-overflow:ellipsis;
+  font:14px/1.5 system-ui,sans-serif;color:#314f49;min-width:0;width:100%;height:42px;min-height:0;
+  padding:0;background:transparent;border:0;border-radius:0;box-shadow:none;outline:0;cursor:text;
+}
+#assessmentHub .bw-links .bw-invite-primary,
+#assessmentHub .bw-invite-content>.bw-add-invite {
+  padding:8px 18px;min-width:112px;background:#1f745d;color:white;box-shadow:0 3px 8px #135a4624;
+}
+#assessmentHub .bw-links .bw-invite-primary:hover,
+#assessmentHub .bw-invite-content>.bw-add-invite:hover {background:#165c49}
+#assessmentHub .bw-links .is-copied {background:#d6f1e4;color:#165c49;box-shadow:none}
+#assessmentHub .bw-links .bw-link-remote {
+  background:#fff8ee;border-radius:14px;padding:12px 16px;color:#81531c;font-size:17px;
+}
+.bw-link-meta {gap:16px;margin:16px 0 19px;flex-wrap:wrap;row-gap:6px;font-size:16px;color:#506d65}
+.bw-link-meta span {gap:6px}
+.bw-link-meta span+span {border-inline-start:1px solid #d5e5e0;padding-inline-start:16px}
+#assessmentHub .bw-link-meta .bw-invite-glyph {width:17px;height:17px;color:#588476}
+.bw-link-actions,.bw-invite-confirm {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:12px;border-top:1px solid #e1ece8}
+#assessmentHub .bw-links .bw-revoke-invite {color:#a34857}
+#assessmentHub .bw-links .bw-revoke-invite:hover {background:#fcf0f3}
+#assessmentHub .bw-links .bw-invite-cancel {border-color:#cfe1da}
+#assessmentHub .bw-links .bw-confirm-revoke {background:#ac4356;color:white}
+#assessmentHub .bw-links .bw-confirm-revoke:hover {background:#92344a}
+.bw-links .bw-link-feedback:empty {display:none}
+.bw-link-feedback {margin-top:8px;color:#21694f;font-size:17px}
+.bw-copy-announcement {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
+html:not([lang="fa"]) #assessmentHub .bw-links :is(button,p,.bw-invite-nav,.bw-link-meta,.bw-invite-active){font-size:15px}
 @media(max-width:640px){
- .bw-link-meta{width:100%;display:flex;justify-content:space-between}
- .bw-link-row button{flex:1 1 auto}
- .weighting-workspace .assessment-page-toolbar:has(.bw-issue){display:flex;flex-wrap:wrap;gap:8px}
- .weighting-workspace .assessment-page-toolbar:has(.bw-issue) button{flex:auto;margin:0}
+  .weighting-workspace .assessment-page-toolbar:has(.bw-issue){display:flex;flex-wrap:wrap;gap:8px}
+  .weighting-workspace .assessment-page-toolbar:has(.bw-issue) button{flex:auto;margin:0}
+}
+@media(max-width:480px){
+  #assessmentHub dialog.bw-links {padding:30px 15px 11px;border-radius:22px}
+  #assessmentHub .bw-links h2 {font-size:25px}
+  #assessmentHub .bw-invite-description {font-size:18px;margin-bottom:16px}
+  #assessmentHub .bw-links .bw-close-invite {top:11px;inset-inline-end:11px}
+  .bw-invite-active {top:13px;inset-inline-start:13px}
+  .bw-link-row {grid-template-columns:auto minmax(0,1fr);padding:4px 7px 7px;row-gap:2px}
+  .bw-link-row>.bw-invite-glyph {margin-inline-start:6px}
+  #assessmentHub .bw-links .bw-copy-invite {grid-column:1/-1}
+  .bw-link-meta {font-size:15px;column-gap:9px;margin:14px 0}
+  .bw-link-meta span+span {padding-inline-start:9px}
+  .bw-link-actions,.bw-invite-confirm {gap:4px;padding-top:9px}
+  #assessmentHub .bw-links :is(.bw-link-actions,.bw-invite-confirm) button {font-size:16px;gap:4px;padding:6px 2px}
+}
+@media(max-height:500px){
+  .bw-invite-art {width:124px}
+  #assessmentHub dialog.bw-links {padding-block:12px}
+  #assessmentHub .bw-invite-description {margin-bottom:10px}
+  .bw-link-meta {margin:10px 0}
 }

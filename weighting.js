@@ -161,81 +161,177 @@ function overview() {
   }
   host.append(grid);
 }
-// A single invitation may be sent to a panel. Only each respondent's own
-// browser holds the unrelated edit key for their questionnaire.
+// Only the invitation may be copied. Edit credentials belong to individual respondents.
 function invitationBox(v,toolbar){
-  const area=el('details',null,'surface bw-card bw-links'),summary=el('summary');
-  const list=el('div',null,'bw-link-list'),feedback=el('p',null,'bw-link-feedback');
+  const paths={
+    link:'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.8M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8',
+    close:'M6 6l12 12M6 18 18 6',copy:'M10 9h9q2 0 2 2v8q0 2-2 2h-9q-2 0-2-2v-8q0-2 2-2ZM15 6V5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2h.5',
+    done:'M4 13l5 5L20 6',add:'M12 5v14M5 12h14',off:'M12 3v9M7 5.5a9 9 0 1 0 10 0',
+    calendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM3 10h18M8 3v4m8-4v4M8 14h.1m3.9 0h.1m3.9 0h.1M8 17h.1m3.9 0h.1',
+    people:'M15 20v-1a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v1M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.5 3.5 0 0 1 0 7m2 3q4 1 4 6',
+    left:'M15 5l-7 7 7 7', right:'M9 5l7 7-7 7'
+  };
+  function glyph(id){
+    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    svg.setAttribute('class','bw-invite-glyph');path.setAttribute('d',paths[id]);svg.append(path);return svg;
+  }
+  function control(label,id,fn,cls,compact=false){
+    const btn=action('',fn,cls);
+    btn.append(glyph(id));
+    if(compact){btn.setAttribute('aria-label',label);btn.title=label}
+    else btn.append(document.createTextNode(label));
+    return btn;
+  }
+  const launcher=control(text('لینک دعوت خبرگان','Expert invitations','专家邀请链接'),'link',open,'assessment-action bw-issue');
+  launcher.setAttribute('aria-haspopup','dialog');toolbar.append(launcher);
+  const dialog=el('dialog',null,'bw-links');
+  const close=control(text('بستن','Close','关闭'),'close',()=>dialog.close(),'bw-close-invite',true);
+  const art=el('img',null,'bw-invite-art');art.src='./assets/expert-invite.svg';art.alt='';
+  const title=el('h2'),description=el('p',null,'bw-invite-description');
+  title.id='bw-invite-heading';description.id='bw-invite-description';
+  dialog.setAttribute('aria-labelledby',title.id);dialog.setAttribute('aria-describedby',description.id);
+  const content=el('div',null,'bw-invite-content'),feedback=el('div',null,'bw-link-feedback');
   feedback.setAttribute('role','status');
-  const tip=el('p',text('یک لینک را می‌توانید برای چند خبره بفرستید. هر نفر پاسخ جداگانه دارد و پس از ذخیره، پاسخ او در همین فهرست ثبت می‌شود.','Share one link with multiple experts. Each saved response appears separately in this list.','一个链接可供多位专家使用，每位专家保存后的答卷会分别显示在这里。'));
-  area.append(summary,tip,list,feedback);
-  toolbar.after(area);
-  const issue=action(text('ساخت لینک خبرگان','Create expert link','创建专家链接'),createLink,'assessment-action bw-issue');
-  toolbar.append(issue);
-  const current=()=>v===version&&area.isConnected;
-  let revision=0, pending;
-  async function createLink(){
-    if(issue.disabled)return;
-    issue.disabled=true;feedback.replaceChildren();area.hidden=false;area.open=true;summary.textContent=text('لینک‌های خبرگان','Expert links','专家链接');
-    try{
-      ++revision;
-      pending ||= {panel:crypto.randomUUID(),invite:secret()};
-      keep('invitation/'+pending.panel,pending.invite);
-      const entry=await rpc('issue_invite',pending);
-      if(!current())return;
-      pending=null;
-      await refresh(entry.panel);
-    }catch(error){if(current())errorBox(feedback,error,createLink)}
-    finally{issue.disabled=false}
+  const badge=el('span',text('فعال','Active','有效'),'bw-invite-active');
+  dialog.append(close,badge,art,title,description,content,feedback);toolbar.after(dialog);
+  const current=()=>v===version&&dialog.isConnected;
+  let rows=[],selected,pending,busy=false,copyTimer,session=0;
+  let outside=false;
+  const onBackdrop=e=>{
+    const r=dialog.getBoundingClientRect();
+    return e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);
+  };
+  dialog.onpointerdown=e=>{outside=onBackdrop(e)};
+  dialog.onclick=e=>{if(outside&&onBackdrop(e))dialog.close();outside=false};
+  dialog.onclose=()=>{
+    if(dialog.open)return;
+    session++;clearTimeout(copyTimer);content.replaceChildren();feedback.replaceChildren();
+    if(current())launcher.focus({preventScroll:true});
+  };
+  function view(heading,desc,active=false){
+    clearTimeout(copyTimer);title.textContent=heading;description.textContent=desc;badge.hidden=!active;
+    feedback.replaceChildren();content.replaceChildren();dialog.scrollTop=0;
   }
-  async function refresh(highlight){
-    const rev=++revision;
-    try{
-      const rows=await rpc('list_invites');
-      if(!current()||rev!==revision)return;
-      summary.textContent=text('لینک‌های فعال خبرگان','Active expert links','已启用的专家链接')+' ('+num(rows.length)+')';
-      area.hidden=!rows.length;list.replaceChildren();
-      for(const row of rows){
-        const id=row.panel,key=stored('invitation/'+id);
-        const block=el('div',null,'bw-link-row');
-        const date=new Date(row.createdAt).toLocaleString(locales[li],{dateStyle:'short',timeStyle:'short'});
-        const meta=el('div',null,'bw-link-meta');
-        meta.append(el('span',date),el('span',num(row.responses)+' '+text('پرسش‌نامه','responses','份问卷')));
-        block.append(meta);
-        if(token.test(key)){
-          const url=new URL('./expert.html',location.href);url.searchParams.set('lang',language);
-          url.hash='invite/'+id+'/'+key;
-          const input=el('input');input.type='text';input.readOnly=true;input.dir='ltr';input.value=url.href;
-          input.setAttribute('aria-label',text('لینک پاسخ‌دهی خبرگان','Expert response link','专家答卷链接'));
-          input.onclick=()=>input.select();
-          const copy=action(text('کپی لینک','Copy link','复制链接'),async()=>{
-            try{
-              await navigator.clipboard.writeText(input.value);
-              feedback.textContent=text('لینک کپی شد.','Link copied.','链接已复制。');
-            }catch{
-              input.focus();input.select();
-              feedback.textContent=text('لینک را از کادر بالا کپی کنید.','Copy the selected link.','请复制选中的链接。');
-            }
-          },'assessment-action assessment-create-action bw-copy-invite');
-          block.append(input,copy);
-        }else block.append(el('span',text('این لینک را در مرورگر سازنده کپی کنید.','Copy this link from the browser that created it.','请在创建链接的浏览器中复制。'),'bw-link-remote'));
-        const revoke=action(text('غیرفعال‌سازی','Deactivate','停用'),async()=>{
-          if(!confirm(text('این لینک غیرفعال شود؟ پاسخ‌های ثبت‌شده باقی می‌مانند و خبرگان دیگر نمی‌توانند از این لینک استفاده کنند.','Deactivate this link? Existing responses will remain. Experts will lose access through this link.','确认停用链接？已保存的答卷将保留，专家将无法再使用该链接。')))return;
-          revoke.disabled=true;
-          try{
-            await rpc('revoke_invite',{panel:id});
-            if(!current())return;
-            localStorage.removeItem(storePrefix+'invitation/'+id);
-            block.remove();feedback.replaceChildren();await refresh();
-          }catch(error){if(current()){revoke.disabled=false;errorBox(feedback,error)}}
-        },'assessment-action assessment-delete-action bw-revoke-invite');
-        block.append(revoke);list.append(block);
-        if(id===highlight){block.classList.add('bw-new-invitation');area.open=true}
+  const heading=text('لینک دعوت خبرگان','Expert invitation link','专家邀请链接');
+  const hint=text('این لینک را برای یک یا چند خبره بفرستید. پاسخ هر نفر جداگانه ذخیره می‌شود.','Share this link with one or more experts. Each response is saved separately.','可将此链接分享给一位或多位专家。每份答卷将单独保存。');
+  function open(){
+    if(dialog.open)return;
+    view(heading,tr('load'));
+    dialog.showModal();
+    if(!busy)load(!rows.length);
+  }
+  // Serialize mutations and re-use the same id on retry. Closing a dialog
+  // must never issue a second link or silently undo a successful change.
+  async function perform(task,retry){
+    if(busy)return;
+    busy=true;content.setAttribute('aria-busy','true');
+    try{await task()}
+    catch(e){
+      if(current()&&dialog.open){
+        view(heading,tr(errorKey(e)));
+        content.append(action(tr('retry'),retry,'bw-invite-primary'));
       }
-    }catch(error){if(current()&&rev===revision){area.hidden=false;area.open=true;errorBox(feedback,error,()=>{feedback.replaceChildren();refresh()})}}
+    }finally{busy=false;content.removeAttribute('aria-busy')}
   }
-  area.hidden=true;
-  refresh();
+  function load(createIfEmpty=false){
+    return perform(async()=>{
+      view(heading,tr('load'));
+      rows=await rpc('list_invites');
+      if(!current()||!dialog.open)return;
+      if(!rows.length&&createIfEmpty)await issue();
+      else show();
+    },()=>load(createIfEmpty));
+  }
+  async function issue(){
+    view(heading,text('در حال ساخت لینک…','Creating your link…','正在创建链接…'));
+    pending ||= {panel:crypto.randomUUID(),invite:secret()};
+    keep('invitation/'+pending.panel,pending.invite);
+    const entry=await rpc('issue_invite',pending);
+    selected=entry.panel;pending=null;
+    rows=await rpc('list_invites');
+    if(current()&&dialog.open)show();
+  }
+  function add(){return perform(issue,()=>pending?add():load())}
+  function confirmRevoke(row){
+    const date=when(row);
+    view(text('لینک غیرفعال شود؟','Deactivate this link?','停用此链接？'),
+      text('دسترسی از طریق این لینک قطع می‌شود. همه‌ی پاسخ‌های ذخیره‌شده باقی می‌مانند.','Experts will lose access through this link. Saved responses will be retained.','专家将无法再通过此链接访问。已保存的答卷将保留。'));
+    const actions=el('div',null,'bw-invite-confirm');
+    const cancel=action(text('انصراف','Cancel','取消'),()=>show(row.panel),'bw-invite-cancel');
+    const revoke=action(text('غیرفعال‌سازی لینک','Deactivate link','停用链接'),()=>perform(async()=>{
+      view(heading,tr('load'));
+      await rpc('revoke_invite',{panel:row.panel});
+      rows=rows.filter(r=>r.panel!==row.panel);selected=null;
+      if(!current())return;
+      localStorage.removeItem(storePrefix+'invitation/'+row.panel);
+      if(dialog.open)show();
+    },()=>load()),'bw-confirm-revoke');
+    actions.append(cancel,revoke);content.append(metadata(row,date),actions);cancel.focus({preventScroll:true});
+  }
+  const when=row=>new Date(row.createdAt).toLocaleString(locales[li],{dateStyle:'short',timeStyle:'short'});
+  function metadata(row,date){
+    const meta=el('div',null,'bw-link-meta');
+    const created=el('span'),count=el('span');
+    created.append(glyph('calendar'),el('bdi',date));
+    count.append(glyph('people'),el('bdi',num(row.responses)+' '+text('پرسش‌نامه',row.responses===1?'response':'responses','份问卷')));
+    meta.append(created,count);return meta;
+  }
+  function show(id=selected){
+    const newLink=control(text('ساخت لینک جدید','New link','创建新链接'),'add',add,'bw-add-invite');
+    if(!rows.length){
+      view(text('لینک غیرفعال شد','Link deactivated','链接已停用'),text('پاسخ‌های ثبت‌شده در فهرست پرسش‌نامه‌ها باقی می‌مانند.','Saved responses remain in Questionnaires.','已保存的答卷仍在问卷列表中。'));
+      content.append(newLink);newLink.focus({preventScroll:true});return;
+    }
+    const row=rows.find(r=>r.panel===id)||rows.find(r=>token.test(stored('invitation/'+r.panel)))||rows[0];
+    selected=row.panel;
+    const key=stored('invitation/'+row.panel);
+    view(heading,hint,true);
+    if(rows.length>1){
+      const nav=el('div',null,'bw-invite-nav'),index=rows.indexOf(row),rtl=language==='fa';
+      const step=d=>show(rows[(index+d+rows.length)%rows.length].panel);
+      const prev=control(text('لینک قبلی','Previous link','上一个链接'),rtl?'right':'left',()=>step(-1),'bw-previous-invite',true);
+      const next=control(text('لینک بعدی','Next link','下一个链接'),rtl?'left':'right',()=>step(1),'bw-next-invite',true);
+      nav.append(prev,el('span',text('لینک '+num(index+1)+' از '+num(rows.length),'Link '+num(index+1)+' of '+num(rows.length),'链接 '+num(index+1)+' / '+num(rows.length))),next);
+      content.append(nav);
+    }
+    if(token.test(key)){
+      const url=new URL('./expert.html',location.href);url.searchParams.set('lang',language);
+      url.hash='invite/'+row.panel+'/'+key;
+      const field=el('div',null,'bw-link-row');
+      const input=el('input');input.type='text';input.readOnly=true;input.dir='ltr';input.value=url.href;
+      input.setAttribute('aria-label',text('لینک پاسخ‌دهی خبرگان','Expert response link','专家答卷链接'));
+      input.onclick=()=>input.select();
+      const label=text('کپی لینک','Copy link','复制链接');
+      const copy=control(label,'copy',async()=>{
+        const rev=session;
+        try{
+          await navigator.clipboard.writeText(input.value);
+          if(rev!==session||!copy.isConnected)return;
+          clearTimeout(copyTimer);
+          copy.classList.add('is-copied');
+          copy.replaceChildren(glyph('done'),text('کپی شد','Copied','已复制'));
+          feedback.textContent=text('لینک کپی شد.','Link copied.','链接已复制。');
+          feedback.classList.add('bw-copy-announcement');
+          copyTimer=setTimeout(()=>{copy.classList.remove('is-copied');copy.replaceChildren(glyph('copy'),label)},2300);
+        }catch{
+          if(rev!==session||!copy.isConnected)return;
+          input.focus();input.select();
+          feedback.classList.remove('bw-copy-announcement');
+          feedback.textContent=text('لینک انتخاب شد. آن را از کادر بالا کپی کنید.','Copy the selected link above.','请复制上方已选中的链接。');
+        }
+      },'bw-copy-invite bw-invite-primary');
+      const address=el('div',null,'bw-link-address'),preview=el('span',null,'bw-link-preview');
+      preview.setAttribute('aria-hidden','true');
+      preview.append(el('span',url.href.slice(0,-6)),el('bdi',url.href.slice(-6)));
+      address.append(input,preview);
+      field.append(glyph('link'),address,copy);content.append(field);
+    }else content.append(el('p',text('برای کپی این لینک از مرورگری که آن را ساخته‌اید استفاده کنید.','Copy this link from the browser that created it.','请在创建链接的浏览器中复制。'),'bw-link-remote'));
+    const actions=el('div',null,'bw-link-actions');
+    const revoke=control(text('غیرفعال‌سازی لینک','Deactivate link','停用链接'),'off',()=>confirmRevoke(row),'bw-revoke-invite');
+    actions.append(newLink,revoke);content.append(metadata(row,when(row)),actions);
+    content.querySelector('.bw-copy-invite,.bw-add-invite')?.focus({preventScroll:true});
+  }
 }
 function guestHome(){
   const id=stored('respondent');

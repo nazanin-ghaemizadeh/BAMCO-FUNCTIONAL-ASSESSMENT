@@ -2,10 +2,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require
 const root='manager-reference/';
 const snapshot={config:{gear:'Automatic'},records:{'comprehensive:general:CR-1':{score:7,note:'observation'},'drive:1:CR-1':{score:10}}};
 let saved,settings={};
-function open(weighted=false){
+function open(weighted=false,overrides={}){
  const dom=new JSDOM(fs.readFileSync(root+'manager.html','utf8'),{url:'https://qa.example/manager-reference/manager.html',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window;w.ExcelJS=ExcelJS;w.alert=message=>{throw Error(message)};w.scrollTo=()=>{};w.ResizeObserver=class{observe(){} disconnect(){}};w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
- const payload={snapshot,tests:[{id:'CR-1',cat:'ایمنی',sub:'ترمز',name:'بررسی',measure:'روش',profile:'شرایط'}],categories:['ایمنی'],case:{id:'a',title:'Test vehicle'},settings,readOnly:false};
+ const payload={snapshot,tests:[{id:'CR-1',cat:'ایمنی',sub:'ترمز',name:'بررسی',measure:'روش',profile:'شرایط'}],categories:['ایمنی'],case:{id:'a',title:'Test vehicle'},settings,readOnly:false,...overrides};
  Object.defineProperty(w,'parent',{value:{BAMCO_MANAGER:{data:()=>payload,criterionAverage:weighted?((main,scores)=>Object.values(scores)[0]/2):undefined,save:async storage=>{saved=storage;settings={storage};return true},close:()=>{}},document:w.document}});
  for(const file of ['bridge.js','scripts-2.js','scripts-3.js','scripts-4.js','scripts-5.js','scripts-6.js','scripts-7-base.js','scripts-8.js','scripts-9.js','scripts-10.js','scripts-11.js','integration.js','ai-review.js'])require('node:vm').runInContext(fs.readFileSync(root+file,'utf8'),dom.getInternalVMContext());
  w.eval(fs.readFileSync('dropdowns.js','utf8'));
@@ -39,6 +39,25 @@ function open(weighted=false){
  dom.window.close();
  dom=open(true);assert.equal(dom.window.document.getElementById('finalScore').textContent,'۳۵.۰۰');
  assert.equal(dom.window.eval("weightedMainAverage(window.ASSESSMENT_CRITERIA[0],{'1/ترمز/CR-1':9})"),4.5);dom.window.close();
+ // A re-saved dashboard follows revised settings unless this case has an approved override.
+ const two={categories:['ایمنی','امنیت و ضدسرقت'],tests:[
+  {id:'CR-1',cat:'ایمنی',sub:'ترمز',name:'A'},
+  {id:'CR-2',cat:'امنیت و ضدسرقت',sub:'قفل',name:'B'}
+ ],snapshot:{config:{},records:{'comprehensive:general:CR-1':{score:8},'comprehensive:general:CR-2':{score:4}}},mainWeightDefaults:{1:.75,2:.25}};
+ settings={};dom=open(false,two);w=dom.window;d=w.document;
+ assert.equal(d.getElementById('finalScore').textContent,'۷۰.۰۰');
+ assert.equal(d.getElementById('activeWeightsLabel').textContent,'تنظیمات وزن‌دهی شاخص‌های اصلی');
+ d.querySelector('.actionCard button.primary').click();assert.deepEqual(JSON.parse(saved['bamco-vehicle-assessment']).weights,{});
+ dom.window.close();
+ two.mainWeightDefaults={1:.25,2:.75};dom=open(false,two);w=dom.window;d=w.document;
+ assert.equal(d.getElementById('finalScore').textContent,'۵۰.۰۰');
+ require('node:vm').runInContext("managerWeightState.activeSource='override.xlsx';state.weights={1:1,2:0};persistManager()",dom.getInternalVMContext());
+ d.querySelector('.actionCard button.primary').click();assert.deepEqual(JSON.parse(saved['bamco-vehicle-assessment']).weights,{1:1,2:0});
+ dom.window.close();dom=open(false,two);d=dom.window.document;
+ assert.equal(d.getElementById('finalScore').textContent,'۸۰.۰۰');
+ require('node:vm').runInContext('restoreBaselineWeightsAfterManagerOverride();update()',dom.getInternalVMContext());
+ assert.equal(d.getElementById('finalScore').textContent,'۵۰.۰۰');
+ dom.window.close();
  delete snapshot.records['comprehensive:general:CR-1'];
  settings={storage:{'bamco-vehicle-assessment':'invalid-json'}};
  dom=open();d=dom.window.document;

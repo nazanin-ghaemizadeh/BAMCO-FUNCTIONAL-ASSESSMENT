@@ -9,7 +9,7 @@
  const save=document.createElement('button');save.type='button';save.className='primary';save.textContent='ذخیره داشبورد';
  const status=document.createElement('span');status.setAttribute('role','status');
  save.disabled=dashboardData.readOnly;
- save.onclick=async()=>{save.disabled=true;status.textContent='در حال ذخیره…';try{persist();status.textContent=await dashboardHost.save({...dashboardValues},window)?'داشبورد ذخیره شد.':'ذخیره تأیید نشد؛ دوباره تلاش کنید.'}catch{status.textContent='ذخیره انجام نشد؛ دوباره تلاش کنید.'}finally{save.disabled=dashboardData.readOnly}};
+ save.onclick=async()=>{save.disabled=true;status.textContent='در حال ذخیره…';try{persist();status.textContent=await dashboardHost.save(dashboardSavePayload(),window)?'داشبورد ذخیره شد.':'ذخیره تأیید نشد؛ دوباره تلاش کنید.'}catch{status.textContent='ذخیره انجام نشد؛ دوباره تلاش کنید.'}finally{save.disabled=dashboardData.readOnly}};
  actions.prepend(save,status);
  document.querySelectorAll('#managerVehiclePhotos,#evaluatorVehiclePhotos').forEach(el=>el.remove());
  document.getElementById('switchRoleButton').hidden=true;
@@ -20,7 +20,7 @@
  if(headline)document.querySelector('section.dashboard').prepend(headline);
  if(dashboardData.weighting){
   const label=document.createElement('p');label.className='integrated-weight-policy';
-  label.textContent=({equal:'وزن برابر زیرشاخص‌ها',aggregate:'وزن تجمیعی زیرشاخص‌ها',expert:'وزن زیرشاخص‌های خبره منتخب'})[dashboardData.weighting.mode];
+  label.textContent=({equal:'وزن برابر زیرشاخص‌ها',aggregate:'وزن‌دهی گروهی زیرشاخص‌ها',expert:'وزن‌دهی انفرادی زیرشاخص‌ها'})[dashboardData.weighting.mode];
   headline?.after(label);
  }
  const excel=document.getElementById('managerExcelButton');excel.className='secondary';excel.onclick=()=>exportManagerDashboard();

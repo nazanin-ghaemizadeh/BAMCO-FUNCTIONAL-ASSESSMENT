@@ -29,7 +29,7 @@
   overflow-wrap:anywhere;
 }
 .bw-bayes-modes label:has(:checked) {background:#fff;border-color:#a9cdbf;color:#175d48;box-shadow:0 2px 6px #26423b0c}
-#assessmentHub .bw-bayes-classic,#assessmentHub .bw-bayes-all,#assessmentHub .bw-bayes-jump {font:inherit;font-size:17px;min-width:0}
+#assessmentHub .bw-bayes-all,#assessmentHub .bw-bayes-jump {font:inherit;font-size:17px;min-width:0}
 #assessmentHub .bw-bayes-all {min-height:36px;padding:3px 12px}
 .bw-bayes-respondents {padding-top:16px;border-top:1px solid #e1ece6;color:#315b4b}
 .bw-bayes-people {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;margin-top:-8px}
@@ -47,58 +47,86 @@
   overflow-wrap:anywhere;
 }
 .bw-bayes-person bdi {font-family:inherit;min-width:0}
-.bw-bayes-id {margin-inline-start:auto;flex:none;color:#557668;font-variant-numeric:tabular-nums}
 .bw-bayes-person:has(:checked) {background:#eaf6ef;border-color:#80b59e;color:#16543f}
 .bw-bayes-person:hover {border-color:#82b5a0}
 .bw-bayes-footer {justify-content:flex-start;gap:10px 18px}
 #assessmentHub .bw-bayes-run {font:inherit;background:#236e57;color:#fff;border-color:#236e57;padding-inline:24px}
 #assessmentHub .bw-bayes-run:hover:not(:disabled) {background:#1b5b48;color:#fff}
 #assessmentHub .bw-bayes-run:disabled {background:#e8f0ec;color:#4a665a;border-color:#d6e5dc;opacity:1;cursor:default}
-.bw-bayes-status,.bw-bayes-caption {font-size:17px;color:#47675a;line-height:1.6}
+.bw-bayes-status {font-size:17px;color:#47675a;line-height:1.6}
 .bw-bayes-status.is-error,.bw-bayes-warning {color:#924127}
 .bw-bayes-warning {background:#fff6e8;border-color:#f1d8b8}
 .bw-bayes-overlap {scroll-margin-top:16px}
-.bw-bayes-summary .bw-bayes-caption {margin-inline-end:auto}
 .bw-bayes-summary .bw-bayes-row {margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid #e2ece6}
-.bw-bayes-interval {display:block;font:inherit;font-size:16px;color:#4e7065;font-variant-numeric:tabular-nums;margin-top:3px}
-#assessmentHub .bw-bayes-summary .bw-slice-key {padding-block:8px}
-.bw-bayes-others {display:flex;align-items:center;gap:8px;cursor:pointer;color:#436457}
-.bw-bayes-overlap .bw-bayes-fields {align-items:stretch}
-.bw-bayes-overlap .bw-bayes-field {display:block}
-.bw-bayes-overlap .bw-bayes-field .vehicle-dropdown {margin-top:7px}
-.bw-bayes-overlap .bw-bayes-field::before {
-  content:'';
-  display:inline-block;
-  vertical-align:middle;
-  margin-inline-end:8px;
-  width:29px;
-  border-top:3px solid #157664;
+.bw-bayes-value {display:inline-flex;align-items:center;gap:9px;white-space:nowrap;line-height:1.35}
+.bw-bayes-arrow {color:#689788;font:18px/1 Arial,sans-serif}
+.bw-bayes-interval {font:inherit;font-size:16px;color:#436958;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bw-bayes-summary .bw-pie-legend {container-type:inline-size}
+@container(max-width:425px) {
+  #assessmentHub .bw-bayes-summary .bw-slice-key:has(.bw-bayes-value) {
+    grid-template-columns:auto minmax(0,1fr);row-gap:2px;column-gap:9px;padding-inline:8px;
+  }
+  #assessmentHub .bw-slice-key .bw-bayes-value {grid-column:2;gap:6px;max-width:100%;flex-wrap:wrap}
 }
-.bw-bayes-overlap .bw-bayes-field:last-child::before {border-top:3px dashed #765391}
-.bw-bayes-plot {min-width:0;direction:ltr}
+#assessmentHub .bw-bayes-summary .bw-slice-key {padding-block:8px}
+.bw-bayes-others {
+  display:flex;align-items:center;gap:8px;cursor:pointer;color:#436457;
+  font-size:17px;padding:5px 12px;border-radius:20px;background:#f6faf8;border:1px solid #e0ede7;
+}
+.bw-bayes-others:has(:checked) {background:#e8f6ef;border-color:#afd8c5;color:#1b6149}
+#assessmentHub .bw-bayes-others input[type=checkbox] {
+  margin:0;padding:0;width:17px;height:17px;min-width:17px;min-height:17px;flex:none;
+}
+.bw-bayes-overlap .bw-bayes-fields {align-items:stretch}
+.bw-bayes-overlap .bw-bayes-field {
+  --ink:#087968;--pale:#e5f7f1;--edge:#bfdfd6;
+  grid-template-rows:auto 1fr;
+}
+.bw-bayes-overlap .bw-bayes-field:last-child {--ink:#6b50af;--pale:#f1edfc;--edge:#d8d0ef}
+.bw-bayes-overlap .vehicle-dropdown .vehicle-dropdown-trigger {border-color:var(--edge);background:#fff}
+.bw-bayes-overlap .vehicle-dropdown .vehicle-dropdown-trigger:hover,
+.bw-bayes-overlap .vehicle-dropdown-option[aria-selected=true] {background:var(--pale)}
+.bw-bayes-overlap .vehicle-dropdown-arrow {color:var(--ink)}
+.bw-density-key {display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;font-weight:700;color:var(--ink)}
+.bw-density-key::before {content:'';width:30px;border-top:3px solid currentColor}
+.bw-bayes-field:last-child .bw-density-key::before {border-top-style:dashed}
+.bw-density-mean {margin-inline-start:auto;border-radius:10px;padding:2px 10px;font-size:16px;background:var(--pale);font-weight:400}
+.bw-bayes-plot {min-width:0;direction:ltr;border:1px solid #e1ece7;border-radius:16px;background:linear-gradient(180deg,#f8fbfb,#fff 60%)}
 .bw-density-plot {display:block;width:100%;height:auto;overflow:visible}
-.bw-density-plot text {fill:#405d53;font-family:inherit;font-size:15px}
-.bw-bayes-grid {stroke:#dbe8e0;stroke-width:1}
-.bw-density-first-fill {fill:#157664;fill-opacity:.12}
-.bw-density-second-fill {fill:#765391;fill-opacity:.13}
-.bw-density-shared {fill:#f4c77c}
-.bw-density-first,.bw-density-second {stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round}
-.bw-density-first {stroke:#157664}
-.bw-density-second {stroke:#765391;stroke-dasharray:7 5}
-.bw-density-other {stroke:#647883;stroke-opacity:.56;stroke-width:1.3}
-.bw-bayes-measures {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.bw-bayes-measures>div {display:flex;align-items:center;justify-content:space-between;gap:10px;line-height:1.5;padding:12px 16px;border-radius:13px}
-.bw-bayes-measures strong {font-variant-numeric:tabular-nums;font-size:22px;white-space:nowrap}
-.bw-bayes-shared {color:#80501f;background:#fff5e3}
-.bw-bayes-shared span::before {content:'';display:inline-block;width:15px;height:15px;border-radius:4px;background:#f4c77c;vertical-align:middle;margin-inline-end:8px}
-.bw-bayes-greater {color:#215b48;background:#eef7f1}
+.bw-density-plot text {fill:#48655d;font-family:inherit;font-size:16px}
+.bw-density-plot :is(.bw-density-x-title,.bw-density-y-title) {fill:#285249;font-size:18px;font-weight:700}
+.bw-bayes-grid {stroke:#d9e5e2;stroke-dasharray:4 5;stroke-width:1}
+.bw-density-x-grid {stroke-opacity:.56}
+.bw-density-base {stroke:#a8c4ba;stroke-width:1.2}
+.bw-density-first-fill,.bw-density-second-fill {fill-opacity:.82}
+.bw-density-first,.bw-density-second {stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.bw-density-first {stroke:#087968}
+.bw-density-second {stroke:#7153b8;stroke-dasharray:8 6}
+.bw-density-other {stroke:#607585;stroke-opacity:.54;stroke-width:1.4}
+.bw-bayes-measures {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.bw-bayes-measures>div {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;
+  line-height:1.4;padding:12px 18px 16px;border-radius:14px;
+}
+.bw-bayes-measures strong {font-variant-numeric:tabular-nums;font-size:24px;white-space:nowrap}
+.bw-bayes-shared {color:#824e0d;background:#fff9ee;--measure:#e7a540;--track:#fae8cb}
+.bw-bayes-shared span::before {
+  content:'';display:inline-block;width:15px;height:15px;border-radius:5px;background:linear-gradient(#ecae4d,#ffde9e);
+  vertical-align:middle;margin-inline-end:8px;
+}
+.bw-bayes-greater {color:#195a49;background:#eef8f4;--measure:#33957d;--track:#d4ede4}
+.bw-density-track {grid-column:1/-1;background:var(--track);height:5px;border-radius:20px}
+.bw-density-track::before {content:'';display:block;width:var(--fraction);height:100%;border-radius:inherit;background:var(--measure)}
 @media (max-width:700px) {
   .bw-bayes-fields,.bw-bayes-measures {grid-template-columns:minmax(0,1fr)}
   .bw-bayes-row {gap:8px}
   .bw-bayes-measures>div {padding:10px 12px}
   .bw-bayes-people {grid-template-columns:minmax(0,1fr)}
+  .bw-bayes-summary .bw-pie-visual {grid-row:1}
   .bw-density-plot text {font-size:14px}
+  .bw-density-plot :is(.bw-density-x-title,.bw-density-y-title) {font-size:16px}
+  .bw-bayes-overlap .bw-density-mean {font-size:15px;padding-inline:7px}
+  .bw-bayes-overlap .bw-density-key {font-size:16px;column-gap:5px}
+  .bw-bayes-overlap .bw-density-key::before {width:22px}
+  .bw-bayes-measures strong {font-size:21px}
 }
-.bw-bayes-global {margin-top:18px;border-top:1px solid #dfece7;padding-top:16px;text-align:start}
-.bw-bayes-global summary {cursor:pointer;color:#19624a;font-size:19px}
-.bw-bayes-global .bw-table {max-height:28rem;overflow:auto}

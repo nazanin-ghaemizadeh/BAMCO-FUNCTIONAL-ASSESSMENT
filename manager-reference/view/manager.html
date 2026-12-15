@@ -2525,12 +2525,31 @@ for(const test of dashboardData.tests){
  sub.items.push({id:test.id,titleFa:test.name,textFa:test.measure,exampleFa:test.profile});
 }
 window.ASSESSMENT_CRITERIA=dashboardGroups;
+function dashboardDefaultWeights(){
+ return dashboardData.mainWeightDefaults?{...dashboardData.mainWeightDefaults}:Object.fromEntries(dashboardGroups.map(main=>[main.id,1/15]));
+}
+function dashboardDefaultLabel(){
+ if(dashboardData.mainWeightDefaults)return locale==='fa'?'تنظیمات وزن‌دهی شاخص‌های اصلی':'Main criterion weighting settings';
+ return locale==='fa'?'وزن‌های پیش‌فرض برابر':'Equal default weights';
+}
+// Shared defaults are resolved on each open, never frozen as case overrides.
+function dashboardSavePayload(){
+ const payload={...dashboardValues};
+ if(dashboardData.mainWeightDefaults&&managerWeightState.activeSource==='default'){
+  const assessment=JSON.parse(payload['bamco-vehicle-assessment']);
+  assessment.weights={};
+  payload['bamco-vehicle-assessment']=JSON.stringify(assessment);
+ }
+ return payload;
+}
 function comprehensiveCase(snapshot,title,includeSettings=false){
- let saved={};
+ let saved={},source;
  if(includeSettings){
   try{saved=JSON.parse(dashboardValues['bamco-vehicle-assessment'])||{}}catch{}
+  try{source=JSON.parse(dashboardValues['bamco-manager-weight-control'])?.activeSource}catch{}
  }
- const result={metadata:{...(saved.metadata||{}),model:title||'',date:snapshot.config.date||'',...snapshot.config},scores:{},notes:{},attachments:{},weights:saved.weights||{},vehiclePhotos:{},finalComments:saved.finalComments||{evaluator:'',expert:'',manager:''},auditTrail:saved.auditTrail||[]};
+ const weights=dashboardData.mainWeightDefaults&&(source==='default'||!Object.keys(saved.weights||{}).length)?dashboardDefaultWeights():saved.weights||{};
+ const result={metadata:{...(saved.metadata||{}),model:title||'',date:snapshot.config.date||'',...snapshot.config},scores:{},notes:{},attachments:{},weights,vehiclePhotos:{},finalComments:saved.finalComments||{evaluator:'',expert:'',manager:''},auditTrail:saved.auditTrail||[]};
  for(const main of dashboardGroups)for(const sub of main.subgroups)for(const item of sub.items){
   const record=snapshot.records?.['comprehensive:general:'+item.id]||{},key=main.id+'/'+sub.id+'/'+item.id;
   if(Number(record.score)>=1&&Number(record.score)<=10)result.scores[key]=Number(record.score);
@@ -2940,7 +2959,7 @@ function bindManagerControls(){const input=document.querySelector("#managerWeigh
 function managerDecision(score){const en=locale==="en";if(!Number.isFinite(score))return{label:en?"Not assessed":"ارزیابی نشده",kind:"neutral",text:en?"Scores are required before a result can be calculated.":"برای محاسبه نتیجه، ثبت امتیاز لازم است."};if(score>=85)return{label:en?"Preliminary pass":"عبور مقدماتی",kind:"pass",text:en?"Proceed to economic assessment, industrialization feasibility, and subsequent approvals.":"ورود به ارزیابی‌های اقتصادی، امکان‌سنجی صنعتی‌سازی و تأییدهای بعدی"};if(score>=75)return{label:en?"Conditional pass":"عبور مشروط",kind:"conditional",text:en?"Continue after a corrective plan is submitted and identified weaknesses are re-verified.":"ادامه بررسی پس از ارائه برنامه اصلاحی و تأیید مجدد ضعف‌ها"};if(score>=65)return{label:en?"Revise and reassess":"اصلاح و ارزیابی مجدد",kind:"revise",text:en?"Pause the process until technical corrections are implemented.":"توقف فرایند تا اجرای اصلاحات فنی"};return{label:en?"Preliminary rejection":"رد در ارزیابی مقدماتی",kind:"reject",text:en?"Further localization assessment is not recommended.":"عدم توصیه برای ادامه فرایند داخلی‌سازی"}}
 function renderRadar(rows){const host=document.querySelector("#radarChart");if(!host)return;const colors=['#2463a5','#b54d66','#128778','#d58a24','#7454b8','#d9673a','#3e8c47','#ad5f99','#2c7d9a','#96733c','#5475b5','#b85c48','#4b9a91','#8f5c6b','#527e50'];const good=rows.filter(r=>Number.isFinite(r.avg100));if(!good.length){host.innerHTML=`<p class="chartEmpty">${locale==="fa"?"پس از ثبت امتیازها، نمودار عنکبوتی نمایش داده می‌شود.":"The radar chart will appear after scores are recorded."}</p>`;return}const n=rows.length,cx=380,cy=300,R=190,angle=i=>-Math.PI/2+i*2*Math.PI/n,point=(i,radius)=>{const a=angle(i);return[cx+Math.cos(a)*radius,cy+Math.sin(a)*radius]},pts=radius=>rows.map((_,i)=>point(i,radius).join(",")).join(" ");const dataPoints=rows.map((r,i)=>point(i,(Number.isFinite(r.avg100)?r.avg100:0)/100*R));const wedges=rows.map((r,i)=>{const p1=point(i,R),p2=point((i+1)%n,R);return`<polygon points="${cx},${cy} ${p1.join(",")} ${p2.join(",")}" fill="${colors[i]}" opacity=".075"/>`}).join("");const axes=rows.map((r,i)=>{const a=angle(i),ux=Math.cos(a),uy=Math.sin(a),[x,y]=point(i,R),[lx,ly]=point(i,R+72),[vx,vy]=dataPoints[i],name=title(r.main.titleFa,"main",r.main.id),words=name.split(/\s+/),cut=Math.ceil(words.length/2),lines=words.length>3?[words.slice(0,cut).join(" "),words.slice(cut).join(" ")]:[name],value=Number.isFinite(r.avg100)?fmt(r.avg100):"—",scoreX=vx+ux*18,scoreY=vy+uy*18,anchor=ux>.28?"start":ux<-.28?"end":"middle",baseline=uy>.55?"hanging":uy<-.55?"auto":"middle";return`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" style="stroke:${colors[i]}88"/><circle cx="${vx}" cy="${vy}" r="5.5" fill="${colors[i]}" stroke="#fff" stroke-width="2"/><text x="${scoreX}" y="${scoreY}" text-anchor="${anchor}" dominant-baseline="${baseline}" class="radarValue" fill="${colors[i]}">${value}</text><text x="${lx}" y="${ly}" fill="${colors[i]}">${lines.map((line,j)=>`<tspan x="${lx}" dy="${j?15:0}">${esc(line)}</tspan>`).join("")}</text>`}).join("");host.innerHTML=`<svg viewBox="0 0 760 600" role="img" aria-label="${locale==="fa"?"نمودار عنکبوتی شاخص‌ها از ۱۰۰":"Criteria radar chart out of 100"}">${wedges}${[.2,.4,.6,.8,1].map(x=>`<polygon points="${pts(R*x)}" class="radarGrid"/>`).join("")}${axes}<polygon points="${dataPoints.map(p=>p.join(",")).join(" ")}" class="radarData"/></svg>`}
 function translateManagerStatic(){const en=locale==="en",set=(sel,text)=>{const el=document.querySelector(sel);if(el)el.textContent=text};set("#managerWeightPanel h2",en?"Upload Expert Weights":"بارگذاری وزن‌های خبره");set("#managerWeightPanel .sectionTitle p",en?"The Excel file is validated first and affects results only after management approval.":"فایل Excel ابتدا اعتبارسنجی می‌شود و فقط پس از تأیید مدیر روی نتایج اثر می‌گذارد.");set(".managerUploadButton",en?"Select Excel File":"انتخاب فایل Excel");set("#managerApproveWeights",en?"Approve and Apply Weights":"تأیید و اعمال وزن‌ها");set("#scoreScaleText",en?"Score scale: 0–100":"مقیاس امتیاز: ۰ تا ۱۰۰");set(".classificationCard h2",en?"Final Vehicle Result Classification":"طبقه‌بندی نتیجه نهایی خودرو");set(".classificationCard .sectionTitle p",en?"Decision basis for continuing the localization process":"مبنای تصمیم‌گیری برای ادامه فرایند داخلی‌سازی");const labels=en?[["85-100","Preliminary pass","Proceed to economic assessment, industrialization feasibility, and subsequent approvals."],["75-85","Conditional pass","Continue after a corrective plan and re-verification of identified weaknesses."],["65-75","Revise and reassess","Pause the process until technical corrections are implemented."],["Below 65","Preliminary rejection","Further localization assessment is not recommended."]]:[["۸۵-۱۰۰","عبور مقدماتی","ورود به ارزیابی‌های اقتصادی، امکان‌سنجی صنعتی‌سازی و تأییدهای بعدی"],["۷۵-۸۵","عبور مشروط","ادامه بررسی پس از ارائه برنامه اصلاحی و تأیید مجدد ضعف‌های شناسایی‌شده"],["۶۵-۷۵","اصلاح و ارزیابی مجدد","توقف فرایند تا اجرای اصلاحات فنی"],["کمتر از ۶۵","رد در ارزیابی مقدماتی","عدم توصیه برای ادامه فرایند داخلی‌سازی"]];document.querySelectorAll(".classificationRow").forEach((row,i)=>{const [range,label,desc]=labels[i];row.querySelector("strong").textContent=range;row.querySelector("span").textContent=label;row.querySelector("p").textContent=desc})}
-function managerRefresh(rows,final10,percent){translateManagerStatic();const final100=Number.isFinite(final10)?final10*10:NaN,d=managerDecision(final100);const vehicle=[state.metadata.brand,state.metadata.model].filter(Boolean).join(" ")||"—";let localExpert="";try{localExpert=JSON.parse(dashboardStorage.getItem("bamco-vehicle-expert-weights")||"{}").info?.name||""}catch(_){}document.querySelector("#managerVehicleName").textContent=vehicle;document.querySelector("#managerAssessmentDate").textContent=formatAssessmentDate(state.metadata.date)||"—";document.querySelector("#managerEvaluatorName").textContent=state.metadata.evaluator||"—";document.querySelector("#managerExpertName").textContent=managerWeightState.activeExpert||localExpert||"—";const badge=document.querySelector("#managerFinalBadge");badge.textContent=d.label;badge.className=`managerFinalBadge ${d.kind}`;document.querySelector("#managerTemporaryLabel").textContent=percent<100&&Number.isFinite(final100)?(locale==="fa"?`نتیجه موقت · تکمیل ${localNumber(percent)}٪`:`Provisional result · ${localNumber(percent)}% complete`):d.text;document.querySelector("#activeWeightsLabel").textContent=managerWeightState.activeSource==="default"?(locale==="fa"?"وزن‌های پیش‌فرض برابر":"Equal default weights"):(locale==="fa"?`فایل فعال: ${managerWeightState.activeSource}`:`Active file: ${managerWeightState.activeSource}`);renderRadar(rows)}
+function managerRefresh(rows,final10,percent){translateManagerStatic();const final100=Number.isFinite(final10)?final10*10:NaN,d=managerDecision(final100);const vehicle=[state.metadata.brand,state.metadata.model].filter(Boolean).join(" ")||"—";let localExpert="";try{localExpert=JSON.parse(dashboardStorage.getItem("bamco-vehicle-expert-weights")||"{}").info?.name||""}catch(_){}document.querySelector("#managerVehicleName").textContent=vehicle;document.querySelector("#managerAssessmentDate").textContent=formatAssessmentDate(state.metadata.date)||"—";document.querySelector("#managerEvaluatorName").textContent=state.metadata.evaluator||"—";document.querySelector("#managerExpertName").textContent=managerWeightState.activeExpert||localExpert||"—";const badge=document.querySelector("#managerFinalBadge");badge.textContent=d.label;badge.className=`managerFinalBadge ${d.kind}`;document.querySelector("#managerTemporaryLabel").textContent=percent<100&&Number.isFinite(final100)?(locale==="fa"?`نتیجه موقت · تکمیل ${localNumber(percent)}٪`:`Provisional result · ${localNumber(percent)}% complete`):d.text;document.querySelector("#activeWeightsLabel").textContent=managerWeightState.activeSource==="default"?(dashboardDefaultLabel()):(locale==="fa"?`فایل فعال: ${managerWeightState.activeSource}`:`Active file: ${managerWeightState.activeSource}`);renderRadar(rows)}
 translateManagerStatic=function(){const en=locale==="en",set=(sel,text)=>{const el=document.querySelector(sel);if(el)el.textContent=text};set("#managerWeightPanel h2",en?"Upload Expert Weights":"بارگذاری وزن‌های خبره");set("#managerWeightPanel .sectionTitle p",en?"The Excel file is validated first and affects results only after management approval.":"فایل Excel ابتدا اعتبارسنجی می‌شود و فقط پس از تأیید مدیر روی نتایج اثر می‌گذارد.");const upload=document.querySelector(".managerUploadButton");if(upload?.firstChild?.nodeType===Node.TEXT_NODE)upload.firstChild.nodeValue=en?"Select Excel File":"انتخاب فایل Excel";set("#managerApproveWeights",en?"Approve and Apply Weights":"تأیید و اعمال وزن‌ها");set("#scoreScaleText",en?"Score scale: 0–100":"مقیاس امتیاز: ۰ تا ۱۰۰");set(".classificationCard h2",en?"Final Vehicle Result Classification":"طبقه‌بندی نتیجه نهایی خودرو");set(".classificationCard .sectionTitle p",en?"Decision basis for continuing the localization process":"مبنای تصمیم‌گیری برای ادامه فرایند داخلی‌سازی");const labels=en?[["85-100","Preliminary pass","Proceed to economic assessment, industrialization feasibility, and subsequent approvals."],["75-85","Conditional pass","Continue after a corrective plan and re-verification of identified weaknesses."],["65-75","Revise and reassess","Pause the process until technical corrections are implemented."],["Below 65","Preliminary rejection","Further localization assessment is not recommended."]]:[["۸۵-۱۰۰","عبور مقدماتی","ورود به ارزیابی‌های اقتصادی، امکان‌سنجی صنعتی‌سازی و تأییدهای بعدی"],["۷۵-۸۵","عبور مشروط","ادامه بررسی پس از ارائه برنامه اصلاحی و تأیید مجدد ضعف‌های شناسایی‌شده"],["۶۵-۷۵","اصلاح و ارزیابی مجدد","توقف فرایند تا اجرای اصلاحات فنی"],["کمتر از ۶۵","رد در ارزیابی مقدماتی","عدم توصیه برای ادامه فرایند داخلی‌سازی"]];document.querySelectorAll(".classificationRow").forEach((row,i)=>{const [range,label,desc]=labels[i];row.querySelector("strong").textContent=range;row.querySelector("span").textContent=label;row.querySelector("p").textContent=desc})};
 window.refreshManagerLanguage=()=>{if(typeof update==="function")update()};
 const managerRefreshBase=managerRefresh;
@@ -3004,7 +3023,6 @@ window.bindManagerControls=bindManagerControls;
 
 /* v12 — bilingual weight-file status and remove/reset control */
 (function(){
-  const defaultWeights=()=>Object.fromEntries((window.ASSESSMENT_CRITERIA||[]).map(main=>[String(main.id),1/15]));
   const noFileMessage=()=>locale==="fa"?"هنوز فایلی انتخاب نشده است.":"No file has been selected yet.";
   renderWeightPreview=function(data){
     const box=document.querySelector("#managerWeightPreview");if(!box)return;if(!data){box.innerHTML="";return}
@@ -3055,13 +3073,13 @@ window.bindManagerControls=bindManagerControls;
       remove.dataset.bound="1";
       remove.addEventListener("click",()=>{
         const hadActive=!!(managerWeightState.activeSource&&!["default","expert"].includes(managerWeightState.activeSource));
-        let hasConfirmedExpert=false;try{const ex=JSON.parse(dashboardStorage.getItem("bamco-vehicle-expert-weights")||"null");hasConfirmedExpert=!!(ex?.confirmed||ex?.confirmedSnapshot?.weights)}catch(_){}const question=locale==="fa"?(hadActive?(hasConfirmedExpert?"فایل وزن مدیریتی حذف شود و وزن‌های تأییدشده خبره دوباره فعال شوند؟":"فایل وزن مدیریتی حذف شود و وزن‌ها به حالت پیش‌فرض برابر بازگردند؟"):"فایل انتخاب‌شده حذف شود؟"):(hadActive?(hasConfirmedExpert?"Remove the management weight file and return to the confirmed expert weights?":"Remove the management weight file and restore equal default weights?"):"Remove the selected file?");
+        let hasConfirmedExpert=false;try{const ex=JSON.parse(dashboardStorage.getItem("bamco-vehicle-expert-weights")||"null");hasConfirmedExpert=!!(ex?.confirmed||ex?.confirmedSnapshot?.weights)}catch(_){}const question=locale==="fa"?(hadActive?(hasConfirmedExpert?"فایل وزن مدیریتی حذف شود و وزن‌های تأییدشده خبره دوباره فعال شوند؟":"فایل وزن مدیریتی حذف شود و وزن‌های پیش‌فرض اعمال شوند؟"):"فایل انتخاب‌شده حذف شود؟"):(hadActive?(hasConfirmedExpert?"Remove the management weight file and return to the confirmed expert weights?":"Remove the management weight file and restore default weights?"):"Remove the selected file?");
         if(!confirm(question))return;
         managerWeightState.pending=null;
         const restored=window.restoreBaselineWeightsAfterManagerOverride?window.restoreBaselineWeightsAfterManagerOverride():false;
-        if(!restored){managerWeightState.activeExpert="";managerWeightState.activeSource="default";state.weights=defaultWeights();persistManager();persist();}
+        if(!restored){managerWeightState.activeExpert="";managerWeightState.activeSource="default";state.weights=dashboardDefaultWeights();persistManager();persist();}
         renderWeightPreview(null);approve.disabled=true;input.value="";
-        managerMessage(locale==="fa"?(managerWeightState.activeSource==="expert"?"فایل مدیریتی حذف شد و وزن‌های تأییدشده خبره دوباره فعال شدند.":"فایل حذف شد و وزن‌ها به حالت پیش‌فرض برابر بازگشتند."):(managerWeightState.activeSource==="expert"?"The management file was removed and the confirmed expert weights are active again.":"The file was removed and equal default weights were restored."),"neutral");
+        managerMessage(locale==="fa"?(managerWeightState.activeSource==="expert"?"فایل مدیریتی حذف شد و وزن‌های تأییدشده خبره دوباره فعال شدند.":"فایل حذف شد و وزن‌های پیش‌فرض اعمال شدند."):(managerWeightState.activeSource==="expert"?"The management file was removed and the confirmed expert weights are active again.":"The file was removed and default weights were restored."),"neutral");
         updateRemoveButton();update();
       });
     }
@@ -3076,7 +3094,6 @@ window.bindManagerControls=bindManagerControls;
 
 /* v18 — automatic Expert → Management weight synchronization with optional management override */
 (function(){
-  const equalWeights=()=>Object.fromEntries((window.ASSESSMENT_CRITERIA||[]).map(main=>[String(main.id),1/15]));
   const readExpert=()=>{try{return JSON.parse(dashboardStorage.getItem("bamco-vehicle-expert-weights")||"null")}catch(_){return null}};
   const confirmedExpertData=(data)=>{if(data?.confirmed&&data.weights)return data;const snap=data?.confirmedSnapshot;if(snap?.weights)return {confirmed:true,weights:snap.weights,info:snap.info||data?.info||{},confirmedAt:snap.confirmedAt};return null};
   const normalizedExpert=(data)=>{
@@ -3104,13 +3121,13 @@ window.bindManagerControls=bindManagerControls;
     return true;
   }
   function activateDefault(){
-    state.weights=equalWeights();managerWeightState.activeSource="default";managerWeightState.activeExpert="";managerWeightState.pending=null;persistManager();persist();
+    state.weights=dashboardDefaultWeights();managerWeightState.activeSource="default";managerWeightState.activeExpert="";managerWeightState.pending=null;persistManager();persist();
   }
   function updateSourceLabel(){
     const label=document.querySelector("#activeWeightsLabel");
     if(label){
       if(managerWeightState.activeSource==="expert")label.textContent=locale==="fa"?"وزن‌های تأییدشده خبره":"Confirmed expert weights";
-      else if(managerWeightState.activeSource==="default")label.textContent=locale==="fa"?"وزن‌های پیش‌فرض برابر":"Equal default weights";
+      else if(managerWeightState.activeSource==="default")label.textContent=dashboardDefaultLabel();
       else label.textContent=locale==="fa"?`فایل مدیریتی فعال: ${managerWeightState.activeSource}`:`Active management file: ${managerWeightState.activeSource}`;
     }
     const remove=document.querySelector("#managerRemoveWeights");
@@ -5421,7 +5438,7 @@ window.bindManagerControls=bindManagerControls;
  const save=document.createElement('button');save.type='button';save.className='primary';save.textContent='ذخیره داشبورد';
  const status=document.createElement('span');status.setAttribute('role','status');
  save.disabled=dashboardData.readOnly;
- save.onclick=async()=>{save.disabled=true;status.textContent='در حال ذخیره…';try{persist();status.textContent=await dashboardHost.save({...dashboardValues},window)?'داشبورد ذخیره شد.':'ذخیره تأیید نشد؛ دوباره تلاش کنید.'}catch{status.textContent='ذخیره انجام نشد؛ دوباره تلاش کنید.'}finally{save.disabled=dashboardData.readOnly}};
+ save.onclick=async()=>{save.disabled=true;status.textContent='در حال ذخیره…';try{persist();status.textContent=await dashboardHost.save(dashboardSavePayload(),window)?'داشبورد ذخیره شد.':'ذخیره تأیید نشد؛ دوباره تلاش کنید.'}catch{status.textContent='ذخیره انجام نشد؛ دوباره تلاش کنید.'}finally{save.disabled=dashboardData.readOnly}};
  actions.prepend(save,status);
  document.querySelectorAll('#managerVehiclePhotos,#evaluatorVehiclePhotos').forEach(el=>el.remove());
  document.getElementById('switchRoleButton').hidden=true;
@@ -5432,7 +5449,7 @@ window.bindManagerControls=bindManagerControls;
  if(headline)document.querySelector('section.dashboard').prepend(headline);
  if(dashboardData.weighting){
   const label=document.createElement('p');label.className='integrated-weight-policy';
-  label.textContent=({equal:'وزن برابر زیرشاخص‌ها',aggregate:'وزن تجمیعی زیرشاخص‌ها',expert:'وزن زیرشاخص‌های خبره منتخب'})[dashboardData.weighting.mode];
+  label.textContent=({equal:'وزن برابر زیرشاخص‌ها',aggregate:'وزن‌دهی گروهی زیرشاخص‌ها',expert:'وزن‌دهی انفرادی زیرشاخص‌ها'})[dashboardData.weighting.mode];
   headline?.after(label);
  }
  const excel=document.getElementById('managerExcelButton');excel.className='secondary';excel.onclick=()=>exportManagerDashboard();

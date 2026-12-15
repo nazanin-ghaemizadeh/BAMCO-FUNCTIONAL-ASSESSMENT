@@ -1,12 +1,22 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
+require('../bayes-bwm.js');
 
 (async () => {
   const w = new JSDOM('<main></main>', {url:'https://example.test/?view=weighting',runScripts:'outside-only'}).window;
   const d = w.document;
   w.scrollTo = () => {};
-  for (const file of ['weighting-policy.js','weighting-catalog.js','weighting-content.js','weighting.js']) w.eval(fs.readFileSync(file,'utf8'));
+  for (const file of ['weighting-policy.js','weighting-catalog.js','weighting-content.js','weighting-results.js','weighting.js']) w.eval(fs.readFileSync(file,'utf8'));
+  // Use the real solver on the synthetic forms, with short chains for UI coverage.
+  let latest;
+  w.Worker=class {
+    postMessage({id,judgments}){
+      latest=BayesBwm.solve(structuredClone(judgments),{draws:200,warmup:60});
+      queueMicrotask(()=>this.onmessage({data:{id,result:latest}}));
+    }
+    terminate(){}
+  };
   const catalog = w.BAMCO_WEIGHTING_CATALOG;
   assert.equal(catalog.length,15);
   assert.equal(catalog.reduce((n,c)=>n+c.items.length,0),131);
@@ -19,17 +29,18 @@ const {JSDOM} = require('jsdom');
   const sets = new Map();
   const panels = new Map();
   async function requestRpc(name, {operation,args}={}) {
-    if(name==='bamco_weighting_policy'){const rows=[...sets.values()].filter(r=>!r.is_example).map(r=>({id:r.id,name:r.profile.name,weights:r.weights}));return {data:{definition:{mode:'equal',expertWeights:{}},revision:0,canEdit:false,experts:null,aggregate:w.BAMCO_WEIGHTING_POLICY.aggregate(rows)}}}
+    if(name==='bamco_weighting_policy')return {data:{definition:{mode:'equal'},revision:0,canEdit:false,experts:null,effective:{mode:'equal',weights:{}}}};
     if (operation==='list_invites')return {data:[]};
     if (operation==='create') {
       panels.set(args.panel,args.manager);
       sets.set(args.id,{id:args.id,panel:args.panel,key:args.key,respondent:sets.size+1,profile:structuredClone(args.profile),forms:{},weights:{},analyses:{}});
     }
     if(operation==='list_subcriteria')return {data:[...sets.values()].filter(r=>!r.is_example && (w.BAMCO_PORTAL?.user?.admin || args.keys[r.id]===r.key)).map(r=>({...r,name:r.profile.name,revision:'v1',completed:catalog.filter((_,i)=>r.weights[i+1]).length}))};
-    if(operation==='respondent_results'){
-      return {data:[...sets.values()].filter(r=>!r.is_example && (Object.keys(r.weights).some(g=>g!=='0')) &&
+    if(operation==='bayes_inputs'){
+      return {data:[...sets.values()].filter(r=>!r.is_example && Object.keys(r.weights).length &&
         (args.keys[r.id]===r.key || args.managers[r.panel]===panels.get(r.panel) && panels.has(r.panel)))
-        .map(r=>({id:r.id,name:r.profile.name,weights:Object.fromEntries(Object.entries(r.weights).filter(([g])=>g!=='0'))}))};
+        .map(r=>({id:r.id,name:r.profile.name,respondent:r.respondent,
+          forms:Object.fromEntries(Object.entries(r.forms).filter(([g])=>g in r.weights))}))};
     }
     const rec=sets.get(args.id);
     assert(rec&&(w.BAMCO_PORTAL?.user?.admin || args.key===rec.key));
@@ -109,35 +120,62 @@ const {JSDOM} = require('jsdom');
   assert(!d.querySelector('.bw-pie-legend,.bw-selection,.bw-metrics'));
   assert(!d.querySelector('main').textContent.includes('نتیجه‌ی آخرین پاسخ‌های ذخیره‌شده'));
   assert(d.querySelector('input[name=best][value="0"]').checked);
+  // Legacy bookmarks must land on the Bayesian view, with no second results UI.
   nav('classic');await wait();
-  assert.equal(d.querySelectorAll('select').length,2);
-  assert.deepEqual([...d.querySelectorAll('.bw-result-filters label:first-child option')].map(o=>o.textContent),['وزن تجمیعی','QA']);
-  assert.equal(d.querySelectorAll('.bw-result-filters label:last-child option').length,15);
-  function selectGroup(i){const select=d.querySelector('.bw-result-filters label:last-child select');select.value=String(i);select.dispatchEvent(new w.Event('change'));}
+  assert.equal(w.location.hash,'#results');
+  assert(!d.querySelector('.bw-bayes-classic,.bw-result-filters,.bw-expert-editor'));
   assert(!d.querySelector('.bw-metrics,.bw-selection,.bw-bounds,table'));
   assert(!d.querySelector('main').textContent.includes('آزمایشی'));
-  for(let i=1;i<=15;i++){
-    selectGroup(i);
-    assert.equal(d.querySelector('.bw-result-filters label:last-child select').selectedOptions[0].textContent,catalog[i-1].title[0]);
-    assert.equal(d.querySelectorAll('.bw-pie-figure path').length,expectedSizes[i-1]);
+  assert.equal(d.querySelectorAll('select[name=bw-group] option').length,16);
+  function selectGroup(i){
+    const select=d.querySelector('select[name=bw-group]');
+    select.value=String(i);select.dispatchEvent(new w.Event('change'));
+    if(i)assert(select.selectedOptions[0].textContent.includes(catalog[i-1].title[0]));
+  }
+  async function renderPie(n){
+    const run=d.querySelector('.bw-bayes-run');
+    assert(!run.disabled);
+    run.click();await wait();
+    assert.equal(d.querySelectorAll('.bw-pie-figure path').length,n);
+    assert(!d.querySelector('.bw-bayes-caption,.bw-bayes-global'));
     const keys=d.querySelectorAll('.bw-slice-key');
-    assert.equal(keys.length,expectedSizes[i-1]);keys[1].click();
+    const ranked=latest.weights.map((_,i)=>i).sort((a,b)=>latest.weights[b]-latest.weights[a]);
+    const pct=v=>v.toLocaleString('fa-IR',{style:'percent',maximumFractionDigits:2});
+    assert.equal(keys.length,n);
+    keys.forEach((key,position)=>{
+      const index=ranked[position];
+      const value=key.querySelector('bdi'),interval=key.querySelector('.bw-bayes-interval');
+      assert.equal(value.textContent,pct(latest.weights[index]));
+      assert(key.querySelector('.bw-bayes-arrow'));
+      assert(value.compareDocumentPosition(interval)&w.Node.DOCUMENT_POSITION_FOLLOWING);
+      assert(!key.children[1].contains(interval),'The interval should be next to the weight, outside the title');
+      for(const bound of latest.intervals[index])assert(interval.textContent.includes(pct(bound)));
+    });
+    keys[1].click();
     assert.equal(keys[1].getAttribute('aria-pressed'),'true');
     assert.equal(d.querySelector('.bw-pie-center strong').textContent,keys[1].querySelector('bdi').textContent);
   }
-  const other={...sets.get(id),id:'second',profile:{name:'QA 2'},weights:{11:[0.75,0.25]}};
+  for(let i=0;i<=15;i++){
+    selectGroup(i);
+    d.querySelector('[name=bw-expert]').click();
+    await renderPie(i?expectedSizes[i-1]:15);
+  }
+  const other={...sets.get(id),id:'second',profile:{name:'QA 2'},respondent:24,
+    forms:{11:{best:1,worst:0,bo:[3,1],ow:[1,3]}},weights:{11:[.25,.75]}};
   sets.set(other.id,other);
   sets.set('example',{...other,id:'example',is_example:true});
-  sets.set('empty',{...other,id:'empty',weights:{0:[1]}});
-  nav('classic');await wait();
-  const sel=d.querySelector('.bw-result-filters label:first-child select');
-  assert.deepEqual([...sel.options].map(o=>o.textContent),['وزن تجمیعی','QA','QA 2']);
-  sel.value=other.id;sel.dispatchEvent(new w.Event('change'));
+  sets.set('empty',{...other,id:'empty',weights:{},forms:{}});
+  nav('results');await wait();
   selectGroup(11);
-  assert.deepEqual([...d.querySelectorAll('.bw-slice-key bdi')].map(x=>x.textContent),['۷۵٪','۲۵٪']);
+  assert.deepEqual([...d.querySelectorAll('.bw-bayes-person')].map(e=>e.textContent.trim()),['QA','QA 2']);
+  d.querySelector('[name=bw-expert][value=second]').click();
+  await renderPie(2);
+  assert(latest.weights[1]>latest.weights[0]);
   selectGroup(1);
-  assert(d.querySelector('.bw-unscored')); assert(!d.querySelector('.bw-pie-figure'));
-  selectGroup(11); assert(d.querySelector('.bw-pie-figure'));
+  assert(!d.querySelector('[name=bw-expert][value=second]'));
+  assert(!d.querySelector('.bw-pie-figure'));
+  selectGroup(11);d.querySelector('[name=bw-expert][value=second]').click();
+  await renderPie(2);
   for(const key of ['second','empty','example'])sets.delete(key);
   nav('forms');await wait();assert(d.querySelector('.bw-issue'));
   w.confirm=()=>false;byText('button','حذف').click();await wait();assert.equal(sets.size,1);

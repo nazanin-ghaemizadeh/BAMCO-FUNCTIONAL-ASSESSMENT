@@ -18,25 +18,71 @@ let report=R.build(snapshot,{mode:'supplementary'});assert.equal(report.rows.fin
 P.active={mode:'equal',weights:{}};report=R.build(snapshot,{mode:'supplementary'});assert.equal(report.rows.find(c=>c.id==='C11').avg,6);
 P.active={mode:'expert',weights:{11:[0,1]}};assert.equal(R.build(snapshot,{mode:'supplementary'}).rows.find(c=>c.id==='C11').avg,10);
 P.active={mode:'expert',weights:{}};report=R.build(snapshot,{mode:'supplementary'});assert.equal(report.rows.find(c=>c.id==='C11').avg,6);assert(report.rows.find(c=>c.id==='C11').weightFallback);
-let state={definition:{mode:'equal',expertWeights:{a:3,b:1}},revision:4,canEdit:true,experts,aggregate:result};let calls=0;
-const rpc=async(name,args)=>{assert.equal(name,'bamco_weighting_policy');if(args.operation==='save'){calls++;assert.equal(args.expected_revision,state.revision);state={...state,definition:args.definition,revision:state.revision+1}}return {data:state}};
-P.mount(w.document.querySelector('main'),{language:'fa',requestRpc:rpc});await new Promise(r=>setTimeout(r,0));
-assert.equal(w.document.querySelectorAll('input[name=weight-mode]').length,3);assert.equal(w.document.querySelectorAll('input[name=weight-expert]').length,3);
-assert(!w.document.querySelector('select'));w.document.querySelector('input[value=expert]').click();assert(!w.document.querySelector('.bw-policy-experts').hidden);assert(w.document.querySelector('.bw-policy-experts').closest('.bw-policy-option'));
-w.document.querySelector('.assessment-page-toolbar button').click();await new Promise(r=>setTimeout(r,0));assert.equal(calls,0);
-w.document.querySelector('input[name=weight-expert][value=b]').click();w.document.querySelector('.assessment-page-toolbar button').click();await new Promise(r=>setTimeout(r,0));assert.equal(state.definition.mode,'expert');assert.equal(state.definition.expertId,'b');assert.equal(state.definition.expertWeights.a,3);
-// Results must reject out-of-range weights and non-unit totals before saving.
-state={...state,definition:{mode:'aggregate',expertWeights:{a:.75,b:.25,excluded:0}},aggregate:P.aggregate(experts,{a:.75,b:.25,excluded:0})};
-for(const file of ['weighting-content.js','weighting.js'])w.eval(fs.readFileSync(file,'utf8'));
-w.scrollTo=()=>{};w.location.hash='#classic';
-w.BAMCO_WEIGHTING.mount(w.document.querySelector('main'),{language:'fa',home(){},requestRpc:async(name,args)=>name==='bamco_weighting'?{data:experts}:rpc(name,args)});
-await new Promise(r=>setTimeout(r,0));
-const fields=[...w.document.querySelectorAll('.bw-expert-field input')],save=w.document.querySelector('.assessment-create-action');
-assert.equal(fields.length,3);assert(!w.document.body.textContent.includes('ضریب هر خبره'));
-const enter=(i,value)=>{fields[i].value=value;fields[i].dispatchEvent(new w.Event('input'))};
-enter(0,'۱٫۱');assert(save.disabled);assert.equal(fields[0].getAttribute('aria-invalid'),'true');
-enter(0,'۰٫۵');assert(save.disabled);assert(w.document.querySelector('.bw-weight-total.is-invalid'));
-enter(0,'۰٫۷۵');assert(!save.disabled);assert(!w.document.querySelector('.bw-weight-total.is-invalid'));
-const before=calls;save.click();await new Promise(r=>setTimeout(r,0));assert.equal(calls,before+1);assert.equal(state.definition.expertWeights.a,.75);
-w.close();console.log('PASS weighted means, normalization, missing groups, zero coefficients, equal/specific/aggregate scores and persisted settings.');
+for(const file of ['weighting-results.js','weighting-content.js','weighting.js'])w.eval(fs.readFileSync(file,'utf8'));
+const d=w.document,get=s=>d.querySelector(s),tick=()=>new Promise(r=>setTimeout(r,0));
+w.BAMCO_PORTAL={user:{id:'qa',admin:true}};
+const response=(n,k)=>({best:0,worst:n-1,bo:[1,...Array(n-2).fill(2),k],ow:[k,...Array(n-2).fill(2),1]});
+const completed=[
+  {id:'a',name:'A',version:'a1',forms:{1:response(8,3),0:response(15,4)}},
+  {id:'b',name:'B',version:'b1',forms:{1:response(8,5)}}
+];
+let state={definition:{mode:'equal'},revision:4,canEdit:true,experts:completed},calls=0,stale=false;
+const rpc=async(name,args)=>{
+  assert.equal(name,'bamco_weighting_policy');
+  if(args.operation==='save_bayes'){
+    calls++;assert.equal(args.expected_revision,state.revision);
+    if(stale)return {data:null};
+    const definition=args.definition;
+    state={...state,definition,revision:state.revision+1,effective:{mode:definition.mode,weights:definition.weights}};
+  }else assert.equal(args.operation,'editor');
+  return {data:state};
+};
+const jobs=[];
+w.Worker=class {
+  constructor(url){assert(url.endsWith('bayes-bwm.js'));jobs.push(this)}
+  postMessage({id,judgments}){
+    this.judgments=judgments;
+    const n=judgments[0].best.length,top=judgments.length===1?.4:.6;
+    const weights=[top,...Array(n-1).fill((1-top)/(n-1))];
+    queueMicrotask(()=>this.onmessage({data:{id,result:{weights,intervals:weights.map(v=>[v/2,v*1.5])}}}));
+  }
+  terminate(){this.stopped=true}
+};
+const open=async()=>{
+  d.body.innerHTML='<main><div class="assessment-page-toolbar"></div></main>';
+  w.BAMCO_WEIGHTING.mount(get('main'),{language:'fa',requestRpc:rpc,settings:true});await tick();
+};
+const choose=async val=>{get('input[value="'+val+'"]').click();await tick()};
+const save=async()=>{get('.bw-policy-save').click();await tick()};
+await open();
+assert.equal(d.querySelectorAll('input[name=weight-mode]').length,3);
+assert.equal(get('[name=weight-mode]:checked').value,'equal');
+assert.equal(d.querySelectorAll('.bw-slice-key').length,15);
+assert.equal(get('.bw-bayes-interval'),null);
+assert.equal(jobs.length,0);
+await choose('expert');await choose('aggregate');
+assert.equal(get('[name=bw-group]').value,'1');
+assert.equal(d.querySelectorAll('input[name=weight-expert]:checked').length,2);
+assert.equal(jobs.at(-1).judgments.length,2);
+assert.equal(get('.bw-slice-key bdi').textContent,'۶۰٪');
+assert.equal(calls,0,'preview must not save');
+await choose('a');assert(get('.bw-policy-save').disabled);assert(!get('.bw-slice-key'));
+await choose('a');await save();
+assert.equal(calls,1);assert.equal(P.active.mode,'aggregate');
+assert.deepEqual(Object.keys(P.active.weights),['1']);
+assert.equal(P.active.weights[1][0],.6);assert.deepEqual(Array.from(state.definition.ids),['a','b']);
+assert.equal(P.selection(state).mode,'group');
+await open();assert.equal(get('[name=weight-mode]:checked').value,'aggregate');
+await choose('expert');await choose('a');await save();
+assert.deepEqual(Object.keys(P.active.weights),['0','1']);
+assert.equal(P.active.weights[0][0],.4);assert.equal(P.active.weights[1][0],.4);
+assert.equal(P.selection(state).mode,'single');
+P.remember({group:1,mode:'group',ids:['a','b']},state.revision);
+await open();assert.equal(get('[name=weight-mode]:checked').value,'aggregate');
+assert.equal(P.active.mode,'expert');
+await choose('equal');await save();assert.equal(P.active.mode,'equal');assert.equal(P.selection(state),undefined);
+await choose('expert');stale=true;await save();assert.equal(P.active.mode,'equal');
+assert(get('.bw-policy-status.is-error .bw-policy-retry'));
+assert(get('.bw-policy-save').disabled);
+w.close();console.log('PASS saved equal/individual/group settings, automatic preview, shared sections, stale saves and case scores.');
 })().catch(error=>{console.error(error);process.exitCode=1});

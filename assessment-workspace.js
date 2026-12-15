@@ -30,6 +30,11 @@ function loadExternal(url){
  const pending=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=url;script.async=true;script.onload=resolve;script.onerror=()=>reject(new Error('Could not load service'));document.head.append(script)}).catch(error=>{externalScripts.delete(url);throw error});
  externalScripts.set(url,pending);return pending;
 }
+function weightingScripts(){
+  return Promise.all([loadExternal('./weighting-catalog.js'),loadExternal('./weighting-policy.js'),
+    loadExternal('./weighting-content.js?v=subcriteria-1'),loadExternal('./weighting-results.js'),
+    loadExternal('./weighting.js'),loadStyles('weighting')]);
+}
 function settingsScripts(drive){
  return Promise.all([
   loadExternal('./durability-planner.js'),
@@ -410,8 +415,9 @@ function render() {
         grid.append(control);
       }
     } else if(screen==='settings-weighting'){
-      Promise.all([loadExternal('./weighting-policy.js'),loadStyles('weighting')]).then(()=>{
-        if(host.isConnected)window.BAMCO_WEIGHTING_POLICY.mount(host,{language,requestRpc});
+      host.classList.add('weighting-workspace');
+      weightingScripts().then(()=>{
+        if(host.isConnected)window.BAMCO_WEIGHTING.mount(host,{language,requestRpc,settings:true});
       }).catch(()=>{if(host.isConnected)host.append(node('p',tr('error')),button('retry',render))});
     } else if(screen==='users'){
       const panel=node('section','','functional-settings-form portal-user-page');
@@ -472,8 +478,7 @@ function render() {
     if (window.BAMCO_WEIGHTING && window.BAMCO_BAYES_RESULTS && window.BAMCO_WEIGHTING_CATALOG && window.BAMCO_WEIGHTING_COPY && window.BAMCO_WEIGHTING_POLICY) open();
     else {
       host.textContent=tr('load');
-      Promise.all([loadExternal('./weighting-catalog.js'),loadExternal('./weighting-policy.js'),loadExternal('./weighting-content.js?v=subcriteria-1'),
-        loadExternal('./weighting-results.js'),loadExternal('./weighting.js'),loadStyles('weighting')]).then(open).catch(()=>{
+      weightingScripts().then(open).catch(()=>{
           if(host.isConnected) host.replaceChildren(node('p',tr('error')),button('retry',render));
         });
     }

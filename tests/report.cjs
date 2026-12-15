@@ -19,6 +19,16 @@ const extremes=structuredClone(source);extremes.records[`drive:${day1}:${drive.i
 const du=model.units.find(u=>u.key==='durability:'+dur.id);assert.equal(du.avg,8,'average daily means, not checkpoint repetition count');assert.equal(R.trends(model,du.key,'urban').days.length,2);assert.equal(R.trends(model,du.key,'hot').days.length,0);
 assert.equal(R.build({...source,records:{},missions:{}}).final,null);assert.equal(R.build(source,{mode:'drive'}).entries.length,3);assert.equal(R.routeKind({type:'جاده برون‌شهری'}),'rural');assert.equal(R.routeKind({type:'شهری'}),'urban');
 const weights=R.criteria.map(c=>({id:c.id,weight:1}));assert(R.validateWeights(weights).valid);assert(R.parseWeightRows([['Form title'],['Expert name','Name'],['No.','Criterion','Weight'],...R.criteria.map((c,i)=>[i+1,c.name,1/15]),['','Total',1]]).valid);assert(R.parseWeightRows([['ID','Criterion','Weight'],...R.criteria.map(c=>[c.id,c.name,1])]).valid);assert(!R.validateWeights([...weights,weights[0]]).valid);assert(!R.validateWeights(weights.slice(1)).valid);assert(!R.validateWeights(weights.map(c=>({...c,weight:0}))).valid);assert(!R.validateWeights(weights.map((c,i)=>({...c,weight:i?-1:1}))).valid);
+// Main defaults follow criterion titles, with workbook overrides and equal fallback.
+for(const f of ['weighting-catalog.js','weighting-policy.js'])w.eval(fs.readFileSync(f,'utf8'));
+const policy=w.BAMCO_WEIGHTING_POLICY;
+const pair={missions:{'supplementary:general':{customTests:R.criteria.slice(0,2).map((c,i)=>({id:'custom-'+i,cat:c.name,sub:w.BAMCO_WEIGHTING_CATALOG[i].items[0][0],name:c.name}))}},records:{'supplementary:general:custom-0':{score:8},'supplementary:general:custom-1':{score:4}}};
+policy.active={mode:'aggregate',method:'bayesian-bwm',weights:{0:[.75,.25,...Array(13).fill(0)]}};
+assert.equal(R.build(pair).final,70);
+assert.deepEqual(R.mainWeightDefaults([{name:R.criteria[1].name,id:'1'},{name:R.criteria[0].name,id:'2'}]),{'1':.25,'2':.75});
+pair.missions['results:general']={weights:{C1:0,C2:1}};assert.equal(R.build(pair).final,40);
+delete pair.missions['results:general'];policy.active={mode:'expert',weights:{}};assert.equal(R.build(pair).final,60);
+policy.active=null;
 source.missions['results:general']={weights:Object.fromEntries(R.criteria.map(c=>[c.id,c.id===R.categoryId(drive)?1:0]))};model=R.build(source,{mode:'drive'});assert.equal(model.final,65);assert.equal(model.histogram.reduce((a,b)=>a+b),3);
 const comparison=structuredClone(source);comparison.records[`drive:${day1}:${drive.id}`].score=10;comparison.records[`drive:${day2}:${drive.id}`].score=8;
 api.open(source,v=>{saved=structuredClone(v);writes++},false);click('[data-open="results"]');await tick();assert(d.querySelector('.reference-score'));assert(d.querySelectorAll('.report-tabs [data-report-tab]').length===5);

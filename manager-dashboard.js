@@ -28,13 +28,14 @@
    return policy.score(entries,group).avg;
   },
   data(){
-   const snapshot=app.snapshot(),records={};
+   const snapshot=app.snapshot(),records={},categories=app.criterionNames();
+   const mainWeightDefaults=window.BAMCO_REPORT?.mainWeightDefaults(categories.map((name,i)=>({name,id:String(i+1)})));
    const tests=app.eligibleTests('comprehensive').map(({id,cat,sub,name,measure,profile})=>{
     const key='comprehensive:general:'+id;
     if(snapshot.records[key])records[key]={...snapshot.records[key]};
     return {id,cat,sub,name,measure,profile};
    });
-   return {weighting:window.BAMCO_WEIGHTING_POLICY?.active||null,snapshot:{config:{...snapshot.config},records},tests,categories:app.criterionNames(),
+   return {weighting:window.BAMCO_WEIGHTING_POLICY?.active||null,snapshot:{config:{...snapshot.config},records},tests,categories,mainWeightDefaults,
     case:{id:caseId,title:window.BAMCO_CASES.current().title},settings:app.mission('comprehensive-dashboard:general'),readOnly:app.isReadOnly()};
   },
   async save(storage,source){

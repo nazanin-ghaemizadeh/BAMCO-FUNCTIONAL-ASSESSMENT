@@ -21,7 +21,7 @@ const text={
  bed4:['فاصله بین اتاق بار و کابین سمت چپ','Left bed-to-cab gap','货箱与驾驶室左侧间隙'],
  bed5:['خط مرکزی کابین با اتاق بار سمت چپ','Cab centreline to left side of bed','驾驶室中心线至货箱左侧的距离'],
  bed6:['خط مرکزی کابین با اتاق بار سمت راست','Cab centreline to right side of bed','驾驶室中心线至货箱右侧的距离'],
- bed7:['فاصله بین کارگو و کابین سمت راست','Right cargo bed-to-cab gap','货箱与驾驶室右侧间隙'],
+ bed7:['فاصله بین اتاق بار و کابین سمت راست','Right cargo bed-to-cab gap','货箱与驾驶室右侧间隙'],
  kalutDistance:['مسافت برآوردی رفت‌وبرگشت ۱۰۰ کیلومتر، نقطه پایان تقریبی','Estimated round trip 100 km, approximate endpoint','预计往返 100 公里，终点为估算位置'],
  shahdadKalut:['کلوت شهداد','Shahdad Kaluts','沙赫达德雅丹地貌'],
  kalutRoute:['شهداد — کلوت شهداد','Shahdad — Shahdad Kaluts','沙赫达德 — 沙赫达德雅丹地貌'],

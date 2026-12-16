@@ -321,7 +321,7 @@ const bedMeasures=[
  ['cabLeftMiddle','فاصله بین اتاق بار و کابین سمت چپ'],
  ['cabLeftLower','خط مرکزی کابین با اتاق بار سمت چپ'],
  ['cabRightMiddle','خط مرکزی کابین با اتاق بار سمت راست'],
- ['cabRightLower','فاصله بین کارگو و کابین سمت راست']
+ ['cabRightLower','فاصله بین اتاق بار و کابین سمت راست']
 ];
 function bedDiagram(prefix='bed-'){
  const pin=(n,x,y,h)=>`<button type="button" class="bed-pin" data-bed-pin="${n}" style="left:${x/4.8}%;top:${y/h*100}%" aria-label="${bedMeasures[n-1][1]}" aria-controls="${prefix}${n}"><span data-no-translate style="pointer-events:none">${bedValue(n)}</span></button>`;

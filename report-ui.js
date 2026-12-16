@@ -705,34 +705,32 @@ function saveMessage(ok){
 function pdfData(){
  const s=settings(),blocks=[];
  const heading=label=>blocks.push({label});
+ const section=(section,label)=>blocks.push({section,label});
  const grid=(heads,rows,widths)=>blocks.push({heads,rows:rows.length?rows:[[t('noData')]],widths});
  const chart=(label,svg,height)=>blocks.push({label,svg,height});
  const pictures=[[t('vehiclePhoto'),coverPhoto(s.photos)]];
  const initial=exportCharts(false);
+ section('overview',t('overview'));
  chart(initial[0].name,initial[0].svg,473);
  chart(initial[1].name,initial[1].svg,385);
  if(model.rows.some(r=>r.visual>0))chart(initial[2].name,initial[2].svg,550);
- heading(t('qualityTests'));
- grid(['qualityGrade','section','criterion','test','recordCount'].map(t),qualitySummaryRows(),[18,12,19,43,8]);
- heading(t('summary'));
+ section('summary',t('summary'));
  grid([t('criterion'),t('average'),t('weight'),t('contribution'),t('completion')],model.rows.map(r=>[tx(r.name),n(r.avg,2),n(r.weight*100,3)+pct(),n(r.contribution,2),ratio(r.answered,r.total)]),[34,13,16,17,20]);
- heading(t('pointSummary'));
+ section('points',t('pointSummary'));
  for(const [band,groups] of Object.entries(R.pointSummary(model))){
   const count=groups.reduce((sum,g)=>sum+g.subs.length,0);
   const rows=groups.map(g=>[tx(g.name),g.subs.map(tx).join(' • ')]);
   blocks.push({band,heads:[t(band+'Band'),t('sub')+' · '+n(count)],rows:count?rows:[['—','—']],widths:[32,68]});
  }
+ section('notes',t('feedback'));
  for(const {id,items,heads,widths} of noteGroups()){
   heading(t(id));
   grid(['day','route',...heads].map(t),items.map(e=>[noteContext(e),roadNames(e),...noteDetails(e)]),widths);
  }
- heading(t('technical'));
+ section('technical',t('technical'));
  if(review()?.report&&review().fingerprint!==fingerprint())grid([t('analysisStale')],[[t('lastAnalysis')+' · '+formatDate(review().at)]]);
- const prompt=review()?.prompt||getPrompt();
- if(prompt)grid([t('prompt')],[[prompt]]);
- if(review()?.prompt&&getPrompt()!==prompt)grid([t('prompt')],[[getPrompt()]]);
- const suggestionsTable=suggestions();grid(suggestionsTable.heads,suggestionsTable.rows);
- heading(t('compare'));
+ const suggestionsTable=suggestions();grid(suggestionsTable.heads,suggestionsTable.rows);blocks.at(-1).kind='analysis';
+ section('compare',t('compare'));
  if(view.comparisons.length){
   const {series,deltas,metrics,cases,items}=comparisonData();
   grid([t('vehicle'),t('final'),t('completion')],cases.map((c,i)=>[c.title,n(metrics[i].final,2),n(metrics[i].completion*100)+pct()]));
@@ -747,6 +745,7 @@ function pdfData(){
   for(const [i,c] of series.entries())if(c.rows.some(r=>r.visual>0))chart(c.title,Charts.radar(R.criteria,[{...c,color:Charts.seriesColors[i]}],{...chartOptions(t('radar')),compare:true}),470);
  }else grid([t('closed')],[]);
  for(const fuel of [true,false]){
+  section(fuel?'fuel':'routes',t(fuel?'fuel':'routes'));
   if(!journeys.length){heading(t(fuel?'fuel':'routes'));grid([t(fuel?'fuel':'routes')],[])}
   for(const j of journeys){
    heading(t(fuel?'fuel':'routes')+' · '+t(j.tab)+(fuel?'':' · '+t('km')));
@@ -754,16 +753,25 @@ function pdfData(){
    for(const a of roadTables(j,fuel)){if(!fuel)heading(a.name);grid(a.heads,a.rows)}
   }
  }
- heading(t('details')+' · '+t('trends'));
+ section('details',t('details')+' · '+t('trends'));
  for(const r of model.rows){
   heading(tx(r.name));
   grid([t('sub'),t('test'),t('average'),t('completion'),t('trends')],r.units.map(u=>[tx(u.test.sub),testName(u.test),n(u.avg,2),ratio(u.answered,u.total),{values:u.entries.map(e=>e.score)}]),[23,34,11,14,18]);
  }
- heading(t('records'));
+ section('quality',t('qualityTests'));
+ grid(['qualityGrade','section','criterion','test','recordCount'].map(t),qualitySummaryRows(),[18,12,19,43,8]);
+ section('records',t('records'));
  grid([t('section'),t('day'),t('date'),t('route'),t('test'),t('score'),t('distance'),t('note')],model.observations.slice().sort(order).map(e=>[t(e.tab),period(e)||'—',e.date||'—',[roadNames(e),e.quarter?n(e.quarter*25)+pct():''].filter(Boolean).join(' · '),testName(e.test),n(e.score),n(e.distance),e.note||'—']),[11,7,11,12,24,7,10,18]);
  const evidence=model.observations.filter(e=>safeImage(e.photo)).map(e=>[testName(e.test)+' · '+period(e),e.photo]);
- if(evidence.length)blocks.push({label:t('photos'),pictures:evidence});
- return {lang:lang(),title:title(),font:getComputedStyle(document.body).fontFamily,rtl:lang()==='fa',brand:$('brandName')?.textContent||'BAMCO',subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:s.date||formatDate(new Date()),score:n(model.final,2),result:t(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:n(model.completion*100,2)+pct(),specs:specs(),bands:bands.map(([range,k])=>[t(range),t(k),k]),pictures,blocks};
+ if(evidence.length){section('photos',t('photos'));blocks.push({pictures:evidence})}
+ const prompt=review()?.prompt||getPrompt();
+ if(prompt){section('prompt',t('prompt'));grid([t('prompt')],[[prompt]]);if(review()?.prompt&&getPrompt()!==prompt)grid([t('currentPrompt')],[[getPrompt()]])}
+ const summary=R.pointSummary(model),attention=[];
+ for(const band of ['weakness','review'])for(const group of summary[band])for(const sub of group.subs)attention.push({criterion:tx(group.name),name:tx(sub),score:R.pointDetails(model,group.id,[sub]).average});
+ attention.sort((a,b)=>a.score-b.score);
+ const executive={metrics:[[t('completion'),n(model.completion*100,2)+pct()],[t('recordCount'),n(model.entries.length)],[t('ratedCriteria'),n(model.rows.filter(r=>r.avg!==null).length)]],groups:Object.entries(summary).map(([key,rows])=>({key,label:t(key+'Band'),count:rows.reduce((sum,g)=>sum+g.subs.length,0)})),attention:attention.slice(0,5).map(a=>[a.criterion,a.name,n(a.score,2)]),attentionHeads:[t('criterion'),t('sub'),t('average')+' / '+n(10)]};
+ const reportLabels=Object.fromEntries(['contents','executiveSummary','executiveEdition','reportDate','reportPages','backContents','priorityScores','classification','noData','currentPrompt'].map(k=>[k,t(k)]));
+ return {executive,reportLabels,lang:lang(),title:title(),font:getComputedStyle(document.body).fontFamily,rtl:lang()==='fa',brand:$('brandName')?.textContent||'BAMCO',subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:s.date||formatDate(new Date()),score:n(model.final,2),result:t(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:n(model.completion*100,2)+pct(),specs:specs(),bands:bands.map(([range,k])=>[t(range),t(k),k]),pictures,blocks};
 }
 async function pdf(){
  const v=view;if(v.pdf)return;

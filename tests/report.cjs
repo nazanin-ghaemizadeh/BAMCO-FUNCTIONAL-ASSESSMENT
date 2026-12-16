@@ -183,6 +183,19 @@ change('reportDay',String(day1));change('reportCategory',R.categoryId(drive));ch
 assert(d.querySelector('[data-point]'));const pdf=w.BAMCO_DASHBOARD.pdfData();
 assert.equal(pdf.pictures.length,1);assert.equal(pdf.pictures[0][1],oldPhoto);
 assert.equal(pdf.subtitle,'گزارش ارزیابی');
+const chapters=Array.from(pdf.blocks).filter(b=>b.section).map(b=>b.section);
+assert.deepEqual(chapters,['overview','summary','points','notes','technical','compare','fuel','routes','details','quality','records','prompt']);
+assert.equal(pdf.reportLabels.executiveSummary,'خلاصه مدیریتی');
+assert.equal(pdf.reportLabels.contents,'فهرست گزارش');
+assert.equal(pdf.executive.metrics[1][1],(7).toLocaleString('fa-IR'),'Executive counts include all recorded answers, even with a filtered chart');
+const expectedGroups=R.pointSummary(w.BAMCO_DASHBOARD.model());
+assert.deepEqual(Array.from(pdf.executive.groups,g=>g.count),Object.values(expectedGroups).map(rows=>rows.reduce((n,g)=>n+g.subs.length,0)));
+const parseScore=s=>Number(s.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace('٫','.'));
+assert(pdf.executive.attention.length<=5);
+assert(pdf.executive.attention.every((row,i,all)=>i===0||parseScore(all[i-1][2])<=parseScore(row[2])));
+assert(pdf.blocks.find(b=>b.kind==='analysis').heads.length===6);
+assert.equal(pdf.blocks.at(-2).section,'prompt','Prompt appendix follows the management chapters and full records');
+
 const pdfGroups=Array.from(pdf.blocks).filter(b=>b.band);
 assert.deepEqual(pdfGroups.map(b=>b.band),['strength','review','weakness']);
 assert(pdfGroups.every(b=>b.rows[0].length===2));

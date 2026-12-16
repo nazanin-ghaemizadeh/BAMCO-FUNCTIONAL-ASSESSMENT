@@ -1,0 +1,57 @@
+// Exercise pagination and PDF destinations without a native canvas dependency.
+// Real canvas output is also rendered for visual review before publishing.
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const encoded=[],drawn=[],context={font:'16px sans-serif',textAlign:'center',direction:'rtl',fillStyle:'#000',
+ scale(){},beginPath(){},roundRect(){},fill(){},stroke(){},arc(){},ellipse(){},moveTo(){},lineTo(){},save(){},restore(){},drawImage(){},
+ createLinearGradient(){return {addColorStop(){}}},
+ measureText(s){return {width:[...String(s)].length*(parseFloat(this.font.match(/(\d+)px/)?.[1]||16)*.5)}},
+ fillRect(x,y,w,h){if(x===0&&y===0&&w===900&&h===1273)drawn.length=0},
+ fillText(value,x,y,size){assert(Number.isFinite(x)&&Number.isFinite(y));assert(x>=0&&x<=900&&y>=0&&y<1273,`Text outside page: ${value}`);drawn.push({value:String(value),x,y,size})}
+};
+const canvas={width:0,height:0,getContext:()=>context,toBlob(cb){const page=structuredClone(drawn);encoded.push(page);cb(new Blob(['MOCK JPEG '+encoded.length]))}};
+const env={window:{},document:{createElement:()=>canvas,fonts:{ready:Promise.resolve()}},Blob,URL,Image:class{naturalWidth=1200;naturalHeight=800;async decode(){}}};
+vm.runInNewContext(fs.readFileSync('report-pdf.js','utf8'),env);
+const create=env.window.BAMCO_REPORT_PDF.create;
+const data={lang:'fa',rtl:true,font:'sans-serif',brand:'خودروسازان بم',subtitle:'گزارش ارزیابی',title:'خودروی آزمایشی',date:'۱۴۰۵/۰۹/۲۵',score:'۷۹٫۵',rawScore:79.5,decision:'conditional',result:'عبور مشروط',weight:'وزن تجمیعی',out:'از ۱۰۰',final:'نمره نهایی',provisional:'نتیجه موقت',progress:.75,answered:'پرسش‌های پاسخ‌داده‌شده ۳ از ۴',pct:'۷۵٪',specTitle:'مشخصات خودرو',specs:[['نوع بدنه','سدان'],['قوای محرکه','بنزینی']],pictures:[],bands:[['۸۵ تا ۱۰۰','عبور','pass'],['۷۵ تا ۸۵','مشروط','conditional'],['۴۵ تا ۷۵','اصلاح','revise'],['کمتر از ۴۵','رد','reject']],reportLabels:{executiveSummary:'خلاصه مدیریتی',contents:'فهرست گزارش'},executive:{metrics:[['پاسخ‌گویی','۷۵٪'],['تعداد ثبت','۳'],['شاخص‌ها','۲']],groups:[{key:'strength',label:'قوت',count:1},{key:'review',label:'بهبود',count:1},{key:'weakness',label:'ضعف',count:0}],attentionHeads:['شاخص','زیرشاخص','نمره'],attention:[['آسایش','تجهیزات جانبی','۵٫۵']]},blocks:[
+ {section:'notes',label:'نظرات ارزیابان'},
+ {heads:['آزمون','نظر'],widths:[25,75],rows:[['آزمون نخست',Array.from({length:650},(_,i)=>'word'+i).join(' ')]]},
+ {section:'records',label:'سوابق ثبت آزمون'},
+ {heads:['آزمون','امتیاز','نظر'],rows:Array.from({length:85},(_,i)=>['TEST_'+i,8,'NOTE_'+i])},
+ {section:'photos',label:'تصاویر'},
+ {pictures:[['ثبت نخست','fixture:image'],['ثبت دوم','fixture:image']]},
+ {section:'prompt',label:'پرامپت'},
+ {heads:['پرامپت'],rows:[['Prompt supplied by the user.']]}
+]};
+(async()=>{
+const original=JSON.stringify(data),pdf=await create(data),body=await pdf.text();assert.equal(JSON.stringify(data),original,'Export cannot mutate assessment data');
+assert.equal(pdf.type,'application/pdf');
+const objects=new Map([...body.matchAll(/(\d+) 0 obj\n<< ([\s\S]*?)\nendobj/g)].map(m=>[+m[1],m[2]]));
+const pages=[...objects].filter(([,v])=>/\/Type \/Page\b/.test(v)),pageIds=pages.map(([id])=>id);
+assert(pages.length>8,'Long comments and records need multiple pages');assert.equal(pages.length,encoded.length);
+const outlines=[...objects.values()].filter(v=>v.includes('/Title')&&v.includes('/Dest'));
+assert.equal(outlines.length,5,'All report chapters have PDF bookmarks');
+const cover=encoded.at(-2),contents=encoded.at(-1),documentPages=[cover,contents,...encoded.slice(0,-2)];
+assert(cover.some(t=>t.value==='BAMCO'),'A missing photo uses a branded cover');
+assert(documentPages[2].some(t=>t.value===data.answered),'Numeric coverage is retained');
+const tocAnnots=[...objects.values()].filter(v=>/\/Subtype \/Link/.test(v));
+assert.equal(tocAnnots.length,outlines.length+pages.length-2,'Contents entries and body footers have links');
+const decode=h=>Buffer.from(h.slice(4),'hex').swap16().toString('utf16le');
+for(const o of outlines){
+ const dest=+o.match(/\/Dest \[(\d+) 0 R/)[1],index=pageIds.indexOf(dest),title=decode(o.match(/\/Title <([a-fA-F0-9]+)>/)[1]);
+ assert(index>=2);assert(documentPages[index].some(t=>t.value===title),'Bookmark opens its actual chapter');
+ assert(contents.some(t=>t.value===title),'Chapter is visible in contents');
+ assert(tocAnnots.some(a=>a.includes(`/Dest [${dest} 0 R`)),'Contents link shares the bookmark destination');
+ assert(documentPages[index].at(-1).value===(index+1).toLocaleString('fa-IR'),'Printed page matches the PDF destination');
+}
+const drawnText=documentPages.flatMap(p=>p.map(t=>t.value)).join(' ');
+for(let i=0;i<650;i++)assert.equal((drawnText.match(new RegExp('\\bword'+i+'\\b','g'))||[]).length,1,'Long notes preserve every word');
+for(let i=0;i<85;i++)for(const type of ['TEST','NOTE'])assert.equal((drawnText.match(new RegExp('\\b'+type+'_'+i+'\\b','g'))||[]).length,1,'Record preserved exactly once');
+const records=outlines.find(o=>decode(o.match(/\/Title <([a-fA-F0-9]+)>/)[1])==='سوابق ثبت آزمون');
+const start=pageIds.indexOf(+records.match(/\/Dest \[(\d+) 0 R/)[1]);
+let repeated=0;for(const p of documentPages.slice(start)){if(p.some(t=>t.value.startsWith('TEST_'))){assert(p.some(t=>t.value==='امتیاز'),'Every continued table page repeats its header');repeated++}}assert(repeated>=3);
+const xref=Number(body.match(/startxref\n(\d+)/)[1]);assert.equal(body.slice(xref,xref+4),'xref');
+for(const [id] of objects){const lines=body.slice(xref).split('\n'),offset=Number(lines[id+2].slice(0,10));assert(body.slice(offset).startsWith(id+' 0 obj'))}
+await assert.rejects(create(data,()=>false),/Case changed/,'Changing cases cancels the download');
+for(const [lang,rtl] of [['en',false],['zh',false]]){const empty={...data,lang,rtl,blocks:[],pictures:[],title:lang==='zh'?'车辆评估':'Vehicle assessment',executive:{metrics:[],groups:[],attention:[]},score:'—',decision:'unrated',progress:0};const generated=await create(empty);assert(generated.size>0)}
+console.log('PASS report PDF: clickable contents, Unicode bookmarks, exact page destinations, long-note pagination, all records, repeated headers, coverage, images, empty cases, cancellation and three languages.');
+})().catch(error=>{console.error(error);process.exit(1)});

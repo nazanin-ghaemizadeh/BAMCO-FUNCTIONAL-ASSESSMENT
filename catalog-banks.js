@@ -39,7 +39,7 @@ function routeCard(row,{language='fa',popup=false}={}){
  identity.append(mark,meta);top.append(identity,el('span',t(d.active?'active':'inactive'),'bank-badge'+(d.active?' active':'')));
  card.append(top,el('h2',d.name||d.title));
  const journey=el('div','','bank-journey');for(const k of ['origin','destination']){const part=el('div');part.append(el('small',t(k)),el('strong',d[k]));journey.append(part)}card.append(journey);
- if(d.notes&&!popup)card.append(el('p',d.notes,'bank-notes'));
+ if(d.notes&&!popup){const notes=el('p',d.notes,'bank-notes');notes.dataset.translateExact='';card.append(notes);}
  return card;
 }
 function mount(host,{kind,language='fa',home}){
@@ -69,7 +69,8 @@ function mount(host,{kind,language='fa',home}){
  host.replaceChildren(header,filters,message,...(kind==='routes'?[mapPanel]:[]),results);window.BAMCO_DROPDOWNS?.(host);
  async function reload(note=''){message.textContent=t('loading');try{const data=await rpc('list',{kind});if(!Array.isArray(data))throw Error('invalid');records=data;message.textContent=note;draw()}catch{message.textContent=t('error');results.replaceChildren(button('retry',()=>reload()))}}
  async function toggle(row){if(busy)return;busy=true;try{const saved=await rpc('toggle',{kind,id:row.id,revision:row.revision,active:!row.definition.active});if(saved?.conflict)throw Error('conflict');await reload(t('saved'))}catch(e){message.textContent=t(e.message==='conflict'?'conflict':'error')}finally{busy=false}}
- function filtered({mapTypes=true}={}){return records.filter(r=>{const d=r.definition;return (!query||[d.name,d.title,d.origin,d.destination,d.notes,d.content].join(' ').toLocaleLowerCase().includes(query))&&(!type||type===d.routeId)&&(!status||(status==='active')===d.active)&&(kind!=='routes'||!mapOpen||!mapTypes||mapKinds.has(d.routeId))}).sort((a,b)=>Number(b.definition.active)-Number(a.definition.active)||(a.definition.importOrder??Infinity)-(b.definition.importOrder??Infinity)||String(b.updated_at||'').localeCompare(String(a.updated_at||'')))}
+ const searchText=window.BAMCO_I18N?.searchable || (values=>values.join(' '));
+ function filtered({mapTypes=true}={}){return records.filter(r=>{const d=r.definition;return (!query||searchText([d.name,d.title,d.origin,d.destination,d.notes,d.content]).toLocaleLowerCase().includes(query))&&(!type||type===d.routeId)&&(!status||(status==='active')===d.active)&&(kind!=='routes'||!mapOpen||!mapTypes||mapKinds.has(d.routeId))}).sort((a,b)=>Number(b.definition.active)-Number(a.definition.active)||(a.definition.importOrder??Infinity)-(b.definition.importOrder??Infinity)||String(b.updated_at||'').localeCompare(String(a.updated_at||'')))}
  function chosen(){return filtered()}
  async function exportRoutes(){
   const rows=chosen(),selected=false;if(exportBusy||!rows.length)return;exportBusy=true;excelButton.disabled=true;message.textContent=t('exporting');

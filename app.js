@@ -588,8 +588,8 @@ function progressSections(){
  return groups;
 }
 function questionPager(page,pages){
- const lang=window.BAMCO_I18N?.language||'fa';
- const label=i=>lang==='en'?'Page '+number(i+1)+' of '+number(pages):lang==='zh'?'第 '+number(i+1)+' / '+number(pages)+' 页':'صفحه '+number(i+1)+' از '+number(pages);
+ // Retain a stable source for labels, option text and the accessible name on language changes.
+ const label=i=>'صفحه '+numberFormats.fa.format(i+1)+' از '+numberFormats.fa.format(pages);
  if(state.tab!=='comprehensive'||pages<2)return '<span class="tiny">'+label(page)+'</span>';
  return '<span class="case-page-picker"><select id="questionPage" aria-label="'+label(page)+'">'+
   Array.from({length:pages},(_,i)=>'<option value="'+i+'"'+(i===page?' selected':'')+'>'+label(i)+'</option>').join('')+'</select></span>';
@@ -601,9 +601,10 @@ function renderQuestions(){
 const all=dayItems();
 if(state.category!=='همه'&&!all.some(t=>t.cat===state.category))state.category='همه';
 renderCategories(all);
+const searchText=window.BAMCO_I18N?.searchable || (values=>values.join(' '));
 const q=fa(state.query).toLowerCase();
 const bank=window.BAMCO_QUESTION_BANK;
-const filtered=all.filter(t=>(state.category==='همه'||t.cat===state.category)&&(!q||fa([t.id,t.cat,t.sub,t.name].join(' ')).toLowerCase().includes(q))&&(state.tab!=='comprehensive'||!bank||bank.matches(t,state.loadFilter,state.roadFilter)));
+const filtered=all.filter(t=>(state.category==='همه'||t.cat===state.category)&&(!q||fa(searchText([t.id,t.cat,t.sub,t.name])).toLowerCase().includes(q))&&(state.tab!=='comprehensive'||!bank||bank.matches(t,state.loadFilter,state.roadFilter)));
 const size=12,pages=Math.max(1,Math.ceil(filtered.length/size)),page=Math.min(state.page,pages-1);state.page=page;
 const select=filtered.slice(page*size,(page+1)*size);
 let html='<div class="section-heading"><div><h2>فهرست آزمون‌های '+(state.tab==='drive'?'قابلیت رانندگی':state.tab==='durability'?'دوام عملکردی':state.tab==='comprehensive'?'ارزیابی جامع خودرو':'استاتیک')+'</h2><p>'+number(all.length)+' آزمون در این بخش · '+number(filtered.length)+' مورد مطابق فیلتر</p></div><input class="search" id="questionSearch" placeholder="جست‌وجوی شاخص یا عنوان آزمون" value="'+esc(state.query)+'"></div>';

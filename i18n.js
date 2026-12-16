@@ -18,13 +18,39 @@ function indexFor(lang){
  indexes.set(lang,index);
  return index;
 }
+// Keep numbers in their grammatical position, especially for Chinese counts.
+function message(source,lang){
+ const zh=lang==='zh';
+ return source
+  .replace(/برنامه فاز ([۰-۹0-9]+)/g,zh?'第$1阶段计划':'Phase $1 plan')
+  .replace(/افزودن مسیر به روز ([۰-۹0-9]+)/g,zh?'为第$1天添加路线':'Add route to day $1')
+  .replace(/حذف مسیر ([۰-۹0-9]+) از روز ([۰-۹0-9]+)/g,zh?'删除第$2天的路线 $1':'Remove route $1 from day $2')
+  .replace(/(پیمایش|مسیر|رفت‌وبرگشت) روز ([۰-۹0-9]+)، مسیر ([۰-۹0-9]+)/g,(_,label,day,route)=>{
+    const kind={'پیمایش':['Distance','里程'],'مسیر':['Route','路线'],'رفت‌وبرگشت':['Round trip','往返']}[label];
+    return zh?'第'+day+'天 · 路线 '+route+' · '+kind[1]:'Day '+day+' · Route '+route+' · '+kind[0];
+  })
+  .replace(/([۰-۹0-9٬,]+) از ([۰-۹0-9٬,]+) سؤال پاسخ داده شده/g,zh?'已回答 $1 / $2 道题':'$1 of $2 questions answered')
+  .replace(/([۰-۹0-9٬,]+) از ([۰-۹0-9٬,]+) مسیر کامل/g,zh?'已完成 $1 / $2 条路线':'$1 of $2 routes complete')
+  .replace(/([۰-۹0-9٬,]+) مسیر پیوسته · ([۰-۹0-9٬,]+) بخش مسیر/g,zh?'连续路线 $1 条 · 路段 $2 个':'Continuous routes: $1 · Route segments: $2')
+  .replace(/صفحه ([۰-۹0-9٬,]+) از ([۰-۹0-9٬,]+)/g,zh?'第 $1 页，共 $2 页':'Page $1 of $2')
+  .replace(/یک عدد معتبر در بازه (.+?) تا (.+?) وارد کنید\./g,zh?'请输入 $1 至 $2 之间的有效数字。':'Enter a valid number between $1 and $2.')
+  .replace(/هدف پیمایش باید بین (.+?) و (.+?) کیلومتر و منطبق با گام (.+?) باشد\./g,zh?'目标里程应在 $1 至 $2 公里之间，步长为 $3 公里。':'Enter a target between $1 and $2 km in increments of $3 km.')
+  .replace(/برنامه شامل ([۰-۹0-9]+) فاز است؛ برنامه هر فاز در بخش شروع ارزیابی تنظیم می‌شود\./g,zh?'计划包含 $1 个阶段。请在“开始评估”中设置各阶段的计划。':'Plan phases: $1. Set up each phase under Start assessment.')
+  .replace(/روز\s+([0-9۰-۹]+)/g,zh?'第$1天':'Day $1')
+  .replace(/فاز\s+([0-9۰-۹]+)/g,zh?'第$1阶段':'Phase $1');
+}
 function text(value,lang=language){
  const source=String(value??'');if(lang==='fa')return source;
  const {table,fragments}=indexFor(lang),trim=source.trim();
- if(table[trim])return digits(source.replace(trim,table[trim]));
- return digits(source.replace(/روز\s+([0-9۰-۹]+)/g,(_,n)=>lang==='zh'?'第'+digits(n)+'天':'Day '+digits(n)).replace(fragments,match=>table[match]||match)).replace(/،/g,lang==='zh'?'，':',').replace(/٪/g,'%').replace(/←/g,'→').replace(/。\./g,'。');
+ if(!/[\u0600-\u06ff←]/.test(source)&&!Object.hasOwn(table,trim))return source;
+ const translated=Object.hasOwn(table,trim)?source.replace(trim,()=>table[trim]):
+   message(source,lang).replace(fragments,match=>table[match]||match);
+ return digits(translated).replace(/٫/g,'.').replace(/٬/g,',').replace(/،/g,lang==='zh'?'，':',').replace(/٪/g,'%').replace(/←/g,'→').replace(/。\./g,'。');
 }
-const excluded='.report-user-text,script,style,textarea,input,code,#assessmentName,.assessment-row-title,.assessment-map-popup strong,.bamco-summary-item strong:not([data-i18n-static]),.bamco-custom-question h3,.bamco-custom-question .test-conditions dd,.user-authored h3,.user-authored .test-conditions dd';
+const attributes=['placeholder','title','aria-label','alt','data-label','aria-description','aria-valuetext'];
+const attributeSelector=attributes.map(name=>'['+name+']').join(',');
+const panelOnly=!!document.getElementById('assessmentHub');
+const excluded='[data-no-translate],.report-user-text,script,style,textarea,input,code,#assessmentName,.assessment-row-title,.assessment-map-popup strong,.bamco-summary-item strong:not([data-i18n-static]),.bamco-custom-question h3,.bamco-custom-question .test-conditions dd,.user-authored h3,.user-authored .test-conditions dd';
 function formatDigits(value,lang=language,kind){
  const latin=digits(value).replace(/٫/g,'.').replace(/٬/g,',');
  if(lang!=='fa')return latin;
@@ -32,16 +58,22 @@ function formatDigits(value,lang=language,kind){
  return kind==='mileage'?localized.replace(/\./g,'٫').replace(/,/g,'٬'):localized;
 }
 function localizeNumericInputs(){
- document.querySelectorAll('input[data-numeric],#durDays,#bamco-day-form input[name="date"],#bamco-day-form input[name="startTime"],#bamco-day-form input[name="endTime"],#bamco-day-form input[name="breakdownTime"]').forEach(input=>{
-  const next=formatDigits(input.value,language,input.dataset.numeric);if(next===input.value)return;
+ if(panelOnly&&!document.querySelector('#functional-settings-form'))return;
+ document.querySelectorAll('input[data-numeric],input.functional-number,#durDays,#bamco-day-form input[name="date"],#bamco-day-form input[name="startTime"],#bamco-day-form input[name="endTime"],#bamco-day-form input[name="breakdownTime"]').forEach(input=>{
+  const next=formatDigits(input.value,language,input.classList.contains('functional-number')?'mileage':input.dataset.numeric);if(next===input.value)return;
   const focused=document.activeElement===input,start=input.selectionStart,end=input.selectionEnd;
   input.value=next;
   if(focused&&start!==null)input.setSelectionRange(start,end);
  });
 }
+const watch={subtree:true,childList:true,characterData:true,attributeFilter:attributes};
 let observer;
 function apply(rootNode=document.body){
  if(!rootNode?.isConnected)return;
+ if(panelOnly&&!rootNode.closest('[data-localize]')){
+  rootNode.querySelectorAll('[data-localize]').forEach(apply);
+  return;
+ }
  if(language!=='fa')indexFor(language);
  const select=selector=>[...(rootNode.matches?.(selector)?[rootNode]:[]),...rootNode.querySelectorAll(selector)];
  observer?.disconnect();
@@ -54,19 +86,22 @@ function apply(rootNode=document.body){
  while(node=walker.nextNode()){
   if(node.parentElement?.closest(excluded))continue;
   let state=nodeSources.get(node);if(!state||node.nodeValue!==state.last)state={source:canonical(node.nodeValue),last:null};
-  const result=text(state.source);if(node.nodeValue!==result)node.nodeValue=result;state.last=result;nodeSources.set(node,state);
+  // Only localize built-in descriptions. Never replace fragments of a free-form route note.
+  const exact=node.parentElement?.hasAttribute('data-translate-exact');
+  const result=exact&&!Object.hasOwn(catalogs[language]||{},state.source.trim())?state.source:text(state.source);
+  if(node.nodeValue!==result)node.nodeValue=result;state.last=result;nodeSources.set(node,state);
  }
  localizeNumericInputs();
  select('iframe.map-frame').forEach(frame=>{const url=new URL(frame.src);const target=language==='zh'?'zh-CN':language;if(url.searchParams.get('hl')!==target){url.searchParams.set('hl',target);frame.src=url.href}});
- select('[placeholder],[title],[aria-label],[alt]').forEach(el=>{
-  if(el.closest('script,style,#assessmentName,.assessment-row-title'))return;
+ select(attributeSelector).forEach(el=>{
+  if(el.closest('script,style,#assessmentName,.assessment-row-title,[data-no-translate],.report-user-text'))return;
   let states=attributeSources.get(el)||{};
-  for(const name of ['placeholder','title','aria-label','alt'])if(el.hasAttribute(name)){
+  for(const name of attributes)if(el.hasAttribute(name)){
    const value=el.getAttribute(name);let state=states[name];if(!state||value!==state.last)state={source:canonical(value)};
    state.last=text(state.source);if(value!==state.last)el.setAttribute(name,state.last);states[name]=state;
   }attributeSources.set(el,states);
  });
- observer?.observe(document.body,{subtree:true,childList:true,characterData:true});
+ observer?.observe(document.body,watch);
 }
 for(const type of [HTMLInputElement,HTMLSelectElement,HTMLTextAreaElement]){
  const original=type.prototype.setCustomValidity;
@@ -75,13 +110,20 @@ for(const type of [HTMLInputElement,HTMLSelectElement,HTMLTextAreaElement]){
 const originalConfirm=window.confirm.bind(window),originalPrompt=window.prompt.bind(window),originalAlert=window.alert.bind(window);
 window.confirm=message=>originalConfirm(text(message));window.prompt=(message,value)=>originalPrompt(text(message),value);window.alert=message=>originalAlert(text(message));
 document.addEventListener('input',localizeNumericInputs);document.addEventListener('change',localizeNumericInputs);
-window.BAMCO_I18N={text,apply,formatDigits,get language(){return language},setLanguage(value){language=['fa','en','zh'].includes(value)?value:'fa';apply()}};
+function searchable(values){
+ const raw=values.join(' ');
+ return language==='fa'?raw:raw+' '+values.map(value=>text(value)).join(' ');
+}
+window.BAMCO_I18N={text,apply,formatDigits,searchable,get language(){return language},setLanguage(value){language=['fa','en','zh'].includes(value)?value:'fa';apply()}};
 observer=new MutationObserver(records=>{
  const roots=new Set();
  for(const record of records){
-  if(record.type==='characterData'){if(record.target.parentElement)roots.add(record.target.parentElement)}
+  if(record.type==='attributes')roots.add(record.target);
+  else if(record.type==='characterData'){if(record.target.parentElement)roots.add(record.target.parentElement)}
   else for(const node of record.addedNodes){const root=node.nodeType===Node.ELEMENT_NODE?node:node.parentElement;if(root)roots.add(root)}
  }
  for(const root of roots)if(root.isConnected&&![...roots].some(other=>other!==root&&other.contains(root)))apply(root);
-});apply();
+});
+observer.observe(document.body,watch);
+apply();
 })();

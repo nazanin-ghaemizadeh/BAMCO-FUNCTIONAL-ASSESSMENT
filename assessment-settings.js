@@ -19,7 +19,7 @@ function button(label,handler){
  return control;
 }
 const persianDigits='۰۱۲۳۴۵۶۷۸۹';
-const localDigits=value=>String(value??'').replace(/[0-9٠-٩]/g,d=>persianDigits['٠١٢٣٤٥٦٧٨٩'.includes(d)?'٠١٢٣٤٥٦٧٨٩'.indexOf(d):Number(d)]).replace(/\./g,'٫');
+const localDigits=value=>window.BAMCO_I18N?window.BAMCO_I18N.formatDigits(value,undefined,'mileage'):String(value??'').replace(/[0-9٠-٩]/g,d=>persianDigits['٠١٢٣٤٥٦٧٨٩'.includes(d)?'٠١٢٣٤٥٦٧٨٩'.indexOf(d):Number(d)]).replace(/\./g,'٫');
 function numericValue(control){
  const value=control.value.trim().replace(/[۰-۹٠-٩]/g,d=>/[۰-۹]/.test(d)?persianDigits.indexOf(d):'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,]/g,'').replace('٫','.');
  return /^\d+(?:\.\d+)?$/.test(value)?Number(value):NaN;
@@ -338,6 +338,11 @@ function driveForm(host,saved,catalogRequest){
  excel.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l4 4v14H7zM17 3v5h4M3 8h11v11H3zM6 11l5 5m0-5-5 5"/></svg>';
  host.querySelector('.assessment-page-toolbar').append(excel);
 }
+function userText(value){
+ const span=text('span',value);
+ span.dataset.noTranslate='';
+ return span;
+}
 function activityName(item){
  const sections={case:'پرونده',home:'صفحه اصلی',active:'ارزیابی‌های فعال',history:'تاریخچه',observer:'نظارت موقعیت',
   weighting:'وزن‌دهی',questions:'بانک سؤالات',routes:'بانک مسیرها',prompts:'بانک پرامپت‌ها',
@@ -356,7 +361,8 @@ async function sessions(args){
 }
 async function showSession(host,row){
  const dialog=text('dialog','','portal-dialog activity-dialog');
- const title=text('h2','مسیر بازدیدهای '+row.actor_name);
+ const title=text('h2','مسیر بازدیدهای ');
+ title.append(userText(row.actor_name));
  const close=button('بستن',()=>dialog.close());
  const header=text('header','','activity-dialog-header');header.append(title,close);
  const content=text('div','','portal-dialog-body');
@@ -377,7 +383,7 @@ async function showSession(host,row){
    description.append(heading,time);
    const location=activityName(event);
    if(location)description.append(text('p',location));
-   if(event.assessment_title)description.append(text('small','پرونده '+event.assessment_title));
+   if(event.assessment_title){const label=text('small','پرونده ');label.append(userText(event.assessment_title));description.append(label);}
    else if(event.assessment_id)description.append(text('small','نام پرونده در دسترس نیست.'));
    item.append(dot,description);list.append(item);
   }
@@ -433,13 +439,14 @@ function persianDateField(host,title){
    previous.dataset.prevMonth='';following.dataset.nextMonth='';
    heading.append(previous,text('strong',persianMonths[month-1]+' '+number.format(year)),following);
    const grid=text('div','','activity-calendar-grid');
-   for(const weekDay of ['ش','ی','د','س','چ','پ','ج'])grid.append(text('span',weekDay));
+   const weekdays={en:['Sat','Sun','Mon','Tue','Wed','Thu','Fri'],zh:['六','日','一','二','三','四','五']};
+   for(const weekDay of weekdays[document.documentElement.lang]||['ش','ی','د','س','چ','پ','ج'])grid.append(text('span',weekDay));
    for(let spacer=0;spacer<(first.getUTCDay()+1)%7;spacer++)grid.append(text('span',''));
    for(let day=1;day<=(next-first)/dayMilliseconds;day++){
     const date=new Date(first.getTime()+(day-1)*dayMilliseconds);
     const iso=date.toISOString().slice(0,10);
     const choice=button(number.format(day),()=>{
-     value=iso;control.value=persianDateFormat.format(date);dialog.close();
+     value=iso;control.value=localDigits(persianDateFormat.format(date));dialog.close();
     });
     choice.setAttribute('aria-label',persianDateFormat.format(date));
     if(iso===value)choice.setAttribute('aria-pressed','true');
@@ -482,7 +489,7 @@ async function logs(host){
    if(!host.isConnected||request!==generation)return;
    for(const row of data.rows){
     const tr=body.insertRow();
-    tr.insertCell().textContent=row.actor_name;
+    tr.insertCell().append(userText(row.actor_name));
     tr.insertCell().textContent=localTime(row.occurred_at);
     tr.insertCell().append(button('نمایش بازدیدها',()=>showSession(host,row)));
    }

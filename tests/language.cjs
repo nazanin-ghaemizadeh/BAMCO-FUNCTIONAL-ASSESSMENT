@@ -3,7 +3,31 @@ const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('fs'),assert=require('a
 for(const f of ['translations-en.js','translations-zh.js','planning-translations.js','dashboard-translations.js','pre-drive-checklist.js','i18n.js','data.js','durability-planner.js','legacy-planner.js','route-bank-tools.js','route-map.js','review-contract.js','report-charts.js','workbook-metadata.js','report-model.js','app.js','dropdowns.js','polish.js','day-workflow.js','report-ui.js'])w.eval(fs.readFileSync('./'+f,'utf8'));
 d.getElementById('portalGate').hidden=true;d.getElementById('workspaceMain').hidden=false;d.getElementById('caseEntry').hidden=true;d.getElementById('caseView').hidden=false;const api=w.BAMCO_ASSESSMENT,tick=()=>new Promise(r=>setTimeout(r,10)),click=s=>{require('./navigation.cjs')(d,s);if(s==='[data-open="results"]'&&d.getElementById('assessmentDashboard'))return;assert(d.querySelector(s),s);d.querySelector(s).click()},residuals=[];
 function check(screen){w.BAMCO_I18N.apply();const walker=d.createTreeWalker(d.body,4);let n;while(n=walker.nextNode())if(n.parentElement&&!n.parentElement.closest('.hidden,script,style,textarea,input,[hidden]')&&/[\u0621-\u064a\u067e\u0686\u0698\u06a9\u06af\u06cc]/.test(n.nodeValue))residuals.push({screen,text:n.nodeValue});}
+const expected={
+ fa:['مشخصات','شروع ارزیابی','داشبورد نتایج'],
+ en:['Specifications','Start assessment','Results dashboard'],
+ zh:['车辆信息','开始评估','结果看板']
+};
+for(const mode of ['drive','durability','static','comprehensive']){
+ api.open({setupComplete:true},()=>{},false,()=>true,mode);
+ for(const lang of ['zh','en','fa']){
+  w.BAMCO_I18N.setLanguage(lang);await tick();
+  assert.deepEqual([...d.querySelectorAll('#moduleLanding .gate-card strong')].map(e=>e.textContent),expected[lang],mode+' '+lang);
+  assert.equal(d.documentElement.dir,lang==='fa'?'rtl':'ltr');
+ }
+}
+const persian=/[آ-غف-يهپچژکگۀی]/;
 for(const lang of ['en','zh']){
+ const audit=value=>{
+   if(typeof value==='string')assert(!persian.test(w.BAMCO_I18N.text(value,lang)),lang+' '+value);
+   else if(value && typeof value==='object')Object.values(value).forEach(audit);
+ };
+ audit(w.BAMCO_DATA.tests);
+ audit(w.BAMCO_DATA.driveDays);
+ audit(w.BAMCO_DATA.roadCatalog);
+ audit(w.BAMCO_WORKBOOK);
+ audit(['برنامه فاز ۲','۳ از ۱۴ سؤال پاسخ داده شده','صفحه ۱ از ۲۴','افزودن مسیر به روز ۵','پیمایش روز ۲، مسیر ۱']);
+
 api.open({setupComplete:false},()=>{},false);d.querySelector('[data-open="setup"]').click();w.BAMCO_I18N.setLanguage(lang);await tick();check(lang+' setup');d.getElementById('vehicleForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
 for(const tab of ['drive','durability']){click('[data-open="'+tab+'"]');await tick();check(lang+' calendar');click('[data-day="1"]');click('[data-daysection="route"]');await tick();check(lang+' route');api.open(api.snapshot(),()=>{},false);}
 click('[data-open="supplementary"]');await tick();check(lang+' supplementary');assert.equal(d.documentElement.dir,'ltr');

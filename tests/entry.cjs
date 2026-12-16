@@ -66,6 +66,35 @@ function visit(path,url,reply,options={}){
   assert(!l.querySelector('#caseView'));
   landing.close();
 
+  // The settings form must switch both ways without losing the current edits.
+  const driver=visit('index.html','https://example.test/?view=settings-drive',()=>[]);
+  await until(()=>driver.d.querySelector('.drive-leg-editor .functional-number'));
+  const km=driver.d.querySelector('.drive-leg-editor .functional-number');
+  km.value='۱۲۳٫۵';km.dispatchEvent(new driver.w.Event('input'));
+  for(const lang of ['zh','en','fa']){
+    driver.d.querySelector('[data-language="'+lang+'"]').click();
+    await until(()=>driver.w.BAMCO_I18N?.language===lang);
+    await tick();
+    assert(km.isConnected);assert.equal(km.value,lang==='fa'?'۱۲۳٫۵':'123.5');
+    const settings=driver.d.querySelector('.functional-settings');
+    assert.equal(settings.querySelector('button[form]').textContent,{fa:'ذخیره تنظیمات',zh:'保存设置',en:'Save settings'}[lang]);
+    if(lang!=='fa'){
+      const labels=[settings.textContent,...Array.from(settings.querySelectorAll('[aria-label]'),el=>el.getAttribute('aria-label'))];
+      for(const label of labels)assert.doesNotMatch(label,/[آ-غف-يهپچژکگۀی]/);
+    }
+  }
+  driver.close();
+  const bank=visit('index.html','https://example.test/?view=questions',()=>[],{
+    beforeStart(w){w.localStorage.setItem('bamco-assessment-language','zh')}
+  });
+  await until(()=>bank.d.querySelector('.qb-question h2'));await tick();
+  const firstQuestion=bank.d.querySelector('.qb-question'),title=firstQuestion.querySelector('h2').textContent;
+  assert.match(title,/[\u4e00-\u9fff]/);
+  const search=bank.d.querySelector('[data-filter="query"]');
+  search.value=title;search.dispatchEvent(new bank.w.Event('input'));await tick();
+  assert.equal(bank.d.querySelector('.qb-question')?.dataset.question,firstQuestion.dataset.question);
+  bank.close();
+
   let savedSettings={},finishRouteBank,exportFails=false,exportedPrograms=[];
   const settingsPage=visit('index.html','https://example.test/?view=settings',()=>[],{
     beforeStart(w){

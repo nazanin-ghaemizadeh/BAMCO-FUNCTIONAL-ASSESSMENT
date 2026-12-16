@@ -177,12 +177,13 @@
     }
     const normalize = value => value.toLowerCase().replace(/ي/g, 'ی').replace(/ك/g, 'ک');
     function renderResults() {
+      const searchText=window.BAMCO_I18N?.searchable || (values=>values.join(' '));
       const query = normalize(filters.query.trim());
       const tests = database.tests.filter(test =>
         (!filters.category || test.cat === filters.category) && (!filters.sub || test.sub === filters.sub) &&
         (!filters.placement || filters.placement === 'comprehensive' || test.scope.includes(filters.placement)) &&
         (!filters.state || (test.active !== false) === (filters.state === 'active')) &&
-        (!query || normalize([test.id, test.sourceId, test.cat, test.sub, test.name].join(' ')).includes(query)));
+        (!query || normalize(searchText([test.id, test.sourceId, test.cat, test.sub, test.name])).includes(query)));
       const pages = Math.max(1, Math.ceil(tests.length / 12));
       page = Math.min(page, pages - 1);
       results.replaceChildren(element('p', number(tests.length) + ' ' + text('count'), 'qb-count'));

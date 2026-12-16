@@ -10,6 +10,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require
  const label=d.createElement('span');label.textContent='ایمنی';label.title='ایمنی';d.getElementById('updates').append(label);await tick();
  assert.equal(label.textContent,'Safety');assert.equal(label.title,'Safety');assert.equal(wholePageScans,0);
  label.textContent='ایمنی';await tick();assert.equal(label.textContent,'Safety');assert.equal(wholePageScans,0);
- w.BAMCO_I18N.setLanguage('fa');assert.equal(label.textContent,'ایمنی');assert(wholePageScans>0);
+ label.setAttribute('aria-label','ایمنی');label.setAttribute('data-label','ایمنی');await tick();
+ assert.equal(label.getAttribute('aria-label'),'Safety');assert.equal(label.dataset.label,'Safety');assert.equal(wholePageScans,0);
+ w.BAMCO_I18N.setLanguage('fa');assert.equal(label.getAttribute('aria-label'),'ایمنی');assert.equal(label.textContent,'ایمنی');assert(wholePageScans>0);
  dom.window.close();console.log('PASS translation performance: incremental updates skip unchanged page content while language switching translates the whole page.');
 })().catch(error=>{console.error(error);process.exit(1)});

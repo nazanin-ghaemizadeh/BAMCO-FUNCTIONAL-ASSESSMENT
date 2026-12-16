@@ -95,8 +95,21 @@ function loadEditor() {
 }
 
 function loadDictionary(lang) {
+  if (lang==='fa') return Promise.resolve();
+  if (hub) return loadExternal('./translations-'+lang+'.js');
   const source = $('caseDictionaries').content.querySelector('[data-locale="'+lang+'"]');
   return source ? loadExternal(source.getAttribute('src')) : Promise.resolve();
+}
+// The landing page stays lightweight. Only panels with Persian source labels
+// and built-in catalog entries need the case dictionaries.
+async function localizePanel(host, locale=language) {
+  host.dataset.localize='';
+  if (locale==='fa') return;
+  window.BAMCO_TRANSLATIONS ??= {en:{},zh:{}};
+  await Promise.all([loadDictionary(locale),loadExternal('./planning-translations.js'),loadExternal('./dashboard-translations.js')]);
+  if (!host.isConnected) return;
+  await loadExternal('./i18n.js');
+  if (host.isConnected && language===locale && window.BAMCO_I18N.language!==language) window.BAMCO_I18N.setLanguage(language);
 }
 const labels = {
   settings:['تنظیمات','Settings','设置'],
@@ -165,8 +178,7 @@ const labels = {
   gpsWait:['در حال حاضر هیچ پرونده‌ای موقعیت مکانی خود را به اشتراک نگذاشته است.','No cases are currently sharing a location.','目前没有共享位置的档案。'],
   gpsError:['GPS در دسترس نیست. مجوز موقعیت و اتصال را بررسی کنید.','GPS is unavailable. Check location permissions and your connection.','定位不可用。请检查定位权限和网络。'],
   position:['آخرین موقعیت','Latest location','最新位置'],
-  backup:['دریافت نسخه پشتیبان','Download backup','下载备份'],
-  partial:['متن تخصصی بانک آزمون فعلاً فارسی است.','The technical test bank is currently in Persian.','专业试验题库目前为波斯语。']
+  backup:['دریافت نسخه پشتیبان','Download backup','下载备份']
 };
 
 const interfaceText = [
@@ -185,6 +197,8 @@ const interfaceText = [
   ['#moduleLanding [data-open="durability"] strong','آزمون دوام','Durability testing','耐久试验'],
   ['#moduleLanding [data-open="supplementary"] strong','بررسی استاتیک','Static inspection','静态检查'],
   ['#moduleLanding [data-open="results"] strong','گزارش و نتایج','Reports and results','报告与结果'],
+  ['#moduleLanding [data-module-dashboard] strong','داشبورد نتایج','Results dashboard','结果看板'],
+  ['#moduleLanding [data-gate-icon="editSetup"] strong','مشخصات','Specifications','车辆信息'],
   ['#moduleLanding .gate-cta','ورود به بخش ←','Open module →','进入模块 →'],
   ['#moduleLanding [data-open="setup"] strong','ویرایش مشخصات','Edit specifications','编辑车辆信息'],
   ['label[for="vclass"]','رده خودرو','Vehicle class','车辆类别'],
@@ -356,7 +370,7 @@ function formatDate(value) {
   return Number.isNaN(date.valueOf()) ? '' : date.toLocaleString(locale(),{dateStyle:'medium',timeStyle:'short'});
 }
 
-function render() {
+function render(keepPanel=null) {
   document.documentElement.lang = language;
   document.documentElement.dir = language === 'fa' ? 'rtl' : 'ltr';
   if (window.BAMCO_I18N && window.BAMCO_I18N.language!==language) window.BAMCO_I18N.setLanguage(language);
@@ -392,6 +406,11 @@ function render() {
   hub.className = screen === 'home' ? '' : 'assessment-list-page assessment-list-page-'+screen;
   if (screen === 'home') { renderWelcome(); return }
   if (screen==='settings'||settingsScreens.includes(screen)) {
+    if (keepPanel?.isConnected && keepPanel.parentElement===hub) {
+      keepPanel.querySelector('.gate-title').textContent=tr(screen);
+      keepPanel.querySelector('.functional-settings-back').textContent=tr('back');
+      return;
+    }
     delete hub.dataset.welcome;
     const host=node('section','','functional-settings');
     hub.replaceChildren(host);
@@ -427,7 +446,7 @@ function render() {
       const currentScreen=screen;
       const settingsRequest=currentScreen==='logs'?null:requestRpc('bamco_functional_settings');
       const loading=node('p',tr('load'));loading.setAttribute('role','status');host.append(loading);
-      settingsScripts(currentScreen==='settings-drive').then(async()=>{
+      Promise.all([settingsScripts(currentScreen==='settings-drive'),localizePanel(host)]).then(async()=>{
         loading.remove();
         if(host.isConnected)await window.BAMCO_SETTINGS.mount(host,currentScreen,settingsRequest);
       }).catch(()=>{
@@ -439,7 +458,7 @@ function render() {
   if (['routes','prompts'].includes(screen)) {
     delete hub.dataset.welcome;
     const kind=screen,host=node('section','','catalog-bank');hub.replaceChildren(host);host.textContent=tr('load');
-    Promise.all([loadStyles('banks'),loadExternal('./catalog-banks.js')]).then(()=>{
+    Promise.all([loadStyles('banks'),loadExternal('./catalog-banks.js'),kind==='routes'&&localizePanel(host)]).then(()=>{
       if(host.isConnected)window.BAMCO_BANKS.mount(host,{kind,language,home:()=>navigate('settings')});
     }).catch(()=>{if(host.isConnected)host.replaceChildren(node('p',tr('error')),button('retry',render),button('back',()=>navigate('home')))});
     return;
@@ -456,7 +475,7 @@ function render() {
     };
     host.textContent=tr('load');
     Promise.all([
-      loadStyles('questions'),
+      loadStyles('questions'),localizePanel(host),
       (async()=>{
         if(!window.BAMCO_DATA) await loadExternal('./data.js?v=20261111-final-1');
         if(!window.BAMCO_WORKBOOK) await loadExternal('./workbook-metadata.js?v=20261111-dashboard-1');
@@ -1061,14 +1080,16 @@ for (const control of languageButtons) control.onclick = async () => {
   const next = control.dataset.language;
   const request = ++languageRequest;
   if (next==='zh') loadStyles('zh').catch(()=>{});
-  if (current) {
-    try { await loadDictionary(next) }
+  // Do not discard unsaved mileage or route edits on a language change.
+  const panel=hub?.querySelector('#functional-settings-form')?.closest('[data-localize]');
+  if (current || panel || (hub && window.BAMCO_I18N)) {
+    try { await (panel?localizePanel(panel,next):loadDictionary(next)) }
     catch { if(request===languageRequest) alert(tr('error')); return }
   }
   if (request!==languageRequest) return;
   language = next;
   try {localStorage.setItem('bamco-assessment-language',language)} catch {}
-  render();
+  render(panel);
 };
 let sessionEnded=false;
 document.addEventListener('bamco:session-expired',()=>{

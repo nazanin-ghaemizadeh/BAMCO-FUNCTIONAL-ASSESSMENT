@@ -148,10 +148,12 @@ async function resolveStop(name,{signal}={}){
  return rememberCity(name,unique[0].geometry.coordinates);
 }
 function mountRoute(host,d,{editable=false,onPoints=()=>{},language='fa',showDetails=true}={}){
- const fa=language==='fa',controller=new AbortController(),number=n=>Number(n).toLocaleString(fa?'fa-IR':'en');
+ // The shared observer localizes source labels, including open maps on a language change.
+ const fa=language==='fa'||!!root.BAMCO_I18N,controller=new AbortController(),number=n=>Number(n).toLocaleString(fa?'fa-IR':'en');
  let disposed=false,map,revision=0,markersLayer,pathLayer,routeController,routeTimer,resize,selected=-1,roadLine,ignoreMapClickUntil=0;
  let points=(d.mapPoints||[]).map((p,i)=>validPoint(p)?{point:[...p],name:d.mapStops?.[i]||''}:null).filter(Boolean),history=[];
  const canvas=node('div','','bank-single-map'),status=node('p','','bank-route-status'),info=node('p',d.notes||'','bank-route-description');
+ info.dataset.translateExact='';
  status.setAttribute('role','status');canvas.style.cssText='height:'+ (editable?420:320)+'px;width:100%;border-radius:14px;min-height:260px;';
  const heading=node('h3',fa?(editable?'رسم مسیر روی نقشه':'نقشه مسیر'):(editable?'Draw route on map':'Route map'));
  const controls=node('div','','bank-route-map-controls'),counter=node('span','','bank-map-point-count');

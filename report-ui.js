@@ -38,7 +38,26 @@ function histogram(){
 }
 function radar(rows,compare=false,titleText='',color){return chartFrame(Charts.radar(R.criteria,[{title:titleText,rows,color}],{...chartOptions(t('radar')),compare}),compare?'comparison-radar-separate':'weighted-radar')}
 
-function summaryTable(m){return table([t('criterion'),t('average')+' / 10',t('weight'),t('contribution'),t('completion')],m.rows.map(r=>[button(tx(r.name),'data-report-detail="'+r.id+'"','report-text-button'),n(r.avg),n(r.weight*100,3)+pct(),n(r.contribution),'<bdi dir="ltr">'+n(r.answered)+' / '+n(r.total)+'</bdi><div class="report-mini-bar"><i style="width:'+Math.min(100,(r.total?r.answered/r.total:0)*100)+'%"></i></div>']))}
+const meterColors={
+ red:['#bc394f','#e55e69','#9e3046','#ffedf0'],
+ yellow:['#dfa60b','#f7d052','#775509','#fff5d5'],
+ green:['#16805d','#48be89','#106548','#e1f6eb']
+};
+function answerProgress({answered,total}){
+ const fraction=total?Math.min(1,Math.max(0,answered/total)):0;
+ const value=fraction===0?0:fraction===1?100:Math.max(.01,Math.min(99.99,Math.round(fraction*10000)/100));
+ const tone=value<50?'red':value<80?'yellow':'green';
+ return {value,tone,colors:meterColors[tone],percent:n(value,2)+pct(),count:ratio(answered,total)};
+}
+function completionMeter(item,variant='main',name=''){
+ const {value,tone,colors,percent}=answerProgress(item),[base,light,ink,tint]=colors;
+ const label=[t('completion'),name].filter(Boolean).join(' · ');
+ return `<div class="rd-meter rd-meter-${variant}${variant==='main'?' rd-progress':''}" data-tone="${tone}" style="--meter:${base};--meter-light:${light};--meter-ink:${ink};--meter-tint:${tint}">
+  <div class="rd-meter-label">${variant==='main'?'<strong>'+icon('tasks')+esc(t('completion'))+'</strong>':''}<bdi dir="ltr">${n(item.answered)} / ${n(item.total)}</bdi><b><span dir="ltr">${percent}</span></b></div>
+  <div class="${variant==='main'?'rd-track':'report-mini-bar'}" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}" aria-valuetext="${percent}"><i style="width:${value}%"></i></div>
+ </div>`;
+}
+function summaryTable(m){return table([t('criterion'),t('average')+' / 10',t('weight'),t('contribution'),t('completion')],m.rows.map(r=>[button(tx(r.name),'data-report-detail="'+r.id+'"','report-text-button'),n(r.avg),n(r.weight*100,3)+pct(),n(r.contribution),completionMeter(r,'summary',tx(r.name))]))}
 function safeImage(src){return /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=\s]+$/.test(String(src))?src:''}
 function formatDate(value){if(!value)return '';const date=new Date(value);return Number.isNaN(date.valueOf())?value:date.toLocaleDateString(lang()==='fa'?'fa-IR':lang()==='zh'?'zh-CN':'en-US',{timeZone:'Asia/Tehran'})}
 function details(){
@@ -86,6 +105,17 @@ const icons={
  technical:'M10 4q0 8 8 8-8 0-8 9 0-9-8-9 8 0 8-8Z M19 2v6 M16 5h6 M19 16v5 M16.5 18.5h5',
  compare:'M4 5h15l-4-3 M19 5l-4 3 M20 19H5l4 3 M5 19l4-3 M3 12h18',
  fuel:'M3 21h13 M5 21V4q0-1 1-1h7q1 0 1 1v17 M5 10h9 M14 12h1q2 0 2 2v3a2 2 0 0 0 4 0V8l-4-4 M18 6v3h3',
+ tasks:'M9 5h12M9 12h12M9 19h12M2 5l1.5 1.5L6 3.5M2 12l1.5 1.5L6 10.5M2 19l1.5 1.5L6 17.5',
+ mileage:'M3 19 8 4h8l5 15H3ZM12 6v2M12 11v2M12 16v2',
+ drop:'M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13ZM8.5 15a3.5 3.5 0 0 0 3.5 3.5',
+ efficiency:'M4 19a10 10 0 1 1 16 0H4ZM12 6v2M5.5 11l1.8.8M18.5 11l-1.8.8M12 15l4-7M10.5 15a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0',
+ urban:'M2 21h20M4 21V8h6v13m0-14V3h8v9M14 21v-9h6v9M7 11v1m0 3v1m7-10v1m3 8v1',
+ nonUrban:'M2 19l7-13 4 7 3-5 6 11ZM6.5 11l2.5 2 2.5-2M16 3a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',
+ mixed:'M4 20v-3q0-5 5-5h6q5 0 5-5V3m-4 4 4-4 3 4M4 4v3q0 2 2 3m12 4q2 1 2 4v3m-4-4 4 4 3-4',
+ unassigned:'M12 2a10 10 0 1 0 .1 0M9 9a3 3 0 1 1 4.5 2.6Q12 12 12 14M12 17v.3',
+ total:'M4 5h16M4 12h16M4 19h16',
+ fuelLog:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2',
+ calendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2',
  routes:'M6 3a3 3 0 1 0 .01 0 M18 15a3 3 0 1 0 .01 0 M9 6h9a3 3 0 0 1 0 6H6a3 3 0 0 0 0 6h9',
  pdf:'M6 3h9l4 4v14H5V3h1 M14 3v5h5 M12 10v7m-3-3 3 3 3-3',
  camera:'M3 7h4l2-3h6l2 3h4v13H3z M12 10a3.5 3.5 0 1 0 .01 0',
@@ -223,7 +253,7 @@ function vehicleSpecs(){
   </tr></tbody></table></section>`;
 }
 function overview(){
- const photo=vehiclePhoto(),percent=n(model.completion*100,2)+pct();
+ const photo=vehiclePhoto();
  const hero=`<section class="rd-hero ${model.decision}">
   <div class="rd-result ${photo?'':'without-photo'}">
    ${scoreGauge()}
@@ -236,8 +266,7 @@ function overview(){
    </div>
    ${photo}
   </div>
-  <div class="rd-progress"><div><strong>${t('completion')}</strong><bdi dir="ltr">${n(model.answered)} / ${n(model.total)}</bdi><b>${percent}</b></div>
-   <div role="progressbar" aria-label="${t('completion')}" aria-valuenow="${model.completion*100}" class="rd-track"><i style="width:${model.completion*100}%"></i></div></div>
+  ${completionMeter(model)}
  </section>`;
  return hero+vehicleSpecs()+card(t('performance'),bars(model.rows),'','','performance')+card(t('distribution'),histogram(),'','','distribution')+card(t('radar'),model.rows.some(r=>r.visual>0)?radar(model.rows):empty(),'','','radar');
 }
@@ -478,13 +507,14 @@ const fuelPhaseName=phase=>phase?t(phase==='mixed'?'mixedInterval':phase):'—';
 function fuelTables(j){
  const {tank}=j;
  const row=(phase,b)=>[fuelPhaseName(phase),phase==='mixed'||phase==='unassigned'&&!b.actual?'—':n(b.actual,2),b.km?n(b.km,2):'—',b.km?n(b.used,2):'—',n(b.rate,2)];
- const rows=Object.entries(tank.phases).filter(([k,b])=>['urban','nonUrban'].includes(k)||b.km||b.actual).map(([k,b])=>row(k,b));
- rows.push(row('total',tank));
- const summary={name:t('fuel')+' · '+t(j.tab),heads:['fuelPhase','totalDistance','fuelDistance','fuelUsed','consumption'].map(t),rows,widths:[19,17,21,19,24],cls:'rd-fuel-phases'};
+ const phases=Object.keys(tank.phases).filter(k=>['urban','nonUrban'].includes(k)||tank.phases[k].km||tank.phases[k].actual);
+ const rows=phases.map(k=>row(k,tank.phases[k]));
+ phases.push('total');rows.push(row('total',tank));
+ const summary={name:t('fuel')+' · '+t(j.tab),heads:['fuelPhase','totalDistance','fuelDistance','fuelUsed','consumption'].map(t),rows,widths:[19,17,21,19,24],phases};
  if(j.summaryOnly)return [summary];
  const log={name:t('fuelLog')+' · '+t(j.tab),heads:['day','date','fuelType','station','fuelVolume','fuelReading','fuelSpan','intervalPhase','consumption'].map(t),
   rows:j.fuel.map(d=>[n(d.day),d.m.date||'—',tx(d.m.fuelType||d.m.fuel||'—'),d.m.fuelStation||d.m.station||'—',n(d.liters,2),n(d.odo,2),n(d.span,2),d.phase?t(d.phase==='unassigned'?'unknownPhase':d.phase):'—',n(d.rate,2)]),
-  widths:[6,12,9,13,9,11,11,12,17],cls:'rd-fuel-log'};
+  widths:[6,12,9,13,9,11,11,12,17]};
  return [summary,log];
 }
 function roadTables(j,fuel){
@@ -500,11 +530,55 @@ function roadTables(j,fuel){
 function roadMetrics({sum:s,tank},fuelView){
  return fuelView?[[t('totalDistance'),n(tank.actual,2)],[t('fills'),n(tank.fills)],[t('fuelTotal'),n(tank.liters,2)],[t('consumption'),n(tank.rate,2)]]:[[t('plan'),n(s.km)],[t('actual'),n(s.actual)],[t('remain'),n(Math.max(0,s.km-s.actual))],[t('coveragePct'),s.km?n(100*s.actual/s.km)+pct():'—'],...(s.unassigned?[[t('unassigned'),n(s.unassigned)]]:[])];
 }
+function fuelScene(phase){
+ const city=phase==='urban';
+ const skyline=`<path opacity=".13" d="M0 66h13V45h14v11h16V30h20v36h14V51h20V21h9v-5h7v5h10v45h10V42h17v24h7V54h17v17h14v-7h14v36H0Z"/>
+  <path opacity=".45" d="M0 84V60h20V33l18-6v57h5V51h12v-8h14v41h9V16l10-6 10 6v68h9V57h17V37h17v47h7V61h19v23h16v16H0Z"/>
+  <path d="M0 100V74h12V52h17v35h6V65h18V36h21v52h9V58h15v33h7V45h22v48h12V72h16v17h9v11Z"/>
+  <path fill="none" stroke="#fff" opacity=".8" stroke-width="2.6" stroke-dasharray="3 4" d="M18 57v22m5-22v22m36-37v42m7-42v42m23-22v21m23-32v34m8-34v34"/>
+  <path d="M0 86Q65 78 132 85t93 0v15H0Z"/>`;
+ const mountains=`<path opacity=".15" d="M0 53 24 30l15 13L69 21l34 26 26-18 46 32 19-9 43 33v15H0Z"/>
+  <path opacity=".55" d="M0 55 37 24l23 24L101 9l42 48 14-9 38 31 43 13v8H0Z"/>
+  <path fill="#fff" opacity=".9" d="M17 41 37 24l14 15-12-6-4 6-4-4ZM76 33l25-24 23 26-15-9-5 5-7-8-7 9-5-3Z"/>
+  <path opacity=".65" d="M0 50Q26 60 43 56T90 62Q132 86 180 67L240 100H0Z"/>
+  <path d="M0 69q44-9 93 9 27-19 87 2 32 14 60 14v6H0Z"/>
+  <path fill="#f2faff" d="M108 68Q78 75 119 80T92 100H52Q167 86 112 83T108 68Z"/>
+  ${[[14,82,1.3],[31,82,.89],[47,83,.67],[149,86,.88],[165,87,1.18],[183,90,.63]].map(([x,y,s])=>`<path transform="translate(${x} ${y}) scale(${s})" d="M-1 0v-7h-9l6-9h-4l6-9h-3l5-11 5 11H2l6 9H4l6 9H1v7Z"/>`).join('')}`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" class="rd-fuel-scene" viewBox="0 0 240 100" preserveAspectRatio="xMinYMax meet" aria-hidden="true" fill="currentColor">
+  <circle cx="${city?145:64}" cy="27" r="13" fill="#edb955"/><path opacity=".24" d="M4 20h15a5 5 0 0 1 10-1h12v2H4ZM147 39h18a7 7 0 0 1 14 0h12v2h-44Z"/>${city?skyline:mountains}</svg>`.replace(/>\s+</g,'><');
+}
+const fuelIcons=['mileage','fuel','drop','efficiency'];
+function fuelPanel(j){
+ const [summary,log]=fuelTables(j);
+ const metrics=roadMetrics(j,true).map(([name,value],i)=>`<article class="report-metric rd-fuel-${fuelIcons[i]}">
+  <span class="rd-fuel-symbol">${icon(fuelIcons[i])}</span><div><span>${esc(i===3?t('estimatedFuel'):name)}</span>
+  <strong>${esc(value)}</strong>${i===3?'<small>'+esc(t('perHundred'))+'</small>':''}</div></article>`).join('');
+ const phaseRows=summary.rows.map((row,i)=>{
+  const key=summary.phases[i],main=key==='urban'||key==='nonUrban';
+  return `<tr data-phase="${key}" class="${main?'rd-phase-panel':'rd-phase-extra'}">
+   ${row.map((v,k)=>`<td data-label="${esc(main&&k===4?t('perHundred'):summary.heads[k])}">${k===0?icon(key):main&&k===4?fuelScene(key):''}<bdi>${esc(v)}</bdi></td>`).join('')}
+  </tr>`;
+ }).join('');
+ const phases=`<table class="rd-fuel-phases" aria-label="${esc(t('fuelPhase'))}">
+  <thead><tr>${summary.heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')}</tr></thead><tbody>${phaseRows}</tbody></table>`;
+ const panel=card(summary.name,'<div class="report-metrics">'+metrics+'</div>'+phases,'','rd-fuel','fuel');
+ if(!log)return panel;
+ const records=log.rows.map((row,i)=>{
+  const phase=j.fuel[i].phase;
+  return row.map((v,k)=>{
+   if(k===0)return '<span class="rd-fuel-day">'+icon('calendar')+esc(v)+'</span>';
+   if(k===7&&phase)return `<span class="rd-fuel-tag" data-phase="${phase}">${icon(phase)}${esc(v)}</span>`;
+   return k===8&&j.fuel[i].rate!==null?'<b>'+esc(v)+'</b>':esc(v);
+  });
+ });
+ return panel+card(log.name,records.length?table(log.heads,records,'rd-fuel-log',true):empty('noFuel'),'','rd-fuel rd-fuel-history','fuelLog');
+}
 function roadView(fuel){
- return roadReports(fuel).map(j=>{
-  const metrics='<div class="report-metrics">'+roadMetrics(j,fuel).map(([k,v])=>metric(k,v)).join('')+'</div>';
-  return roadTables(j,fuel).map(({name,heads,rows,cls},i)=>card(name+(fuel?'':' · '+t('km')),(!i?metrics:'')+(rows.length?table(heads,rows.map(row=>row.map(esc)),cls||(!i?'route-progress-table':''),fuel&&!i):empty(fuel?'noFuel':'noData')),'',fuel?'rd-fuel':'')).join('');
- }).join('')||card(t(fuel?'fuel':'routes'),empty('noData'));
+ if(fuel)return roadReports(true).map(fuelPanel).join('')||card(t('fuel'),empty('noData'));
+ return journeys.map(j=>{
+  const metrics='<div class="report-metrics">'+roadMetrics(j,false).map(([k,v])=>metric(k,v)).join('')+'</div>';
+  return roadTables(j,false).map(({name,heads,rows},i)=>card(name+' · '+t('km'),(!i?metrics:'')+(rows.length?table(heads,rows.map(row=>row.map(esc)),!i?'route-progress-table':''):empty('noData')))).join('');
+ }).join('')||card(t('routes'),empty('noData'));
 }
 
 function caseLegend(cases){return '<div class="reference-chart-legend">'+cases.map((c,i)=>'<span><i style="background:'+Charts.seriesColors[i%Charts.seriesColors.length]+'"></i><b class="report-user-text">'+esc(c.title)+'</b></span>').join('')+'</div>'}
@@ -656,7 +730,7 @@ function comparison(){
  }).join('')+'</div>':empty('noCases');
  if(!view.comparisons.length)return card(t('compare'),body);
  const {cases,metrics,series,items}=comparisonData(),legend=caseLegend(cases);
- body+='<div class="report-compare-cards">'+cases.map((c,i)=>`<article style="--series:${Charts.seriesColors[i]}">${user(c.title)}<strong>${n(metrics[i].final,2)} / ${n(100)}</strong><small>${t('completion')} · ${n(metrics[i].completion*100)}${pct()}</small></article>`).join('')+'</div>';
+ body+='<div class="report-compare-cards">'+cases.map((c,i)=>`<article style="--series:${Charts.seriesColors[i]}">${user(c.title)}<strong>${n(metrics[i].final,2)} / ${n(100)}</strong><small>${t('completion')}</small>${completionMeter(metrics[i],'compare',c.title)}</article>`).join('')+'</div>';
  if(view.detail){
   const units=new Map();for(const m of metrics)for(const u of m.units)if(u.categoryId===view.detail&&u.avg!=null)units.set(u.key,u);
   const tests=[...units.values()].map(u=>({id:u.key,name:testName(u.test)}));
@@ -725,7 +799,7 @@ function pdfData(){
  const s=settings(),blocks=[];
  const heading=label=>blocks.push({label});
  const section=(section,label)=>blocks.push({section,label});
- const grid=(heads,rows,widths)=>blocks.push({heads,rows:rows.length?rows:[[t('noData')]],widths});
+ const grid=(heads,rows,widths,options)=>blocks.push({heads,rows:rows.length?rows:[[t('noData')]],widths,...options});
  const chart=(label,svg,height)=>blocks.push({label,svg,height});
  const pictures=[[t('vehiclePhoto'),coverPhoto(s.photos)]];
  const initial=exportCharts(false);
@@ -734,7 +808,7 @@ function pdfData(){
  chart(initial[1].name,initial[1].svg,385);
  if(model.rows.some(r=>r.visual>0))chart(initial[2].name,initial[2].svg,550);
  section('summary',t('summary'));
- grid([t('criterion'),t('average'),t('weight'),t('contribution'),t('completion')],model.rows.map(r=>[tx(r.name),n(r.avg,2),n(r.weight*100,3)+pct(),n(r.contribution,2),ratio(r.answered,r.total)]),[34,13,16,17,20]);
+ grid([t('criterion'),t('average'),t('weight'),t('contribution'),t('completion')],model.rows.map(r=>[tx(r.name),n(r.avg,2),n(r.weight*100,3)+pct(),n(r.contribution,2),ratio(r.answered,r.total)]),[31,13,16,17,23],{meters:model.rows.map(answerProgress)});
  section('points',t('pointSummary'));
  for(const [band,groups] of Object.entries(R.pointSummary(model))){
   const count=groups.reduce((sum,g)=>sum+g.subs.length,0);
@@ -752,7 +826,7 @@ function pdfData(){
  section('compare',t('compare'));
  if(view.comparisons.length){
   const {series,deltas,metrics,cases,items}=comparisonData();
-  grid([t('vehicle'),t('final'),t('completion')],cases.map((c,i)=>[c.title,n(metrics[i].final,2),n(metrics[i].completion*100)+pct()]));
+  grid([t('vehicle'),t('final'),t('completion')],cases.map((c,i)=>[c.title,n(metrics[i].final,2),answerProgress(metrics[i]).percent]),[43,24,33],{meters:metrics.map(answerProgress)});
   chart(t('comparisonRadar'),Charts.radar(R.criteria,series,{...chartOptions(t('overlap')),compare:true}),480);
   blocks.push({legend:cases.map((c,i)=>[c.title,Charts.seriesColors[i]])});
   heading(t('difference'));
@@ -768,8 +842,12 @@ function pdfData(){
   if(!journeys.length){heading(t(fuel?'fuel':'routes'));grid([t(fuel?'fuel':'routes')],[])}
   for(const j of roadReports(fuel)){
    heading(t(fuel?'fuel':'routes')+' · '+t(j.tab)+(fuel?'':' · '+t('km')));
-   const top=roadMetrics(j,fuel);grid(top.map(x=>x[0]),[top.map(x=>x[1])]);
-   for(const [i,a] of roadTables(j,fuel).entries()){if(!fuel||i)heading(a.name);grid(a.heads,a.rows,a.widths)}
+   const top=roadMetrics(j,fuel);
+   grid(top.map(x=>x[0]),[top.map(x=>x[1])],undefined,fuel?{kind:'fuelMetrics',symbols:fuelIcons.map(key=>icons[key])}:undefined);
+   for(const [i,a] of roadTables(j,fuel).entries()){
+    if(!fuel||i)heading(a.name);
+    grid(a.heads,a.rows,a.widths,a.phases?{phases:a.phases,symbols:a.phases.map(key=>icons[key])}:undefined);
+   }
   }
  }
  section('details',t('details')+' · '+t('trends'));
@@ -788,9 +866,10 @@ function pdfData(){
  const summary=R.pointSummary(model),attention=[];
  for(const band of ['weakness','review'])for(const group of summary[band])for(const sub of group.subs)attention.push({criterion:tx(group.name),name:tx(sub),score:R.pointDetails(model,group.id,[sub]).average});
  attention.sort((a,b)=>a.score-b.score);
- const executive={metrics:[[t('completion'),n(model.completion*100,2)+pct()],[t('recordCount'),n(model.entries.length)],[t('ratedCriteria'),n(model.rows.filter(r=>r.avg!==null).length)]],groups:Object.entries(summary).map(([key,rows])=>({key,label:t(key+'Band'),count:rows.reduce((sum,g)=>sum+g.subs.length,0)})),attention:attention.slice(0,5).map(a=>[a.criterion,a.name,n(a.score,2)]),attentionHeads:[t('criterion'),t('sub'),t('average')+' / '+n(10)]};
+ const meter=answerProgress(model);
+ const executive={meter,metrics:[[t('completion'),meter.percent],[t('recordCount'),n(model.entries.length)],[t('ratedCriteria'),n(model.rows.filter(r=>r.avg!==null).length)]],groups:Object.entries(summary).map(([key,rows])=>({key,label:t(key+'Band'),count:rows.reduce((sum,g)=>sum+g.subs.length,0)})),attention:attention.slice(0,5).map(a=>[a.criterion,a.name,n(a.score,2)]),attentionHeads:[t('criterion'),t('sub'),t('average')+' / '+n(10)]};
  const reportLabels=Object.fromEntries(['contents','executiveSummary','executiveEdition','reportDate','reportPages','backContents','priorityScores','classification','noData','currentPrompt'].map(k=>[k,t(k)]));
- return {executive,reportLabels,lang:lang(),title:title(),font:getComputedStyle(document.body).fontFamily,rtl:lang()==='fa',brand:$('brandName')?.textContent||'BAMCO',subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:s.date||formatDate(new Date()),score:n(model.final,2),result:t(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:n(model.completion*100,2)+pct(),specs:specs(),bands:bands.map(([range,k])=>[t(range),t(k),k]),pictures,blocks};
+ return {executive,reportLabels,lang:lang(),title:title(),font:getComputedStyle(document.body).fontFamily,rtl:lang()==='fa',brand:$('brandName')?.textContent||'BAMCO',subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:s.date||formatDate(new Date()),score:n(model.final,2),result:t(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:meter.percent,specs:specs(),bands:bands.map(([range,k])=>[t(range),t(k),k]),pictures,blocks};
 }
 async function pdf(){
  const v=view;if(v.pdf)return;

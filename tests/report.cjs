@@ -143,6 +143,24 @@ for(let grade=1;grade<=10;grade++){
 }
 assert.equal(R.qualityEntries(w.BAMCO_DASHBOARD.model(),0).length,0);
 const qualityPdf=w.BAMCO_DASHBOARD.pdfData();
+function checkMeters(selector,meters){
+ const shown=[...d.querySelectorAll(selector)];
+ assert.equal(shown.length,meters.length);
+ shown.forEach((element,i)=>{
+  const bar=element.querySelector('[role="progressbar"]'),{percent,value}=meters[i];
+  assert.equal(element.dataset.tone,value<50?'red':value<80?'yellow':'green');
+  assert.equal(bar.previousElementSibling.querySelector('b').textContent,percent);
+  assert.equal(Number(bar.getAttribute('aria-valuenow')),value);
+  assert.equal(parseFloat(bar.firstElementChild.style.width),value);
+ });
+}
+checkMeters('.rd-progress',[qualityPdf.executive.meter]);
+assert.equal(qualityPdf.pct,qualityPdf.executive.meter.percent);
+click('[data-report-tab="summaryNav"]');
+const summaryMeters=qualityPdf.blocks.find(b=>b.meters).meters;
+assert.equal(summaryMeters.length,w.BAMCO_DASHBOARD.model().rows.length);
+checkMeters('.rd-meter-summary',summaryMeters);
+click('[data-report-tab="overview"]');
 const qualityIndex=qualityPdf.blocks.findIndex(b=>b.label===w.BAMCO_DASHBOARD_TEXT.qualityTests[0]);
 assert(qualityIndex>0);const qualityRows=qualityPdf.blocks[qualityIndex+1].rows;
 assert.equal(qualityRows.reduce((sum,row)=>sum+R.num(row[4]),0),counts.reduce((a,b)=>a+b));
@@ -195,6 +213,9 @@ assert.deepEqual(displayedFuel.at(-1),['جمع کل','۳۰۰','۳۰۰','۲۴','�
 assert.equal(d.querySelector('.rd-fuel .report-metric strong').textContent,'۳۰۰');
 assert.equal(d.querySelectorAll('.rd-fuel-log tbody tr').length,2);
 const fuelPdf=w.BAMCO_DASHBOARD.pdfData().blocks;
+assert.equal(d.querySelectorAll('.rd-fuel-symbol svg').length,4);
+assert.equal(d.querySelectorAll('.rd-fuel-phases .rd-fuel-scene').length,2);
+assert.equal(fuelPdf.find(b=>b.kind==='fuelMetrics').symbols.length,4);
 assert.deepEqual(JSON.parse(JSON.stringify(fuelPdf.find(b=>b.heads?.[0]==='فاز پیمایش').rows)),displayedFuel);
 assert.equal(fuelPdf.find(b=>b.heads?.includes('فاز بازه')).rows.length,2);
 click('[data-report-tab="routes"]');
@@ -257,6 +278,7 @@ assert(pdf.blocks.some(b=>b.heads&&b.rows.length===7),'PDF includes observations
 click('[data-report-tab="compare"]');await tick();
 assert.equal(d.querySelector('.rd-compare-toolbar b').textContent,w.BAMCO_DASHBOARD_TEXT.closed[0]);
 assert(d.querySelector('[data-compare-id="B"]'));assert(!d.querySelector('[data-compare-id="A"]'));assert(!d.querySelector('[data-compare-id="X"]'));d.querySelector('[data-compare-id="B"]').click();click('[data-case-compare]');await tick();assert.equal(d.querySelectorAll('.report-compare-cards article').length,2);click('[data-radar-mode="separate"]');assert.equal(writes,0,'reports and comparison must not write');
+checkMeters('.rd-meter-compare',w.BAMCO_DASHBOARD.pdfData().blocks.find(b=>b.meters&&b.heads.length===3).meters);
 assert(d.querySelector('[data-report-chart="comparison-criterion-columns"]'));assert.equal(d.querySelectorAll('[data-report-chart="comparison-radar-separate"]').length,2);click('[data-radar-mode="overlap"]');assert(d.querySelector('[data-report-chart="comparison-radar-overlay"]'));assert.equal(w.BAMCO_DASHBOARD.exportCharts().length,7);click('button[data-compare-detail]');assert(d.querySelector('[data-report-chart="comparison-test-columns"]'));assert(w.BAMCO_DASHBOARD.exportCharts().some(c=>c.svg.includes('comparison-test-columns')));click('[data-compare-back]');
 click('[data-report-tab="technical"]');assert(!d.querySelector('a[href="https://chatgpt.com/"]'));
 assert.equal(d.querySelectorAll('.report-content button').length,1);

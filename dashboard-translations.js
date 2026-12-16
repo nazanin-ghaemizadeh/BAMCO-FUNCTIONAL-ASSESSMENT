@@ -27,6 +27,8 @@ Object.assign(text,{
  fuelTotal:['سوخت‌گیری (لیتر)','Fuel added (L)','加油量（升）'],station:['جایگاه','Station','加油站'],fuelType:['نوع سوخت','Fuel type','燃料类型'],odo:['کیلومتر سوخت‌گیری','Odometer (km)','加油里程（公里）'],
  totalDistance:['پیمایش کل (کیلومتر)','Total distance (km)','总行驶里程（公里）'],
  fuelPhase:['فاز پیمایش','Driving phase','行驶工况'],
+ estimatedFuel:['مصرف برآوردی','Estimated consumption','估算油耗'],
+ perHundred:['لیتر در ۱۰۰ کیلومتر','L/100 km','升/百公里'],
  nonUrban:['غیرشهری','Non-urban','非城市道路'],
  fuelDistance:['پیمایش مبنای مصرف (کیلومتر)','Distance used for consumption (km)','油耗计算里程（公里）'],
  fuelUsed:['سوخت مبنای محاسبه (لیتر)','Fuel used for calculation (L)','油耗计算用油量（升）'],

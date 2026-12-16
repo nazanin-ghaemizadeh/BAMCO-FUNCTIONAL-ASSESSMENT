@@ -304,12 +304,22 @@ function updatePlannerPreview(){
   return {config,plan};
  }catch(error){byId('durDays').value='—';byId('durabilityPreview').textContent=error.message;return null}
 }
+function fuelIcon(key){
+ const city=dayRouteAppearance({routeId:'urban'}).icon;
+ const highway=dayRouteAppearance({routeId:'rural'}).icon;
+ const combined=()=>`<svg viewBox="0 0 124 96" aria-hidden="true">
+  <path d="M12 72Q55 48 111 70" fill="none" stroke="#ad97c6" stroke-dasharray="4 5" stroke-width="4"/>
+  <g transform="translate(-5 0) scale(.86)">${city.slice(city.indexOf('>')+1,-6)}</g>
+  <g transform="translate(50 19) scale(.78)">${highway.slice(highway.indexOf('>')+1,-6)}</g></svg>`;
+ return '<span class="spec-fuel-icon" aria-hidden="true">'+(key==='urban'?city:key==='nonUrban'?highway:combined())+'</span>';
+}
 function renderSetup(){
  const fixed=caseType==='durability',durability=hasDurabilitySetup();
  byId('vehicleForm').dataset.type=caseType||'legacy';
  for(const key of vehicleKeys)byId(key).value=conf()[key];
  for(const key of fuelKeys){
   const field=byId('docFuel-'+key);
+  if(!field.parentElement.querySelector('.spec-fuel-icon'))field.parentElement.insertAdjacentHTML('afterbegin',fuelIcon(key));
   field.value=conf().documentFuel?.[key]??'';
   field.setCustomValidity('');
  }
@@ -1245,7 +1255,7 @@ window.BAMCO_ASSESSMENT={
   durabilityPlan(){return dayCategoryPlan()},
   phaseState(){return {settingsNotice:phaseSettingsNotice,origins:originOptions(),destinations:destinationOptions(),phaseCount:phaseCount(),active:state.tab==='durability'&&dayScreen==='phase',generation:caseGeneration,snapshot:workingSnapshot(),plan:dayCategoryPlan(),rows:targetRows(),phase:state.durPhase,tests:candidates('durability'),catalog:DB.roadCatalog,readOnly:readOnly||!hasPermission('durability')}},
   openPhase(phase,section='phase'){if(!phases||!Number.isInteger(phase)||phase<1||phase>phaseCount())return;state.durPhase=phase;dayScreen=section;state.category='همه';state.query='';state.page=0;finishNavigation()},
-  phaseIllustration:dayRouteAppearance,
+  phaseIllustration:dayRouteAppearance,fuelIcon,
   async savePhaseCircuit(program){
     if(readOnly||!cloudSave||!hasPermission('durability')||state.tab!=='durability'||dayScreen!=='phase')return false;
     const original=snapshot(),generation=caseGeneration,phase=program.phase;

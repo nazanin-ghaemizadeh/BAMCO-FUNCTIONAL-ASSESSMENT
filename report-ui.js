@@ -199,7 +199,7 @@ const card=(label,body,illustration='',cls='',symbol)=>{
 const pct=()=>lang()==='fa'?'٪':'%';
 const signed=value=>value==null?'—':(value>0?'+':'')+n(value,2);
 const comment=s=>s?'<span class="report-user-text" data-local-comment dir="auto">'+esc(s)+'</span>':'—';
-const user=s=>'<span class="report-user-text" dir="auto">'+esc(s||'—')+'</span>';
+const user=s=>/[آ-غف-يهپچژکگۀی]/.test(s||'')?comment(s):'<span class="report-user-text" dir="auto">'+esc(s||'—')+'</span>';
 const dayKey=e=>e.phase?'p'+e.phase:e.day?String(e.day):'general';
 const roadKeys=e=>(e.kinds||[e.routeId]).filter(k=>k&& (k!=='mixed'||e.kinds?.length===1));
 const roadNames=e=>roadKeys(e).map(k=>t(k)).join(' / ');
@@ -704,7 +704,7 @@ function documentedFuel(){
  return ['urban','nonUrban','mixed'].map((key,i)=>[t(key),n(doc?.[i===2?'combined':key],3)]);
 }
 function documentPanel(){
- return `<section class="spec-fuel"><h3>${esc(t('docFuel'))}</h3><div>${documentedFuel().map(([name,value],i)=>`<article>${art(['car1','car3','fuel'][i])}<span>${esc(name)}</span><strong>${esc(value)}</strong></article>`).join('')}</div></section>`;
+ return `<section class="spec-fuel"><h3>${esc(t('docFuel'))}</h3><div>${documentedFuel().map(([name,value],i)=>`<article>${api.fuelIcon(['urban','nonUrban','combined'][i])}<span>${esc(name)}</span><strong>${esc(value)}</strong></article>`).join('')}</div></section>`;
 }
 function fuelPanel(j){
  const log=fuelLog(j);
@@ -990,8 +990,8 @@ function technical(){
  const saved=review(),{heads,rows}=suggestions();
  const field=`<label class="field">${t('prompt')}<textarea id="rdPrompt" dir="auto" maxlength="12000" rows="8" ${view.running?'readonly':''}>${esc(getPrompt())}</textarea></label>`;
  const controls=`<div class="report-actions">${button(t('send'),'data-ai-run','primary',view.running||!hasEvidence()||!getPrompt().trim())}</div>`;
- const cells=rows.map((r,i)=>r.map((v,col)=>col===5?user(saved.report.suggestions[i].relatedStandards||t('standardUnverified'))+(saved.report.suggestions[i].standardSources||[]).filter(a=>/^https:\/\//.test(a.url)).map(a=>'<a class="rd-standard-source" target="_blank" rel="noopener noreferrer" href="'+esc(a.url)+'">'+esc(a.title||t('source'))+'</a>').join(''):user(v)));
- const results=rows.length?(saved.fingerprint!==fingerprint()?'<p>'+t('analysisStale')+'</p>':'')+`<p>${t('lastAnalysis')} · ${esc(formatDate(saved.at))}</p>`+(saved.prompt&&saved.prompt!==getPrompt()?'<details><summary>'+t('analysisSaved')+'</summary>'+user(saved.prompt)+'</details>':'')+table(heads,cells,'rd-analysis-table',true):'';
+ const cells=rows.map((r,i)=>r.map((v,col)=>col===5?comment(saved.report.suggestions[i].relatedStandards||t('standardUnverified'))+(saved.report.suggestions[i].standardSources||[]).filter(a=>/^https:\/\//.test(a.url)).map(a=>'<a class="rd-standard-source" target="_blank" rel="noopener noreferrer" href="'+esc(a.url)+'">'+(a.title?comment(a.title):esc(t('source')))+'</a>').join(''):comment(v)));
+ const results=rows.length?(saved.fingerprint!==fingerprint()?'<p>'+t('analysisStale')+'</p>':'')+`<p>${t('lastAnalysis')} · ${esc(formatDate(saved.at))}</p>`+(saved.prompt&&saved.prompt!==getPrompt()?'<details><summary>'+t('analysisSaved')+'</summary>'+comment(saved.prompt)+'</details>':'')+table(heads,cells,'rd-analysis-table',true):'';
  const facts=[[t('recordCount'),model.entries.length],[t('ratedCriteria'),model.rows.filter(r=>r.avg!=null).length],[t('feedback'),notes.length]];
  const panel=`<div class="rd-studio"><aside>${art('technical')}<dl>${facts.map(([name,value])=>`<div><dt>${esc(name)}</dt><dd>${n(value)}</dd></div>`).join('')}</dl></aside><div>${field}${controls}</div></div>`;
  return card(t('technical'),panel+'<p role="status">'+esc(view.aiStatus||(!hasEvidence()?t('empty'):''))+'</p>'+results,'technical','rd-analysis');
@@ -1003,7 +1003,10 @@ async function loadPrompt(){
   activePromptRow=await window.BAMCO_BANKS.activePrompt();
   if(!current(v)||v.tab!=='technical')return;
   const field=$('rdPrompt');
-  if(field&&v.prompt===null)field.value=getPrompt();
+  if(field&&v.prompt===null){
+   field.value=getPrompt();
+   window.BAMCO_COMMENTS?.preview(field,lang());
+  }
   document.querySelector('[data-ai-run]').disabled=!!v.running||!hasEvidence()||!getPrompt().trim();
  }catch{/* A manually supplied prompt works without a bank entry. */}
 }
@@ -1148,10 +1151,7 @@ async function pdf(){
   await api.waitForImages();if(!current(v))return;
   data();const source=pdfData();
   if(source.lang!=='fa'&&window.BAMCO_COMMENTS){
-   await Promise.all(source.blocks.filter(b=>b.kind==='notes'||b.commentColumn!=null).flatMap(b=>b.rows.filter(row=>row.length>1).map(async row=>{
-    const col=b.commentColumn??(row.length-1);
-    row[col]=await window.BAMCO_COMMENTS.translate(row[col],source.lang);
-   })));
+   await window.BAMCO_COMMENTS.translateReport(source);
    if(!current(v)||source.lang!==lang())return;
   }
   const blob=await window.BAMCO_REPORT_PDF.create(source,()=>current(v));

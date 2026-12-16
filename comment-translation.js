@@ -3,9 +3,10 @@
 const endpoint='https://cwpfzvcwuiawjtvsnpkq.supabase.co/functions/v1/assessment-comment-translation';
 const language=()=>window.BAMCO_I18N?.language||document.documentElement.lang;
 const pending=[],cache=new Map(),sources=new WeakMap(),previews=new WeakMap();
-const fields='textarea[data-fr-note],textarea[data-note],textarea[data-custom-note],textarea[data-inspection-comment],textarea[name="otherNotes"],textarea[name="breakdownCause"],textarea[name="correctiveAction"]';
+const dailyFields='#bamco-day-form input:is([name=driver],[name^=passenger],[name=origin],[name=destination])';
+const fields=dailyFields+',#rdPrompt,textarea[data-fr-note],textarea[data-note],textarea[data-custom-note],textarea[data-inspection-comment],textarea[name="otherNotes"],textarea[name="breakdownCause"],textarea[name="correctiveAction"]';
 const labels={en:['Translating…','Translation unavailable · Retry','Edit original'],zh:['翻译中…','翻译失败，点击重试','编辑原文']};
-const needs=(value,lang)=>!!labels[lang]&&(/[\u0600-\u06ff]/.test(value)||(lang==='zh'?/[a-z]{3}/i:/[\u3400-\u9fff]/).test(value));
+const needs=(value,lang)=>!!labels[lang]&&(/[\u0600-\u06ff]/.test(value)||(lang==='zh'?/^(?!.*[\u3400-\u9fff]).*[a-z]{3}/is:/[\u3400-\u9fff]/).test(value));
 let running=false;
 async function drain(){
  if(running)return;
@@ -46,7 +47,7 @@ async function translate(value,lang=language()){
   pieces.push(value.slice(0,end));value=value.slice(end).trimStart();
  }
  if(value.trim())pieces.push(value);
- return (await Promise.all(pieces.map(s=>part(s,lang)))).join(' ');
+ return (await Promise.all(pieces.map(s=>s.trim()?part(s,lang):s))).join(' ');
 }
 function show(node,original,lang){
  const last=sources.get(node);
@@ -69,6 +70,7 @@ function preview(field,lang){
  if(old?.lang===lang&&old.original===original&&old.node.isConnected)return;
  old?.node.remove();previews.delete(field);field.removeAttribute('data-comment-source');
  if(!needs(original,lang)||field===document.activeElement)return;
+ if(field.matches(dailyFields)&&!/[\u0600-\u06ff]/.test(original))return;
  const node=document.createElement('span'),body=document.createElement('span');
  node.className='comment-preview report-user-text';node.dir='ltr';node.append(body);
  if(!field.disabled&&!field.readOnly){
@@ -78,9 +80,16 @@ function preview(field,lang){
  }
  field.setAttribute('data-comment-source','');field.after(node);previews.set(field,{node,original,lang});show(body,original,lang);
 }
+function translateCustom(node,lang){
+ if(node.childElementCount&&!sources.has(node))return;
+ const original=sources.get(node)?.original??node.textContent;
+ if(!/[\u0600-\u06ff]/.test(original))return;
+ show(node,original,lang);
+}
 function scan(root){
  const lang=language();
  for(const node of root.querySelectorAll('[data-local-comment]'))show(node,sources.get(node)?.original??node.textContent,lang);
+ for(const node of root.querySelectorAll('.day-route-label.report-user-text,h4.report-user-text,b.report-user-text,.bamco-summary-item strong:not([data-i18n-static],[data-local-comment]),.bamco-custom-question h3,.bamco-custom-question dd,.user-authored h3,.user-authored dd'))translateCustom(node,lang);
  for(const field of root.querySelectorAll(fields))preview(field,lang);
 }
 const observer=new MutationObserver(records=>{
@@ -94,6 +103,27 @@ const observer=new MutationObserver(records=>{
 observer.observe(document.body,{subtree:true,childList:true});
 observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 document.addEventListener('focusout',e=>{if(e.target.matches(fields))queueMicrotask(()=>{if(e.target.isConnected)preview(e.target,language())})});
-window.BAMCO_COMMENTS={translate};
+// Work on the export copy only. Keep citations, scores and the stored report intact.
+async function translateReport(source){
+ const lang=source.lang;
+ if(lang==='fa')return;
+ const jobs=[];
+ const localize=(row,index,freeText=false)=>{
+  const raw=row[index];
+  if(typeof raw!=='string'||(!freeText&&!/[\u0600-\u06ff]/.test(raw)))return;
+  const lines=raw.split('\n');
+  jobs.push(Promise.all(lines.map(s=>/^https?:\/\//i.test(s.trim())?s:translate(s,lang))).then(parts=>{row[index]=parts.join('\n')}));
+ };
+ localize(source,'title');
+ for(const block of source.blocks){
+  for(const row of block.rows||[]){
+   if(!Array.isArray(row))continue;
+   row.forEach((_,i)=>localize(row,i,row.length>1&&(block.kind==='analysis'||i===block.commentColumn||(block.kind==='notes'&&i===row.length-1))));
+  }
+  for(const picture of block.pictures||[])localize(picture,0);
+ }
+ await Promise.all(jobs);
+}
+window.BAMCO_COMMENTS={translate,preview,translateReport};
 scan(document);
 })();

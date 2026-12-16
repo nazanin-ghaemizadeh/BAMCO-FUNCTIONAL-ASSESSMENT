@@ -1,5 +1,8 @@
 (function(){
 const text={
+ kalutDistance:['مسافت برآوردی رفت‌وبرگشت ۱۰۰ کیلومتر، نقطه پایان تقریبی','Estimated round trip 100 km, approximate endpoint','预计往返 100 公里，终点为估算位置'],
+ shahdadKalut:['کلوت شهداد','Shahdad Kaluts','沙赫达德雅丹地貌'],
+ kalutRoute:['شهداد — کلوت شهداد','Shahdad — Shahdad Kaluts','沙赫达德 — 沙赫达德雅丹地貌'],
  saveEquipment:['ذخیره آپشن‌ها','Save equipment','保存配置'],
  savingEquipment:['در حال ذخیره آپشن‌ها…','Saving equipment…','正在保存配置…'],
  equipmentSaved:['آپشن‌ها ذخیره شدند.','Equipment saved.','配置已保存。'],

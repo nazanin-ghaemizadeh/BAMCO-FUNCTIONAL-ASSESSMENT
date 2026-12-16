@@ -24,6 +24,11 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,10));
  d.documentElement.lang='fa';await tick();
  assert.equal(note.textContent,field.value);
  assert(!field.hasAttribute('data-comment-source'));
+ const source={lang:'en',blocks:[{kind:'analysis',rows:[['مشاهده','استاندارد\nhttps://example.test/']]},{kind:'notes',rows:[['Day 1','لرزش ندارد']]}]};
+ await w.BAMCO_COMMENTS.translateReport(source);
+ assert.deepEqual(source.blocks[0].rows[0],['No vibration','No vibration\nhttps://example.test/']);
+ assert.equal(source.blocks[1].rows[0][1],'No vibration');
+ assert(!requests.some(r=>r.texts.some(t=>t.includes('https://'))));
  dom.window.close();
  if(require('node:module').stripTypeScriptTypes){
   let handler,allowed=false,called=0;

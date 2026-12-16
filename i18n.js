@@ -68,6 +68,20 @@ function localizeNumericInputs(){
   if(focused&&start!==null)input.setSelectionRange(start,end);
  });
 }
+// Keep unresolved case text linked to its original node across language changes.
+function localizeRemaining(node,state,result){
+ const lang=language,service=window.BAMCO_COMMENTS;
+ if(lang==='fa'||!service||!/[آ-غف-يهپچژکگۀی]/.test(result)||!node.parentElement.closest('#assessmentDashboard,#workPanel,#frReview,.bamco-summary-grid,.report-dialog,#equipmentPanel,#vehicleForm'))return result;
+ if(state.remote?.lang===lang)return state.remote.value;
+ const request=state.remote={lang,value:lang==='zh'?'翻译中…':'Translating…'};
+ service.translate(state.source,lang).catch(()=>lang==='zh'?'翻译暂不可用':'Translation unavailable').then(value=>{
+  request.value=value;
+  if(node.isConnected&&language===lang&&nodeSources.get(node)===state&&node.nodeValue===state.last&&state.remote===request){
+   state.last=value;node.nodeValue=value;
+  }
+ });
+ return request.value;
+}
 const watch={subtree:true,childList:true,characterData:true,attributeFilter:attributes};
 let observer;
 function apply(rootNode=document.body){
@@ -90,7 +104,8 @@ function apply(rootNode=document.body){
   let state=nodeSources.get(node);if(!state||node.nodeValue!==state.last)state={source:canonical(node.nodeValue),last:null};
   // Only localize built-in descriptions. Never replace fragments of a free-form route note.
   const exact=node.parentElement?.hasAttribute('data-translate-exact');
-  const result=exact&&!Object.hasOwn(catalogs[language]||{},state.source.trim())?state.source:text(state.source);
+  const local=exact&&!Object.hasOwn(catalogs[language]||{},state.source.trim())?state.source:text(state.source);
+  const result=localizeRemaining(node,state,local);
   if(node.nodeValue!==result)node.nodeValue=result;state.last=result;nodeSources.set(node,state);
  }
  localizeNumericInputs();

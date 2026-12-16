@@ -234,6 +234,7 @@ assert.equal(d.querySelectorAll('.rd-fuel-log th').length,6);
 assert.equal(d.querySelectorAll('.rd-fuel-day .rd-art').length,2);
 const fuelPdf=w.BAMCO_DASHBOARD.pdfData().blocks;
 assert.equal(d.querySelectorAll('.rd-fuel-symbol svg').length,4);
+assert.equal(d.querySelectorAll('.spec-fuel article .spec-fuel-icon>svg').length,3);
 assert.deepEqual([...d.querySelectorAll('.spec-fuel article strong')].map(e=>R.num(e.textContent)),[8.7,6,7.5]);
 assert(fuelPdf.some(b=>b.kind==='metrics'&&b.heads[0]==='شهری'&&R.num(b.rows[0][2])===7.5));
 const topFuel=fuelPdf.find(b=>b.kind==='metrics');

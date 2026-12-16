@@ -264,6 +264,8 @@ function driveForm(host,saved,catalogRequest){
     const chosen=routes.get(select.value);
     // Bank distance is one-way; km always stores the editable total for this leg.
     const oneWayKm=chosen?.roadKm??chosen?.km??null;
+    if(chosen?.routeMap?.defaultRoundTrip===true)roundTrip.checked=true;
+    else if(day.legs[legIndex]?.routeMap?.defaultRoundTrip===true)roundTrip.checked=false;
     day.legs[legIndex]={...chosen,roundTrip:roundTrip.checked,oneWayKm,
      km:oneWayKm===null?null:planner.precision(oneWayKm*(roundTrip.checked?2:1))};
     refreshDistance();

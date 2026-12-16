@@ -90,6 +90,19 @@ async function create(d,valid=()=>true){
    }out.push(line);
   }return out;
  }
+ function proseLine(s,x,y,width,size,more){
+  font(size,false);
+  const chinese=d.lang==='zh',units=chinese?Array.from(s):s.split(/\s+/);
+  const free=width-ctx.measureText(s).width;
+  if(!more||units.length<3||free<0||free>width*.22||(!chinese&&free>units.length*size*.75)){
+   text(s,x,y,size,ink,start,false,width);return;
+  }
+  const gap=(free+(chinese?0:(units.length-1)*ctx.measureText(' ').width))/(units.length-1);
+  for(const word of units){
+   text(word,x,y,size,ink,start,false,width);
+   x+=(rtl?-1:1)*(ctx.measureText(word).width+gap);
+  }
+ }
  function paragraph(value,x,top,width,size=16,color=ink,bold=false,align=start){
   const lines=wrap(value,width,size,bold),step=size*1.65;
   lines.forEach((s,i)=>text(s,x,top+i*step,size,color,align,bold,width));return lines.length*step;
@@ -329,7 +342,7 @@ async function create(d,valid=()=>true){
    y+=h+12;
   }
  }
- async function table({heads,rows,widths,band,equipmentState,meters,criteria,roadColumn,grades,gradeColumn}){
+ async function table({heads,rows,widths,proseColumn,band,equipmentState,meters,criteria,roadColumn,grades,gradeColumn}){
   const hc=equipmentState==='required'?'#96432e':{strength:'#246958',review:'#896218',weakness:'#a13e51'}[band]||teal;
   if(!rows.length||rows.length===1&&rows[0].length===1&&heads.length!==1){await space(48);rect(M,y,A,44,pale,8);text(rows[0]?.[0]||label('noData','No data'),W/2,y+22,15,muted);y+=60;return}
   const sizes=heads.map((_,i)=>widths?widths[i]*A/100:A/heads.length),size=heads.length>=7?13:14,step=22;
@@ -364,6 +377,7 @@ async function create(d,valid=()=>true){
      text(cell.join(' '),center,y+h/2,size,fg,'center',true,w-4);
     }
     else if(Array.isArray(row[i]?.values))spark(row[i].values,x,y+2,sizes[i],Math.min(h-4,56));
+    else if(!bold&&i===proseColumn)cell.forEach((s,j)=>proseLine(s,pos(dx+10),y+h/2+(j-(cell.length-1)/2)*step,sizes[i]-20,size,j+1<cell.length));
     else cell.forEach((s,j)=>text(s,center,y+h/2+(j-(cell.length-1)/2)*step,size,bold?'#fff':ink,'center',bold,sizes[i]-16));
     dx+=sizes[i];
    });y+=h;rect(M,y-1,A,.6,line);
@@ -428,7 +442,7 @@ async function create(d,valid=()=>true){
     routes.forEach((key,j)=>roadImage(key,pos(A-30-j*31),metaY,29));
     rect(M+11,y+header,A-22,height-header-11,art.wash,9);
     symbol(d.quoteIcon,pos(34),y+header+20,17,art.ink);
-    part.forEach((s,j)=>text(s,pos(55),y+header+22+j*24,16,ink,start,false,A-92));
+    part.forEach((s,j)=>proseLine(s,pos(55),y+header+22+j*24,A-92,16,i+j+1<body.length));
     y+=height+15;
    }
   }
@@ -437,7 +451,7 @@ async function create(d,valid=()=>true){
   if(block.rows[0]?.length!==block.heads.length){await table(block);return}
   for(const [i,row] of block.rows.entries()){
    await heading(number(i+1)+' · '+row[0],220);
-   await table({heads:['',row[0]],rows:block.heads.slice(1).map((name,j)=>[name,row[j+1]]),widths:[23,77]});
+   await table({proseColumn:1,heads:['',row[0]],rows:block.heads.slice(1).map((name,j)=>[name,row[j+1]]),widths:[23,77]});
   }
  }
  async function executive(){

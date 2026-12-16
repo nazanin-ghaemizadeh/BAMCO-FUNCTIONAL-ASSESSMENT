@@ -150,10 +150,17 @@ function visit(path,url,reply,options={}){
   assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۶۰۰ کیلومتر');
   const firstDistance=settingsForm.querySelector('.drive-leg-editor .functional-number');
   firstDistance.value='۳۱۵';firstDistance.dispatchEvent(new settingsPage.w.Event('input'));
+  settingsPage.w.BAMCO_DATA.roadCatalog.push({id:'kalut',routeId:'offroad',origin:'شهداد',destination:'کلوت شهداد',name:'شهداد — کلوت شهداد',km:50,bidirectional:true,defaultRoundTrip:true});
   finishRouteBank();
   await until(()=>!settingsForm.textContent.includes('در حال دریافت مسیرهای بانک…'));
   assert.equal(firstDistance.value,'۳۱۵');
   firstDistance.value='۳۰۰';firstDistance.dispatchEvent(new settingsPage.w.Event('input'));
+  route.value='bank:kalut';route.dispatchEvent(new settingsPage.w.Event('change'));
+  const returnTrip=settingsForm.querySelectorAll('.drive-leg-trip input')[1];
+  const kalutKm=settingsForm.querySelectorAll('.drive-leg-editor .functional-number')[1];
+  assert(returnTrip.checked);assert.equal(kalutKm.value,'۱۰۰');
+  returnTrip.click();assert.equal(kalutKm.value,'۵۰');
+  returnTrip.click();assert.equal(kalutKm.value,'۱۰۰');
   route.value='bank:'+settingsPage.w.BAMCO_DATA.roadCatalog.find(row=>Number.isFinite(row.km)&&row.km>0).id;
   route.dispatchEvent(new settingsPage.w.Event('change'));
   const distance=settingsForm.querySelectorAll('.drive-leg-editor .functional-number')[1];

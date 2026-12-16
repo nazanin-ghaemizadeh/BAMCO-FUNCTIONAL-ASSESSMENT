@@ -315,13 +315,13 @@ function fuelIcon(key){
 }
 // Measurements are independent millimetre readings, never inferred from the illustration.
 const bedMeasures=[
- ['cabLeft','فاصله بین کارگو و کابین سمت چپ'],
- ['seatPanel','فاصله لبه کارگو وسط از سینی پشت صندلی'],
- ['cabRight','فاصله بین کارگو و کابین سمت راست'],
- ['cabLeftMiddle','فاصله بین کارگو و کابین سمت چپ، وسط'],
- ['cabLeftLower','فاصله بین کارگو و کابین سمت چپ، پایین'],
- ['cabRightMiddle','فاصله بین کارگو و کابین سمت راست، وسط'],
- ['cabRightLower','فاصله بین کارگو و کابین سمت راست، پایین']
+ ['cabLeft','فاصله لبه اتاق بار با کابین سمت چپ'],
+ ['seatPanel','فاصله لبه اتاق بار وسط از سینی پشت صندلی'],
+ ['cabRight','فاصله لبه اتاق بار با کابین سمت راست'],
+ ['cabLeftMiddle','فاصله بین اتاق بار و کابین سمت چپ'],
+ ['cabLeftLower','خط مرکزی کابین با اتاق بار سمت چپ'],
+ ['cabRightMiddle','خط مرکزی کابین با اتاق بار سمت راست'],
+ ['cabRightLower','فاصله بین کارگو و کابین سمت راست']
 ];
 function bedDiagram(prefix='bed-'){
  const pin=(n,x,y,h)=>`<button type="button" class="bed-pin" data-bed-pin="${n}" style="left:${x/4.8}%;top:${y/h*100}%" aria-label="${bedMeasures[n-1][1]}" aria-controls="${prefix}${n}"><span data-no-translate style="pointer-events:none">${bedValue(n)}</span></button>`;

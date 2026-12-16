@@ -1083,6 +1083,11 @@ window.BAMCO_CASES={
  },
  saveStatus(){return syncState},
  current(){return current?{id:current.id,title:current.title,status:current.status,createdAt:current.created_at,updatedAt:current.updated_at,revision:current.revision}:null},
+ async listCompleted(){
+  const {data,error}=await loadList('completed',true);
+  if(error)throw error;
+  return Array.isArray(data)?data.filter(row=>row.status==='completed'):[];
+ },
  async listActive(){const {data,error}=await loadList('active',true);if(error)throw error;return Array.isArray(data)?data:[]},
  async read(id){const {data,error}=await ownerRequest('open',{id});if(error||!data)throw error||new Error('پرونده در دسترس نیست.');return data}
 };

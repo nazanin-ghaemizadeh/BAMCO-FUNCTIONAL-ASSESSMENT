@@ -418,8 +418,9 @@ function visit(path,url,reply,options={}){
     click('[data-module-dashboard="'+mode+'"]');
     assert.equal(w.location.hash,'#types/'+mode+'/dashboard');
     if(mode==='comprehensive'){
-      assert(!d.getElementById('comprehensiveDashboard').hidden);
-      assert(d.getElementById('comprehensiveDashboard').querySelector('iframe'));
+      assert(!d.getElementById('resultsPanel').classList.contains('hidden'));
+      assert.equal(w.BAMCO_ASSESSMENT.reportMode(),'comprehensive');
+      assert.equal(d.querySelectorAll('[data-report-tab]').length,10);
       assert(d.getElementById('workPanel').classList.contains('hidden'));
       assert.equal(w.BAMCO_ASSESSMENT.scoreContext(),null);
     }

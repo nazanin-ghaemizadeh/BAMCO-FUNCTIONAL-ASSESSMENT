@@ -9,9 +9,9 @@ const mean=a=>a.length?a.reduce((s,n)=>s+n,0)/a.length:null;
 const criteria=workbook.criteria.map(c=>({...c,name:canonical(c.name)}));
 const categoryId=t=>criteria.find(c=>c.name===canonical(t.cat))?.id||workbook.tests[t.sourceId]?.categoryId||'custom';
 function applicable(t,c){return Object.entries({cls:c.vclass,body:c.body==='Station Wagon'?'Station':c.body,power:c.power,gear:c.gear,drive:c.driveType}).every(([k,value])=>{const rule=t.vehicle?.[k];if(Array.isArray(rule))return rule.includes(value);return !rule||rule==='All'||(rule!=='None'&&String(rule).split(/\s*[/|]\s*/).includes(String(value)))})}
-function routeKind(p){if(p?.routeId)return p.routeId;const s=canonical(p?.type||p?.route);if(/برون.?شهری|آزادراه|بزرگراه/.test(s))return 'rural';if(/گرمسیری/.test(s))return 'hot';if(/کوهستان|دیزین/.test(s))return 'mountain';if(/خاکی|خارج.?جاده|آفرود/.test(s))return 'offroad';return /شهری/.test(s)?'urban':'unknown'}
+function routeKind(p){if(p?.routeId)return p.routeId;const s=canonical(p?.type||p?.route);if(/برون.?شهری|بین.?شهری|آزادراه|بزرگراه/.test(s))return 'rural';if(/گرمسیر/.test(s))return 'hot';if(/کوهستان|دیزین/.test(s))return 'mountain';if(/خاکی|خارج.?جاده|آفرود/.test(s))return 'offroad';return /شهری/.test(s)?'urban':'unknown'}
 function activeRoutes(snapshot){try{return window.BAMCO_DURABILITY_PLANNER.calculate({target:num(snapshot.config?.durKm)||5000,twoDiff:snapshot.config?.twoDiff,caps:snapshot.config?.routeCaps,shares:snapshot.config?.routeShares}).rows.filter(r=>r.km>0).map(r=>r.id)}catch{return [...new Set((snapshot.durabilitySchedule||[]).map(routeKind))].filter(x=>x!=='unknown')}}
-// A case workbook overrides the shared defaults. Match by criterion title
+// Shared policy takes precedence over legacy imports. Match by criterion title
 // because dashboard and workbook IDs use different formats.
 function mainWeightDefaults(targets=criteria){
  const policy=window.BAMCO_WEIGHTING_POLICY?.active,catalog=window.BAMCO_WEIGHTING_CATALOG;
@@ -32,44 +32,49 @@ function build(snapshot={},filter={}){
  const testMap=new Map([...DB.tests,...staticTests].map(t=>[t.id,t]));
  const plan={drive:config.driveDays||DB.driveDays,durability:snapshot.durabilitySchedule||[]};
  const driveDays=new Set(plan.drive.map(p=>p.day));
- const units=new Map(),entries=[],routes=activeRoutes(snapshot),expected=new Set();
+ const units=new Map(),entries=[],observations=[],routes=activeRoutes(snapshot),expected=new Set();
+ const comprehensive=filter.mode==='comprehensive';
  const included=tab=>!filter.mode||filter.mode==='all'||filter.mode===tab;
  function ensure(tab,test){const key=tab+':'+test.id;if(!units.has(key))units.set(key,{key,tab,test,categoryId:categoryId(test),entries:[],expected:new Set(),avg:null});return units.get(key)}
  function expect(unit,key){unit.expected.add(key);expected.add(key)}
- for(const test of [...DB.tests,...staticTests.map(t=>({...t,scope:['supplementary']}))])if(test.active!==false&&applicable(test,config))for(const tab of window.BAMCO_ASSESSMENT_RULES?.scopeFor(test)||test.scope||[])if(included(tab)){
+ for(const test of [...DB.tests,...staticTests.map(t=>({...t,scope:['supplementary']}))])if((filter.archived||test.active!==false)&&applicable(test,config))for(const tab of comprehensive?['comprehensive']:staticTests.some(t=>t.id===test.id)?['supplementary']:window.BAMCO_ASSESSMENT_RULES?.scopeFor(test)||test.scope||[])if(included(tab)){
   const unit=ensure(tab,test);
   if(tab==='drive')for(const day of test.days||[])if(driveDays.has(day))expect(unit,'drive:'+day+':'+test.id);
-  if(tab==='supplementary')expect(unit,'supplementary:general:'+test.id);
+  if(tab==='supplementary'||tab==='comprehensive')expect(unit,tab+':general:'+test.id);
   if(tab==='durability'&&phaseMode)for(let phase=1;phase<=phaseCount;phase++)expect(unit,'durability:phase-'+phase+':'+test.id);
   if(tab==='durability'&&!phaseMode)for(const route of routes)if(test.routeIds?.includes(route)||(!test.routeIds?.length&&test.stationary))for(let quarter=1;quarter<=4;quarter++)expect(unit,'durability:'+test.id+'@'+route+'-'+quarter);
  }
  function add(tab,day,id,record,test,custom=false){
-  if(!included(tab)||!test||!valid(record.score))return;
+  if(!included(tab)||!test||!record)return;
   const phase=tab==='durability'&&/^phase-[1-9][0-9]*$/.test(day)?Number(day.slice(6)):null;
   const match=id.match(/@([a-z]+)-([1-4])$/),routeId=match?.[1]||routeKind(plan[tab]?.find(p=>p.day===Number(day))),quarter=match?Number(match[2]):null;
   const key=tab==='durability'&&match?'durability:'+test.id+'@'+match[1]+'-'+match[2]:tab+':'+day+':'+id;
-  const unit=ensure(tab,test);if(!expected.has(key)&&!(phaseMode&&tab==='durability'&&!phase))expect(unit,key);
+  const rated=valid(record.score);if(!rated&&!record.note&&!record.photo)return;
+  const unit=ensure(tab,test);if(rated&&!expected.has(key)&&!(phaseMode&&tab==='durability'&&!phase))expect(unit,key);
   const daily=snapshot.missions?.[tab+':'+day]||{},mileage=snapshot.mileage?.[tab]||{};
   const distance=Object.hasOwn(mileage,day)?num(mileage[day]):null;
   const cumulative=distance===null?null:Object.entries(mileage).filter(([d,v])=>Number(d)<=Number(day)&&Number.isFinite(num(v))).reduce((sum,[,v])=>sum+num(v),0);
-  const entry={key,recordKey:tab+':'+day+':'+id,unitKey:unit.key,tab,day:day==='general'||phase?null:Number(day),phase,legacy:phaseMode&&tab==='durability'&&!phase,id,baseId:test.id,sourceId:test.sourceId||test.id,test,score:num(record.score),note:record.note||'',photo:record.photo||'',routeId,quarter,distance,cumulative,date:daily.date||daily.dailyInfo?.date||'',updatedAt:record.updatedAt||daily.updatedAt||'',custom};
-  entries.push(entry);unit.entries.push(entry);
+  const entry={key,recordKey:tab+':'+day+':'+id,unitKey:unit.key,tab,day:day==='general'||phase?null:Number(day),phase,legacy:phaseMode&&tab==='durability'&&!phase,id,baseId:test.id,sourceId:test.sourceId||test.id,test,score:rated?num(record.score):null,note:record.note||'',photo:record.photo||'',routeId,quarter,distance,cumulative,date:daily.date||daily.dailyInfo?.date||'',updatedAt:record.updatedAt||daily.updatedAt||'',custom};
+  observations.push(entry);if(rated){entries.push(entry);unit.entries.push(entry)}
  }
- for(const [key,record] of Object.entries(snapshot.records||{})){const [tab,day,...parts]=key.split(':'),id=parts.join(':');if(!modes.includes(tab))continue;add(tab,day,id,record,testMap.get(id.split('@')[0]));}
+ for(const [key,record] of Object.entries(snapshot.records||{})){const [tab,day,...parts]=key.split(':'),id=parts.join(':');if(!modes.includes(tab)&&!(comprehensive&&tab==='comprehensive'))continue;add(tab,day,id,record,testMap.get(id.split('@')[0]));}
  for(const [key,mission] of Object.entries(snapshot.missions||{})){const [tab,day]=key.split(':');if(!['drive','durability'].includes(tab)||!included(tab))continue;for(const test of mission.customTests||[]){const unit=ensure(tab,test);expect(unit,tab+':'+day+':'+test.id);add(tab,day,test.id,test,test,true)}}
  let allUnits=[...units.values()].filter(u=>u.expected.size||u.entries.length);
  if(filter.category)allUnits=allUnits.filter(u=>u.categoryId===filter.category);
  const selectedKeys=new Set(allUnits.map(u=>u.key)),selectedEntries=entries.filter(e=>selectedKeys.has(e.unitKey));
  for(const unit of allUnits){const days=new Map();const current=unit.entries.filter(e=>!e.legacy);for(const entry of current.length?current:unit.entries){const key=entry.phase?'phase-'+entry.phase:entry.day??'general';if(!days.has(key))days.set(key,[]);days.get(key).push(entry.score)}unit.avg=mean([...days.values()].map(mean));unit.answered=new Set(unit.entries.filter(e=>unit.expected.has(e.key)).map(e=>e.key)).size;unit.total=unit.expected.size;unit.entries.sort((a,b)=>(a.day??0)-(b.day??0)||(a.quarter??0)-(b.quarter??0));}
  const settings=snapshot.missions?.['results:general']||{},defaults=mainWeightDefaults();
- const weights=settings.weights&&Object.keys(settings.weights).length?settings.weights:defaults||{};
+ const weights=window.BAMCO_WEIGHTING_POLICY?.active?(defaults||{}):(settings.weights||{});
  const rows=criteria.map(c=>{const group=allUnits.filter(u=>u.categoryId===c.id),rated=group.filter(u=>u.avg!==null),raw=Object.hasOwn(weights,c.id)?num(weights[c.id]):1;const score=criterionAverage(rated,c.id);return {...c,units:group,avg:score.avg,weightFallback:score.fallback,rated: rated.length,tests:group.length,answered:group.reduce((s,u)=>s+u.answered,0),total:group.reduce((s,u)=>s+u.total,0),rawWeight:Number.isFinite(raw)&&raw>=0?raw:0}}).filter(r=>r.tests>0);
  const totalWeight=rows.reduce((s,r)=>s+r.rawWeight,0),maxWeight=Math.max(0,...rows.map(r=>r.rawWeight));
  for(const row of rows){row.weight=totalWeight?row.rawWeight/totalWeight:0;row.contribution=row.avg===null?null:row.avg*10*row.weight;row.visual=row.avg===null?null:maxWeight?row.avg*10*row.rawWeight/maxWeight:0;row.completion=row.total?row.answered/row.total:0;}
  const rated=rows.filter(r=>r.avg!==null&&r.weight>0),ratedWeight=rated.reduce((s,r)=>s+r.weight,0),final=ratedWeight?rated.reduce((s,r)=>s+r.contribution,0)/ratedWeight:null;
+ // A provisional result redistributes unscored criteria. Its displayed
+ // contributions must sum to the same score, while policy weights stay visible.
+ if(ratedWeight)for(const r of rated)r.contribution/=ratedWeight;
  const total=rows.reduce((s,r)=>s+r.total,0),answered=rows.reduce((s,r)=>s+r.answered,0),completion=total?answered/total:0;
  const histogram=Array(10).fill(0);for(const entry of selectedEntries)if(rows.find(r=>r.id===categoryId(entry.test))?.weight>0)histogram[Math.round(entry.score)-1]++;
- return {snapshot,filter,settings,hasMainDefaults:!!defaults,weighting:window.BAMCO_WEIGHTING_POLICY?.active||null,rows,units:allUnits,entries:selectedEntries,total,answered,completion,final,histogram,pointBands:pointBands(selectedEntries,rows),provisional:completion<1,decision:decision(final)};
+ return {snapshot,filter,settings,observations:observations.filter(e=>!filter.category||categoryId(e.test)===filter.category),hasMainDefaults:!!defaults,weighting:window.BAMCO_WEIGHTING_POLICY?.active||null,rows,units:allUnits,entries:selectedEntries,total,answered,completion,final,histogram,pointBands:pointBands(selectedEntries,rows),provisional:completion<1,decision:decision(final)};
 }
 function pointBands(entries,rows){const result={strength:[],review:[],weakness:[]};for(const e of entries){if(!(rows.find(r=>r.id===categoryId(e.test))?.weight>0))continue;const band=window.BAMCO_REVIEW_CONTRACT.band(e.score);if(band)result[band].push(e);}result.strength.sort((a,b)=>b.score-a.score);result.review.sort((a,b)=>a.score-b.score);result.weakness.sort((a,b)=>a.score-b.score);return result;}
 function decision(score){return score===null?'unrated':score>=85?'pass':score>=75?'conditional':score>=65?'revise':'reject'}
@@ -80,6 +85,70 @@ function trends(model,unitKey,route='all'){
  const days=[...groups].map(([day,items])=>({day:day==='general'?null:String(day).startsWith('phase-')?Number(day.slice(6)):Number(day),phase:String(day).startsWith('phase-'),avg:mean(items.map(e=>e.score)),count:items.length,min:Math.min(...items.map(e=>e.score)),max:Math.max(...items.map(e=>e.score))})).sort((a,b)=>(a.day??0)-(b.day??0));
  const first=days[0]?.avg??null,last=days.at(-1)?.avg??null;return {unit,entries,days,first,last,delta:days.length>1?last-first:null};
 }
+// Display each criterion/subcriterion once within each observed band. Daily
+// check lists live in missions and are deliberately outside the score stream.
+function pointSummary(model){
+ return Object.fromEntries(Object.entries(model.pointBands).map(([band,entries])=>{
+  const groups=new Map();
+  for(const entry of entries){
+   const id=categoryId(entry.test),name=canonical(entry.test.sub);
+   if(!criteria.some(c=>c.id===id)||!name)continue;
+   if(!groups.has(id))groups.set(id,new Set());
+   groups.get(id).add(name);
+  }
+  return [band,criteria.filter(c=>groups.has(c.id)).map(c=>({name:c.name,subs:[...groups.get(c.id)]}))];
+ }));
+}
+function routeIds(day){
+ const ids=[...new Set((day?.legs?.length?day.legs:[day]).map(routeKind))];
+ return ids.length>1?['mixed',...ids]:ids;
+}
+function journey(snapshot,tab,plan=[]){
+ const mileage=snapshot.mileage?.[tab]||{},missions=snapshot.missions||{};
+ const prefix=tab==='comprehensive'?'comprehensive:day-':tab+':';
+ const dailyKeys=Object.keys(missions).filter(k=>k.startsWith(prefix)).map(k=>Number(k.slice(prefix.length)));
+ const dates=[...new Set([...plan.map(p=>Number(p.day)),...Object.keys(mileage).map(Number),...dailyKeys])].filter(d=>Number.isInteger(d)&&d>0).sort((a,b)=>a-b);
+ const routes=new Map(),types=new Map(),days=[],fuel=[],sum={km:0,actual:0,count:0,unassigned:0};
+ const tank={liters:0,km:0,used:0,rate:null};
+ function add(map,key,kind,label,day,km,actual,unknown=false){
+  if(!map.has(key))map.set(key,{kind,label,days:new Set(),km:0,actual:0,recorded:0,unknown:false});
+  const r=map.get(key);if(day)r.days.add(day);r.km+=km;
+  if(actual!==null){r.actual+=actual;r.recorded++}
+  if(unknown)r.unknown=true;
+ }
+ function tally(leg,day,km,actual,uncertain=false){
+  const kind=routeKind(leg),label=leg.route||leg.name||[leg.origin,leg.destination].filter(Boolean).join(' — ')||leg.type||'—';
+  add(routes,kind+'|'+canonical(label),kind,label,day,km,actual,uncertain);
+  add(types,kind,kind,'',day,km,actual,uncertain);
+  sum.km+=km;
+ }
+ if(tab==='comprehensive')for(const g of missions['comprehensive:routing']?.groups||[])
+  for(const trip of g.itineraries||[])for(const leg of trip.legs||[])if(leg)tally({...leg,route:[leg.origin,leg.destination].join(' — ')},null,num(leg.km)||0,null);
+ let prior=null;
+ for(const day of dates){
+  const raw=missions[prefix+day]||{},m={...raw.dailyInfo,...raw};
+  const p=plan.find(p=>Number(p.day)===day)||{origin:m.origin,destination:m.destination,routeId:m.roadType,km:0};
+  const legs=p.legs?.length?p.legs:[p],km=legs.reduce((s,l)=>s+(num(l.km)||0),0);
+  const a=[num(mileage[day]),num(m.distanceKm),num(m.endKm)-num(m.startKm)].find(v=>Number.isFinite(v)&&v>=0)??null;
+  const manual=m.legMileage||[];
+  const valid=manual.length===legs.length&&legs.every((leg,i)=>manual[i]?.key===(leg.roadId||leg.route||'')&&num(manual[i].km)>=0)&&a!==null&&Math.abs(manual.reduce((s,x)=>s+num(x.km),0)-a)<.01;
+  const split=legs.length>1&&a!==null&&!valid;
+  if(a!==null){sum.actual+=a;sum.count++;if(split)sum.unassigned+=a}
+  for(const [i,l] of legs.entries())tally(l,day,num(l.km)||0,split?null:valid?num(manual[i].km):a,split);
+  const d={tab,day,km,actual:a,split,m,legs,kinds:routeIds(p),label:legs.map(l=>l.route||[l.origin,l.destination].filter(Boolean).join(' — ')||l.type||'—').join(' / ')};
+  days.push(d);
+  if(!(m.refueled||m.fuelType||m.fuel||m.fuelStation||m.station||m.fuelLiters||m.liters||m.fuelOdometer))continue;
+  const liters=num(m.fuelLiters??m.liters),odo=num(m.fuelOdometer);
+  const span=prior!==null&&odo>prior&&liters>0?odo-prior:null;
+  if(liters>0)tank.liters+=liters;
+  if(span){tank.km+=span;tank.used+=liters}
+  fuel.push({...d,liters,odo,span,rate:span?100*liters/span:null});
+  prior=Number.isFinite(odo)&&odo>=0?odo:null;
+ }
+ if(tank.km)tank.rate=100*tank.used/tank.km;
+ return {tab,days,fuel,tank,sum,routes:[...routes.values()],types:[...types.values()]};
+}
+
 function validateWeights(rows){
  const weights={},issues=[],seen=new Set();
  for(const row of rows){const id=String(row.id||'').trim(),weight=num(row.weight);if(!criteria.some(c=>c.id===id)){issues.push('unknown');continue}if(seen.has(id))issues.push('duplicate');seen.add(id);if(!Number.isFinite(weight)||weight<0)issues.push('invalid');weights[id]=weight;}
@@ -93,5 +162,5 @@ function parseWeightRows(data,aliases={}){
  for(const values of data){let found=false;for(let i=0;i<values.length;i++){const id=names.get(norm(values[i]));if(!id)continue;const candidates=values.slice(i+1).filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='');const weight=candidates.find(x=>Number.isFinite(num(x)));rows.push({id,weight:weight??NaN});found=true;break}if(!found&&values.some(x=>/^C\d+$/i.test(String(x).trim())))rows.push({id:String(values.find(x=>/^C\d+$/i.test(String(x).trim()))),weight:NaN});}
  return validateWeights(rows);
 }
-window.BAMCO_REPORT={build,trends,criteria,mainWeightDefaults,categoryId,decision,routeKind,validateWeights,parseWeightRows,num,mean,valid};
+window.BAMCO_REPORT={build,journey,pointSummary,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,routeKind,validateWeights,parseWeightRows,num,mean,valid};
 })();

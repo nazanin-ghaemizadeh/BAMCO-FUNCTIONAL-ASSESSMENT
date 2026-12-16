@@ -147,9 +147,15 @@ function formData(form) {
     if (field.value.trim()) comments[field.dataset.inspectionComment] = field.value.trim();
   }
   const mileage = updateDistance(form);
+  const fieldsByRoute=[...form.querySelectorAll('[data-leg-key]')];
+  const legMileage=fieldsByRoute.map(field=>({key:field.dataset.legKey,km:readMileage(field)}));
+  if(fieldsByRoute.length&&legMileage.some(l=>l.km!=='')){
+    if(legMileage.some(l=>l.km==='')||mileage.distanceKm!==''&&Math.abs(legMileage.reduce((s,l)=>s+l.km,0)-mileage.distanceKm)>.01)
+      fieldsByRoute[0].setCustomValidity('جمع پیمایش مسیرها باید با پیمایش روز برابر باشد.');
+  }else legMileage.length=0;
   return {
     date:toFaDigits(text('date')), startTime:persianTime(text('startTime')), endTime:persianTime(text('endTime')),
-    ...mileage,
+    ...mileage,...(fieldsByRoute.length?{legMileage}:{}),
     driver:text('driver'), passengers:[...form.querySelectorAll('[name^="passenger"]')].map(field=>field.value.trim()).filter(Boolean),
     temperature:numeric('temperature'), weather:text('weather'),
     refueled:Boolean(fuelType || fuelStation || fuelLiters!=='' || fuelOdometer!==''), fuelType, fuelStation, fuelLiters, fuelOdometer,
@@ -169,6 +175,11 @@ function syncFormActions() {
 function formMarkup(c,meta){
   const comprehensive=c.tab==='comprehensive';
   const planned=c.tab==='durability'?window.BAMCO_DURABILITY_PHASES?.dayLegs(app.durabilityPlan().find(day=>day.day===c.day))||[]:[];
+  const legs=c.tab==='drive'?app.drivePlan().find(day=>day.day===c.day)?.legs||[]:planned;
+  const allocation=legs.length>1?'<div class="bamco-day-block"><h3>پیمایش هر مسیر (کیلومتر، اختیاری)</h3><div class="bamco-day-fields">'+legs.map((leg,i)=>{
+    const key=leg.roadId||leg.route||'',saved=meta.legMileage?.[i];
+    return '<label>'+number(i+1)+' · '+esc(leg.route)+'<input type="text" inputmode="decimal" dir="ltr" data-numeric="mileage" data-leg-key="'+esc(key)+'" value="'+esc(saved?.key===key?formatMileage(saved.km):'')+'"></label>';
+  }).join('')+'</div></div>':'';
   const program=planned.length?'<section class="bamco-day-block phase-daily-summary"><h3>برنامه این روز</h3>'+planned.map((leg,i)=>'<div><span class="chip">'+number(i+1)+'</span><strong>'+esc(leg.route)+'</strong><span>'+esc(leg.loadCondition||'')+'</span><b>'+number(leg.km)+' کیلومتر</b></div>').join('')+'</section>':'';
   const routeFields=comprehensive?'<div class="bamco-day-block"><h3>مسیر پیمایش</h3><div class="bamco-day-fields"><label>مبدا<input name="origin" required maxlength="160" value="'+esc(meta.origin)+'"></label><label>مقصد<input name="destination" required maxlength="160" value="'+esc(meta.destination)+'"></label><label class="bamco-span-2">نوع جاده<select name="roadType" required><option value="">انتخاب کنید</option>'+[['urban','شهری'],['rural','برون‌شهری'],['hot','گرمسیری'],['mountain','کوهستانی'],['offroad','خارج‌جاده / خاکی']].map(([id,label])=>'<option value="'+id+'" '+(meta.roadType===id?'selected':'')+'>'+label+'</option>').join('')+'</select></label></div></div>':'';
   const passengerCount=Math.max(1,meta.passengers.length);
@@ -180,7 +191,7 @@ function formMarkup(c,meta){
     '<label>کیلومتر شروع پیمایش<input name="startKm" type="text" dir="ltr" data-numeric="mileage" inputmode="decimal" required value="'+esc(formatMileage(meta.startKm))+'"></label>'+
     '<label>کیلومتر پایان پیمایش<input name="endKm" type="text" dir="ltr" data-numeric="mileage" inputmode="decimal" required value="'+esc(formatMileage(meta.endKm))+'"></label>'+
     '<label class="bamco-distance-field">کیلومتر طی‌شده<input name="distanceKm" type="text" dir="ltr" data-numeric="mileage" readonly tabindex="-1" value="'+esc(formatMileage(meta.distanceKm))+'" placeholder="محاسبه خودکار"></label>'+
-    '</div></div>'+routeFields+
+    '</div></div>'+routeFields+allocation+
     '<div class="bamco-day-block"><div class="bamco-block-heading"><h3>افراد حاضر در خودرو</h3><div class="bamco-inline-actions"><button type="button" class="secondary" data-add-passenger="1">+ افزودن سرنشین</button><button type="button" class="secondary" data-remove-passenger="1">حذف آخرین سرنشین</button></div></div><div class="bamco-day-fields"><label>نام و نام خانوادگی راننده<input name="driver" required autocomplete="name" value="'+esc(meta.driver)+'"></label><div id="bamco-passenger-fields" class="bamco-passenger-grid">'+Array.from({length:passengerCount},(_,index)=>passengerField(index,meta.passengers[index])).join('')+'</div></div></div>'+
     '<div class="bamco-day-block"><h3>شرایط محیطی</h3><div class="bamco-day-fields"><label>دمای هوا (درجه سانتی‌گراد)<select name="temperature" required><option value="">انتخاب دما</option>'+temperatureOptions(meta.temperature)+'</select></label><label>نوع آب‌وهوا<select name="weather" required><option value="">انتخاب کنید</option>'+['آفتابی','نیمه‌ابری','ابری','بارانی','برفی','مه‌آلود','باد شدید','گرد و غبار'].map(item=>'<option '+(meta.weather===item?'selected':'')+'>'+item+'</option>').join('')+'</select></label></div></div>'+
     '<details class="bamco-day-block bamco-optional-section"><summary>سوخت‌گیری</summary><div class="bamco-day-fields"><label>نوع بنزین<select name="fuelType"><option value="">انتخاب کنید</option>'+['معمولی','سوپر','یورو ۴','یورو ۵','سایر'].map(item=>'<option '+(meta.fuelType===item?'selected':'')+'>'+item+'</option>').join('')+'</select></label><label>جایگاه سوخت<input name="fuelStation" value="'+esc(meta.fuelStation)+'" placeholder="نام یا محل جایگاه"></label><label>لیتر بنزین زده‌شده<input name="fuelLiters" type="number" min="0" step="0.01" value="'+esc(meta.fuelLiters)+'"></label><label>کیلومتر خودرو هنگام سوخت‌گیری<input name="fuelOdometer" type="number" min="0" step="0.1" value="'+esc(meta.fuelOdometer)+'"></label></div></details>'+

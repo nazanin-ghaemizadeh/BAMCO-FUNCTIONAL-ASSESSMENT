@@ -10,8 +10,17 @@ const code=fs.readFileSync('supabase/functions/vehicle-technical-review/index.ts
 const req=body=>new Request('https://example.test',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer test',origin:'https://nazanin-ghaemizadeh.github.io'},body:JSON.stringify(body)});
 let r=await handler(req(input)),data=await r.json();assert.equal(r.status,200);assert.equal(data.promptId,activePrompt.id);assert.equal(data.promptRevision,2);assert.equal(data.language,'en');assert.equal(data.report.suggestions.length,5);assert.equal(requestToOpenAI.input[0].content,Contract.composePrompt(activePrompt.definition.content,'en'));assert.equal(requestToOpenAI.store,false);assert.equal(requestToOpenAI.text.format.strict,true);
 const sent=requestToOpenAI;assert.equal((await handler(req({...input,bankPromptId:'stale-prompt'}))).status,409);assert.equal(requestToOpenAI,sent);const active=activePrompt;activePrompt=null;assert.equal((await handler(req(input))).status,409);assert.equal(requestToOpenAI,sent);activePrompt=active;
+const prompt="  تحلیل روند آزمون‌ها  ";
+r=await handler(req({...input,prompt}));assert.equal(r.status,200);assert.equal(requestToOpenAI.input[1].content,prompt);assert.equal(requestToOpenAI.input[1].role,'user');
+assert.equal((await handler(req({...input,prompt:' '}))).status,400);
+const unauthorized=req({...input,prompt});unauthorized.headers.delete('authorization');assert.equal((await handler(unauthorized)).status,401);
+const big=structuredClone(input),sub=big.criteria[0].subgroups[0];
+sub.items=Array.from({length:650},(_,i)=>({...sub.items[0],instructions:'profile '.repeat(60),day:i+1,id:'drive:'+(i+1)+':T1',evaluatorNote:'note '+i}));
+assert.equal((await handler(req({...big,prompt}))).status,200);
+const evidence=JSON.parse(requestToOpenAI.input[2].content),obs=evidence.criteria[0].subgroups[0].tests[0].observations;
+assert.equal(obs.length,650);assert.equal(obs[649][5],'note 649');
 const unsigned=req(input);unsigned.headers.delete('authorization');assert.equal((await handler(unsigned)).status,401);
 const old={...input,version:3,source:'BAMCO_EVALUATOR_PANEL_ANSWERED'};r=await handler(req(old));assert.equal(r.status,200);assert(!requestToOpenAI.input[0].content.includes('Write every output'));
-r=await handler(req({...input,criteria:[]}));assert.equal(r.status,400);r=await handler(new Request('https://example.test',{headers:{origin:'https://untrusted.example'}}));assert.equal(r.status,403);r=await handler(new Request('https://example.test'));data=await r.json();assert.equal(data.version,10);assert.equal(data.functional.promptId,Contract.promptId);assert.equal(data.configured,true);
+r=await handler(req({...input,criteria:[]}));assert.equal(r.status,400);r=await handler(new Request('https://example.test',{headers:{origin:'https://untrusted.example'}}));assert.equal(r.status,403);r=await handler(new Request('https://example.test'));data=await r.json();assert.equal(data.version,11);assert.equal(data.functional.promptId,Contract.promptId);assert.equal(data.configured,true);
 console.log('PASS review: shared prompt, raw-score bands, section/day/checkpoint evidence, strict output, legacy compatibility, origin and payload validation.');
 })().catch(e=>{console.error(e);process.exit(1)});

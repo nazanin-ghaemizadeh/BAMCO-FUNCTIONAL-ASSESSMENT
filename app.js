@@ -674,40 +674,11 @@ window.addEventListener('popstate',()=>{if(cloudSave&&caseDocument()&&location.h
 function activatePage(page){
  const keepFilters=state.tab==='comprehensive'&&page.tab==='comprehensive';
  dashboardModule=page.scope;
- state.tab=page.scope&&page.scope!=='comprehensive'?'results':page.tab;
+ state.tab=page.scope?'results':page.tab;
  dayScreen=page.tab==='comprehensive'?'menu':phases&&page.tab==='durability'?'phases':'days';if(!keepFilters){state.query='';state.category='همه';}state.page=0;
 }
-function routeClassification(s){
- const v=String(s||'').replace(/ي/g,'ی').replace(/ك/g,'ک');
- if(/برون.?شهری|دوطرفه/.test(v))return 'برون شهری';
- if(/شهری پرترافیک|ترافیک سنگین/.test(v))return 'شهری پرترافیک';
- if(/شهری روان|شهری کم.?ترافیک/.test(v))return 'شهری روان';
- if(/شهری|تهران/.test(v)&&!/بزرگراه|آزادراه|کوهستان|آفرود|خاکی/.test(v))return 'شهری';
- if(/آزادراه|بزرگراه/.test(v))return 'آزادراه / بزرگراه';
- if(/کوهستان|دیزین|پیچ/.test(v))return 'کوهستانی';
- if(/خاکی|آفرود|خارج.?جاده/.test(v))return 'خارج جاده';
- if(/برون.?شهری|دوطرفه/.test(v))return 'برون شهری';
- return v||'سایر';
-}
-function routeMixHtml(tab){
- const plan=tab==='drive'?driveProgram():dayCategoryPlan();
- const group={};const actual=state.mileage[tab]||{};let got=0;
- for(const p of plan){
-  const k=p.routeId?({urban:'شهری',rural:'جاده برون‌شهری',hot:'جاده گرمسیری',offroad:'خارج‌جاده/مسیر خاکی',mountain:'جاده کوهستانی'}[p.routeId]||p.type):routeClassification(p.type||p.route);group[k]??={target:0,actual:0,days:0};
-  group[k].target+=p.km;group[k].days++;
-  const real=num(actual[p.day]);if(Object.prototype.hasOwnProperty.call(actual,p.day)&&Number.isFinite(real)&&real>=0){group[k].actual+=real;got+=real}
- }
- const total=plan.reduce((a,b)=>a+b.km,0);
- const row=(label,target,real,days,totalRow=false)=>{
- const targetShare=total?100*target/total:0,actualShare=got?100*real/got:0,coverage=target?100*real/target:0;
- return '<tr'+(totalRow?' class="route-total"':'')+'><th scope="row">'+esc(label)+'</th><td>'+number(days)+'</td><td>'+number(targetShare)+'٪</td><td>'+number(target)+'</td><td>'+number(real)+'</td><td>'+number(actualShare)+'٪</td><td>'+number(Math.max(0,target-real))+'</td><td>'+number(coverage)+'٪</td></tr>';
- };
- return '<div class="route-report"><div class="section-heading"><h2>پایش برنامه و پیمایش '+(tab==='drive'?'قابلیت رانندگی':'دوام')+'</h2></div><div class="route-table-scroll"><table class="result-table route-progress-table"><caption>مسافت‌ها بر حسب کیلومتر؛ تحقق برابر پیمایش ثبت‌شده تقسیم بر هدف است.</caption><thead><tr><th scope="col">نوع مسیر</th><th scope="col">روزهای برنامه</th><th scope="col">سهم هدف</th><th scope="col">هدف برنامه</th><th scope="col">پیمایش ثبت‌شده</th><th scope="col">سهم پیمایش</th><th scope="col">باقی‌مانده</th><th scope="col">تحقق برنامه</th></tr></thead><tbody>'+Object.entries(group).sort((a,b)=>b[1].target-a[1].target).map(([k,v])=>row(k,v.target,v.actual,v.days)).join('')+'</tbody><tfoot>'+row('جمع کل',total,got,plan.length,true)+'</tfoot></table></div><p class="route-table-note">پیمایش از مقادیر ثبت‌شده روزهای آزمون محاسبه می‌شود؛ روزهای بدون ثبت، صفر در نظر گرفته می‌شوند.</p></div>';
-
-}
-
 function renderResults(){
- byId('resultsPanel').innerHTML='<div class="toolbar">'+(readOnly?'':'<button class="primary" data-report-save></button><span data-report-save-status role="status"></span>')+'<button class="primary" data-dashboard-export>خروجی اکسل داشبورد</button><button class="secondary" data-exportcsv="1">دریافت گزارش آزمون‌ها</button><button class="secondary" data-dashboard-print>چاپ داشبورد</button></div><div id="assessmentDashboard"></div>'+(dashboardModule==='supplementary'?'':dashboardModule?routeMixHtml(dashboardModule):routeMixHtml('drive')+routeMixHtml('durability'));
+ byId('resultsPanel').innerHTML='<div class="toolbar"><button type="button" class="primary" data-dashboard-pdf>خروجی PDF</button></div><div id="assessmentDashboard"></div>';
  window.BAMCO_DASHBOARD?.render();
 }
 

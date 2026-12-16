@@ -116,6 +116,22 @@ function normalizePayload(raw: any) {
   };
 }
 
+// Repeated day/phase scores share a question title and test conditions.
+// Preserve every observation without sending hundreds of copies of the profile.
+function reviewEvidence(payload: any) {
+  if (!payload.promptId || payload.answeredItems < 100) return payload;
+  return {...payload, criteria:payload.criteria.map((criterion: any)=>({
+    ...criterion, subgroups:criterion.subgroups.map((sub: any)=>{
+      const tests=new Map();
+      for (const item of sub.items) {
+        const key=JSON.stringify([item.testId,item.title,item.section]);
+        if (!tests.has(key)) tests.set(key,{testId:item.testId,title:item.title,section:item.section,observations:[]});
+        tests.get(key).observations.push([item.id,item.day,item.route,item.checkpoint,item.score,item.evaluatorNote]);
+      }
+      return {id:sub.id,title:sub.title,columns:["recordId","day","road","checkpoint","score","note"],tests:[...tests.values()]};
+    })
+  }))};
+}
 function extractOutputText(data: any) {
   if (typeof data?.output_text === "string" && data.output_text.trim()) return data.output_text.trim();
   for (const item of data?.output || []) {
@@ -143,18 +159,32 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(origin) });
 
   const apiKey = Deno.env.get("OPENAI_API_KEY") || "";
-  if (req.method === "GET") return jsonResponse({ ok: true, configured: Boolean(apiKey), model: MODEL, version: 10, functional: { promptId: FunctionalReview.promptId, prompt: FunctionalReview.prompt("fa") } }, 200, origin);
+  if (req.method === "GET") return jsonResponse({ ok: true, configured: Boolean(apiKey), model: MODEL, version: 11, functional: { promptId: FunctionalReview.promptId, prompt: FunctionalReview.prompt("fa") } }, 200, origin);
   if (req.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405, origin);
   if (!apiKey) return jsonResponse({ error: "openai_key_missing" }, 503, origin);
 
   const length = Number(req.headers.get("content-length") || 0);
-  if (length > 220000) return jsonResponse({ error: "payload_too_large" }, 413, origin);
+  const MAX_REVIEW_BYTES = 2_000_000;
+  if (length > MAX_REVIEW_BYTES) return jsonResponse({ error: "payload_too_large" }, 413, origin);
 
   let needsPortalAccess = false;
   let expectedPromptId: string | undefined;
   let selectedPrompt: any = null;
+  let userPrompt = "";
   let payload: ReturnType<typeof normalizePayload>;
-  try { const body = await req.text(); if (new TextEncoder().encode(body).length > 220000) return jsonResponse({error:"payload_too_large"},413,origin); const raw = JSON.parse(body); expectedPromptId = typeof raw.bankPromptId === "string" ? raw.bankPromptId : undefined; needsPortalAccess = raw?.version === 4 || raw?.portal === "functional"; payload = normalizePayload(raw); }
+  try {
+    const body = await req.text();
+    if (new TextEncoder().encode(body).length > MAX_REVIEW_BYTES) return jsonResponse({error:"payload_too_large"},413,origin);
+    const raw = JSON.parse(body);
+    if (raw?.version !== 4 && new TextEncoder().encode(body).length>220000) return jsonResponse({error:"payload_too_large"},413,origin);
+    expectedPromptId = typeof raw.bankPromptId === "string" ? raw.bankPromptId : undefined;
+    needsPortalAccess = raw?.version === 4 || raw?.portal === "functional";
+    if (raw?.version === 4 && raw.prompt !== undefined) {
+      if (typeof raw.prompt !== "string" || !raw.prompt.trim() || raw.prompt.length > 12000) throw Error("invalid_prompt");
+      userPrompt = raw.prompt;
+    }
+    payload = normalizePayload(raw);
+  }
   catch (error) {
     const code = error instanceof Error ? error.message : "invalid_payload";
     return jsonResponse({ error: code === "empty_assessment" ? code : "invalid_payload" }, 400, origin);
@@ -169,7 +199,7 @@ Deno.serve(async (req: Request) => {
     const profile = r.ok ? await r.json() : null;
     if (!profile || !(profile.admin || profile.grants?.includes("results"))) return jsonResponse({error:"forbidden"},403,origin);
   }
-  if (payload.promptId) {
+  if (payload.promptId && !userPrompt) {
     try {
       const response = await fetch(Deno.env.get("SUPABASE_URL")+"/rest/v1/rpc/bamco_banks", {
         method:"POST", headers:{apikey:Deno.env.get("SUPABASE_ANON_KEY")!, Authorization:req.headers.get("Authorization")!, "Content-Type":"application/json"},
@@ -181,6 +211,8 @@ Deno.serve(async (req: Request) => {
       if (expectedPromptId && expectedPromptId !== selectedPrompt.id) return jsonResponse({error:"prompt_changed"},409,origin);
     } catch { return jsonResponse({error:"prompt_bank_unavailable"},503,origin); }
   }
+  const evidence = JSON.stringify(reviewEvidence(payload));
+  if (new TextEncoder().encode(evidence).length > 350000) return jsonResponse({error:"payload_too_large"},413,origin);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 90000);
   try {
@@ -193,8 +225,9 @@ Deno.serve(async (req: Request) => {
         store: false,
         reasoning: { effort: "low" },
         input: [
-          { role: "system", content: selectedPrompt ? FunctionalReview.composePrompt(selectedPrompt.definition.content,payload.language) : FIXED_PROMPT },
-          { role: "user", content: JSON.stringify(payload) }
+          { role: "system", content: userPrompt ? FunctionalReview.composePrompt("Review the supplied vehicle assessment. The first user message is the requested analysis and the second is evidence.",payload.language) : selectedPrompt ? FunctionalReview.composePrompt(selectedPrompt.definition.content,payload.language) : FIXED_PROMPT },
+          ...(userPrompt ? [{role:"user", content:userPrompt}] : []),
+          { role: "user", content: evidence }
         ],
         text: { format: { type: "json_schema", name: "bamco_vehicle_technical_review", strict: true, schema: OUTPUT_SCHEMA } },
         max_output_tokens: payload.promptId ? 3800 : 2200
@@ -213,7 +246,7 @@ Deno.serve(async (req: Request) => {
     if (!text) return jsonResponse({ error: "empty_model_response" }, 502, origin);
     try {
       const report = validateReport(JSON.parse(text));
-      return jsonResponse({ ok: true, report, model: MODEL, answeredItems: payload.answeredItems, ...(payload.promptId ? {promptId:selectedPrompt.id,promptRevision:selectedPrompt.definition.version,promptTitle:selectedPrompt.definition.title,language:payload.language} : {}) }, 200, origin);
+      return jsonResponse({ ok: true, report, model: MODEL, answeredItems: payload.answeredItems, ...(userPrompt ? {promptId:"custom",language:payload.language} : payload.promptId ? {promptId:selectedPrompt.id,promptRevision:selectedPrompt.definition.version,promptTitle:selectedPrompt.definition.title,language:payload.language} : {}) }, 200, origin);
     } catch (error) {
       console.error("Invalid structured model response", error);
       return jsonResponse({ error: "invalid_model_response" }, 502, origin);

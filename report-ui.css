@@ -434,44 +434,86 @@ html[dir] body #assessmentDashboard .rd-specs :is(td,th,span,bdi){vertical-align
 .rd-road-tag svg{width:31px;height:31px;flex-shrink:0}
 .rd-journey .report-metric:nth-child(5){grid-column:1/-1;min-height:0;padding:10px 15px}
 .rd-journey .report-metric:nth-child(5)>div{display:flex;align-items:center;gap:15px}
-#assessmentDashboard .route-progress-table{display:block;min-width:0;width:100%;border:0;background:none;margin:0;padding:0}
-.route-progress-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.route-progress-table tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.route-progress-table tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto 1fr auto;align-items:stretch;border-radius:17px;border:1px solid color-mix(in srgb,var(--color) 20%,white);background:linear-gradient(135deg,#ffffff88,transparent 58%),var(--wash);overflow:hidden}
-.route-progress-table tr:last-child:nth-child(odd){grid-column:1/-1}
-#assessmentDashboard .route-progress-table td{display:flex;align-items:center;justify-content:center;min-width:0;border:0;white-space:normal;overflow-wrap:anywhere;text-align:center;padding:10px;font-size:17px;color:var(--color);background:none;line-height:1.3}
-#assessmentDashboard .route-progress-table td:first-child{grid-column:1/3;justify-content:flex-start;gap:8px;font-size:21px;font-weight:bold;text-align:start}
-.route-progress-table td:nth-child(2):before{order:2}
-.route-progress-table td:nth-child(n+3):nth-child(-n+5):before{text-align:center}
-.route-progress-table td:first-child svg{width:66px;height:66px;flex-shrink:0}
-#assessmentDashboard .route-progress-table td:nth-child(2){grid-column:3;gap:6px;font-size:16px;flex-wrap:wrap;justify-self:end;align-self:center;border-radius:12px;background:#ffffffc9;margin-inline-end:15px;padding:5px 12px}
-.route-progress-table td:not(:first-child):before{content:attr(data-label);text-align:start;font-size:15px;font-weight:400}
-#assessmentDashboard .route-progress-table td:nth-child(n+3):nth-child(-n+5){grid-row:3;flex-direction:column;justify-content:space-between;font-size:22px;font-weight:bold;gap:5px;background:#ffffffeb;padding:12px 6px}
-#assessmentDashboard .route-progress-table td:nth-child(4){border-inline:1px solid var(--wash)}
-#assessmentDashboard .route-progress-table td:last-child{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:1fr auto;justify-items:stretch;gap:6px;font-size:20px;font-weight:bold;text-align:start;padding:0 18px 17px}
-.rd-route-track{grid-column:1/-1;height:10px;border-radius:12px;background:#ffffffd9;box-shadow:inset 0 1px 3px #25463818;overflow:hidden}
-.rd-route-track i{height:100%;display:block;border-radius:inherit;background:linear-gradient(100deg,#ffffff30,transparent),var(--color)}
+/* Each trip has a landscape on the right, independent of the reading direction. */
+.rd-trip-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,436px),1fr));gap:18px}
+.rd-grid-days{grid-template-columns:repeat(auto-fit,minmax(min(100%,314px),1fr));gap:14px}
+.rd-trip{
+ position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;
+ display:grid;grid-template-rows:auto 1fr auto;align-content:center;min-width:0;
+ background:linear-gradient(100deg,#fff 15%,#ffffffa6 60%,transparent 100%),var(--trip-wash);
+ border:1px solid var(--trip-sky);border-color:color-mix(in srgb,var(--trip-color) 26%,#fff);
+ border-radius:22px;box-shadow:0 6px 17px #21374508;color:var(--trip-ink);
+ font-variant-numeric:tabular-nums;line-height:1.35;
+}
+.rd-trip-art{position:absolute;inset:0 0 0 auto;z-index:-1;display:flex;justify-content:flex-end;align-items:flex-end;direction:ltr;width:min(34cqi,205px);pointer-events:none}
+.rd-trip-art>svg{display:block;width:100%;height:auto;max-height:100%;flex:none;filter:saturate(1.23)}
+.rd-trip-mixed{align-items:center;justify-content:center;flex-wrap:wrap;align-content:center}
+.rd-trip-mixed>svg{width:50%;height:auto}
+.rd-trip-mixed>.rd-icon{width:52px}
+.rd-trip-mixed>svg:first-child:nth-last-child(2),.rd-trip-mixed>svg:nth-child(2):last-child{width:70%;margin-block:-5%}
+.rd-trip-mixed>svg:first-child:nth-last-child(2){margin-right:19%}
+.rd-trip-mixed>svg:nth-child(2):last-child{margin-left:19%}
+.rd-trip-name,.rd-trip dl,.rd-trip-progress{margin:0 min(34cqi,205px) 0 20px;min-width:0}
+.rd-trip-name{display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px;padding-top:17px}
+.rd-trip h3{margin:0;flex-basis:100%;color:#193f45;font-size:23px;line-height:1.35;overflow-wrap:anywhere}
+.rd-trip-type,.rd-day-badge,.rd-trip-date{display:inline-flex;align-items:center;gap:6px;min-width:0;font-size:15px;line-height:1.4}
+.rd-trip-type{border-radius:11px;background:var(--trip-wash);padding:3px 11px;font-weight:bold}
+.rd-day-badge{color:#49645f}
+.rd-day-badge svg,.rd-trip-progress svg,.rd-trip dt svg{width:17px;height:17px}
+.rd-trip-types .rd-trip-name h3{flex:1}
+.rd-trip-types .rd-day-badge,.rd-grid-days .rd-trip-name>.rd-day-badge{padding:4px 9px;background:var(--trip-wash);color:var(--trip-ink);border-radius:10px;font-weight:bold}
+.rd-trip dl{display:grid;grid-template-columns:1fr 1.24fr 1fr;align-self:center;gap:5px;padding:17px 0 13px}
+.rd-trip dl div{display:grid;justify-items:center;align-content:space-between;gap:5px;min-width:0;padding:0 2px}
+.rd-trip dt{display:flex;flex-direction:column;gap:3px 5px;align-items:center;justify-content:center;color:#49615f;font-size:15px;text-align:center;line-height:1.25}
+.rd-trip dt svg{color:#477fc0}
+.rd-trip dl div:nth-child(2) svg{color:#14856b}
+.rd-trip dl div:nth-child(3) svg{color:#bd7919}
+.rd-trip dd{display:grid;justify-content:center;align-items:center;min-height:29px;font-size:21px;font-weight:bold;margin:0;color:#254942;line-height:1.24;overflow-wrap:anywhere;max-width:100%}
+.rd-trip dl div:nth-child(2) dd{color:var(--trip-ink);font-size:24px}
+.rd-trip dl div:nth-child(2) dd.rd-unallocated{font-size:15px;line-height:1.35;text-align:center}
+.rd-trip-progress{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 10px;font-size:15px;padding-bottom:19px}
+.rd-trip-progress bdi{font-size:21px;font-weight:bold;display:flex;align-items:center;gap:6px;line-height:1.18}
+.rd-trip-progress>div{grid-column:1/-1;position:relative;background:var(--trip-wash);height:10px;overflow:hidden;border-radius:20px;box-shadow:inset 0 1px 3px #26485816}
+.rd-trip-progress i{height:100%;display:block;border-radius:inherit;background:linear-gradient(100deg,var(--trip-color),var(--trip-sky));position:relative;overflow:hidden}
+.rd-trip-progress i:after{content:'';position:absolute;inset-inline-end:3px;top:2px;width:6px;height:6px;background:white;border-radius:50%}
+[dir=ltr] .rd-trip-progress i{background:linear-gradient(100deg,var(--trip-sky),var(--trip-color))}
+.rd-grid-days .rd-trip{grid-template-rows:1fr auto;border-radius:18px}
+.rd-grid-days .rd-trip-art{width:min(35cqi,145px)}
+.rd-grid-days :is(.rd-trip-name,dl){margin-right:min(35cqi,145px);margin-left:15px}
+.rd-grid-days .rd-trip-name{padding-top:13px;gap:5px 8px;align-content:start}
+.rd-grid-days .rd-trip-date,.rd-trip-road{font-size:14px}
+.rd-grid-days h3{font-size:19px}
+.rd-grid-days dl{grid-template-columns:1fr 1.2fr;padding:12px 0 14px}
+.rd-grid-days :is(dd,dl div:nth-child(2) dd){font-size:20px}
+#assessmentDashboard .rd-trip-open{position:absolute;inset:0;z-index:1;cursor:pointer;background:transparent;box-shadow:none;border:0;border-radius:inherit;min-width:0;margin:0;padding:0;width:100%;height:100%;transform:none}
+#assessmentDashboard .rd-trip-open:focus-visible{outline:3px solid var(--trip-color);outline-offset:-4px}
+#assessmentDashboard .rd-trip-open:hover{box-shadow:inset 0 0 0 1px var(--trip-color)}
+@container(max-width:505px){
+ .rd-trip dt{font-size:14px}
+ .rd-trip h3{font-size:20px}
+ .rd-trip-name,.rd-trip dl,.rd-trip-progress{margin-left:14px}
+ .rd-trip dl{padding:13px 0 10px}
+ .rd-trip dd,.rd-trip dl div:nth-child(2) dd{font-size:20px}
+}
+@container(max-width:430px){
+ .rd-trip .rd-trip-art{width:min(37cqi,117px);height:min(42cqi,128px);overflow:hidden;border-bottom-left-radius:65% 24%;border-bottom-right-radius:30% 16%}
+ .rd-trip .rd-trip-name{margin:0 min(37cqi,117px) 0 14px;min-height:min(42cqi,128px);align-content:center;gap:6px;padding:10px 0;box-sizing:border-box}
+ .rd-trip-types .rd-trip-name h3{flex-basis:100%}
+ .rd-trip dl,.rd-grid-days .rd-trip dl,.rd-trip-progress{margin-inline:12px}
+ .rd-trip dl,.rd-grid-days dl{padding:12px 0}
+ .rd-grid-days h3{font-size:18px}
+ .rd-trip-progress{padding-bottom:14px}
+ .rd-trip dt{font-size:14px}
+ .rd-trip-type,.rd-day-badge{font-size:14px}
+}
 [data-chart-container=mileage]{direction:ltr}
 [data-chart-container=mileage] svg{width:100%;min-width:720px}
 [data-mileage]{cursor:pointer}
 [data-mileage]:is(:hover,:focus-visible)>rect:first-child{fill:#21725914}
-@container(max-width:720px){
- .route-progress-table tbody{grid-template-columns:minmax(0,1fr)}
- #assessmentDashboard .route-progress-table td:first-child{font-size:18px}
- .route-progress-table td:first-child svg{width:50px;height:50px}
- .route-progress-table td:not(:first-child):before{font-size:14px}
- #assessmentDashboard .route-progress-table td:nth-child(2){font-size:15px;padding:6px;margin-inline-end:8px}
- #assessmentDashboard .rd-itinerary{display:block;min-width:0;border:0}
- .rd-itinerary thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- .rd-itinerary tbody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:12px}
- .rd-itinerary tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:var(--edge);border-radius:14px;overflow:hidden}
- #assessmentDashboard .rd-itinerary tbody tr td{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:16px;line-height:1.4;background:white;border-bottom:var(--edge);padding:9px;gap:4px}
- #assessmentDashboard .rd-itinerary tbody tr td:nth-child(-n+2){background:#f3f8f6;color:#184d41;font-weight:bold}
- #assessmentDashboard .rd-itinerary td:last-child:nth-child(odd){grid-column:1/-1}
- .rd-itinerary td:before{content:attr(data-label);font-size:14px;color:#537269;font-weight:400}
-}
-@container(max-width:350px){
- #assessmentDashboard .route-progress-table td:first-child{font-size:16px;gap:4px;padding-inline:6px}
- .route-progress-table td:first-child svg{width:42px;height:42px}
- .route-progress-table td:not(:first-child):before{font-size:13px}
+
+@container(min-width:310px) and (max-width:430px){
+ .rd-grid-days .rd-trip .rd-trip-art{height:100%;width:35cqi;border-radius:0}
+ .rd-grid-days .rd-trip :is(.rd-trip-name,dl){min-height:0;margin:0 35cqi 0 12px}
+ .rd-grid-days .rd-trip .rd-trip-name{padding:12px 0 0}
+ .rd-grid-days .rd-trip dl{padding:10px 0}
 }

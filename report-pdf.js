@@ -54,11 +54,15 @@ async function create(d,valid=()=>true){
  let pages=[],offset=2,y=0,links=[],current=null,subsection=0;
  const chapters=[],frontPages=[],bodyPages=pages;
  // Decode each of the day planner's five illustrations just once, including for long trip logs.
- const roadImages=new Map();
- await Promise.all(Object.entries(d.roads||{}).map(async([key,{svg}])=>{
+ const roadImages=new Map(),roadScenes=new Map();
+ async function decodeRoad(key,svg,cache){
+  if(!svg)return;
   const img=new Image(),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
-  try{img.src=url;await img.decode();roadImages.set(key,img)}finally{URL.revokeObjectURL(url)}
- }));
+  try{img.src=url;await img.decode();cache.set(key,img)}finally{URL.revokeObjectURL(url)}
+ }
+ await Promise.all(Object.entries(d.roads||{}).flatMap(([key,{svg,scene}])=>[
+  decodeRoad(key,svg,roadImages),decodeRoad(key,scene,roadScenes)
+ ]));
  function roadImage(key,x,cy,size){
   const img=roadImages.get(key);
   if(img)ctx.drawImage(img,x-size/2,cy-size/2,size,size);
@@ -197,31 +201,79 @@ async function create(d,valid=()=>true){
   text(label('scoredSubs','Scored subcriteria'),pos(233),y+26,18,navy,start,true,510);
   y+=206;
  }
+ // Match the dashboard's art and mileage values. Reserve each pair as a unit,
+ // including additional title lines on days that contain several routes.
+ const tripWidth=(A-14)/2,tripBody=tripWidth-150;
+ function tripLayout(block,index){
+  const daily=block.group==='days',program=block.group==='routes',row=block.rows[index];
+  const title=wrap(row[daily?2:0],tripBody,18,true);
+  const type=daily?row[3]:program?row[1]:'';
+  const lines=type?wrap(type,daily?tripBody:tripBody-94,14,true):[];
+  const height=(daily?132:180)+(title.length-1)*23+Math.max(0,lines.length-(daily?0:1))*18;
+  return {title,lines,height,row,daily,first:daily?4:program?3:2};
+ }
+ function tripPair(block,first){
+  const pair=block.panels.slice(first,first+2).map((_,i)=>tripLayout(block,first+i));
+  return {pair,h:Math.max(...pair.map(p=>p.height))};
+ }
  async function roadPanels(block){
-  const {panels,heads,rows}=block;
-  if(!panels.length)return table(block);
-  const width=(A-14)/2;
-  for(let first=0;first<panels.length;first+=2){
-   await space(165);
-   panels.slice(first,first+2).forEach(({kind,coverage,unit},j)=>{
-    const row=rows[first+j],{ink:fg,wash}=d.roads[kind]||{ink:muted,wash:pale};
-    const w=first===panels.length-1?A:width,x=pos(j*(width+14),w),at=dx=>rtl?x+w-dx:x+dx;
-    rect(x,y,w,148,wash,14);
-    roadImage(kind,at(40),y+33,58);
-    text(row[0],at(75),y+30,19,fg,start,true,w-179);
-    text(row[1]+' '+unit,at(w-18),y+30,15,fg,end,true,88);
-    text(heads[5],at(18),y+67,14,fg,start,false,w-138);
-    text(row[5],at(w-18),y+67,17,fg,end,true,112);
-    rect(x+18,y+82,w-36,7,'#ffffff',4);
-    if(coverage){const fill=(w-36)*coverage;rect(rtl?x+w-18-fill:x+18,y+82,fill,7,fg,4)}
-    rect(x+2,y+97,w-4,49,'#ffffffd9',11);
-    for(let i=0;i<3;i++){
-     const cx=at((i+.5)*w/3);
-     text(heads[i+2],cx,y+110,13,muted,'center',false,w/3-14);
-     text(row[i+2],cx,y+132,17,fg,'center',true,w/3-14);
+  const {panels,heads,symbols,caption}=block;
+  if(!panels.length){await space(50);text(block.rows[0][0],pos(0),y+18,15,muted,start);y+=45;return}
+  for(let offset=0;offset<panels.length;offset+=2){
+   const {pair,h}=tripPair(block,offset);
+   if(h>B-155){
+    await table({...block,rows:pair.map(p=>p.row)});
+    continue;
+   }
+   if(await space(h+12)){
+    text(caption,pos(0),y+9,16,navy,start,true);
+    y+=28;
+   }
+   pair.forEach(({title,lines,row,daily,first},j)=>{
+    const {kind,coverage,dayLabel,keys}=panels[offset+j];
+    const {ink:fg,wash,accent=teal,sky=line}=d.roads[kind]||{ink:muted,wash:pale};
+    const x=pos(j*(tripWidth+14),tripWidth),left=x+14,at=dx=>left+(rtl?tripBody-dx:dx);
+    rect(x,y,tripWidth,h,sky,17);rect(x+1,y+1,tripWidth-2,h-2,wash,16);
+    const bg=ctx.createLinearGradient(x,y,x+tripWidth,y);
+    bg.addColorStop(0,'#ffffff');bg.addColorStop(.8,'#ffffff28');
+    rect(x+1,y+1,tripWidth-2,h-2,bg,16);
+    const scene=roadScenes.get(kind);
+    if(scene){
+     const artHeight=Math.min(156,h-2),artWidth=artHeight*180/208;
+     ctx.save();ctx.beginPath();ctx.roundRect(x+1,y+1,tripWidth-2,h-2,16);ctx.clip();
+     ctx.drawImage(scene,x+tripWidth-1-artWidth,y+h-1-artHeight,artWidth,artHeight);ctx.restore();
+    }else{
+     const parts=keys||[kind],size=Math.min(65,118/Math.ceil(parts.length/2));
+     parts.forEach((key,i)=>roadImage(key,x+tripWidth-66+(i%2-.5)*size,y+h/2+(Math.floor(i/2)-(Math.ceil(parts.length/2)-1)/2)*size,size));
+    }
+    const tagY=y+(daily?19:25+23*title.length);
+    title.forEach((s,i)=>text(s,at(0),y+(daily?43:20)+i*23,18,navy,start,true,tripBody));
+    const badge=74,origin=daily?0:tripBody-badge;
+    rect(at(origin+(rtl?badge:0)),tagY-11,badge,22,wash,8);
+    text(dayLabel,at(origin+badge/2),tagY,14,fg,'center',true,badge-7);
+    if(daily)text(row[1],at(tripBody),tagY,14,muted,end,false,tripBody-badge-4);
+    lines.forEach((s,i)=>text(s,at(0),tagY+(daily?24+title.length*23:0)+i*18,14,fg,start,true,daily?tripBody:tripBody-badge-8));
+    const bottom=y+h,count=daily?2:3,col=tripBody/count;
+    for(let i=0;i<count;i++){
+     const cx=at((i+.5)*col),cy=bottom-(daily?41:86);
+     symbol(symbols[i],cx,cy-17,14,['#477fc0','#14856b','#bd7919'][i]);
+     text(heads[first+i],cx,cy,13,muted,'center',false,col-4);
+     text(row[first+i],cx,cy+23,18,i===1?fg:ink,'center',true,col-4);
+    }
+    if(!daily){
+     text(heads[first+3],at(0),bottom-35,14,fg,start,false,tripBody-91);
+     text(row[first+3],at(tripBody),bottom-35,17,fg,end,true,91);
+     rect(left,bottom-19,tripBody,8,wash,4);
+     if(coverage){
+      const size=tripBody*coverage,tx=rtl?left+tripBody-size:left;
+      const grad=ctx.createLinearGradient(at(0),0,at(tripBody),0);
+      grad.addColorStop(0,sky);grad.addColorStop(1,accent);
+      rect(tx,bottom-19,size,8,grad,4);
+      if(size>9)rect(rtl?tx+2:tx+size-6,bottom-17,4,4,'#fff',2);
+     }
     }
    });
-   y+=162;
+   y+=h+12;
   }
  }
  async function table({heads,rows,widths,band,meters,phases,symbols,criteria,roadColumn,grades,gradeColumn}){
@@ -424,7 +476,7 @@ async function create(d,valid=()=>true){
   if(b.label){
    const next=d.blocks[index+1],bounds=b.svg?.match(/viewBox="([^"]+)"/)?.[1].split(/\s+/).map(Number);
    const chartHeight=bounds?Math.min(b.height,A*bounds[3]/bounds[2]):b.height;
-   await heading(b.label,b.svg?chartHeight+(next?.legend?120:68):b.pictures?380:next?.kind==='roadPanels'?214:next?.heads?175:180,b.art);
+   await heading(b.label,b.svg?chartHeight+(next?.legend?120:68):b.pictures?380:next?.kind==='roadPanels'&&next.panels.length?tripPair(next,0).h+60:next?.heads?175:180,b.art);
   }
   if(b.kind==='metrics')await metrics(b);
   else if(b.kind==='highlights')await highlights(b.items);

@@ -189,12 +189,52 @@ const user=s=>'<span class="report-user-text" dir="auto">'+esc(s||'—')+'</span
 const dayKey=e=>e.phase?'p'+e.phase:e.day?String(e.day):'general';
 const roadKeys=e=>(e.kinds||[e.routeId]).filter(k=>k&& (k!=='mixed'||e.kinds?.length===1));
 const roadNames=e=>roadKeys(e).map(k=>t(k)).join(' / ');
-const roads=Object.fromEntries(['urban','rural','mountain','hot','offroad'].map((key,i)=>{
- const [ink,wash]=i===4?['#895b37','#f9eee2']:inkPairs[[1,0,2,3][i]];
- const svg=api.phaseIllustration({routeId:key}).icon.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" ');
- return [key,{ink,wash,svg}];
+// The same five characters as the day planner, in individual landscape vignettes.
+// Keep the artwork self-contained so that it also renders in a downloaded PDF.
+const routeThemes={
+ urban:   ['#205d90','#e8f5ff','#338dd3','#85caff','#b4e7e5'],
+ rural:   ['#12684f','#e3f8f1','#20a783','#70d7bd','#c9edaa'],
+ mountain:['#654197','#f3edff','#9065ce','#c6a9f3','#f4cbe7'],
+ hot:     ['#945213','#fff4da','#e48b22','#ffc36e','#ffe391'],
+ offroad: ['#9a4939','#fff0e7','#db7354','#ffab86','#f8ce91']
+};
+function roadScene(key,art,accent,sky,ground){
+ const skyline=key==='urban'?Array.from({length:8},(_,i)=>{
+  const x=18+22*i,h=[51,76,45,56,85,40,67,84][i];
+  return `<rect x="${x}" y="${150-h}" width="19" height="${h}" rx="3"/><path d="M${x+6} ${158-h}v${h-11}m7 0v-${h-11}" stroke="white" stroke-width="3" stroke-dasharray="4 5"/>`;
+ }).join(''):key==='mountain'?'<path d="M8 145 41 82l38 52 24-37 13 10 43-57 36 83v23Z"/><path d="m140 75 19-25 13 30-10-10-6 7-5-8z" fill="#fff"/>':
+ key==='offroad'?'<path d="M16 141 37 95h22l14 29 62 2 14-50 13-7h23l11 67z"/>':
+ '<path d="M14 147Q45 57 112 108Q141 74 190 96V159Z"/>';
+ const tree=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})">
+   <path d="M0 0v-18" fill="none" stroke="#718a72" stroke-width="3" stroke-linecap="round"/>
+   ${key==='hot'||key==='offroad'?'<path d="M0-3v-33m0 22q-12 0-12-11m12 6q9 0 9-12" stroke="#7ab393" stroke-linecap="round" fill="none" stroke-width="6"/>':
+     key==='mountain'?'<path fill="#649e91" stroke="#649e91" stroke-linejoin="round" stroke-width="3" d="M0-39 9-21H5l8 13h-26l8-13h-4z"/>':
+     '<ellipse cy="-23" rx="12" ry="17" fill="#79c6a4"/><path d="M0-6v-17m0 10 5-6" fill="none" stroke="#559e88" stroke-width="2" stroke-linecap="round"/>'}
+  </g>`;
+ const star=(x,y,r,color)=>`<path fill="${color}" transform="translate(${x} ${y}) scale(${r})" d="M0-7Q.9-.9 6 0 .9.9 0 7-.9.9-6 0-1-.9 0-7Z"/>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="416" viewBox="0 0 180 208" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+  <path fill="${sky}" opacity=".28" d="M180 0C11 1 62 80 22 127 4 147 5 186 32 208H180Z"/>
+  <circle cx="102" cy="89" r="68" fill="white" opacity=".54"/>
+  <g fill="#fff"><path d="M13 57q1-8 9-8a11 11 0 0 1 21-1q12-1 13 9Z"/><path d="M136 39q0-5 7-5a9 9 0 0 1 17 0q8 0 9 5Z"/></g>
+  <g fill="${accent}" opacity=".23">${skyline}</g>
+  <path fill="${sky}" d="M10 150Q50 96 114 139q30-27 66-29v98H46Q8 193 10 150Z"/>
+  <path fill="${ground}" d="M4 175Q35 118 114 142q39-20 66-17v83H42Q10 202 4 175Z"/>
+  <path fill="${accent}" opacity=".21" d="M8 186q50-36 107-20 31-22 65-19v61H39Q15 202 8 186Z"/>
+  <path fill="#fff" opacity=".93" d="M101 139c-74 25 89 21-52 69h51c89-60-64-48 12-69Z"/>
+  <path d="M105 139c-76 25 90 19-30 70" fill="none" stroke="${sky}" stroke-dasharray="5 6" stroke-width="2" stroke-linecap="round"/>
+  ${tree(27,156,.72)}${tree(168,144,1)}${tree(151,151,.59)}
+  <g fill="#fff" opacity=".82"><circle cx="48" cy="169" r="3"/><circle cx="57" cy="164" r="1.7"/><circle cx="154" cy="182" r="2"/><circle cx="145" cy="189" r="3"/></g>
+  <g transform="translate(22 9) scale(1.57)">${art}</g>
+  ${star(46,27,1.35,'#f4af4e')}${star(27,92,1,accent)}${star(160,66,1.3,'#fff')}${star(125,17,.8,accent)}
+ </svg>`;
+}
+const roads=Object.fromEntries(Object.entries(routeThemes).map(([key,[ink,wash,accent,sky,ground]])=>{
+ const icon=api.phaseIllustration({routeId:key}).icon;
+ const svg=icon.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" ');
+ const scene=roadScene(key,icon.slice(icon.indexOf('>')+1,-6),accent,sky,ground);
+ return [key,{ink,wash,accent,sky,svg,scene}];
 }));
-const roadArt=k=>Object.hasOwn(roads,k)?roads[k]:{ink:'#526866',wash:'#eef3f1',svg:''};
+const roadArt=k=>Object.hasOwn(roads,k)?roads[k]:{ink:'#526866',wash:'#eef3f1',accent:'#68958b',sky:'#bdddd7',svg:''};
 function roadTags(keys){
  return keys.map(k=>{
   const {ink,wash,svg}=roadArt(k);
@@ -625,7 +665,7 @@ function roadTables(j,fuel){
  return [
   {name:t('tracking')+' '+t(j.tab),heads:[t('route'),...heads],rows:j.types.map(r=>[t(r.kind),...summary(r)])},
   {name:t('program'),heads:[t('routeName'),t('route'),...heads],rows:j.routes.map(r=>[tx(r.label),t(r.kind),...summary(r)])},
-  {name:t('byDay'),heads:[t('day'),t('date'),t('routeName'),t('route'),t('plan'),t('actual')],rows:j.days.map(d=>[n(d.day),d.m.date||'—',tx(d.label),roadNames(d),n(d.km),n(d.actual)])}
+  {name:t('byDay'),heads:[t('day'),t('date'),t('routeName'),t('route'),t('plan'),t('actual')],rows:j.days.map(d=>[n(d.day),window.BAMCO_I18N?.formatDigits(d.m.date||'—')||d.m.date||'—',tx(d.label),roadNames(d),n(d.km),n(d.actual)])}
  ];
 }
 function roadMetrics({sum:s,tank},fuelView){
@@ -675,18 +715,49 @@ function fuelPanel(j){
  return panel+card(log.name,records.length?table(log.heads,records,'rd-fuel-log',true):empty('noFuel'),'','rd-fuel rd-fuel-history','fuelLog');
 }
 const journeySymbols=['target','mileage','finish','efficiency','unassigned'];
-function roadPanels(j){
- return j.types.map(r=>({kind:r.kind,unit:lang()==='en'?(r.days.size===1?'day':'days'):t('day'),coverage:!r.unknown&&r.recorded&&r.km?Math.min(1,r.actual/r.km):null}));
+// All views share the same mileage, formatted labels and order as the export.
+function roadPanels(j,group){
+ return j[group].map(r=>{
+  if(group==='days'){
+   const keys=roadKeys(r);
+   return {kind:keys.length===1?keys[0]:'mixed',keys,day:r.day,tab:j.tab,dayLabel:lang()==='zh'?'第'+n(r.day)+'天':t('day')+' '+n(r.day)};
+  }
+  const unit=lang()==='en'?(r.days.size===1?'day':'days'):t('day');
+  const coverage=!r.unknown&&r.recorded&&r.km?Math.min(1,r.actual/r.km):null;
+  return {kind:r.kind,dayLabel:n(r.days.size)+' '+unit,coverage};
+ });
+}
+const distanceIcons=['target','mileage','finish'];
+function routeTile(panel,row,heads,group){
+ const daily=group==='days',program=group==='routes';
+ const {kind,dayLabel,coverage}=panel,{ink,wash,accent,sky,scene}=roadArt(kind);
+ const art=scene||(panel.keys?.length?panel.keys.map(k=>roadArt(k).svg).join(''):'')||icon('routes');
+ const name=row[daily?2:0],type=daily?row[3]:program?row[1]:'';
+ const first=daily?4:program?3:2;
+ const metrics=distanceIcons.slice(0,daily?2:3).map((symbol,i)=>`<div><dt>${icon(symbol)}${esc(heads[first+i])}</dt><dd${row[first+i]===t('unassigned')?' class="rd-unallocated"':''}><bdi>${esc(row[first+i])}</bdi></dd></div>`).join('');
+ const progressColumn=first+3;
+ const bar=daily?'':`<div class="rd-trip-progress">
+   <span>${esc(heads[progressColumn])}</span><bdi>${coverage===1?icon('pass'):''}${esc(row[progressColumn])}</bdi>
+   <div aria-hidden="true"><i style="width:${100*(coverage||0)}%"></i></div></div>`;
+ const title=`<h3>${esc(name)}</h3>`;
+ const label=`<span class="rd-day-badge">${icon('calendar')}<bdi>${esc(dayLabel)}</bdi></span>`;
+ const date=daily&&row[1]!=='—'?`<bdi class="rd-trip-date">${esc(row[1])}</bdi>`:'';
+ const open=daily?`<button type="button" class="rd-trip-open" data-mileage="${esc(panel.tab)}" data-trip="${panel.day}" aria-haspopup="dialog" aria-label="${esc(dayLabel+' · '+name)}"></button>`:'';
+ return `<article class="rd-trip rd-trip-${group}" style="--trip-ink:${ink};--trip-wash:${wash};--trip-color:${accent};--trip-sky:${sky}">
+  <div class="rd-trip-art${scene?'':' rd-trip-mixed'}" aria-hidden="true">${art}</div>
+  <div class="rd-trip-name">${daily?label+date+title:title+(type?`<span class="rd-trip-type">${esc(type)}</span>`:'')+label}
+   ${daily?`<span class="rd-trip-road">${esc(type)}</span>`:''}</div>
+  <dl>${metrics}</dl>${bar}${open}
+ </article>`;
+}
+function routeGrid(j,table,group){
+ if(!table.rows.length)return empty('noData');
+ const panels=roadPanels(j,group);
+ return `<div class="rd-trip-grid rd-grid-${group}">${table.rows.map((row,i)=>routeTile(panels[i],row,table.heads,group)).join('')}</div>`;
 }
 function journeyPanel(j,summary){
  const metrics=roadMetrics(j,false).map(([name,value],i)=>`<article class="report-metric rd-fuel-${fuelIcons[i]||'drop'}"><span class="rd-fuel-symbol">${icon(journeySymbols[i])}</span><div><span>${esc(name)}</span><strong>${value}</strong></div></article>`);
- const tiles=roadPanels(j).map(({kind,coverage,unit},i)=>{
-  const {ink,wash,svg}=roadArt(kind);
-  return `<tr style="--wash:${wash};--color:${ink}">
-   ${summary.rows[i].map((val,k)=>`<td data-label="${esc(k===1?unit:summary.heads[k])}">${k===0?svg||icon('routes'):''}<bdi>${esc(val)}</bdi>${k===5?`<span class="rd-route-track" aria-hidden="true"><i style="width:${100*(coverage||0)}%"></i></span>`:''}</td>`).join('')}
-  </tr>`;
- });
- return `<div class="report-metrics">${metrics.join('')}</div>`+(tiles.length?`<table class="route-progress-table"><thead><tr>${summary.heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')}</tr></thead><tbody>${tiles.join('')}</tbody></table>`:empty('noData'));
+ return `<div class="report-metrics">${metrics.join('')}</div>`+routeGrid(j,summary,'types');
 }
 // Each point uses the recorded mileage for that day. A missing record stays distinct from a recorded zero.
 function mileageCharts(j,interactive=false){
@@ -722,19 +793,14 @@ function showMileage(tab,day){
  const details=[['date',entry.m.date],['routeName',tx(entry.label)],['plan',n(entry.km)+' '+t('km')],['actual',entry.actual==null?t('missingMileage'):n(entry.actual)+' '+t('km')]];
  popup(t('day')+' '+n(entry.day),roadTags(roadKeys(entry))+'<dl>'+details.filter(([,v])=>v).map(([k,v])=>`<div><dt>${t(k)}</dt><dd>${esc(v)}</dd></div>`).join('')+'</dl>');
 }
-function routeColumn(j,i){
- return i===1?{index:1,keys:j.routes.map(r=>[r.kind])}:{index:3,keys:j.days.map(roadKeys)};
-}
 function roadView(fuel){
  if(fuel)return roadReports(true).map(fuelPanel).join('')||card(t('fuel'),empty('noData'));
  return journeys.map(j=>{
   const [summary,...rest]=roadTables(j,false),charts=mileageCharts(j,true);
   const cards=[card(summary.name+' · '+t('km'),journeyPanel(j,summary),'','rd-journey','routes')];
   if(charts.length)cards.push(card(t('mileageChart')+' · '+t('km'),charts.map(svg=>chartFrame(svg,'mileage')).join(''),'','','performance'));
-  rest.forEach(({name,heads,rows},i)=>{
-   const {index,keys}=routeColumn(j,i+1);
-   const html=rows.map((row,k)=>row.map((v,col)=>col===index?roadTags(keys[k]):esc(v)));
-   cards.push(card(name+' · '+t('km'),rows.length?table(heads,html,'rd-itinerary',true):empty('noData'),'','rd-route-list',i?'calendar':'mileage'));
+  rest.forEach((section,i)=>{
+   cards.push(card(section.name+' · '+t('km'),routeGrid(j,section,i?'days':'routes'),'','rd-route-list',i?'calendar':'mileage'));
   });
   return cards.join('');
  }).join('')||card(t('routes'),empty('noData'));
@@ -1007,13 +1073,16 @@ function pdfData(){
    const top=roadMetrics(j,fuel);
    grid(top.map(x=>x[0]),[top.map(x=>x[1])],undefined,{kind:'metrics',symbols:(fuel?fuelIcons:journeySymbols).map(key=>icons[key])});
    for(const [i,a] of roadTables(j,fuel).entries()){
-    if(!fuel||i)heading(a.name);
+    const caption=fuel?a.name:a.name+' · '+t('km');
+    if(!fuel||i)heading(caption);
     if(fuel)grid(a.heads,a.rows,a.widths,a.phases?{phases:a.phases,symbols:a.phases.map(key=>icons[key])}:undefined);
-    else if(i===0){
-     grid(a.heads,a.rows,a.widths,{kind:'roadPanels',panels:roadPanels(j)});
+    else {
+     const group=['types','routes','days'][i];
+     grid(a.heads,a.rows,a.widths,{kind:'roadPanels',group,caption,panels:roadPanels(j,group),symbols:distanceIcons.map(k=>icons[k])});
+     if(i!==0)continue;
      const charts=mileageCharts(j);
      charts.forEach((svg,index)=>chart(t('mileageChart')+' · '+t('km')+(charts.length>1?' · '+ratio(index+1,charts.length):''),svg,280));
-    }else grid(a.heads,a.rows,a.widths,{roadColumn:routeColumn(j,i)});
+    }
    }
   }
  }

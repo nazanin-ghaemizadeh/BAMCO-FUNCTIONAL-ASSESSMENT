@@ -2,7 +2,7 @@
 // Real canvas output is also rendered for visual review before publishing.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const encoded=[],drawn=[],context={font:'16px sans-serif',textAlign:'center',direction:'rtl',fillStyle:'#000',
- scale(){},beginPath(){},roundRect(){},fill(){},stroke(){},arc(){},ellipse(){},moveTo(){},lineTo(){},save(){},restore(){},drawImage(){},
+ scale(){},beginPath(){},roundRect(){},clip(){},fill(){},stroke(){},arc(){},ellipse(){},moveTo(){},lineTo(){},save(){},restore(){},drawImage(){},
  createLinearGradient(){return {addColorStop(){}}},
  measureText(s){return {width:[...String(s)].length*(parseFloat(this.font.match(/(\d+)px/)?.[1]||16)*.5)}},
  fillRect(x,y,w,h){if(x===0&&y===0&&w===900&&h===1273)drawn.length=0},
@@ -53,6 +53,22 @@ const start=pageIds.indexOf(+records.match(/\/Dest \[(\d+) 0 R/)[1]);
 let repeated=0;for(const p of documentPages.slice(start)){if(p.some(t=>t.value.startsWith('TEST_'))){assert(p.some(t=>t.value==='امتیاز'),'Every continued table page repeats its header');repeated++}}assert(repeated>=3);
 const xref=Number(body.match(/startxref\n(\d+)/)[1]);assert.equal(body.slice(xref,xref+4),'xref');
 for(const [id] of objects){const lines=body.slice(xref).split('\n'),offset=Number(lines[id+2].slice(0,10));assert(body.slice(offset).startsWith(id+' 0 obj'))}
+// Pair pagination must keep the mileage and the complete route name together.
+const routes=Array.from({length:27},(_,i)=>['TRIP_'+i+' '+('مسیر طولانی '.repeat(i%4)), 'شهری', '۲','۳۰۰','۴۹۵','۰','RATE_'+i]);
+const routeData={...data,roads:{urban:{ink:'#143f48',wash:'#eef6f4',svg:'<svg/>',scene:'<svg/>'}},blocks:[
+ {section:'routes',label:'مسیرها'},{label:'برنامه مسیرها'},
+ {kind:'roadPanels',caption:'برنامه مسیرها',group:'routes',heads:['مسیر','نوع','روز','هدف','پیمایش','باقی‌مانده','تحقق'],rows:routes,
+  panels:routes.map(()=>({kind:'urban',dayLabel:'۲ روز',coverage:1})),symbols:[]}
+]};
+const offset=encoded.length;
+await create(routeData);
+const tripPages=encoded.slice(offset,-2);
+assert(tripPages.length>=3);
+for(const [i] of routes.entries()){
+ const matches=tripPages.filter(page=>page.some(t=>t.value.split(' ')[0]==='TRIP_'+i));
+ assert.equal(matches.length,1);
+ assert(matches[0].some(t=>t.value==='RATE_'+i));
+}
 await assert.rejects(create(data,()=>false),/Case changed/,'Changing cases cancels the download');
 for(const [lang,rtl] of [['en',false],['zh',false]]){const empty={...data,lang,rtl,blocks:[],pictures:[],title:lang==='zh'?'车辆评估':'Vehicle assessment',executive:{metrics:[],groups:[],attention:[]},score:'—',decision:'unrated',progress:0};const generated=await create(empty);assert(generated.size>0)}
 console.log('PASS report PDF: clickable contents, Unicode bookmarks, exact page destinations, long-note pagination, all records, repeated headers, coverage, images, empty cases, cancellation and three languages.');

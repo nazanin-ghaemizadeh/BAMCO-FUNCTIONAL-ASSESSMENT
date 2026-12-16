@@ -22,9 +22,31 @@ let trip=R.journey(daily,'drive',mix);assert.equal(trip.sum.unassigned,100);asse
 daily.missions['drive:1'].legMileage=[{key:'A',km:40},{key:'B',km:60}];
 trip=R.journey(daily,'drive',mix);assert.equal(trip.sum.unassigned,0);assert.deepEqual(Array.from(trip.routes,r=>r.actual),[40,60,200]);
 daily.missions['drive:2'].fuelOdometer=900;assert.equal(R.journey(daily,'drive',mix).tank.rate,null);
+const otherDay=api.drivePlan().find(p=>p.day!==day1&&p.day!==2&&R.routeKind(p)!==R.routeKind(api.drivePlan().find(d=>d.day===day1)));
+source.missions['drive:'+otherDay.day]={otherNotes:'OTHER ROAD'};
 let model=R.build(source),unit=model.units.find(u=>u.key==='drive:'+drive.id),trend=R.trends(model,unit.key);assert.equal(unit.avg,6);assert.equal(trend.days.length,2);assert.equal(trend.delta,-4);assert.equal(trend.entries[1].cumulative,300);assert.equal(model.entries.length,7);assert(model.provisional);assert(model.final>0&&model.final<=100);assert(model.completion<=1);
 assert.deepEqual(Object.values(model.pointBands).map(v=>v.length),[4,3,0]);
 const extremes=structuredClone(source);extremes.records[`drive:${day1}:${drive.id}`].score=2;extremes.records[`drive:${day2}:${drive.id}`].score=10;const extremeModel=R.build(extremes);assert(extremeModel.pointBands.weakness.some(e=>e.score===2));assert(extremeModel.pointBands.strength.some(e=>e.score===10));
+// Repeated scores 9,9,9 and one different test scored 6 give (9+6)/2
+// for the subcriterion. Flattening the four observations would give 8.25.
+const sample=(id,sub,score)=>({id,cat:drive.cat,sub,name:'SAMPLE TEST',score});
+const summaryFixture={config,missions:{
+ 'drive:1':{customTests:[sample('A','Repeated',9),sample('B','Repeated',6),sample('C','Strong',8),sample('D','Weak',3)],preDrive:{comments:{engine:'INSPECTION NOTE'}}},
+ 'drive:2':{customTests:[sample('A','Repeated',9),sample('E','Review',4)]},
+ 'drive:3':{customTests:[sample('A','Repeated',9)]}
+}};
+const grouped=R.pointSummary(R.build(summaryFixture,{mode:'drive'}));
+const names=band=>Array.from(grouped[band].flatMap(row=>row.subs));
+assert.deepEqual(names('review').sort(),['Repeated','Review']);
+assert.deepEqual(names('strength'),['Strong']);assert.deepEqual(names('weakness'),['Weak']);
+assert(!JSON.stringify(grouped).includes('INSPECTION NOTE'));
+const twoDays=structuredClone(extremes);
+twoDays.records[`drive:${day2}:${drive.id}`].score=9;
+const repeated=R.build(twoDays,{mode:'drive'});
+assert.equal(repeated.units.find(u=>u.key==='drive:'+drive.id).avg,5.5);
+const repeatedSummary=R.pointSummary(repeated);
+assert(repeatedSummary.review.some(g=>g.subs.includes(drive.sub)));
+for(const group of ['strength','weakness'])assert(!repeatedSummary[group].some(g=>g.subs.includes(drive.sub)));
 const du=model.units.find(u=>u.key==='durability:'+dur.id);assert.equal(du.avg,(6+8+9)/3,'average all three occurrences before weighting, including the two recorded the same day');assert.equal(R.trends(model,du.key,'urban').days.length,2);assert.equal(R.trends(model,du.key,'hot').days.length,0);
 assert.equal(R.build({...source,records:{},missions:{}}).final,null);assert.equal(R.build(source,{mode:'drive'}).entries.length,3);assert.equal(R.routeKind({type:'جاده برون‌شهری'}),'rural');assert.equal(R.routeKind({type:'شهری'}),'urban');
 const weights=R.criteria.map(c=>({id:c.id,weight:1}));assert(R.validateWeights(weights).valid);assert(R.parseWeightRows([['Form title'],['Expert name','Name'],['No.','Criterion','Weight'],...R.criteria.map((c,i)=>[i+1,c.name,1/15]),['','Total',1]]).valid);assert(R.parseWeightRows([['ID','Criterion','Weight'],...R.criteria.map(c=>[c.id,c.name,1])]).valid);assert(!R.validateWeights([...weights,weights[0]]).valid);assert(!R.validateWeights(weights.slice(1)).valid);assert(!R.validateWeights(weights.map(c=>({...c,weight:0}))).valid);assert(!R.validateWeights(weights.map((c,i)=>({...c,weight:i?-1:1}))).valid);
@@ -42,6 +64,7 @@ pair.missions['results:general']={weights:{C1:0,C2:1}};assert.equal(R.build(pair
 delete pair.missions['results:general'];policy.active={mode:'expert',weights:{}};assert.equal(R.build(pair).final,60);
 policy.active=null;
 source.missions['results:general']={weights:Object.fromEntries(R.criteria.map(c=>[c.id,c.id===R.categoryId(drive)?1:0]))};model=R.build(source,{mode:'drive'});assert.equal(model.final,65);assert.equal(model.histogram.reduce((a,b)=>a+b),3);
+Object.assign(source.missions['results:general'],{managerComment:'ARCHIVED MANAGER',evaluatorComment:'ARCHIVED EVALUATOR'});
 const oldPhoto='data:image/jpeg;base64,QQ==';
 source.missions['results:general'].photos={rear:oldPhoto,left:'data:image/jpeg;base64,Qg=='};
 source.missions['results:general'].history=[{at:'2026-03-16',action:'PRIVATE CHANGE'}];
@@ -58,18 +81,41 @@ assert.equal(d.querySelectorAll('.rd-guide-dialog[open] .rd-grades li').length,4
 assert.equal(d.querySelector('.rd-grades [aria-current]').className,w.BAMCO_DASHBOARD.model().decision);
 d.querySelector('.rd-guide-dialog').remove();
 for(const name of ['weighted-columns','quality-frequency','weighted-radar'])assert(d.querySelector('[data-report-chart="'+name+'"]'));assert.equal(w.BAMCO_DASHBOARD.exportCharts().length,3);
+const bars=[...d.querySelectorAll('[data-report-chart="quality-frequency"] .rd-quality-track i')];
+assert.equal(bars.length,10);
+assert.equal(Math.max(...bars.map(e=>parseFloat(e.style.width))),100);
+const counts=w.BAMCO_DASHBOARD.model().histogram;
+bars.forEach((bar,i)=>assert.equal(parseFloat(bar.style.width),counts[i]/Math.max(...counts)*100));
 assert(!d.querySelector('[data-report-chart="weighted-radar"]').textContent.includes(R.criteria.find(c=>c.id!==R.categoryId(drive)).name));
 click('[data-report-tab="details"]');
 assert(!/سوابق تغییرات|PRIVATE CHANGE/.test(d.querySelector('.report-content').textContent));
 click('[data-report-tab="pointSummary"]');assert.equal(d.querySelectorAll('[data-point-band]').length,3);
 assert(!d.querySelector('[data-point-band]').textContent.includes('KEEP USER TEXT'));
+const shownSubs=[...d.querySelectorAll('.rd-bands li')].map(li=>li.closest('article').querySelector('b').textContent+'|'+li.textContent);
+assert(shownSubs.length>0);assert.equal(new Set(shownSubs).size,shownSubs.length);
 for(const excluded of ['KEEP USER TEXT','FORM NOTE','INSPECTION NOTE','USER ADDED'])assert(!d.querySelector('.rd-bands').textContent.includes(excluded));
-click('[data-report-tab="feedback"]');for(const note of ['FORM NOTE','INSPECTION NOTE','KEEP USER TEXT'])assert(d.querySelector('.report-content').textContent.includes(note));
-change('reportCategory','daily');assert(!d.querySelector('.report-content').textContent.includes('KEEP USER TEXT'));
+click('[data-report-tab="feedback"]');
+const dailyNotes=()=>d.querySelector('.dailyNotes').textContent,testNotes=()=>d.querySelector('.testNotes').textContent;
+for(const note of ['FORM NOTE','INSPECTION NOTE']){assert(dailyNotes().includes(note));assert(!testNotes().includes(note))}
+for(const note of ['KEEP USER TEXT','CUSTOM NOTE']){assert(testNotes().includes(note));assert(!dailyNotes().includes(note))}
+assert(!d.querySelector('#reportDetailsForm'));assert(!/نظر نهایی|ARCHIVED/.test(d.querySelector('.report-content').textContent));
+assert(!d.querySelector('#reportCategory option[value="daily"]'));
+change('reportCategory',R.criteria.find(c=>c.id!==R.categoryId(drive)).id);
+assert(!testNotes().includes('KEEP USER TEXT'));assert(dailyNotes().includes('FORM NOTE'));
+change('reportCategory',R.categoryId(drive));change('reportDay',String(day1));
+assert(testNotes().includes('KEEP USER TEXT'));assert(dailyNotes().includes('INSPECTION NOTE'));
+if(day1!==2)assert(!testNotes().includes('CUSTOM NOTE'));
+change('reportDay','');change('reportTrendRoute',R.routeKind(otherDay));assert(dailyNotes().includes('OTHER ROAD'));
+assert(!testNotes().includes('KEEP USER TEXT'));assert(!dailyNotes().includes('FORM NOTE'));
 click('[data-report-tab="routes"]');
 const routeRows=[...d.querySelector('.route-progress-table tbody').rows].map(r=>[r.cells[0].textContent,...[...r.cells].slice(1).map(c=>R.num(c.textContent))]);assert.equal(routeRows.find(r=>r[0]==='شهری')[2],1800);assert.equal(routeRows.find(r=>r[0]==='جاده برون‌شهری')[2],445);
 const exported=w.BAMCO_DASHBOARD.reportSheets();assert(exported.some(s=>s.name==='Drive routes'));assert(exported.find(s=>s.name==='Test records').rows.length===8);assert(api.buildExcelReport(exported).size>10000);
-w.Blob=Blob;const Excel=require('exceljs'),workbookBlob=await w.BAMCO_REPORT_EXPORT.build(Excel,JSON.parse(JSON.stringify(exported)),[],{rtl:true}),roundtrip=new Excel.Workbook();await roundtrip.xlsx.load(await workbookBlob.arrayBuffer());assert(roundtrip.getWorksheet('Point groups'));assert(!roundtrip.getWorksheet('Change log'));assert(roundtrip.getWorksheet('Charts'));assert.equal(roundtrip.getWorksheet('Test records').rowCount,8);
+w.Blob=Blob;const Excel=require('exceljs'),workbookBlob=await w.BAMCO_REPORT_EXPORT.build(Excel,JSON.parse(JSON.stringify(exported)),[],{rtl:true}),roundtrip=new Excel.Workbook();await roundtrip.xlsx.load(await workbookBlob.arrayBuffer());assert.equal(roundtrip.getWorksheet('Point groups').columnCount,3);
+assert.equal(roundtrip.getWorksheet('Point groups').rowCount,shownSubs.length+1);
+assert(!roundtrip.getWorksheet('Comments'));
+assert(JSON.stringify(roundtrip.getWorksheet('Daily notes').getSheetValues()).includes('INSPECTION NOTE'));
+assert(JSON.stringify(roundtrip.getWorksheet('Test notes').getSheetValues()).includes('KEEP USER TEXT'));
+assert(!roundtrip.getWorksheet('Change log'));assert(roundtrip.getWorksheet('Charts'));assert.equal(roundtrip.getWorksheet('Test records').rowCount,8);
 click('[data-report-tab="trends"]');
 assert(d.querySelector('button#reportTrendTest'));
 click('#reportTrendTest');
@@ -93,13 +139,19 @@ change('reportDay',String(day1));change('reportCategory',R.categoryId(drive));ch
 assert(d.querySelector('[data-point]'));const pdf=w.BAMCO_DASHBOARD.pdfData();
 assert.equal(pdf.pictures.length,1);assert.equal(pdf.pictures[0][1],oldPhoto);
 assert.equal(pdf.subtitle,'گزارش ارزیابی');
+const pdfGroups=Array.from(pdf.blocks).filter(b=>b.band);
+assert.deepEqual(pdfGroups.map(b=>b.band),['strength','review','weakness']);
+assert(pdfGroups.every(b=>b.rows[0].length===2));
 assert(!/سوابق تغییرات|PRIVATE CHANGE/.test(JSON.stringify(pdf.blocks)));
 assert(pdf.blocks.some(b=>b.label===w.BAMCO_DASHBOARD_TEXT.records[0]));
+const sectionRows=key=>JSON.stringify(pdf.blocks[pdf.blocks.findIndex(b=>b.label===w.BAMCO_DASHBOARD_TEXT[key][0])+1].rows);
+assert(sectionRows('dailyNotes').includes('INSPECTION NOTE'));assert(!sectionRows('dailyNotes').includes('KEEP USER TEXT'));
+assert(sectionRows('testNotes').includes('KEEP USER TEXT'));assert(!sectionRows('testNotes').includes('FORM NOTE'));
+assert(!/نظر نهایی|ARCHIVED/.test(JSON.stringify(pdf.blocks)));
 assert(pdf.blocks.some(b=>b.heads&&b.rows.length===7),'PDF includes observations outside the current filter');
 click('[data-report-tab="compare"]');await tick();assert(d.querySelector('[data-compare-id="B"]'));assert(!d.querySelector('[data-compare-id="A"]'));assert(!d.querySelector('[data-compare-id="X"]'));d.querySelector('[data-compare-id="B"]').click();click('[data-case-compare]');await tick();assert.equal(d.querySelectorAll('.report-compare-cards article').length,2);click('[data-radar-mode="separate"]');assert.equal(writes,0,'reports and comparison must not write');
 assert(d.querySelector('[data-report-chart="comparison-criterion-columns"]'));assert.equal(d.querySelectorAll('[data-report-chart="comparison-radar-separate"]').length,2);click('[data-radar-mode="overlap"]');assert(d.querySelector('[data-report-chart="comparison-radar-overlay"]'));assert.equal(w.BAMCO_DASHBOARD.exportCharts().length,7);click('button[data-compare-detail]');assert(d.querySelector('[data-report-chart="comparison-test-columns"]'));assert(w.BAMCO_DASHBOARD.exportCharts().some(c=>c.svg.includes('comparison-test-columns')));click('[data-compare-back]');
-click('[data-report-tab="feedback"]');const form=d.getElementById('reportDetailsForm');form.elements.evaluatorName.value='Evaluator';form.elements.managerComment.value='USER COMMENT';form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await tick();assert.equal(saved.missions['results:general'].managerComment,'USER COMMENT');assert.equal(saved.records[`drive:${day1}:${drive.id}`].score,8);
-click('[data-report-tab="technical"]');assert(d.querySelector('a[href="https://chatgpt.com/"]'));const payload=w.BAMCO_DASHBOARD.analysisPayload();assert.equal(payload.version,4);assert.equal(payload.criteria.flatMap(c=>c.subgroups.flatMap(s=>s.items)).length,7);assert(!JSON.stringify(payload).includes('data:image'));assert(!w.BAMCO_DASHBOARD.validReport({suggestions:[]}));
+click('[data-report-tab="technical"]');assert(d.querySelector('a[href="https://chatgpt.com/"]'));const payload=w.BAMCO_DASHBOARD.analysisPayload();assert.equal(payload.version,4);assert(!JSON.stringify(payload).includes('ARCHIVED'));assert.equal(payload.criteria.flatMap(c=>c.subgroups.flatMap(s=>s.items)).length,7);assert(!JSON.stringify(payload).includes('data:image'));assert(!w.BAMCO_DASHBOARD.validReport({suggestions:[]}));
 const report={suggestions:Array.from({length:5},(_,i)=>({improvementOpportunity:'Opportunity '+i,linkedResultsReasoning:'Evidence',probableCauses:['Possible'],diagnosticTest:'Diagnostic',correctiveActionIfConfirmed:'Conditional'}))};
 w.fetch=async(url,options)=>{assert(url.endsWith('/vehicle-technical-review'));assert(JSON.parse(options.body).criteria.length);assert.equal(JSON.parse(options.body).prompt,'Analyse recorded answers.');return {ok:true,json:async()=>({ok:true,report})}};
 await tick();click('[data-ai-run]');await tick();assert(saved.missions['results:general'].technicalReview);assert.equal(saved.missions['results:general'].technicalReview.prompt,'Analyse recorded answers.');assert(d.querySelector('[data-ai-export]'));
@@ -116,11 +168,13 @@ upload.dispatchEvent(new w.Event('change',{bubbles:true}));
 await api.waitForImages();await tick();
 canvas.getContext=getContext;canvas.toDataURL=toDataURL;w.Image=OriginalImage;
 assert.equal(saved.missions['results:general'].photos.rear,oldPhoto);
+assert.equal(saved.missions['results:general'].managerComment,'ARCHIVED MANAGER');
+assert.equal(saved.records[`drive:${day1}:${drive.id}`].score,8);
 assert.equal(saved.missions['results:general'].photos.cover,newPhoto);
 assert.equal(d.querySelector('.rd-preview img').src,newPhoto);
 assert.equal(w.BAMCO_DASHBOARD.pdfData().pictures[0][1],newPhoto);
 // No writes in a completed/read-only assessment; AI can be inspected without saving.
-api.open(source,()=>{throw Error('readonly write')},true);click('[data-open="results"]');assert(!d.querySelector('[data-report-photo]'));assert(d.querySelector('.rd-preview img'));click('[data-report-tab="technical"]');click('[data-ai-run]');await tick();assert(d.querySelector('[data-ai-export]'));click('[data-report-tab="feedback"]');assert(d.querySelector('#reportDetailsForm fieldset').disabled);
+api.open(source,()=>{throw Error('readonly write')},true);click('[data-open="results"]');assert(!d.querySelector('[data-report-photo]'));assert(d.querySelector('.rd-preview img'));click('[data-report-tab="technical"]');click('[data-ai-run]');await tick();assert(d.querySelector('[data-ai-export]'));click('[data-report-tab="feedback"]');assert(!d.querySelector('#reportDetailsForm'));assert(dailyNotes().includes('FORM NOTE'));assert(testNotes().includes('KEEP USER TEXT'));
 // Late comparison responses must not cross assessment boundaries.
 let resolve;w.BAMCO_CASES.listCompleted=()=>new Promise(r=>resolve=r);click('[data-report-tab="compare"]');click('[data-case-refresh]');await tick();current='C';api.open(source,()=>{},false);click('[data-open="results"]');resolve([{id:'LEAK',title:'OLD CASE'}]);await tick();click('[data-report-tab="compare"]');assert(!d.querySelector('[data-compare-id="LEAK"]'));resolve([]);await tick();
 // All new screens translate, while user-supplied notes remain untouched.

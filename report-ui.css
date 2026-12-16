@@ -95,7 +95,13 @@ html[dir] body #assessmentDashboard .rd-specs :is(td,th,span,bdi){vertical-align
 .reference-chart-scroll,.report-line-chart,.report-table-scroll{max-width:100%;overflow:auto;scrollbar-width:thin}
 .reference-chart-scroll svg,.report-line-chart svg{display:block;width:100%;margin:auto;font-family:inherit}
 .reference-chart-scroll[data-chart-container=weighted-columns] svg{min-width:850px}
-.reference-chart-scroll[data-chart-container=quality-frequency] svg{max-width:770px}
+.rd-quality{width:100%;display:grid;grid-template-columns:fit-content(39%) minmax(0,1fr) max-content;gap:15px clamp(8px,1.3vw,20px);align-items:center;color:var(--ink);font-size:17px}
+.rd-quality>[role=listitem]{display:contents}
+.rd-quality span{overflow-wrap:anywhere;line-height:1.45}
+.rd-quality b{min-width:2ch;text-align:center;font-variant-numeric:tabular-nums}
+.rd-quality-track{width:100%;background:#edf4f1;border-radius:8px;height:clamp(16px,1.6vw,23px);overflow:hidden}
+.rd-quality-track i{display:block;height:100%;border-radius:inherit}
+@media(max-width:600px){.rd-quality{font-size:15px;row-gap:12px}}
 .reference-chart-scroll[data-chart-container*=radar] svg{max-width:895px}
 .report-chart-target,.rd-dot{cursor:pointer}
 .rd-dot:hover circle:first-child,.rd-dot:focus circle:first-child{stroke:#224f4a;stroke-width:3}
@@ -113,8 +119,15 @@ html[dir] body #assessmentDashboard .rd-specs :is(td,th,span,bdi){vertical-align
 .report-user-text{white-space:pre-wrap;overflow-wrap:anywhere}
 #assessmentDashboard .report-text-button{color:#17634e;padding:3px 6px;background:none;border:0;box-shadow:none;font:inherit;cursor:pointer}
 .report-text-button:hover{text-decoration:underline}
-.report-metrics,.report-compare-cards,.report-case-picker,.report-comments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:12px;margin:15px 0}
-.report-metrics article,.report-comments article,.report-compare-cards article,.report-case-picker label{border:var(--edge);border-radius:13px;text-align:center;padding:12px;background:#f8fbf9;overflow-wrap:anywhere}
+#assessmentDashboard .rd-feedback-filters .report-filters{margin-bottom:0}
+#assessmentDashboard .rd-notes .report-filters{max-width:380px;margin-bottom:16px}
+#assessmentDashboard .rd-notes.testNotes header .rd-icon{color:#4d68a1;background:#edf2fa}
+#assessmentDashboard .rd-note-table td:last-child{min-width:170px;width:29%;text-align:start;line-height:1.9}
+#assessmentDashboard .rd-note-table td:nth-last-child(2){min-width:133px;width:21%}
+#assessmentDashboard .rd-note-table td:nth-child(2){min-width:94px}
+#assessmentDashboard .rd-notes .report-empty{padding:8px;margin:0}
+.report-metrics,.report-compare-cards,.report-case-picker{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:12px;margin:15px 0}
+.report-metrics article,.report-compare-cards article,.report-case-picker label{border:var(--edge);border-radius:13px;text-align:center;padding:12px;background:#f8fbf9;overflow-wrap:anywhere}
 .report-metrics strong,.report-compare-cards strong{display:block;color:#14654d;font-size:24px}
 .report-compare-cards article{border-top:3px solid var(--series)}
 .report-case-picker{max-height:270px;overflow:auto}
@@ -129,16 +142,19 @@ html[dir] body #assessmentDashboard .rd-specs :is(td,th,span,bdi){vertical-align
 #assessmentDashboard .report-filters{margin-bottom:13px;gap:12px;align-items:end}
 #assessmentDashboard textarea{resize:vertical;line-height:1.8}
 #assessmentDashboard fieldset{margin:15px 0;border:var(--edge);min-width:0;border-radius:11px}
-.report-criterion,.report-editor,.rd-records{margin:12px 0;padding:10px 14px;background:#f9fbfa;border-radius:12px;border:var(--edge)}
+.report-criterion,.rd-records{margin:12px 0;padding:10px 14px;background:#f9fbfa;border-radius:12px;border:var(--edge)}
 .report-card summary{cursor:pointer;color:#285d50;font-weight:bold}
 .report-criterion summary b,.report-criterion summary small{margin-inline-start:18px;font-size:16px}
 .report-sub{margin:20px 0}.rd-question header{margin-bottom:6px}.rd-question h2{font-size:18px}
 .rd-bands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.rd-bands section{border:1px solid var(--stroke);border-radius:15px;overflow:hidden;background:var(--tint)}
+.rd-bands section{min-width:0;border:1px solid var(--stroke);border-radius:15px;overflow:hidden;background:var(--tint)}
 .rd-bands .strength{--stroke:#cee4d9;--tint:#edf8f2;--heading:#21674a}
 .rd-bands .review{--stroke:#eedebd;--tint:#fcf6e8;--heading:#895d18}
 .rd-bands .weakness{--stroke:#ecd2d7;--tint:#fdf0f2;--heading:#933946}
-.rd-bands h3{text-align:center;margin:15px 5px;color:var(--heading)}
+.rd-bands h3{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:8px 12px;text-align:center;margin:0;color:var(--heading);font-size:18px;line-height:1.55}
+.rd-bands h3 span{font-size:16px;flex-shrink:0;min-width:28px;border-radius:9px;padding:1px 5px;background:white;border:1px solid var(--stroke)}
+.rd-bands article b{color:var(--heading)}
+.rd-bands li{margin-block:4px;overflow-wrap:anywhere}
 .rd-bands article{padding:15px;background:#fff;border-top:1px solid var(--stroke);font-size:16px}
 .rd-bands ul{margin:8px 0;padding-inline-start:21px}.rd-bands li::marker{color:var(--heading)}
 .rd-dialog{width:min(640px,93vw);max-height:85dvh;border:0;box-shadow:0 25px 85px #0f39344a;border-radius:20px;color:#244b43;padding:22px;font:inherit}
@@ -233,6 +249,6 @@ html[dir] body #assessmentDashboard .rd-specs :is(td,th,span,bdi){vertical-align
  .rd-grades strong{font-size:17px}
  #rdTestList [role=option]{display:grid;gap:4px;padding:8px}
  #rdTestList small{max-width:100%;justify-self:start}
- .reference-chart-scroll[data-chart-container*=radar] svg,.reference-chart-scroll[data-chart-container=quality-frequency] svg{min-width:560px}
- .report-criterion,.report-editor{padding:8px}
+ .reference-chart-scroll[data-chart-container*=radar] svg{min-width:560px}
+ .report-criterion{padding:8px}
 }

@@ -29,14 +29,17 @@ function questionValues(entries){
  const current=entries.filter(e=>!e.legacy);
  return (current.length?current:entries).map(e=>e.score);
 }
-function criterionAverage(rated,id){
+function questionMeans(rated){
  const questions=new Map();
  for(const unit of rated){
   const key=unit.test.id;
-  if(!questions.has(key))questions.set(key,{sub:unit.test.sub||key,values:[]});
+  if(!questions.has(key))questions.set(key,{sub:unit.test.sub,values:[]});
   questions.get(key).values.push(...questionValues(unit.entries));
  }
- const means=Array.from(questions.values(),q=>({sub:q.sub,value:mean(q.values)}));
+ return Array.from(questions,([key,q])=>({key,sub:q.sub,value:mean(q.values)}));
+}
+function criterionAverage(rated,id){
+ const means=questionMeans(rated).map(q=>({sub:q.sub||q.key,value:q.value}));
  return window.BAMCO_WEIGHTING_POLICY?.score(means,Number(id.slice(1)))||{avg:mean(means.map(q=>q.value)),fallback:false};
 }
 function build(snapshot={},filter={}){
@@ -104,19 +107,29 @@ function trends(model,unitKey,route='all'){
  const days=[...groups].map(([day,items])=>({day:day==='general'?null:String(day).startsWith('phase-')?Number(day.slice(6)):Number(day),phase:String(day).startsWith('phase-'),avg:mean(items.map(e=>e.score)),count:items.length,min:Math.min(...items.map(e=>e.score)),max:Math.max(...items.map(e=>e.score))})).sort((a,b)=>(a.day??0)-(b.day??0));
  const first=days[0]?.avg??null,last=days.at(-1)?.avg??null;return {unit,entries,days,first,last,delta:days.length>1?last-first:null};
 }
-// Display each criterion/subcriterion once within each observed band. Daily
-// check lists live in missions and are deliberately outside the score stream.
+// The summary assigns each subcriterion once. Observations and their
+// individual bands stay intact for the detailed records and technical review.
 function pointSummary(model){
- return Object.fromEntries(Object.entries(model.pointBands).map(([band,entries])=>{
-  const groups=new Map();
-  for(const entry of entries){
-   const id=categoryId(entry.test),name=canonical(entry.test.sub);
-   if(!criteria.some(c=>c.id===id)||!name)continue;
-   if(!groups.has(id))groups.set(id,new Set());
-   groups.get(id).add(name);
+ const groups={strength:[],review:[],weakness:[]};
+ for(const row of model.rows){
+  if(!(row.weight>0))continue;
+  const bySub=new Map();
+  for(const q of questionMeans(row.units.filter(unit=>unit.avg!==null))){
+   const sub=canonical(q.sub);
+   if(!sub)continue;
+   if(!bySub.has(sub))bySub.set(sub,[]);
+   bySub.get(sub).push(q.value);
   }
-  return [band,criteria.filter(c=>groups.has(c.id)).map(c=>({name:c.name,subs:[...groups.get(c.id)]}))];
- }));
+  const buckets={strength:[],review:[],weakness:[]};
+  for(const [sub,values] of bySub){
+   const band=window.BAMCO_REVIEW_CONTRACT.band(mean(values));
+   if(band)buckets[band].push(sub);
+  }
+  for(const [key,subs] of Object.entries(buckets)){
+   if(subs.length)groups[key].push({name:row.name,subs});
+  }
+ }
+ return groups;
 }
 function routeIds(day){
  const ids=[...new Set((day?.legs?.length?day.legs:[day]).map(routeKind))];

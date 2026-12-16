@@ -174,7 +174,8 @@ async function create(d,valid=()=>true){
   ctx.beginPath();ctx.strokeStyle=teal;ctx.lineWidth=1.6;xy.forEach(([a,b],i)=>i?ctx.lineTo(a,b):ctx.moveTo(a,b));ctx.stroke();
   xy.forEach(([a,b],i)=>{ctx.beginPath();ctx.fillStyle=values[i]<4?'#b74e60':values[i]<8?'#d6983c':teal;ctx.arc(a,b,values.length>22?1.2:2.6,0,Math.PI*2);ctx.fill()});
  }
- async function table({heads,rows,widths}){
+ async function table({heads,rows,widths,band}){
+  const headerColor={strength:'#246958',review:'#896218',weakness:'#a13e51'}[band]||'#246958';
   if(rows.length===1&&rows[0].length===1&&heads.length!==1){text(rows[0][0],W/2,y+15,16,muted);y+=45;return}
   const sizes=heads.map((_,i)=>widths?widths[i]*A/100:A/heads.length),size=heads.length>=7?13:14,step=21;
   const lines=(row,bold=false)=>row.map((v,i)=>typeof v==='object'&&v?.values?['']:wrap(v,sizes[i]-14,size,bold));
@@ -183,14 +184,14 @@ async function create(d,valid=()=>true){
    rect(M,y,A,h,bg);let dx=0;
    cells.forEach((cell,i)=>{
     const x=pos(dx,sizes[i]),center=x+sizes[i]/2;
-    if(i)rect(pos(dx),y,.7,h,bold?'#609589':line);
+    if(i)rect(pos(dx),y,.7,h,bold?'#ffffff52':line);
     if(Array.isArray(row[i]?.values))spark(row[i].values,x,y+2,sizes[i],Math.min(h-4,56));
     else cell.forEach((s,j)=>text(s,center,y+h/2+(j-(cell.length-1)/2)*step,size,bold?'#fff':ink,'center',bold,sizes[i]-10));
     dx+=sizes[i];
    });
    y+=h;rect(M,y-1,A,.7,line);
   }
-  const hh=height(head),header=()=>paint(head,hh,'#246958',true);
+  const hh=height(head),header=()=>paint(head,hh,headerColor,true);
   await space(hh+Math.min(180,height(lines(rows[0]))));header();
   for(const [index,row] of rows.entries()){
    const cells=lines(row),h=height(cells);

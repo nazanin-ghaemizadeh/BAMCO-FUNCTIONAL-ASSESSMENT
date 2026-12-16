@@ -83,7 +83,7 @@ trigger.onclick=()=>{
 document.addEventListener('bamco:assessment-close',dismiss);
 function sync(){
  dismiss();
- trigger.hidden=['results','comprehensiveDashboard'].includes(document.body.dataset.view);
+ trigger.hidden=document.body.dataset.view!=='modules';
 }
 document.addEventListener('bamco:render',sync);
 sync();

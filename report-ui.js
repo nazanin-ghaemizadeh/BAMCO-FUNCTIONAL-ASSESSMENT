@@ -146,6 +146,7 @@ const icons={
  C14:'M3 21l5-12 11-5 2 2-5 11ZM4 20l7-7M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
  C15:'M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0M4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
  info:'M12 2a10 10 0 1 1-.01 0M12 11v6M12 7v.5',
+ approval:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',
  pass:'M12 2a10 10 0 1 1-.01 0M7 12l3.5 3.5L17 9',
  conditional:'M12 2a10 10 0 1 1-.01 0M12 7v5l3 2',
  revise:'M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4',
@@ -334,11 +335,12 @@ function vehiclePhoto(){
   <input type="file" data-report-photo="cover" accept="image/jpeg,image/png,image/webp" aria-label="${t(src?'changePhoto':'addPhoto')}"></label>`:'';
  return `<figure class="rd-vehicle-photo ${src?'has-image':'is-empty'}">${photo||art('car0')}${input}</figure>`;
 }
-const bands=[['rangePass','pass'],['rangeConditional','conditional'],['rangeRevise','revise'],['rangeReject','reject']];
+const bands=R.grades;
+const decisionLabel=k=>[bands.find(([,key])=>key===k)?.[2],t(k)].filter(Boolean).join(' · ');
 const ratio=(a,b)=>'\u2066'+n(a)+' / '+n(b)+'\u2069';
 function classification(){
- const rows=bands.map(([range,k])=>`<li class="${k}" ${model.decision===k?'aria-current="true"':''}>
-  <span class="rd-grade-icon">${icon(k)}</span>
+ const rows=bands.map(([range,k,level])=>`<li class="${k}" ${model.decision===k?'aria-current="true"':''}>
+  <span class="rd-grade-icon" dir="ltr">${level}</span>
   <strong>${t(k)}</strong>
   ${model.decision===k?`<small>${t('currentScore')} · ${n(model.final,2)}</small>`:''}
   <b>${t(range)}</b></li>`).join('');
@@ -377,7 +379,7 @@ function overview(){
    ${scoreGauge()}
    <div class="rd-verdict">
     <h2>${user(title())}</h2>
-    <div class="rd-result-line"><strong>${icon(model.decision)}${t(model.decision)}</strong>
+    <div class="rd-result-line"><strong>${icon(model.decision)}${decisionLabel(model.decision)}</strong>
     ${model.provisional&&model.final!==null?'<small>'+t('provisional')+'</small>':''}</div>
     <span class="rd-weight">${icon('balance')}${esc(weightTitle())}</span>
     <button class="rd-guide" data-classification type="button" aria-haspopup="dialog">${icon('info')}${t('classification')}</button>
@@ -1138,7 +1140,7 @@ function pdfData(){
  }));
  const artKeys=new Set([...Object.keys(chapterArt),...R.criteria.map(r=>r.id),...fuelArt,'award','focus','share','strength','review','weakness','dailyNotes']);
  const artwork=Object.fromEntries([...artKeys].map(key=>[key,Art.svg(key)]));
- return {executive,reportLabels,chapterArt,artwork,roads,specIcons:specIcons.map(k=>icons[k]),quoteIcon:icons.quote,lang:lang(),title:title(),font:getComputedStyle(document.body).fontFamily,rtl:lang()==='fa',brand:$('brandName')?.textContent||'BAMCO',subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:s.date||formatDate(new Date()),score:n(model.final,2),result:t(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:meter.percent,specs:specs(),bands:bands.map(([range,k])=>[t(range),t(k),k]),pictures,blocks};
+ return {executive,reportLabels,chapterArt,artwork,roads,specIcons:specIcons.map(k=>icons[k]),quoteIcon:icons.quote,lang:lang(),title:title(),font:getComputedStyle(document.body).fontFamily,rtl:lang()==='fa',brand:$('brandName')?.textContent||'BAMCO',subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:s.date||formatDate(new Date()),score:n(model.final,2),result:decisionLabel(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:meter.percent,specs:specs(),bands:bands.map(([range,k])=>[t(range),decisionLabel(k),k]),pictures,blocks};
 }
 async function pdf(){
  const v=view;if(v.pdf)return;

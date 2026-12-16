@@ -1,7 +1,9 @@
 const {JSDOM,VirtualConsole}=require('jsdom'),Excel=require('exceljs'),fs=require('fs'),assert=require('assert');
 (async()=>{
 const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));const w=new JSDOM(fs.readFileSync('case.html','utf8'),{url:'https://example.test',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc}).window,d=w.document;w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};w.structuredClone=structuredClone;w.fetch=async()=>{throw Error('offline')};
-for(const f of ['translations-en.js','translations-zh.js','planning-translations.js','dashboard-translations.js','pre-drive-checklist.js','i18n.js','data.js','durability-planner.js','legacy-planner.js','route-map.js','review-contract.js','app.js','dropdowns.js','polish.js','day-workflow.js','day-pdf.js','day-scores.js'])w.eval(fs.readFileSync(f,'utf8'));
+for(const f of ['translations-en.js','translations-zh.js','planning-translations.js','dashboard-translations.js','pre-drive-checklist.js','i18n.js','data.js','durability-planner.js','legacy-planner.js','route-map.js','review-contract.js','app.js','question-review.js','dropdowns.js','polish.js','day-workflow.js','day-pdf.js','day-scores.js'])w.eval(fs.readFileSync(f,'utf8'));
+w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
 const api=w.BAMCO_ASSESSMENT,feature=w.BAMCO_DAY_SCORES,click=s=>{require('./navigation.cjs')(d,s);if(s==='[data-open="results"]'&&d.getElementById('assessmentDashboard'))return;assert(d.querySelector(s),s);d.querySelector(s).click()};let snapshot;
 api.open({setupComplete:true},v=>snapshot=structuredClone(v),false);click('[data-open="drive"]');click('[data-day="1"]');click('[data-daysection="scores"]');assert.equal(d.getElementById('dayScoresSave').parentElement.id,'assessmentPageActions');assert.equal(d.getElementById('dayQuestionsPdf').nextElementSibling.id,'dayScoresExcel');
 const road=d.getElementById('dayProgressRoad'),meter=road.querySelector('[role="progressbar"]');
@@ -96,7 +98,9 @@ const planCount=api.currentTests().length;
 api.setMission('durability:1',{customTests:[{id:'c',name:'آزمون',score:null}]});api.refresh();
 assert(road.hidden);click('[data-daysection="scores"]');checkProgress(0,planCount+1);click('[data-custom-score="5"]');checkProgress(1,planCount+1);
 assert.equal(await filename(),'Test-durability-day-1-scores.xlsx');
-w.confirm=()=>true;click('[data-custom-delete="c"]');checkProgress(0,planCount);
+click('[data-exclude-test="c"]');click('[data-fr-confirm]');checkProgress(0,planCount);
+assert(!feature.collect().items.some(t=>t.id==='c'));assert.equal(api.mission('durability:1').customTests[0].score,5);
+assert(!d.querySelector('[data-custom-card="c"]'));
 for(const selector of ['.day-road-vehicle','.day-road-scene']){
   assert(fs.existsSync('.'+new URL(road.querySelector(selector).src).pathname));
 }
@@ -106,6 +110,9 @@ for(const mode of ['supplementary','comprehensive']){
   if(mode==='comprehensive')click('[data-comprehensive-section="scores"]');
   const total=api.currentTests().length;checkProgress(0,total);
   click('#questionsPanel [data-score="6"]');checkProgress(1,total);
+  const target=api.currentTests()[0];click('[data-exclude-test="'+target.id+'"]');click('[data-fr-confirm]');await new Promise(r=>setTimeout(r,5));
+  checkProgress(0,total-1);assert(!api.currentTests().some(t=>t.id===target.id));
+  assert(api.excluded(mode+':general',target.id));assert(!api.dayQuestionCards().some(t=>t.html.includes('data-exclude-test')));
   api.openDashboard(mode);assert(road.hidden);
 }
 assert.deepEqual(errors,[]);w.close();console.log('PASS daily scores: immediate notes, save success/failure/reopen, full-day export with filters, custom tests, images, tables, colors and readonly.');

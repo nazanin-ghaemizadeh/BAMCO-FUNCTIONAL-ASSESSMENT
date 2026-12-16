@@ -1,0 +1,194 @@
+(()=>{
+'use strict';
+const app=window.BAMCO_ASSESSMENT;
+const labels={
+ title:['بررسی نهایی','Final review','最终复核'],close:['بستن','Close','关闭'],
+ drive:['قابلیت رانندگی','Drivability','驾驶性能'],durability:['دوام','Durability','耐久性'],
+ comprehensive:['ارزیابی جامع','Comprehensive assessment','综合评估'],supplementary:['ارزیابی استاتیک','Static assessment','静态评估'],
+ find:['جستجوی آزمون، مسیر یا یادداشت','Search tests, routes or notes','搜索测试、路线或备注'],
+ day:['روز','Day','第'],phase:['فاز','Phase','阶段'],periods:['همه نوبت‌ها','All occurrences','全部场次'],
+ criteria:['همه شاخص‌ها','All criteria','所有指标'],modes:['همه بخش‌ها','All sections','所有部分'],
+ all:['همه','All','全部'],answered:['پاسخ‌داده‌شده','Answered','已作答'],open:['بدون پاسخ','Unanswered','未作答'],
+ removed:['حذف‌شده‌ها','Excluded','已排除'],undo:['بازگردانی','Restore','恢复'],
+ empty:['موردی پیدا نشد','No matching questions','未找到匹配的问题'],score:['امتیاز','Score','评分'],
+ clear:['پاک کردن نمره','Clear score','清除评分'],photo:['تصویر آزمون','Test photo','测试照片'],
+ page:['صفحه','Page','页码'],prev:['قبلی','Previous','上一页'],next:['بعدی','Next','下一页'],
+ mileage:['در انتظار ثبت پیمایش','Mileage required','需先记录里程'],
+ exclude:['حذف این نوبت از ارزیابی','Exclude this occurrence','排除本次评估'],
+ warning:['این نوبت از ارزیابی حذف شود؟','Exclude this occurrence?','确认排除本次评估？'],
+ detail:['فقط همین نوبت از فهرست سؤال‌ها، نمره و درصد پیشرفت کنار گذاشته می‌شود.','Only this occurrence will be removed from the list, score and progress calculation.','仅从问题列表、评分和进度统计中排除本次记录。'],
+ confirm:['حذف این نوبت','Exclude occurrence','排除本次'],cancel:['انصراف','Cancel','取消'],
+ failed:['ذخیره انجام نشد','Could not save','保存失败']
+};
+const locale=()=>window.BAMCO_I18N?.language||'fa';
+const t=k=>labels[k][['fa','en','zh'].indexOf(locale())]||labels[k][0];
+const number=x=>x.toLocaleString(locale()==='fa'?'fa-IR':'en-US');
+const tr=x=>window.BAMCO_I18N?.text(x)||x||'';
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const name=r=>r.custom||r.test.id.startsWith('CUSTOM-')?r.test.name:tr(r.test.name);
+const period=r=>r.phase?t('phase')+' '+number(r.phase):r.day?(locale()==='zh'?'第'+number(r.day)+'天':t('day')+' '+number(r.day)):'';
+const location=r=>[t(r.tab),period(r),r.date,tr(r.route)].filter(Boolean).join(' · ');
+const textKey=value=>String(value).toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/[\s\u200c]+/g,'');
+const trigger=document.createElement('button');
+trigger.id='finalReview';trigger.type='button';trigger.className='secondary';
+trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('data-no-translate','');
+let panel,warning,context,changed=false;
+function modal(id,label,html,alert=false){
+ const el=document.createElement('dialog');
+ el.id=id;el.className='fr-dialog';el.setAttribute('data-no-translate','');
+ el.setAttribute('aria-labelledby',label);
+ if(alert)el.setAttribute('role','alertdialog');
+ el.innerHTML=html;document.body.appendChild(el);
+ if(el.showModal)el.showModal();else el.setAttribute('open','');
+ el.addEventListener('click',e=>{if(e.target===el){
+  const b=el.getBoundingClientRect();
+  if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)el.close();
+ }});
+ return el;
+}
+function confirmExclusion(row,ctx,done){
+ if(warning||ctx.readOnly||!ctx.valid()||row.excluded)return;
+ const box=warning=modal('frWarning','frWarningTitle',`
+  <div class="fr-warn-symbol" aria-hidden="true">!</div>
+  <h2 id="frWarningTitle">${t('warning')}</h2>
+  <div class="fr-confirm-test"><small>${esc(location(row))}</small><strong>${esc(name(row))}</strong></div>
+  <p>${t('detail')}</p><footer><button type="button" class="secondary" data-fr-cancel autofocus>${t('cancel')}</button>
+  <button type="button" data-fr-confirm>${t('confirm')}</button></footer>`,true);
+ box.onclose=()=>{box.remove();if(warning===box)warning=null};
+ box.querySelector('[data-fr-cancel]').onclick=()=>box.close();
+ box.querySelector('[data-fr-confirm]').onclick=()=>{
+  if(!ctx.valid()){box.close();return}
+  if(!ctx.setExcluded(row,true)){box.querySelector('p').textContent=t('failed');return}
+  box.close();done();
+ };
+}
+function filter(key,title,values){
+ const options=[...new Set(values.filter(Boolean))];
+ if(!options.length)return '';
+ return `<select data-fr-filter="${key}" aria-label="${t(title)}"><option value="">${t(title)}</option>${options.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('')}</select>`;
+}
+function openReview(){
+ if(panel)return;
+ const ctx=app.reviewContext();
+ if(!ctx.tabs.length)return;
+ context=ctx;changed=false;
+ const rows=ctx.rows(),size=20;
+ rows.forEach((r,index)=>{
+  r.index=index;r.cat=tr(r.test.cat);r.sub=tr(r.test.sub);r.period=period(r);r.section=t(r.tab);
+  r.search=textKey([name(r),r.cat,r.sub,r.note,location(r)].join(' '));
+ });
+ const dlg=panel=modal('frReview','frTitle',`
+  <header><span class="fr-icon">${window.BAMCO_REPORT_ART?.image('focus')||''}</span><h2 id="frTitle">${t('title')}</h2><span class="fr-sync" role="status"></span>
+   <button type="button" class="fr-close" aria-label="${t('close')}" data-fr-close>×</button></header>
+  <div class="fr-filters">
+   <input type="search" aria-label="${t('find')}" placeholder="${t('find')}" autofocus>
+   ${ctx.tabs.length>1?filter('section','modes',rows.map(r=>r.section)):''}
+   ${filter('cat','criteria',rows.map(r=>r.cat))}${filter('period','periods',rows.map(r=>r.period))}
+  </div>
+  <div class="fr-tabs"></div>
+  <div class="fr-items"></div>
+  <footer><button type="button" class="secondary" data-fr-prev>${t('prev')}</button>
+   <select data-fr-page aria-label="${t('page')}"></select><button type="button" class="secondary" data-fr-next>${t('next')}</button></footer>`);
+ const $=q=>dlg.querySelector(q),list=$('.fr-items'),tabs=$('.fr-tabs');
+ const saved=document.getElementById('assessmentSync');
+ if(saved){
+  const showStatus=()=>{$('.fr-sync').textContent=saved.firstChild?.textContent||''};
+  dlg.statusObserver=new MutationObserver(showStatus);
+  dlg.statusObserver.observe(saved,{childList:true});
+ }
+ let status='all',page=0;
+ function card(r){
+  const editable=!ctx.readOnly&&!r.excluded;
+  const colors=['','red','red','red','orange','orange','gold','gold','green','green','green'];
+  const action=ctx.readOnly?'':r.excluded?`<button type="button" data-fr-undo>${t('undo')}</button>`:
+    `<button type="button" class="question-exclude" data-fr-remove title="${t('exclude')}" aria-label="${t('exclude')}">×</button>`;
+  const rating=editable&&!r.blocked?`<div class="fr-scale" role="group" aria-label="${t('score')}" dir="ltr">
+   ${colors.slice(1).map((tone,i)=>`<button type="button" data-fr-score="${i+1}" class="${tone}" aria-pressed="${r.score===i+1}">${number(i+1)}</button>`).join('')}
+   </div>`:'';
+  const picture=typeof r.photo==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(r.photo);
+  return `<article data-fr-row="${r.index}" class="${r.excluded?'fr-muted':''}">
+    <div class="fr-meta"><b>${esc(location(r))}</b><span>${esc([r.cat,r.sub].filter(Boolean).join(' · '))}</span>${action}</div>
+    <h3 dir="auto">${esc(name(r))}</h3>
+    ${r.note||picture?`<div class="fr-evidence">${picture?`<img loading="lazy" src="${r.photo}" alt="${t('photo')}">`:''}<span dir="auto">${esc(r.note)}</span></div>`:''}
+    <div class="fr-rate"><strong class="${colors[r.score]||''}">${r.score?`<bdi dir="ltr">${number(r.score)} / ${number(10)}</bdi>`:t('open')}</strong>
+     ${r.blocked&&!r.excluded?`<small>${t('mileage')}</small>`:rating}
+     ${rating&&r.score?`<button type="button" data-fr-clear>${t('clear')}</button>`:''}</div>
+   </article>`;
+ }
+ function draw(reset=false){
+  if(reset)page=0;
+  const q=textKey($('input').value),filters=[...dlg.querySelectorAll('[data-fr-filter]')].filter(s=>s.value);
+  const matches=rows.filter(r=>(!q||r.search.includes(q))&&filters.every(s=>r[s.dataset.frFilter]===s.value));
+  const all=matches.filter(r=>!r.excluded);
+  const groups={all,answered:all.filter(r=>r.score),open:all.filter(r=>!r.score),removed:matches.filter(r=>r.excluded)};
+  tabs.innerHTML=Object.entries(groups).map(([key,items])=>`<button type="button" data-fr-status="${key}" aria-pressed="${status===key}">${t(key)} <b>${number(items.length)}</b></button>`).join('');
+  const selected=groups[status],total=Math.max(1,Math.ceil(selected.length/size));
+  page=Math.min(total-1,Math.max(page,0));
+  const scroll=reset?0:list.scrollTop;
+  list.innerHTML=selected.slice(page*size,(page+1)*size).map(card).join('')||`<div class="fr-empty">${t('empty')}</div>`;
+  list.scrollTop=scroll;
+  $('footer').hidden=total===1;
+  const picker=$('[data-fr-page]');
+  if(picker.options.length!==total)picker.innerHTML=Array.from({length:total},(_,i)=>{
+   const label=locale()==='fa'?'صفحه '+number(i+1)+' از '+number(total):locale()==='zh'?'第'+number(i+1)+'页 / 共'+number(total)+'页':'Page '+number(i+1)+' of '+number(total);
+   return `<option value="${i}">${label}</option>`;
+  }).join('');
+  picker.selectedIndex=page;
+  window.BAMCO_DROPDOWNS?.($('footer'));
+  $('[data-fr-prev]').disabled=page===0;$('[data-fr-next]').disabled=page>=total-1;
+ }
+ $('input').oninput=()=>draw(true);
+ dlg.onchange=e=>{
+  if(e.target.matches('[data-fr-filter]'))draw(true);
+  if(e.target.matches('[data-fr-page]')){page=Number(e.target.value);list.scrollTop=0;draw()}
+ };
+ dlg.onclick=e=>{
+  const btn=e.target.closest('button');
+  if(!btn||!context?.valid())return;
+  if(btn.hasAttribute('data-fr-close'))return dlg.close();
+  if(btn.dataset.frStatus){status=btn.dataset.frStatus;draw(true);$('[data-fr-status="'+status+'"]').focus();return}
+  if(btn.matches('[data-fr-prev],[data-fr-next]')){page+=btn.hasAttribute('data-fr-prev')?-1:1;list.scrollTop=0;draw();return}
+  const index=btn.closest('[data-fr-row]')?.dataset.frRow,r=rows[index];
+  if(!r||ctx.readOnly)return;
+  function refresh(){
+   changed=true;draw();
+   $('[data-fr-row="'+index+'"] [data-fr-score="'+(r.score||1)+'"]')?.focus({preventScroll:true});
+  }
+  if(btn.hasAttribute('data-fr-remove'))return confirmExclusion(r,ctx,refresh);
+  if(btn.hasAttribute('data-fr-undo')){if(ctx.setExcluded(r,false))refresh();return}
+  if(btn.matches('[data-fr-score],[data-fr-clear]')){
+   const score=Number(btn.dataset.frScore)||null;
+   if(score!==r.score&&ctx.setScore(r,score))refresh();
+  }
+ };
+ dlg.onclose=()=>{
+  dlg.statusObserver?.disconnect();dlg.remove();
+  if(panel!==dlg)return;
+  panel=context=null;
+  if(changed&&ctx.valid())app.refresh();
+ };
+ draw(true);
+}
+function dismiss(){
+ warning?.remove();warning=null;
+ panel?.statusObserver?.disconnect();panel?.remove();panel=context=null;
+}
+function sync(){
+ if(context&&!context.valid())dismiss();
+ trigger.textContent=t('title');
+ if(app.reviewContext().tabs.length)document.getElementById('assessmentTabActions').append(trigger);
+ else trigger.remove();
+}
+trigger.onclick=openReview;
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-exclude-test]');
+ if(!button||panel)return;
+ const ctx=app.reviewContext(),key=app.scoreContext()?.key;
+ const row=ctx.rows().find(r=>r.key===key&&r.test.id===button.dataset.excludeTest);
+ if(row)confirmExclusion(row,ctx,()=>app.refresh());
+});
+document.addEventListener('bamco:assessment-close',dismiss);
+document.addEventListener('bamco:render',sync);
+new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+sync();
+})();

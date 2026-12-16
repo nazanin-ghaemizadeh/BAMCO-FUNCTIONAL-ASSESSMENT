@@ -49,7 +49,7 @@ async function create(d,valid=()=>true){
  const L=d.reportLabels||{},label=(key,fallback)=>L[key]||fallback;
  const number=x=>Number(x).toLocaleString(d.lang==='fa'?'fa-IR':d.lang==='zh'?'zh-CN':'en-US'),start=rtl?'right':'left',end=rtl?'left':'right';
  const pos=(x,w=0)=>rtl?W-M-x-w:M+x;
- const colors={pass:['#138662','#105e44','#e4f6ed'],conditional:['#bd8b28','#80590e','#fff6df'],revise:['#d47d37','#8e4b23','#fff0e4'],reject:['#c24a5d','#922f43','#fcecf0'],unrated:['#778e86','#3b5f5a','#edf4f2']};
+ const colors={pass:['#69a546','#3b671d','#edf7db'],approval:['#138662','#105e44','#e4f6ed'],conditional:['#bd8b28','#80590e','#fff6df'],revise:['#d47d37','#8e4b23','#fff0e4'],reject:['#c24a5d','#922f43','#fcecf0'],unrated:['#778e86','#3b5f5a','#edf4f2']};
  const [,resultInk,resultTint]=colors[d.decision]||colors.unrated;
  let pages=[],offset=2,y=0,links=[],current=null,subsection=0;
  const chapters=[],frontPages=[],bodyPages=pages;
@@ -447,7 +447,7 @@ async function create(d,valid=()=>true){
   text(d.weight,pos(240),y+91,17,ink,start,false,A-268);
   if(d.provisional)text(d.provisional,pos(240),y+124,14,muted,start,false,A-268);y+=176;
   text(label('classification','Result classification'),pos(0),y+9,16,navy,start,true);
-  const bw=(A-24)/4;
+  const count=d.bands?.length||1,bw=(A-8*(count-1))/count;
   (d.bands||[]).forEach(([range,name,key],i)=>{
    const x=pos(i*(bw+8),bw),[border,fg,bg]=colors[key]||colors.unrated,active=d.decision===key;
    rect(x,y+29,bw,60,active?border:bg,10);if(active)rect(x+2,y+31,bw-4,56,bg,8);

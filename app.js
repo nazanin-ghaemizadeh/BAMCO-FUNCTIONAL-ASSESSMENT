@@ -196,7 +196,14 @@ function durabilityTestsForDay(day,plan){
 
 function currentDay(){return state.tab==='drive'?state.driveDay:state.durDay}
 function scope(){return state.tab}
+// Exclusions use the full score key. The question bank and the original evidence stay intact.
+const omissionKey='excluded:general';
+function excluded(key,id){return state.missions?.[omissionKey]?.[key+':'+id]===true}
 function dayItems(){
+ const context=scoreContext();
+ return scheduledItems().filter(t=>!context||!excluded(context.key,t.id));
+}
+function scheduledItems(){
 if(phases&&state.tab==='durability'&&dayScreen==='phaseScores')return candidates('durability');
 if(['comprehensive','supplementary'].includes(state.tab))return candidates(state.tab);
 if(state.tab==='drive')return candidates('drive').filter(t=>t.days.includes(state.driveDay));
@@ -518,10 +525,90 @@ s.innerHTML='<div id="bamco-day-route" class="bamco-day-route">'+(remainingMeta?
 
 }
 const scoreColors=[null,['#f9e6ea','#e7b0ba','#ac2441'],['#fae1e5','#eba2b0','#be304a'],['#fae8e1','#f5b49d','#c84c33'],['#fff0df','#f5c09a','#cf752a'],['#fff4df','#f5ce8f','#cb8a1d'],['#fff7dd','#e9d075','#b79817'],['#eff6df','#bdd889','#619825'],['#e4f4e8','#9fd5ad','#22834e'],['#def1eb','#93ceb6','#167d55'],['#dcefe8','#85c1aa','#0e7451']];
-function questionCard(t,compact=false){
+function excludeButton(test){
+ if(readOnly)return '';
+ return '<button type="button" class="question-exclude" data-exclude-test="'+esc(test.id)+'" aria-label="حذف این نوبت از ارزیابی" title="حذف این نوبت از ارزیابی">×</button>';
+}
+function reviewModes(){
+ if(!state.setupComplete||['form','forms','phase','routing','route'].includes(dayScreen))return [];
+ const mode=state.tab.replace(/Menu$/,'');
+ const list=state.tab==='assessmentTypes'?Object.keys(modes):[mode];
+ return list.filter(tab=>Object.hasOwn(modes,tab)&&(!caseType||caseMode()===tab)&&hasPermission(tab==='supplementary'?'static':tab));
+}
+// Share the same plan, optional tests and phase assignments as the progress window.
+function reviewRows(tab){
+ const tests=candidates(tab),rows=[];
+ function append(key,items,day=null,phase=null,route='',custom=false){
+  const info=mission(key);
+  for(const test of items){
+   const recordKey=key+':'+test.id;
+   const rec=custom?test:draft?.records[recordKey]??state.records[recordKey]??{};
+   const blocked=tab==='durability'&&day!==null&&!custom&&!Object.hasOwn(state.mileage.durability,day);
+   rows.push({key,recordKey,tab,day,phase,route,date:info.date||info.dailyInfo?.date||'',test,custom,blocked,
+    excluded:excluded(key,test.id),score:num(rec.score)||null,note:rec.note||'',photo:rec.photo||''});
+  }
+ }
+ if(tab==='supplementary'||tab==='comprehensive')append(tab+':general',tests);
+ else{
+  const drive=tab==='drive',plan=drive?driveProgram():dayCategoryPlan();
+  if(!drive&&phases)for(let phase=1;phase<=phaseCount();phase++)append('durability:phase-'+phase,tests,null,phase);
+  for(const p of plan){
+   const day=p.day,key=tab+':'+day,route=p.route||p.type||'';
+   append(key,drive?tests.filter(t=>t.days?.includes(day)):durabilityTestsForDay(day,plan),day,null,route);
+   append(key,mission(key).customTests||[],day,null,route,true);
+  }
+ }
+ return rows;
+}
+function reviewContext(){
+ const generation=caseGeneration,tabs=reviewModes(),start=state.tab;
+ const section=dayScreen,origin=scoreContext()?.key;
+ const valid=()=>generation===caseGeneration&&state.tab===start&&dayScreen===section&&scoreContext()?.key===origin;
+ const canChange=row=>valid()&&!readOnly&&tabs.includes(row.tab);
+ function includeDefinition(row){
+  // A newly authored question can still be in the current page draft.
+  if(!row.custom&&!row.test.id.startsWith('CUSTOM-'))return;
+  const key=row.custom?row.key:'supplementary:general',meta=state.missions[key]||{},items=meta.customTests||[];
+  if(!items.some(test=>test.id===row.test.id))state.missions[key]={...meta,customTests:[...items,row.test]};
+ }
+ return {tabs,readOnly,generation,valid,rows:()=>valid()?tabs.flatMap(reviewRows):[],
+  setExcluded(row,value){
+   if(!canChange(row))return false;
+   const original=state.missions,next={...original[omissionKey]};
+   if(value)next[row.recordKey]=true;else delete next[row.recordKey];
+   state.missions={...original,[omissionKey]:next};
+   includeDefinition(row);
+   if(!save()){state.missions=original;return false}
+   row.excluded=value;
+   return true;
+  },
+  setScore(row,score){
+   if(!canChange(row)||row.blocked||excluded(row.key,row.test.id))return false;
+   if(score!==null&&(!Number.isInteger(score)||score<1||score>10))return false;
+   const at=new Date().toISOString(),key=row.recordKey;
+   const patch=record=>({...record,score,band:window.BAMCO_REVIEW_CONTRACT.band(score),updatedAt:at});
+   const original={records:state.records,missions:state.missions};
+   // Only update this score. Do not silently submit unrelated notes, photos or day drafts.
+   const audit={at,action:'scoreChange',testId:row.test.id,recordKey:key,from:row.score,to:score};
+   const logged=prev=>({entries:[...(prev?.entries||[]),audit].slice(-2000)});
+   state.missions={...state.missions,'audit:general':logged(state.missions['audit:general'])};
+   const updateExtras=meta=>({...meta,customTests:meta.customTests.map(t=>t.id===row.test.id?patch(t):t),updatedAt:at});
+   includeDefinition(row);
+   if(row.custom)state.missions[row.key]=updateExtras(state.missions[row.key]);
+   else state.records={...state.records,[key]:patch(state.records[key])};
+   if(!save()){Object.assign(state,original);return false}
+   if(draft?.records[key])draft.records[key]=patch(draft.records[key]);
+   if(row.custom&&draft?.missions[row.key])draft.missions[row.key]=updateExtras(draft.missions[row.key]);
+   if(draft?.missions['audit:general'])draft.missions['audit:general']=logged(draft.missions['audit:general']);
+   row.score=score;
+   return true;
+  }
+ };
+}
+function questionCard(t,compact=false,print=false){
 let html='';
 const rec=record(t),colors=scoreColors;
-if(!compact)html+='<article class="question '+(t.id.startsWith('CUSTOM-')?'user-authored':'')+'" id="q-'+esc(t.id)+'"><div class="question-head"><div><div class="test-hierarchy"><span>شاخص: '+esc(fa(t.cat))+'</span><span>زیرشاخص: '+esc(fa(t.sub))+'</span></div><h3>'+esc(fa(t.name))+'</h3></div></div>';
+if(!compact)html+='<article class="question '+(t.id.startsWith('CUSTOM-')?'user-authored':'')+'" id="q-'+esc(t.id)+'"><div class="question-head"><div><div class="test-hierarchy"><span>شاخص: '+esc(fa(t.cat))+'</span><span>زیرشاخص: '+esc(fa(t.sub))+'</span></div><h3>'+esc(fa(t.name))+'</h3></div>'+(!print?excludeButton(t):'')+'</div>';
 const extra=sourceFields(t);const details=[['شرایط آزمون',t.profile],...(['durability','comprehensive'].includes(state.tab)?[['حالت بار',extra.load]]:[]),['روش سنجش',t.measure]];
 html+='<dl class="test-conditions">'+details.filter(([label,value])=>value!==undefined&&value!==null&&String(value).trim()!=='').map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(fa(value))+'</dd></div>').join('')+'</dl>';
 html+='<div class="scores" role="group" aria-label="نمره آزمون از ۱ تا ۱۰">';
@@ -535,11 +622,14 @@ function progressSections(){
  const groups=[];
  const data=workingSnapshot(),records=data.records;
  const valid=value=>num(value)>=1&&num(value)<=10;
- const count=(key,items,extra=[])=>({
+ const count=(key,items,extra=[])=>{
+  items=items.filter(t=>!excluded(key,t.id));extra=extra.filter(t=>!excluded(key,t.id));
+  return {
   total:items.length+extra.length,
   answered:items.filter(t=>valid(records[key+':'+t.id]?.score)).length+extra.filter(t=>valid(t.score)).length,
   draft:draft?.key===key&&Boolean(Object.keys(draft.records).length||Object.keys(draft.missions).length||draft.pictures.size)
- });
+  };
+ };
  const input=byId('bamco-day-form'),editing=dayContext();
  const checks=(window.BAMCO_PRE_DRIVE||[]).flatMap(g=>g.items.map(i=>i.key));
  function formStatus(key,hasChecklist){
@@ -854,7 +944,7 @@ function exportFile(content,name,mime){const blob=new Blob([content],{type:mime}
 function exportJSON(){exportFile(JSON.stringify({schema:1,savedAt:new Date().toISOString(),...snapshot()},null,2),'BAMCO-assessment-backup.json','application/json;charset=utf-8');toast('فایل پشتیبان آماده شد.')}
 function csvCell(x){return '"'+String(x??'').replace(/"/g,'""')+'"'}
 
-function scoreForDay(tab,day,id){const prefix=tab+':'+day+':'+id;const values=Object.entries(state.records).filter(([k])=>k===prefix||k.startsWith(prefix+'@')).map(([,v])=>num(v.score)).filter(x=>x>=1&&x<=10);return avg(values)}
+function scoreForDay(tab,day,id){const prefix=tab+':'+day+':'+id;const values=Object.entries(state.records).filter(([k])=>!state.missions?.[omissionKey]?.[k]&&(k===prefix||k.startsWith(prefix+'@'))).map(([,v])=>num(v.score)).filter(x=>x>=1&&x<=10);return avg(values)}
 function excelReportSheets(){
  const specs=[
   {tab:'drive',name:'قابلیت رانندگی',days:driveProgram().length},
@@ -862,7 +952,11 @@ function excelReportSheets(){
   {tab:'supplementary',name:'بررسی استاتیک',days:0}
  ];
  return specs.filter(spec=>!dashboardModule||spec.tab===dashboardModule).map(({tab,name,days})=>{
-  const eligible=candidates(tab);
+  const eligible=candidates(tab).filter(t=>{
+   if(!days)return !excluded(tab+':general',t.id);
+   if(tab==='drive')return !t.days?.length||t.days.some(day=>!excluded('drive:'+day,t.id));
+   return !phases||Array.from({length:days},(_,i)=>i+1).some(phase=>!excluded('durability:phase-'+phase,t.id));
+  });
   const headers=['شاخص','زیرشاخص','آزمون',...(days?Array.from({length:days},(_,i)=>(phases&&tab==='durability'?'فاز ':'روز ')+(i+1)):['نمره']), 'میانگین آزمون','میانگین زیرشاخص','میانگین شاخص'];
   const testMeans=new Map(),subMeans=new Map(),catMeans=new Map(),rows=[headers];
   const subKey=t=>t.cat+'\u0001'+t.sub;
@@ -887,7 +981,7 @@ function excelReportSheets(){
    const values=days?Array.from({length:days},(_,i)=>{
     const v=scoreForDay(tab,phases&&tab==='durability'?'phase-'+(i+1):i+1,t.id);
     return v>=1&&v<=10?v:'';
-   }):[(()=>{const v=num(state.records[tab+':general:'+t.id]?.score);return v>=1&&v<=10?v:'';})()];
+   }):[(()=>{const v=scoreForDay(tab,'general',t.id);return v>=1&&v<=10?v:'';})()];
    const mean=testMeans.get(t.id);
    rows.push([fa(t.cat),fa(t.sub),fa(t.name),...values,mean??'',avg(subMeans.get(subKey(t))||[])??'',avg(catMeans.get(t.cat)||[])??'']);
   }
@@ -920,7 +1014,7 @@ function exportCSV(){exportFile(buildExcelReport(excelReportSheets()),'BAMCO-ass
 
 function updateRating(btn){
  if(state.tab==='durability'&&dayScreen!=='phaseScores'&&!Object.hasOwn(state.mileage.durability,state.durDay)){toast('ابتدا پیمایش واقعی روز را در فرم روزانه ثبت کنید.');return}
- const test=testById.get(btn.dataset.test);if(!test)return;
+ const test=testById.get(btn.dataset.test);if(!test||excluded(scoreContext().key,test.id))return;
  const previous=record(test),rec={...previous},selected=num(btn.dataset.score);
  if(num(rec.score)===selected)delete rec.score;else rec.score=selected;
  rec.band=window.BAMCO_REVIEW_CONTRACT.band(rec.score);
@@ -1097,7 +1191,7 @@ window.BAMCO_ASSESSMENT={
   openDashboard(mode){if(Object.hasOwn(modes,mode))changeTab(mode+'Dashboard');else if(hasPermission('results')){dashboardModule=null;state.tab='results';dayScreen='days';render()}},
   navigateModule(mode){if(Object.hasOwn(modes,mode))changeTab(mode+'Menu')},reportMode(){return dashboardModule},
   dayContext,scoreContext,progressAppearance,
-  routingContext(){return {active:state.tab==='comprehensive'&&dayScreen==='routing',generation:caseGeneration,readOnly:readOnly||!hasPermission('comprehensive')||!cloudSave,tests:candidates('comprehensive'),saved:mission('comprehensive:routing'),filters:{category:state.category==='همه'?'':state.category,query:state.query,load:state.loadFilter,road:state.roadFilter}}},
+  routingContext(){return {active:state.tab==='comprehensive'&&dayScreen==='routing',generation:caseGeneration,readOnly:readOnly||!hasPermission('comprehensive')||!cloudSave,tests:candidates('comprehensive').filter(t=>!excluded('comprehensive:general',t.id)),saved:mission('comprehensive:routing'),filters:{category:state.category==='همه'?'':state.category,query:state.query,load:state.loadFilter,road:state.roadFilter}}},
   setRoutingFilters(filters){if(state.tab!=='comprehensive')return;Object.assign(state,{category:filters.category||'همه',query:filters.query||'',loadFilter:filters.load||'',roadFilter:filters.road||'',page:0})},
   async saveRoutingPlan(plan){
     if(readOnly||!cloudSave||!hasPermission('comprehensive')||state.tab!=='comprehensive'||dayScreen!=='routing')return false;
@@ -1109,7 +1203,7 @@ window.BAMCO_ASSESSMENT={
     return Boolean(ok&&generation===caseGeneration);
   },
   criterionNames(){return categories.slice()},
-  progressSections,snapshot:workingSnapshot,sourceFields,buildExcelReport,exportFile,reportContext(){return {snapshot:snapshot(),drivePlan:driveProgram(),durabilityPlan:dayCategoryPlan(),categories}},eligibleTests:candidates,currentTests:dayItems,dayQuestionCards(){return scoreContext()?.section==='scores'?dayItems().map(t=>({id:t.id,html:questionCard(t)})):[]},drivePlan:driveProgram,refresh:render,
+  progressSections,excluded,excludeButton,reviewContext,snapshot:workingSnapshot,sourceFields,buildExcelReport,exportFile,reportContext(){return {snapshot:snapshot(),drivePlan:driveProgram(),durabilityPlan:dayCategoryPlan(),categories}},eligibleTests:candidates,currentTests:dayItems,dayQuestionCards(){return scoreContext()?.section==='scores'?dayItems().map(t=>({id:t.id,html:questionCard(t,false,true)})):[]},drivePlan:driveProgram,refresh:render,
   durabilityPlan(){return dayCategoryPlan()},
   phaseState(){return {settingsNotice:phaseSettingsNotice,origins:originOptions(),destinations:destinationOptions(),phaseCount:phaseCount(),active:state.tab==='durability'&&dayScreen==='phase',generation:caseGeneration,snapshot:workingSnapshot(),plan:dayCategoryPlan(),rows:targetRows(),phase:state.durPhase,tests:candidates('durability'),catalog:DB.roadCatalog,readOnly:readOnly||!hasPermission('durability')}},
   openPhase(phase,section='phase'){if(!phases||!Number.isInteger(phase)||phase<1||phase>phaseCount())return;state.durPhase=phase;dayScreen=section;state.category='همه';state.query='';state.page=0;finishNavigation()},

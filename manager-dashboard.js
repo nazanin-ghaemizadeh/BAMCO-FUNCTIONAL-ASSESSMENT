@@ -30,7 +30,7 @@
   data(){
    const snapshot=app.snapshot(),records={},categories=app.criterionNames();
    const mainWeightDefaults=window.BAMCO_REPORT?.mainWeightDefaults(categories.map((name,i)=>({name,id:String(i+1)})));
-   const tests=app.eligibleTests('comprehensive').map(({id,cat,sub,name,measure,profile})=>{
+   const tests=app.eligibleTests('comprehensive').filter(test=>!app.excluded('comprehensive:general',test.id)).map(({id,cat,sub,name,measure,profile})=>{
     const key='comprehensive:general:'+id;
     if(snapshot.records[key])records[key]={...snapshot.records[key]};
     return {id,cat,sub,name,measure,profile};

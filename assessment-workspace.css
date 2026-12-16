@@ -632,6 +632,7 @@ html[dir] body .drive-day-number {margin:0;display:grid;place-items:center;gap:2
 
 /* Vehicle file progress and question navigation */
 #assessmentPageActions .case-inner-back {order:-1}
+#assessmentPageActions #caseProgress[hidden] {display:none!important}
 #assessmentPageActions #caseProgress {
  display:inline-flex;align-items:center;justify-content:center;gap:8px;
  border:1px solid #bfdccc;color:#1b604a;background:#edf7f1;

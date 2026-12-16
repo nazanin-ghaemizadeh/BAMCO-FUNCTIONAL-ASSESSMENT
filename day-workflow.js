@@ -362,9 +362,10 @@ function summaryItems(meta){
   return items.filter(item=>item[1]!==''&&item[1]!==undefined&&item[1]!==null);
 }
 
-function customCard(test){
+const visibleCustom=(meta,key)=>customTests(meta).filter(test=>!app.excluded(key,test.id));
+function customCard(test,print=false){
   const colors=scoreColors;
-  let html='<article class="question bamco-custom-question" data-custom-card="'+esc(test.id)+'"><div class="question-head"><div><div class="test-hierarchy"><span>شاخص: '+esc(test.cat)+'</span><span>زیرشاخص: '+esc(test.sub)+'</span><span>آزمون تکمیلی روزانه</span></div><h3>'+esc(test.name)+'</h3></div><button type="button" class="bamco-custom-delete" data-custom-delete="'+esc(test.id)+'">حذف</button></div>';
+  let html='<article class="question bamco-custom-question" data-custom-card="'+esc(test.id)+'"><div class="question-head"><div><div class="test-hierarchy"><span>شاخص: '+esc(test.cat)+'</span><span>زیرشاخص: '+esc(test.sub)+'</span><span>آزمون تکمیلی روزانه</span></div><h3>'+esc(test.name)+'</h3></div>'+(print?'':app.excludeButton(test))+'</div>';
   html+='<dl class="test-conditions"><div><dt>شرایط آزمون</dt><dd>'+esc(test.profile)+'</dd></div></dl><div class="scores" role="group" aria-label="نمره آزمون از ۱ تا ۱۰">';
   for(let i=1;i<=10;i++){
     const color=colors[i];
@@ -420,7 +421,7 @@ function renderRoad(c, scheduled) {
   updateRoadArt(panel,c);
   if (panel.hidden) return;
   const progress = scheduled || app.dayProgress();
-  const extra = c.day ? customTests(app.mission(c.key)) : [];
+  const extra = c.day ? visibleCustom(app.mission(c.key),c.key) : [];
   const total = progress.total + extra.length;
   const answered = progress.scored + extra.filter(t => Number(t.score) >= 1 && Number(t.score) <= 10).length;
   const fraction = total ? 100 * answered / total : 0;
@@ -445,7 +446,7 @@ function renderFinal(c){
   renderRoad(c, progress);
   const meta=normalize(app.mission(c.key));
   const map=taxonomy(),categories=[...map.keys()].sort((a,b)=>a.localeCompare(b,'fa'));
-  const tests=customTests(meta);
+  const tests=visibleCustom(meta,c.key);
   const questions=$('questionsPanel');
   if(!questions)return;
   let anchor=questions;
@@ -460,7 +461,7 @@ function renderFinal(c){
   panel.className='surface panel bamco-day-extra';
   panel.innerHTML='<div class="bamco-extra-intro"><div><h2>آزمون تکمیلی روز '+number(c.day)+'</h2><p>این بخش مستقل است؛ حتی اگر همه آزمون‌های برنامه پاسخ داده نشده باشند، می‌توانید آزمون جدید اضافه کنید.</p></div><span class="chip">افزودن آزمون جدید</span></div>'+
     '<form id="bamco-custom-builder" class="bamco-custom-builder"><label>موضوع مربوط به چه شاخصی است؟<select name="category" required><option value="">انتخاب شاخص</option>'+categories.map(cat=>'<option value="'+esc(cat)+'">'+esc(cat)+'</option>').join('')+'</select></label><label>زیرشاخص<select name="subcategory" required disabled><option value="">ابتدا شاخص را انتخاب کنید</option></select></label><label class="bamco-span-2">عنوان آزمون<input name="name" required placeholder="عنوان آزمون تکمیلی را وارد کنید"></label><label class="bamco-span-2">شرایط آزمون<textarea name="profile" required rows="3" placeholder="شرایط و روش اجرای آزمون را بنویسید"></textarea></label><div class="bamco-builder-action"><button type="submit" class="primary">+ افزودن آزمون تکمیلی</button></div></form>'+
-    '<div class="bamco-custom-list">'+(tests.length?tests.map(customCard).join(''):'<div class="empty bamco-no-custom">آزمون تکمیلی دیگری برای این روز ثبت نشده است.</div>')+'</div>';
+    '<div class="bamco-custom-list">'+(tests.length?tests.map(test=>customCard(test)).join(''):'<div class="empty bamco-no-custom">آزمون تکمیلی دیگری برای این روز ثبت نشده است.</div>')+'</div>';
   anchor.insertAdjacentElement('afterend',panel);
   const builder=$('bamco-custom-builder');
   builder?.elements.category.addEventListener('change',()=>fillSubcategories(builder,map));
@@ -534,12 +535,6 @@ document.addEventListener('click',event=>{
     const score=Number(button.dataset.customScore),next=Number(test.score)===score?null:score;
     updateCustom(c,test.id,{score:next});renderFinal(c);return;
   }
-  if(button.dataset.customDelete){
-    if(app.isReadOnly()||!confirm('این آزمون تکمیلی حذف شود؟'))return;
-    const c=context();if(!c)return;
-    const meta=app.mission(c.key),tests=customTests(meta).filter(test=>test.id!==button.dataset.customDelete);
-    app.setMission(c.key,{...meta,customTests:tests,updatedAt:new Date().toISOString()});renderFinal(c);return;
-  }
   if(button.dataset.day||button.dataset.tab){lastStamp='';setTimeout(paint,0)}
 });
 
@@ -566,7 +561,7 @@ app.currentDayForm = () => {
   if (c?.section !== 'form' || !form) return null;
   return {context:{...c}, values:formData(form), title:window.BAMCO_CASES?.current()?.title || $('assessmentName')?.textContent || 'BAMCO'};
 };
-app.customQuestionCards=()=>{const c=context();return c?.section==='scores'?customTests(normalize(app.mission(c.key))).map(t=>({id:t.id,html:customCard(t)})):[]};
+app.customQuestionCards=()=>{const c=context();return c?.section==='scores'?visibleCustom(normalize(app.mission(c.key)),c.key).map(t=>({id:t.id,html:customCard(t,true)})):[]};
 paint();
 })();
 

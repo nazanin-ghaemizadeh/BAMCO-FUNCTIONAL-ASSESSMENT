@@ -429,7 +429,7 @@ function visit(path,url,reply,options={}){
       assert.equal(stored.config.driveKm,123);
       assert.equal(typed.w.BAMCO_ASSESSMENT.drivePlan().length,1);
     }
-    assert(stored.setupComplete);progress();
+    assert(stored.setupComplete);assert(doc.getElementById('caseProgress').hidden);assert(doc.querySelector('#finalReview'));
     if(kind==='durability'){assert.equal(stored.durabilitySchedule.length,84);assert.equal(doc.querySelectorAll('.phase-card').length,4)}
     else assert.equal(stored.durabilitySchedule,undefined);
     assert.equal(doc.getElementById('backModulesBtn').dataset.open,'modules');
@@ -467,7 +467,7 @@ function visit(path,url,reply,options={}){
     }
     w.history.back();await until(()=>w.location.hash==='#types/'+mode&&choices().length===2);
     assert(d.getElementById('comprehensiveDashboard').hidden);
-    assert(!d.getElementById('caseProgress').hidden,mode);
+    assert(d.getElementById('caseProgress').hidden,mode);
     click('#backModulesBtn');await until(()=>w.location.hash==='#types');
   }
   click('[data-open="comprehensiveMenu"]');

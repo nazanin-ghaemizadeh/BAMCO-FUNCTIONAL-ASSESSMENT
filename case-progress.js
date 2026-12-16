@@ -4,7 +4,7 @@ const app=window.BAMCO_ASSESSMENT;
 const trigger=document.createElement('button');
 trigger.id='caseProgress';trigger.type='button';trigger.className='secondary';
 trigger.setAttribute('aria-haspopup','dialog');
-trigger.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-3M8 12l3 3 9-9M9 2h6a1 1 0 0 1 1 1v3H8V3a1 1 0 0 1 1-1Z"/></svg><span></span>';
+trigger.appendChild(document.createElement('span'));
 document.getElementById('assessmentTabActions').before(trigger);
 const words={
  title:['کنترل پیشرفت','Progress check','进度检查'],close:['بستن','Close','关闭'],

@@ -39,8 +39,20 @@ assert.equal(journeyOf({'drive:1':{startKm:500,endKm:500,fuelLiters:30}}).rate,n
 assert.equal(journeyOf({'drive:1':{startKm:500,endKm:400,fuelLiters:30}}).actual,null);
 assert.equal(journeyOf({'drive:1':{startKm:0,endKm:50}}).rate,null);
 assert.equal(journeyOf({'drive:1':{startKm:0,endKm:50,fuelLiters:10},'drive:2':{startKm:50}}).rate,null);
-assert.equal(journeyOf({'drive:1':{endKm:100},'drive:2':{startKm:100,endKm:200,fuelLiters:10}}).rate,null);
-assert.equal(R.journey({missions:{'drive:2':{startKm:100,endKm:200,fuelLiters:10}}},'drive',mix).tank.rate,null,'Missing day one must not shift the start forward');
+assert.equal(journeyOf({'drive:1':{endKm:100},'drive:2':{startKm:100,endKm:200,fuelLiters:10}}).rate,10);
+assert.equal(R.journey({missions:{'drive:2':{startKm:100,endKm:200,fuelLiters:10}}},'drive',mix).tank.rate,10);
+const latePlan=Array.from({length:12},(_,i)=>({day:i+1,km:200}));
+for(const [tab,prefix] of [['drive','drive:'],['durability','durability:'],['comprehensive','comprehensive:day-']]){
+ const late=R.journey({missions:{
+  [prefix+10]:{startKm:1350,endKm:1500,fuelLiters:20},
+  [prefix+1]:{dailyFormDraft:{startKm:300,endKm:400}},
+  [prefix+2]:{startKm:'',preDrive:{reviewed:{oil:true}}},
+  [prefix+3]:{dailyInfo:{startKm:'۱٬۰۰۰',endKm:1200},fuelLiters:25}
+ }},tab,latePlan).tank;
+ assert.deepEqual([late.ranges[0].first,late.ranges[0].start,late.ranges[0].last,late.actual,late.rate],[3,1000,10,500,9]);
+ const another=R.journey({missions:{[prefix+5]:{startKm:0,endKm:100,fuelLiters:7}}},tab,latePlan).tank;
+ assert.deepEqual([another.ranges[0].first,another.ranges[0].start,another.rate],[5,0,7]);
+}
 const unsorted=journeyOf({'drive:10':{endKm:400},'drive:2':{fuelLiters:30},'drive:1':{startKm:100},'drive:11':{dailyFormDraft:{endKm:800}}});
 assert.equal(unsorted.actual,300);assert.equal(unsorted.rate,10);
 const durability=R.journey({missions:{'durability:1':{dailyInfo:{startKm:2500,endKm:2700,liters:18}}}},'durability');

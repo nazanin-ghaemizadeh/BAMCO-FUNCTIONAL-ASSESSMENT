@@ -174,9 +174,9 @@ function fuelSummary(journeys){
  for(const {tab,days,fuel} of journeys){
   const recorded=days.filter(d=>d.actual!==null||d.m.dailyInfoSavedAt||d.start!==null||d.end!==null||d.hasFill);
   if(!recorded.length)continue;
-  // Keep the first day fixed even when its opening reading is missing.
-  // Empty future days in the plan must not move the closing reading.
-  const first=days[0],last=recorded.at(-1),start=first.start,end=last.end;
+  // Days are ordered numerically. A case may start several days into the plan.
+  const first=recorded.find(d=>d.start!==null)??recorded[0];
+  const last=recorded.at(-1),start=first.start,end=last.end;
   const distance=start!==null&&end!==null&&end>=start?end-start:null;
   ranges.push({tab,first:first.day,last:last.day,start,end,distance});
   fills+=fuel.length;

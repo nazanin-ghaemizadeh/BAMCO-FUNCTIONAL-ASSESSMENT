@@ -700,3 +700,22 @@ html[dir] body .drive-day-number {margin:0;display:grid;place-items:center;gap:2
  #caseProgressDialog tbody tr+tr :is(td,th) {border-top:none}
  #caseProgressDialog .cp-badge {justify-self:center}
 }
+#assessmentHub .assessment-row .assessment-finish{grid-column:1/-1;order:5;color:#155746;border:1px solid #a6d2c3;background:#e6f5ee;font-weight:bold}
+#assessmentHub .assessment-row .assessment-finish:hover{color:white;background:#206a55}
+.spec-fuel{padding:18px;margin-block:20px;border:1px solid #d5e7df;border-radius:20px;background:#fafdfb}
+.spec-fuel>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.spec-fuel :is(h2,h3){color:#245746;margin:0 0 15px;font-size:1.13em}
+.spec-fuel>div>*{display:grid;gap:6px;min-width:0;align-items:center;text-align:center;padding:11px;border-radius:15px;background:#e8f4fd;color:#255b7b}
+.spec-fuel>div>:nth-child(2){background:#e2f6ec;color:#235e49}
+.spec-fuel>div>:nth-child(3){background:#f3eefb;color:#674789}
+.spec-fuel article{grid-template-columns:auto 1fr}
+.spec-fuel article .rd-art{grid-row:span 2;width:60px}
+.spec-fuel article strong{font-size:1.4em}
+#vehicleForm .spec-fuel input{width:100%;text-align:center;min-width:0}
+#vehicleForm .spec-fuel label span:after{content:' *';color:#b34551}
+@media(max-width:820px){.spec-fuel{padding:11px}.spec-fuel>div{gap:6px}.spec-fuel>div>*{padding:8px 3px;font-size:16px}.spec-fuel article{grid-template-columns:1fr;justify-items:center}.spec-fuel article .rd-art{width:48px}.spec-fuel input{padding:7px}}
+@media(max-width:480px){#vehicleForm .spec-fuel>div{grid-template-columns:1fr}#vehicleForm .spec-fuel label{grid-template-columns:1fr 1fr;padding:6px}.spec-fuel article{font-size:14px}}
+body textarea[data-comment-source]{display:none!important}
+.comment-preview{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;flex:1;min-width:0;background:#f4faf8;border:1px solid #d5e7df;border-radius:10px;padding:.45rem .7rem;text-align:start;color:#254d46}
+.comment-preview>span{white-space:pre-wrap;overflow-wrap:anywhere;flex:1 1 12rem}
+.comment-preview button,[data-local-comment] button{font:inherit;font-size:.86em;padding:.35rem .65rem;min-height:0}

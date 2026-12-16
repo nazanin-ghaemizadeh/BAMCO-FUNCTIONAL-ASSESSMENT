@@ -305,7 +305,8 @@ function visit(path,url,reply,options={}){
 
   const newRows=[1,2,3].map(i=>({...row,id:'previous-'+i,title:'Vehicle '+i,assessment_type:'drive'}));
   const typedHome=visit('index.html','https://example.test/',({operation,args})=>{
-    if(operation==='list')return args.status==='active'?newRows:[];
+    if(operation==='list')return newRows.filter(r=>r.status===args.status);
+    if(operation==='edit'){const target=newRows.find(r=>r.id===args.id);target.status=args.status;return {id:target.id}}
     assert.equal(operation,'create');
     newRows.push({...row,title:args.title,assessment_type:args.assessment_type});return {id:row.id};
   });
@@ -333,6 +334,12 @@ function visit(path,url,reply,options={}){
   ui.querySelector('.assessment-back-action').click();
   ui.querySelector('[data-type=static]').click();
   await until(()=>ui.querySelector('.assessment-empty-state'));assert.equal(ui.querySelector('.assessment-row'),null);
+  ui.querySelector('.assessment-back-action').click();
+  ui.querySelector('[data-type=drive]').click();await until(()=>ui.querySelector('.assessment-finish'));
+  typedHome.w.confirm=()=>false;ui.querySelector('.assessment-finish').click();assert.equal(newRows[0].status,'active');
+  typedHome.w.confirm=()=>true;ui.querySelector('.assessment-finish').click();
+  await until(()=>new URL(typedHome.w.location.href).searchParams.get('view')==='history'&&ui.querySelector('.assessment-row-title')?.textContent==='Vehicle 1');
+  assert.equal(newRows[0].status,'completed');
   typedHome.close();
 
   const point=(id,title,latitude)=>({assessment_id:id,title,latitude,longitude:51,recorded_at:'2026-10-01T08:00:00Z',accuracy_m:12});
@@ -422,6 +429,9 @@ function visit(path,url,reply,options={}){
       const cap=doc.getElementById('cap-urban');cap.value='150';update(cap);assert.equal(days(),'۱۱۲');
       cap.value='300';update(cap);assert.equal(days(),'۸۴');
     }
+    const fuel=doc.querySelectorAll('[data-doc-fuel]');
+    assert.equal(fuel.length,3);assert([...fuel].every(el=>el.required));
+    fuel.forEach((el,i)=>el.value=String(9-i));
     doc.getElementById('vehicleForm').requestSubmit();
     await until(()=>doc.body.dataset.view===mode);
     if(kind==='durability')assert.equal(stored.config.startCity,'بم');
@@ -429,6 +439,7 @@ function visit(path,url,reply,options={}){
       assert.equal(stored.config.driveKm,123);
       assert.equal(typed.w.BAMCO_ASSESSMENT.drivePlan().length,1);
     }
+    assert.deepEqual(stored.config.documentFuel,{urban:9,nonUrban:8,combined:7});
     assert(stored.setupComplete);assert(doc.getElementById('caseProgress').hidden);assert(doc.querySelector('#finalReview'));
     if(kind==='durability'){assert.equal(stored.durabilitySchedule.length,84);assert.equal(doc.querySelectorAll('.phase-card').length,4)}
     else assert.equal(stored.durabilitySchedule,undefined);

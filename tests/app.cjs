@@ -8,7 +8,9 @@ const api=w.BAMCO_ASSESSMENT;let saved;
 const click=s=>{require('./navigation.cjs')(d,s);if(s==='[data-open="results"]'&&d.getElementById('assessmentDashboard'))return;assert(d.querySelector(s),s);d.querySelector(s).click()},set=(id,v)=>{d.getElementById(id).value=v;d.getElementById(id).dispatchEvent(new w.Event('change',{bubbles:true}))},submit=id=>d.getElementById(id).dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
 api.open({setupComplete:false},v=>saved=structuredClone(v),false);d.querySelector('[data-open="setup"]').click();
 assert.equal(d.getElementById('driveKm').value,'۶۸۹۵');assert(d.getElementById('driveKm').readOnly);
-set('twoDiff','yes');set('driveType','4WD');set('body','Pickup');set('gear','Manual');set('share-urban','20');set('share-hot','20');submit('vehicleForm');assert(saved);assert.equal(saved.durabilitySchedule.length,saved.config.durDays);
+submit('vehicleForm');assert(!saved);
+set('docFuel-urban','۹٫۲');set('docFuel-nonUrban','6.7');set('docFuel-combined','7,8');
+set('twoDiff','yes');set('driveType','4WD');set('body','Pickup');set('gear','Manual');set('share-urban','20');set('share-hot','20');submit('vehicleForm');assert(saved);assert.deepEqual(saved.config.documentFuel,{urban:9.2,nonUrban:6.7,combined:7.8});assert.equal(saved.durabilitySchedule.length,saved.config.durDays);
 assert.equal(api.drivePlan().reduce((s,p)=>s+p.km,0),6895);assert.equal(api.drivePlan().length,26);
 assert(api.eligibleTests('drive').every(t=>t.vehicle.gear.includes('Manual')));
 assert(!api.eligibleTests('drive').some(t=>t.sourceId==='T6.11.36'));
@@ -36,7 +38,7 @@ api.open(initial,v=>saved=structuredClone(v),false);click('[data-open="supplemen
 const f=d.getElementById('staticTestForm');f.elements.name.value='USER TEST';f.elements.sub.value='USER SUB';f.elements.profile.value='USER METHOD';f.elements.measure.value='USER EVIDENCE';submit('staticTestForm');assert(api.eligibleTests('supplementary').some(t=>t.name==='USER TEST'));
 const custom=api.eligibleTests('supplementary').find(t=>t.name==='USER TEST');set('questionSearch','USER TEST');d.getElementById('questionSearch').dispatchEvent(new w.Event('input',{bubbles:true}));click('[data-test="'+custom.id+'"][data-score="8"]');await api.saveDraft();assert.equal(saved.records['supplementary:general:'+custom.id].score,8);
 api.open(saved,v=>saved=structuredClone(v),false);assert(api.eligibleTests('supplementary').some(t=>t.id===custom.id));
-const legacy={setupComplete:true,config:{durabilityPlannerVersion:1,durKm:45000,durDays:107,twoDiff:'yes'},records:{'durability:1:CR-0002':{score:9}},missions:{'durability:1':{driver:'KEEP'}},mileage:{drive:{},durability:{1:250}}};
+const legacy={setupComplete:true,config:{documentFuel:saved.config.documentFuel,durabilityPlannerVersion:1,durKm:45000,durDays:107,twoDiff:'yes'},records:{'durability:1:CR-0002':{score:9}},missions:{'durability:1':{driver:'KEEP'}},mileage:{drive:{},durability:{1:250}}};
 api.open(legacy,v=>saved=structuredClone(v),false);const old=JSON.stringify(api.durabilityPlan());click('[data-open="setup"]');submit('vehicleForm');assert.equal(JSON.stringify(api.durabilityPlan()),old);assert.equal(saved.records['durability:1:CR-0002'].score,9);
 // Edit an assessment with mileage, scores and notes, then close and reopen the confirmed snapshot.
 const started=structuredClone(after);

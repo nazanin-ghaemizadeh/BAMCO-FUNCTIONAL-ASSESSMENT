@@ -28,7 +28,7 @@ for(const lang of ['en','zh']){
  audit(w.BAMCO_WORKBOOK);
  audit(['برنامه فاز ۲','۳ از ۱۴ سؤال پاسخ داده شده','صفحه ۱ از ۲۴','افزودن مسیر به روز ۵','پیمایش روز ۲، مسیر ۱']);
 
-api.open({setupComplete:false},()=>{},false);d.querySelector('[data-open="setup"]').click();w.BAMCO_I18N.setLanguage(lang);await tick();check(lang+' setup');d.getElementById('vehicleForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+api.open({setupComplete:false},()=>{},false);d.querySelector('[data-open="setup"]').click();w.BAMCO_I18N.setLanguage(lang);await tick();check(lang+' setup');d.querySelectorAll('[data-doc-fuel]').forEach(field=>field.value='8.5');d.getElementById('vehicleForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
 for(const tab of ['drive','durability']){click('[data-open="'+tab+'"]');await tick();check(lang+' calendar');click('[data-day="1"]');click('[data-daysection="route"]');await tick();check(lang+' route');api.open(api.snapshot(),()=>{},false);}
 click('[data-open="supplementary"]');await tick();check(lang+' supplementary');assert.equal(d.documentElement.dir,'ltr');
 }

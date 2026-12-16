@@ -129,3 +129,14 @@ body[data-view=modules] #moduleLanding .gate-card strong{line-height:1.45;overfl
  .eq-preview b{margin-top:auto}
  .eq-preview>svg{display:none}
 }
+.eq-optional{--eq-ink:#535e85;--eq-edge:#c5cde5;--eq-wash:#f0f3fd}
+.eq-item:has(.eq-optional input:checked){border-color:#c5cde5;background:#f8f9ff}
+.eq-item{flex-direction:column;align-items:stretch}
+.eq-item>div{display:grid;grid-template-columns:.6fr 1.15fr 1.25fr}
+.eq-item label{justify-content:center;text-align:center}
+@container(max-width:585px){
+ .eq-state-bar>div{grid-template-columns:1fr 1fr}
+ .eq-item>div{grid-template-columns:1fr}
+ .eq-item label{justify-content:flex-start;padding-inline:10px}
+ .eq-section summary{flex-wrap:wrap}
+}

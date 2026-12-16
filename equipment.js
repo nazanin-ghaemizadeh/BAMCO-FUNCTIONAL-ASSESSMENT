@@ -16,7 +16,8 @@ const labels={
  name:['نام تجهیز','Item','装备名称'],
  query:['جست‌وجوی آپشن یا اکسسوری','Search equipment','搜索配置或附件'],
  present:['دارد','Present','已配备'],
- required:['ندارد و لازم است','Required but missing','必需但未配备'],
+ optional:['ندارد و الزامی نیست','Absent, not required','未配备且非必需'],
+ required:['ندارد و الزامی است','Required but missing','必需但未配备'],
  presentTitle:['تجهیزات موجود','Installed equipment','已配备项目'],
  requiredTitle:['تجهیزات الزامی و ناموجود','Missing required equipment','缺少的必需项目'],
  empty:['موردی ثبت نشده است.','No items recorded.','暂无记录。'],
@@ -34,11 +35,11 @@ const groups=catalog.map(({title,art,items})=>({
  id:items[0][0],kind:items[0][0][0],title,art,
  items:items.map(([id,...name])=>({id,name,search:normalize([id,...name,...title].join('|'))}))
 }));
-const states=['present','required'];
+const states=['present','required','optional'];
 const choices=()=>window.BAMCO_ASSESSMENT.mission('equipment:general');
 function selected(){
  const source=choices();
- return states.map(state=>{
+ return states.filter(state=>state!=='optional').map(state=>{
   const sections=[];
   let count=0;
   for(const g of groups){
@@ -118,7 +119,7 @@ function mount(host,generation,locked,commit){
    items:g.items.filter(item=>words.every(word=>item.search.includes(word)))})).filter(g=>g.items.length);
  }
  function counts(results,values){
-  const total={all:0,present:0,required:0};
+  const total={all:0,present:0,required:0,optional:0};
   for(const group of results)for(const item of group.items){
    total.all++;
    if(states.includes(values[item.id]))total[values[item.id]]++;

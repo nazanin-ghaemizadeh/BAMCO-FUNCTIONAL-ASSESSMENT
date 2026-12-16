@@ -38,8 +38,8 @@ window.BAMCO_EQUIPMENT_CATALOG=[
  {title:["پایش و هشدارها","Monitoring and alerts","监测与预警"],art:"weakness",items:[
   ["F031","سامانه پایش فشار باد تایرها","Tire pressure monitoring system (TPMS)","胎压监测系统 (TPMS)"],
   ["F032","نمایش فشار باد هر تایر به‌صورت جداگانه","Individual tire pressure display","各轮胎压独立显示"],
-  ["F033","هشدار نبستن کمربندهای ایمنی جلو","Front seat belt reminders","前排安全带未系提醒"],
-  ["F034","هشدار نبستن کمربندهای ایمنی عقب","Rear seat belt reminders","后排安全带未系提醒"],
+  ["F033","یادآور کمربند ایمنی صندلی جلو","Front seat belt reminders","前排安全带未系提醒"],
+  ["F034","یادآور کمربند ایمنی صندلی عقب","Rear seat belt reminders","后排安全带未系提醒"],
   ["F035","حسگر تشخیص حضور سرنشین جلو","Front passenger occupancy sensor","前排乘客占位传感器"],
   ["F036","یادآور بررسی صندلی‌های عقب","Rear seat reminder","后排遗留提醒"],
   ["F037","سامانه تشخیص حضور کودک در کابین","Child presence detection (CPD)","儿童存在检测 (CPD)"],

@@ -36,6 +36,7 @@ async function mountStage(root,data){
 }
 async function create(data,{capture,PDF},progress=()=>{}){
  const stage=makeStage(data);let frame;try{
+ if(data.lang!=='fa'&&window.BAMCO_COMMENTS)await Promise.all([...stage.root.querySelectorAll('.day-pdf-note')].map(async el=>{el.textContent=await window.BAMCO_COMMENTS.translate(el.textContent,data.lang)}));
  frame=await mountStage(stage.root,data);await imagesReady(stage.root);
  const captureNode=node=>capture(node,{scale:1.6,ignoreElements:element=>(element.parentElement===stage.root&&element!==node)||(element.parentElement===stage.root.ownerDocument.body&&element!==stage.root),backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:1200,windowHeight:1700,scrollX:0,scrollY:0,onclone:doc=>{doc.documentElement.lang=data.lang;doc.documentElement.dir=data.lang==='fa'?'rtl':'ltr'}});
  const pdf=new PDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});pdf.setProperties({title:data.title+' | '+data.context.tab+' | Day '+data.context.day,subject:'All scheduled and custom questions for selected day',keywords:'BAMCO; tab='+data.context.tab+'; day='+data.context.day+'; questions='+data.cards.length});

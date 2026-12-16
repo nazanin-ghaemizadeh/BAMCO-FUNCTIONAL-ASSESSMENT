@@ -108,6 +108,7 @@ Object.assign(source.missions['results:general'],{managerComment:'ARCHIVED MANAG
 const oldPhoto='data:image/jpeg;base64,QQ==';
 source.missions['results:general'].photos={rear:oldPhoto,left:'data:image/jpeg;base64,Qg=='};
 source.missions['results:general'].history=[{at:'2026-03-16',action:'PRIVATE CHANGE'}];
+source.config.documentFuel={urban:8.7,nonUrban:6,combined:7.5};
 Object.assign(source.missions['drive:'+day1],{startKm:1000,endKm:1100,fuelOdometer:1000,fuelLiters:30});
 source.missions['drive:'+day2]={...source.missions['drive:'+day2],startKm:1400,endKm:1600,fuelOdometer:1300,fuelLiters:24};
 const comparison=structuredClone(source);comparison.records[`drive:${day1}:${drive.id}`].score=10;comparison.records[`drive:${day2}:${drive.id}`].score=8;
@@ -233,6 +234,8 @@ assert.equal(d.querySelectorAll('.rd-fuel-log th').length,6);
 assert.equal(d.querySelectorAll('.rd-fuel-day .rd-art').length,2);
 const fuelPdf=w.BAMCO_DASHBOARD.pdfData().blocks;
 assert.equal(d.querySelectorAll('.rd-fuel-symbol svg').length,4);
+assert.deepEqual([...d.querySelectorAll('.spec-fuel article strong')].map(e=>R.num(e.textContent)),[8.7,6,7.5]);
+assert(fuelPdf.some(b=>b.kind==='metrics'&&b.heads[0]==='شهری'&&R.num(b.rows[0][2])===7.5));
 const topFuel=fuelPdf.find(b=>b.kind==='metrics');
 assert.deepEqual(Array.from(topFuel.rows[0],R.num),displayedFuel);
 assert(topFuel.heads.at(-1).includes('مصرف ترکیبی'));
@@ -403,7 +406,8 @@ for(const type of ['drive','durability','static','comprehensive',null]){
  assert.equal(d.body.dataset.view,'equipment');
  assert.equal(d.querySelectorAll('.eq-section').length,55);
  assert(!selectItem('F001','present').checked);
- selectItem('F001','present').click();
+ selectItem('F001','optional').click();assert.equal(record.missions[equipmentKey].F001,'optional');
+ selectItem('F001','present').click();assert(!selectItem('F001','optional').checked);
  selectItem('F002','present').click();
  selectItem('F002','required').click();
  assert(!selectItem('F002','present').checked);

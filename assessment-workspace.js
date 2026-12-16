@@ -155,7 +155,8 @@ const labels = {
   name:['عنوان ارزیابی','Assessment title','评估名称'],
   open:['باز کردن','Open','打开'],
   rename:['ویرایش نام','Rename','重命名'],
-  finish:['پایان ارزیابی','Complete assessment','完成评估'],
+  finish:['مختومه کردن','Close assessment','办结评估'],
+  confirmFinish:['پرونده به تاریخچه ارزیابی‌ها منتقل شود؟','Move this case to assessment history?','确认将此档案移至评估历史？'],
   reopen:['بازگشایی','Reopen','重新开启'],
   remove:['حذف ارزیابی','Delete assessment','删除评估'],
   confirm:['ارزیابی و داده‌های آن برای همیشه حذف شوند؟','Permanently delete the assessment and its data?','永久删除此评估及其数据？'],
@@ -695,7 +696,14 @@ function renderRows(visibleRows,host,headingKey){
       const title = prompt(tr('name'),row.title)?.trim();
       if (title && title.length <= 120 && title !== row.title) mutate(row,{title});
     },'assessment-action assessment-secondary-action'));
-    if(can('setup')&&can('active')&&can('history')) actions.append(button(active?'finish':'reopen',()=>mutate(row,{status:active?'completed':'active'}),'assessment-action assessment-secondary-action'));
+    if(can('setup')&&can('active')&&can('history')){
+      const finish=button(active?'finish':'reopen',async()=>{
+        if(active&&!confirm(row.title+'\n'+tr('confirmFinish')))return;
+        finish.disabled=true;
+        try{await mutate(row,{status:active?'completed':'active'})}finally{finish.disabled=false}
+      },'assessment-action '+(active?'assessment-finish':'assessment-secondary-action'));
+      actions.append(finish);
+    }
     if(portal.user.admin) actions.append(button('remove',()=>{if(confirm(tr('confirm')))mutate(row,null)},'assessment-action assessment-delete-action'));
     item.append(heading,top,actions);
     grid.append(item);
@@ -708,7 +716,8 @@ async function mutate(row,values) {
   const {data,error} = await ownerRequest(values ? 'edit' : 'delete',{id:row.id,revision:row.revision,...values});
   if (generation !== syncGeneration) return;
   if (error || !data) {report(error || tr('conflict'));return}
-  await navigate(screen,true,category);
+  if(values?.status==='completed')await navigate('history');
+  else await navigate(screen,true,category);
 }
 
 async function openAssessment(id) {

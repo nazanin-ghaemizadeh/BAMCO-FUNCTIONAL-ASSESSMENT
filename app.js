@@ -6,6 +6,7 @@ const KEY='bamco-functional-assessment-v1';
 const scoreWords=['','غیرقابل قبول','بحرانی','بسیار ضعیف','ضعیف','حداقل پذیرش','مرزی','قابل قبول','رضایت‌بخش','بسیار عالی','ممتاز'];
 const planner=window.BAMCO_DURABILITY_PLANNER;
 const defaultConfig={vclass:'M1',body:'Sedan',power:'ICE',gear:'Automatic',driveType:'FWD',twoDiff:'no',driveKm:DB.driveDays.reduce((sum,day)=>sum+day.km,0),durKm:5000,durDays:20,startOdo:5000,durabilityPlannerVersion:2};
+const fuelKeys=['urban','nonUrban','combined'];
 const vehicleKeys=['vclass','body','power','gear','driveType','twoDiff'];
 let caseType=null,startAfterSetup=false,liveDurabilitySettings=null,liveDriveSettings=null,phaseSettingsNotice='';
 const phases=window.BAMCO_DURABILITY_PHASES;
@@ -307,6 +308,11 @@ function renderSetup(){
  const fixed=caseType==='durability',durability=hasDurabilitySetup();
  byId('vehicleForm').dataset.type=caseType||'legacy';
  for(const key of vehicleKeys)byId(key).value=conf()[key];
+ for(const key of fuelKeys){
+  const field=byId('docFuel-'+key);
+  field.value=conf().documentFuel?.[key]??'';
+  field.setCustomValidity('');
+ }
  const drive=byId('driveKm'),target=byId('durKm'),days=byId('durDays');
  drive.value=number(conf().driveKm).replace(/,/g,'');
  drive.closest('.field').hidden=Boolean(caseType&&caseType!=='drive');
@@ -1055,7 +1061,7 @@ function refreshSetup(event){
  }
  updatePlannerPreview();
 }
-byId('vehicleForm').addEventListener('input',refreshSetup);
+byId('vehicleForm').addEventListener('input',e=>{if(e.target.matches('[data-doc-fuel]'))e.target.setCustomValidity('');else refreshSetup(e)});
 byId('vehicleForm').addEventListener('change',refreshSetup);
 byId('vehicleForm').addEventListener('submit',async e=>{
  e.preventDefault();
@@ -1063,6 +1069,15 @@ byId('vehicleForm').addEventListener('submit',async e=>{
  if(readOnly||button.disabled)return;
  const result=updatePlannerPreview();if(!result){toast('هدف و سقف‌های پیمایش را بررسی کنید.');return}
  const {config,plan}=result;
+ config.documentFuel={};
+ for(const key of fuelKeys){
+  const field=byId('docFuel-'+key),raw=field.value.trim(),value=num(raw.replace(',','.'));
+  if(!/^[0-9۰-۹٠-٩]+(?:[.,٫][0-9۰-۹٠-٩]+)?$/.test(raw)||!Number.isFinite(value)){
+   const msg='مصرف سوخت را به صورت عدد وارد کنید.';
+   field.setCustomValidity(window.BAMCO_I18N?.text(msg)||msg);field.reportValidity();return;
+  }
+  config.documentFuel[key]=value;
+ }
  if(!['yes','no'].includes(config.twoDiff)){toast('وضعیت دو دیفرانسیل را انتخاب کنید.');return}
  const original=snapshot();
  state.config=config;

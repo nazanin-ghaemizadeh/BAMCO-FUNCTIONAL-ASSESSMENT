@@ -198,6 +198,7 @@ const card=(label,body,illustration='',cls='',symbol)=>{
 };
 const pct=()=>lang()==='fa'?'٪':'%';
 const signed=value=>value==null?'—':(value>0?'+':'')+n(value,2);
+const comment=s=>s?'<span class="report-user-text" data-local-comment dir="auto">'+esc(s)+'</span>':'—';
 const user=s=>'<span class="report-user-text" dir="auto">'+esc(s||'—')+'</span>';
 const dayKey=e=>e.phase?'p'+e.phase:e.day?String(e.day):'general';
 const roadKeys=e=>(e.kinds||[e.routeId]).filter(k=>k&& (k!=='mixed'||e.kinds?.length===1));
@@ -553,7 +554,7 @@ function trendView(){
  view.dots=[];
  const charts=set.slice(start,start+size).map(({u,entries})=>{
   const offset=view.dots.length;view.dots.push(...entries);
-  const records=entries.length?'<div class="report-line-chart">'+lineSvg(entries,offset)+'</div><section class="rd-records"><h3>'+t('records')+' · '+n(entries.length)+'</h3>'+table([t('day'),t('date'),t('route'),t('score'),t('distance'),t('note')],entries.map((e,i)=>[button(period(e)||t(e.tab),'data-point="'+(i+offset)+'"','report-text-button'),esc(e.date||'—'),roadTags(roadKeys(e)),scoreCell(e.score),n(e.distance),user(e.note)]),'rd-history-grid',true)+'</section>':empty();
+  const records=entries.length?'<div class="report-line-chart">'+lineSvg(entries,offset)+'</div><section class="rd-records"><h3>'+t('records')+' · '+n(entries.length)+'</h3>'+table([t('day'),t('date'),t('route'),t('score'),t('distance'),t('note')],entries.map((e,i)=>[button(period(e)||t(e.tab),'data-point="'+(i+offset)+'"','report-text-button'),esc(e.date||'—'),roadTags(roadKeys(e)),scoreCell(e.score),n(e.distance),comment(e.note)]),'rd-history-grid',true)+'</section>':empty();
   return card(testName(u.test),'<small>'+esc([t(u.tab),tx(u.test.cat),tx(u.test.sub)].join(' · '))+'</small>'+records,u.categoryId,'rd-question');
  }).join('');
  return card(t('trends')+' · '+n(set.length),controls+pages)+(charts||empty('noData'))+pages;
@@ -570,7 +571,7 @@ function showPoint(e){
  const fields=[[t('criterion'),tx(e.test.cat)],[t('sub'),tx(e.test.sub)],[t('section'),t(e.tab)],[t('day'),period(e)],[t('date'),e.date],[t('driver'),e.driver],[t('route'),roadNames(e)],[t('routeName'),e.routeLabel],[t('checkpoint'),e.quarter?n(e.quarter*25)+pct():''],[t('distance'),n(e.distance)],[t('cumulative'),n(e.cumulative)],[t('score'),n(e.score)],[t('note'),e.note]];
  const more=notes.filter(a=>a.category==='daily'&&a.tab===e.tab&&a.day===e.day);
  for(const a of more)fields.push([a.subject,a.note]);
- popup(testName(e.test),'<dl>'+fields.filter(([,v])=>v&&v!=='—').map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+(k===t('route')?roadTags(roadKeys(e)):user(v))+'</dd></div>').join('')+'</dl>'+(safeImage(e.photo)?'<img src="'+e.photo+'" alt="'+t('image')+'">':''));
+ popup(testName(e.test),'<dl>'+fields.filter(([,v])=>v&&v!=='—').map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+(k===t('route')?roadTags(roadKeys(e)):k===t('note')||more.some(a=>a.subject===k)?comment(v):user(v))+'</dd></div>').join('')+'</dl>'+(safeImage(e.photo)?'<img src="'+e.photo+'" alt="'+t('image')+'">':''));
 }
 function observationCards(entries){
  return entries.slice().sort(order).map(e=>{
@@ -579,8 +580,8 @@ function observationCards(entries){
   return `<article class="rd-point-record"><header><h3>${esc(testName(e.test))}</h3><b class="rd-point-score ${Contract.band(e.score)||''}">${n(e.score)} / ${n(10)}</b></header>
    <p>${user([tx(e.test.cat),tx(e.test.sub)].filter(Boolean).join(' · '))}</p>
    <p>${roadTags(roadKeys(e))} ${user(context)}</p>${e.driver?'<p>'+esc(t('driver'))+' · '+user(e.driver)+'</p>':''}
-   ${e.note?'<div class="rd-point-note"><strong>'+t('note')+'</strong>'+user(e.note)+'</div>':''}
-   ${daily.length?'<div class="rd-point-note"><strong>'+t('dailyNotes')+'</strong>'+daily.map(a=>'<p>'+user(a.subject+' · '+a.note)+'</p>').join('')+'</div>':''}
+   ${e.note?'<div class="rd-point-note"><strong>'+t('note')+'</strong>'+comment(e.note)+'</div>':''}
+   ${daily.length?'<div class="rd-point-note"><strong>'+t('dailyNotes')+'</strong>'+daily.map(a=>'<p>'+esc(a.subject)+' · '+comment(a.note)+'</p>').join('')+'</div>':''}
    ${safeImage(e.photo)?'<img loading="lazy" src="'+e.photo+'" alt="'+esc(testName(e.test))+'">':''}</article>`;
  }).join('');
 }
@@ -644,7 +645,7 @@ function feedbackView(){
     ${score?`<bdi dir="ltr" class="rd-point-score ${band}">${score}</bdi>`:''}</div>
     <div class="rd-comment-meta"><span>${icon('calendar')}${esc([t(e.tab),period(e),e.date].filter(Boolean).join(' · '))}</span>
     ${e.driver?'<span>'+icon('driver')+user(e.driver)+'</span>':''}${roadTags(roadKeys(e))}</div>
-    <blockquote>${icon('quote')}${user(e.note)}</blockquote>
+    <blockquote>${icon('quote')}${comment(e.note)}</blockquote>
    </article>`;
   });
   const body=cards.length?'<div class="rd-comments">'+cards.join('')+'</div>':empty('noNotes');
@@ -698,6 +699,13 @@ function fuelScene(city){
 }
 const fuelIcons=['mileage','fuel','drop','efficiency'];
 const fuelArt=['car1','fuel','drop','C5'];
+function documentedFuel(){
+ const doc=model.snapshot.config?.documentFuel;
+ return ['urban','nonUrban','mixed'].map((key,i)=>[t(key),n(doc?.[i===2?'combined':key],3)]);
+}
+function documentPanel(){
+ return `<section class="spec-fuel"><h3>${esc(t('docFuel'))}</h3><div>${documentedFuel().map(([name,value],i)=>`<article>${art(['car1','car3','fuel'][i])}<span>${esc(name)}</span><strong>${esc(value)}</strong></article>`).join('')}</div></section>`;
+}
 function fuelPanel(j){
  const log=fuelLog(j);
  const metrics=roadMetrics(j,true).map(([name,value],i)=>`<article class="report-metric rd-fuel-${fuelIcons[i]}">
@@ -707,7 +715,7 @@ function fuelPanel(j){
  const meter=fuelReadings(j).map(([first,last])=>`<div class="rd-fuel-range">
   ${fuelScene(true)}${reading(first)}<span class="rd-fuel-track">${art('car1')}</span>${reading(last)}${fuelScene(false)}
  </div>`).join('');
- const panel=card(t('fuel')+' · '+t(j.tab),'<div class="report-metrics">'+metrics+'</div>'+meter,'','rd-fuel','fuel');
+ const panel=card(t('fuel')+' · '+t(j.tab),'<div class="report-metrics">'+metrics+'</div>'+meter+documentPanel(),'','rd-fuel','fuel');
  const records=log.rows.map(row=>row.map((v,k)=>k===0?'<span class="rd-fuel-day">'+art('fuel')+esc(v)+'</span>':esc(v)));
  return panel+card(log.name,records.length?table(log.heads,records,'rd-fuel-log',true):empty('noFuel'),'','rd-fuel rd-fuel-history','fuelLog');
 }
@@ -791,7 +799,7 @@ function showMileage(tab,day){
  popup(t('day')+' '+n(entry.day),roadTags(roadKeys(entry))+'<dl>'+details.filter(([,v])=>v).map(([k,v])=>`<div><dt>${t(k)}</dt><dd>${esc(v)}</dd></div>`).join('')+'</dl>');
 }
 function roadView(fuel){
- if(fuel)return roadReports(true).map(fuelPanel).join('')||card(t('fuel'),empty('noData'));
+ if(fuel)return roadReports(true).map(fuelPanel).join('')||card(t('fuel'),documentPanel());
  return journeys.map(j=>{
   const [summary,...rest]=roadTables(j),charts=mileageCharts(j,true);
   const cards=[card(summary.name+' · '+t('km'),journeyPanel(j,summary),'','rd-journey','routes')];
@@ -1079,6 +1087,11 @@ function pdfData(){
  }else grid([t('closed')],[]);
  for(const fuel of [true,false]){
   section(fuel?'fuel':'routes',t(fuel?'fuel':'routes'));
+  const showDocument=()=>{
+   const pairs=documentedFuel();
+   heading(t('docFuel'));grid(pairs.map(p=>p[0]),[pairs.map(p=>p[1])],undefined,{kind:'metrics',images:['car1','car3','fuel'],symbols:[icons.urban,icons.nonUrban,icons.fuel]});
+  };
+  if(fuel&&!journeys.length){showDocument();continue}
   if(!journeys.length){heading(t(fuel?'fuel':'routes'));grid([t(fuel?'fuel':'routes')],[])}
   for(const j of roadReports(fuel)){
    heading(t(fuel?'fuel':'routes')+' · '+t(j.tab)+(fuel?'':' · '+t('km')));
@@ -1086,6 +1099,7 @@ function pdfData(){
    grid(top.map(x=>x[0]),[top.map(x=>x[1])],undefined,{kind:'metrics',images:fuel?fuelArt:null,symbols:(fuel?fuelIcons:journeySymbols).map(key=>icons[key])});
    if(fuel){
     for(const ends of fuelReadings(j))grid(ends.map(x=>x[0]),[ends.map(x=>x[1])],undefined,{kind:'fuelRange'});
+    showDocument();
     const log=fuelLog(j);
     heading(log.name);grid(log.heads,log.rows,log.widths);
     continue;
@@ -1109,7 +1123,7 @@ function pdfData(){
  grid(['qualityGrade','section','criterion','test','recordCount'].map(t),qualitySummaryRows(),[18,12,19,43,8]);
  section('records',t('records'));
  const records=model.observations.slice().sort(order);
- grid([t('section'),t('day'),t('date'),t('route'),t('test'),t('score'),t('distance'),t('note')],records.map(e=>[t(e.tab),period(e)||'—',e.date||'—',[roadNames(e),e.quarter?n(e.quarter*25)+pct():''].filter(Boolean).join(' · '),testName(e.test),n(e.score),n(e.distance),e.note||'—']),[11,7,11,12,24,7,10,18],{roadColumn:{index:3,keys:records.map(roadKeys)},grades:records.map(e=>Contract.band(e.score)),gradeColumn:5});
+ grid([t('section'),t('day'),t('date'),t('route'),t('test'),t('score'),t('distance'),t('note')],records.map(e=>[t(e.tab),period(e)||'—',e.date||'—',[roadNames(e),e.quarter?n(e.quarter*25)+pct():''].filter(Boolean).join(' · '),testName(e.test),n(e.score),n(e.distance),e.note||'—']),[11,7,11,12,24,7,10,18],{roadColumn:{index:3,keys:records.map(roadKeys)},commentColumn:7,grades:records.map(e=>Contract.band(e.score)),gradeColumn:5});
  const evidence=model.observations.filter(e=>safeImage(e.photo)).map(e=>[testName(e.test)+' · '+period(e),e.photo]);
  if(evidence.length){section('photos',t('photos'));blocks.push({pictures:evidence})}
  const attention=[];
@@ -1123,7 +1137,7 @@ function pdfData(){
   const {ink,wash}=Art.get(key);
   return [key,{ink,wash,path:icons[chapterIcons[key]||key]}];
  }));
- const artKeys=new Set([...Object.keys(chapterArt),...R.criteria.map(r=>r.id),...fuelArt,'award','focus','share','strength','review','weakness','dailyNotes']);
+ const artKeys=new Set([...Object.keys(chapterArt),...R.criteria.map(r=>r.id),...fuelArt,'car3','award','focus','share','strength','review','weakness','dailyNotes']);
  const artwork=Object.fromEntries([...artKeys].map(key=>[key,Art.svg(key)]));
  return {executive,reportLabels,chapterArt,artwork,roads,specIcons:specIcons.map(k=>icons[k]),quoteIcon:icons.quote,lang:lang(),title:title(),font:getComputedStyle(document.body).fontFamily,rtl:lang()==='fa',brand:$('brandName')?.textContent||'BAMCO',subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:s.date||formatDate(new Date()),score:n(model.final,2),result:decisionLabel(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:meter.percent,specs:specs(),bands:bands.map(([range,k])=>[t(range),decisionLabel(k),k]),pictures,blocks};
 }
@@ -1133,6 +1147,13 @@ async function pdf(){
  try{
   await api.waitForImages();if(!current(v))return;
   data();const source=pdfData();
+  if(source.lang!=='fa'&&window.BAMCO_COMMENTS){
+   await Promise.all(source.blocks.filter(b=>b.kind==='notes'||b.commentColumn!=null).flatMap(b=>b.rows.filter(row=>row.length>1).map(async row=>{
+    const col=b.commentColumn??(row.length-1);
+    row[col]=await window.BAMCO_COMMENTS.translate(row[col],source.lang);
+   })));
+   if(!current(v)||source.lang!==lang())return;
+  }
   const blob=await window.BAMCO_REPORT_PDF.create(source,()=>current(v));
   if(current(v))api.exportFile(blob,source.subtitle+' - '+source.title.replace(/[\\/:*?"<>|]/g,'-').slice(0,60)+'.pdf','application/pdf');
  }catch(error){if(current(v)){console.error(error);v.error=t('pdfError')}}

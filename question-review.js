@@ -116,7 +116,7 @@ function openReview(){
      ${rating&&r.score?`<button type="button" data-fr-clear>${t('clear')}</button>`:''}</div>
     ${editable||r.note||picture?`<div class="fr-evidence">${picture?`<img loading="lazy" src="${r.photo}" alt="${t('photo')}">`:''}${editable?
      `<label class="fr-note"><span>${t('note')}</span><textarea rows="1" dir="${locale()==='fa'?'rtl':'ltr'}" data-fr-note placeholder="${t('addNote')}">${esc(r.note)}</textarea></label>`:
-     `<span dir="auto">${esc(r.note)}</span>`}</div>`:''}
+     `<span class="report-user-text" data-local-comment dir="auto">${esc(r.note)}</span>`}</div>`:''}
    </article>`;
  }
  let pendingNote,timer;

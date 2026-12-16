@@ -215,11 +215,16 @@ assert.equal(d.querySelectorAll('.rd-fuel-log tbody tr').length,2);
 const fuelPdf=w.BAMCO_DASHBOARD.pdfData().blocks;
 assert.equal(d.querySelectorAll('.rd-fuel-symbol svg').length,4);
 assert.equal(d.querySelectorAll('.rd-fuel-phases .rd-fuel-scene').length,2);
-assert.equal(fuelPdf.find(b=>b.kind==='fuelMetrics').symbols.length,4);
+assert.equal(fuelPdf.find(b=>b.kind==='metrics').symbols.length,4);
 assert.deepEqual(JSON.parse(JSON.stringify(fuelPdf.find(b=>b.heads?.[0]==='فاز پیمایش').rows)),displayedFuel);
 assert.equal(fuelPdf.find(b=>b.heads?.includes('فاز بازه')).rows.length,2);
 click('[data-report-tab="routes"]');
 const routeRows=[...d.querySelector('.route-progress-table tbody').rows].map(r=>[r.cells[0].textContent,...[...r.cells].slice(1).map(c=>R.num(c.textContent))]);assert.equal(routeRows.find(r=>r[0]==='شهری')[2],1800);assert.equal(routeRows.find(r=>r[0]==='جاده برون‌شهری')[2],445);
+const firstDay=d.querySelector('[data-mileage="drive"]');
+assert(firstDay&&d.querySelector('.route-progress-table svg[viewBox="0 0 96 96"]'));
+firstDay.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+assert(d.querySelector('.rd-dialog[open] dl').textContent.includes('پیمایش ثبت‌شده'));
+d.querySelector('.rd-dialog[open]').remove();
 const exported=w.BAMCO_DASHBOARD.reportSheets();assert(exported.some(s=>s.name==='Drive routes'));assert(exported.find(s=>s.name==='Test records').rows.length===8);assert(api.buildExcelReport(exported).size>10000);
 w.Blob=Blob;const Excel=require('exceljs'),workbookBlob=await w.BAMCO_REPORT_EXPORT.build(Excel,JSON.parse(JSON.stringify(exported)),[],{rtl:true}),roundtrip=new Excel.Workbook();await roundtrip.xlsx.load(await workbookBlob.arrayBuffer());assert.equal(roundtrip.getWorksheet('Point groups').columnCount,3);
 assert.equal(roundtrip.getWorksheet('Point groups').rowCount,shownSubs.length+1);
@@ -253,7 +258,7 @@ assert(d.querySelector('[data-point]'));const pdf=w.BAMCO_DASHBOARD.pdfData();
 assert.equal(pdf.pictures.length,1);assert.equal(pdf.pictures[0][1],oldPhoto);
 assert.equal(pdf.subtitle,'گزارش ارزیابی');
 const chapters=Array.from(pdf.blocks).filter(b=>b.section).map(b=>b.section);
-assert.deepEqual(chapters,['overview','summary','points','notes','technical','compare','fuel','routes','details','quality','records','prompt']);
+assert.deepEqual(chapters,['overview','summary','points','notes','technical','compare','fuel','routes','details','quality','records']);
 assert.equal(pdf.reportLabels.executiveSummary,'خلاصه مدیریتی');
 assert.equal(pdf.reportLabels.contents,'فهرست گزارش');
 assert.equal(pdf.executive.metrics[1][1],(7).toLocaleString('fa-IR'),'Executive counts include all recorded answers, even with a filtered chart');
@@ -263,7 +268,14 @@ const parseScore=s=>Number(s.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexO
 assert(pdf.executive.attention.length<=5);
 assert(pdf.executive.attention.every((row,i,all)=>i===0||parseScore(all[i-1][2])<=parseScore(row[2])));
 assert(pdf.blocks.find(b=>b.kind==='analysis').heads.length===6);
-assert.equal(pdf.blocks.at(-2).section,'prompt','Prompt appendix follows the management chapters and full records');
+assert(!pdf.blocks.some(b=>b.section==='prompt'));
+assert.deepEqual(Object.keys(pdf.roads).sort(),['hot','mountain','offroad','rural','urban']);
+for(const [id,art] of Object.entries(pdf.roads))assert(art.svg.includes(api.phaseIllustration({routeId:id}).icon.split('>')[1]+'>'));
+assert.equal(pdf.blocks.find(b=>b.kind==='roadPanels').panels.length,routeRows.length);
+assert(pdf.blocks.some(b=>b.svg?.includes('پیمایش روزانه و هدف برنامه')));
+assert(pdf.blocks.some(b=>b.kind==='bandChart'));
+assert(pdf.blocks.find(b=>b.criteria).criteria.every(a=>a.path));
+assert(chapters.every(ch=>pdf.chapterArt[ch]?.path));
 
 const pdfGroups=Array.from(pdf.blocks).filter(b=>b.band);
 assert.deepEqual(pdfGroups.map(b=>b.band),['strength','review','weakness']);
@@ -287,6 +299,7 @@ const report={suggestions:Array.from({length:5},(_,i)=>({improvementOpportunity:
 w.fetch=async(url,options)=>{assert(url.endsWith('/vehicle-technical-review'));assert(JSON.parse(options.body).criteria.length);assert.equal(JSON.parse(options.body).prompt,'Analyse recorded answers.');return {ok:true,json:async()=>({ok:true,report})}};
 await tick();assert(!d.querySelector('[data-ai-run]').disabled);click('[data-ai-run]');await tick();assert(saved.missions['results:general'].technicalReview);assert.equal(saved.missions['results:general'].technicalReview.prompt,'Analyse recorded answers.');assert(!d.querySelector('[data-ai-export]'));
 assert.equal(d.querySelector('.report-content .result-table tbody').rows.length,5);
+assert(!JSON.stringify(w.BAMCO_DASHBOARD.pdfData()).includes('Analyse recorded answers.'),'Saved prompts remain in the editor only');
 assert.equal(d.querySelectorAll('.report-content button').length,1);
 // Replace the cover without deleting prior photos or including them as extra pages.
 click('[data-report-tab="overview"]');
@@ -309,6 +322,7 @@ assert.equal(w.BAMCO_DASHBOARD.pdfData().pictures[0][1],newPhoto);
 // No writes in a completed/read-only assessment; AI can be inspected without saving.
 api.open(source,()=>{throw Error('readonly write')},true);click('[data-open="results"]');assert(!d.querySelector('[data-report-photo]'));assert(d.querySelector('.rd-preview img'));click('[data-report-tab="technical"]');click('[data-ai-run]');await tick();assert(!d.querySelector('[data-ai-export]'));
 assert.equal(d.querySelector('.report-content .result-table tbody').rows.length,5);
+assert(!JSON.stringify(w.BAMCO_DASHBOARD.pdfData()).includes('Analyse recorded answers.'),'Saved prompts remain in the editor only');
 assert.equal(d.querySelectorAll('.report-content button').length,1);click('[data-report-tab="feedback"]');assert(!d.querySelector('#reportDetailsForm'));assert(dailyNotes().includes('FORM NOTE'));assert(testNotes().includes('KEEP USER TEXT'));
 // Late comparison responses must not cross assessment boundaries.
 let resolve;w.BAMCO_CASES.listCompleted=()=>new Promise(r=>resolve=r);click('[data-report-tab="compare"]');click('[data-case-refresh]');await tick();current='C';api.open(source,()=>{},false);click('[data-open="results"]');resolve([{id:'LEAK',title:'OLD CASE'}]);await tick();click('[data-report-tab="compare"]');assert(!d.querySelector('[data-compare-id="LEAK"]'));resolve([]);await tick();

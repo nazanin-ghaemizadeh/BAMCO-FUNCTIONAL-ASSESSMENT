@@ -14,7 +14,8 @@ vm.runInNewContext(fs.readFileSync('report-pdf.js','utf8'),env);
 const create=env.window.BAMCO_REPORT_PDF.create;
 const data={lang:'fa',rtl:true,font:'sans-serif',brand:'خودروسازان بم',subtitle:'گزارش ارزیابی',title:'خودروی آزمایشی',date:'۱۴۰۵/۰۹/۲۵',score:'۷۹٫۵',rawScore:79.5,decision:'conditional',result:'عبور مشروط',weight:'وزن تجمیعی',out:'از ۱۰۰',final:'نمره نهایی',provisional:'نتیجه موقت',progress:.75,answered:'پرسش‌های پاسخ‌داده‌شده ۳ از ۴',pct:'۷۵٪',specTitle:'مشخصات خودرو',specs:[['نوع بدنه','سدان'],['قوای محرکه','بنزینی']],pictures:[],bands:[['۸۵ تا ۱۰۰','عبور','pass'],['۷۵ تا ۸۵','مشروط','conditional'],['۴۵ تا ۷۵','اصلاح','revise'],['کمتر از ۴۵','رد','reject']],reportLabels:{executiveSummary:'خلاصه مدیریتی',contents:'فهرست گزارش'},executive:{metrics:[['پاسخ‌گویی','۷۵٪'],['تعداد ثبت','۳'],['شاخص‌ها','۲']],groups:[{key:'strength',label:'قوت',count:1},{key:'review',label:'بهبود',count:1},{key:'weakness',label:'ضعف',count:0}],attentionHeads:['شاخص','زیرشاخص','نمره'],attention:[['آسایش','تجهیزات جانبی','۵٫۵']]},blocks:[
  {section:'notes',label:'نظرات ارزیابان'},
- {heads:['آزمون','نظر'],widths:[25,75],rows:[['آزمون نخست',Array.from({length:650},(_,i)=>'word'+i).join(' ')]]},
+ {kind:'notes',notes:[{art:{ink:'#286652',wash:'#eef6f4'},score:'۸',band:'strength'}],roadColumn:{index:1,keys:[['urban']]},
+  heads:['روز','مسیر','آزمون','نظر'],widths:[15,15,25,45],rows:[['روز اول','شهری','آزمون نخست',Array.from({length:650},(_,i)=>'word'+i).join(' ')]]},
  {section:'records',label:'سوابق ثبت آزمون'},
  {heads:['آزمون','امتیاز','نظر'],rows:Array.from({length:85},(_,i)=>['TEST_'+i,8,'NOTE_'+i])},
  {section:'photos',label:'تصاویر'},
@@ -29,7 +30,7 @@ const objects=new Map([...body.matchAll(/(\d+) 0 obj\n<< ([\s\S]*?)\nendobj/g)].
 const pages=[...objects].filter(([,v])=>/\/Type \/Page\b/.test(v)),pageIds=pages.map(([id])=>id);
 assert(pages.length>8,'Long comments and records need multiple pages');assert.equal(pages.length,encoded.length);
 const outlines=[...objects.values()].filter(v=>v.includes('/Title')&&v.includes('/Dest'));
-assert.equal(outlines.length,5,'All report chapters have PDF bookmarks');
+assert.equal(outlines.length,4,'The prompt appendix is excluded even for older report data');
 const cover=encoded.at(-2),contents=encoded.at(-1),documentPages=[cover,contents,...encoded.slice(0,-2)];
 assert(cover.some(t=>t.value==='BAMCO'),'A missing photo uses a branded cover');
 assert(documentPages[2].some(t=>t.value===data.answered),'Numeric coverage is retained');
@@ -44,6 +45,7 @@ for(const o of outlines){
  assert(documentPages[index].at(-1).value===(index+1).toLocaleString('fa-IR'),'Printed page matches the PDF destination');
 }
 const drawnText=documentPages.flatMap(p=>p.map(t=>t.value)).join(' ');
+assert(!drawnText.includes('Prompt supplied by the user.')&&!drawnText.includes('پرامپت'));
 for(let i=0;i<650;i++)assert.equal((drawnText.match(new RegExp('\\bword'+i+'\\b','g'))||[]).length,1,'Long notes preserve every word');
 for(let i=0;i<85;i++)for(const type of ['TEST','NOTE'])assert.equal((drawnText.match(new RegExp('\\b'+type+'_'+i+'\\b','g'))||[]).length,1,'Record preserved exactly once');
 const records=outlines.find(o=>decode(o.match(/\/Title <([a-fA-F0-9]+)>/)[1])==='سوابق ثبت آزمون');

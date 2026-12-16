@@ -163,63 +163,28 @@ function routeIds(day){
  const ids=[...new Set((day?.legs?.length?day.legs:[day]).map(routeKind))];
  return ids.length>1?['mixed',...ids]:ids;
 }
-function fuelSegments(legs,actual,allocation){
- const phases=legs.map(leg=>{
-  const kind=routeKind(leg);
-  if(!leg.routeId&&/غیر[\s‌]*شهری/.test(canonical(leg.type||leg.route)))return 'nonUrban';
-  return kind==='urban'?'urban':['rural','hot','mountain','offroad','nonUrban'].includes(kind)?'nonUrban':'unassigned';
- });
- if(allocation)return phases.map((phase,i)=>({phase,km:num(allocation[i].km)}));
- // Multiple roads can belong to one phase even without individual distances.
- return [{phase:new Set(phases).size===1?phases[0]:'unassigned',km:actual}];
-}
-function intervalPhase(days,from,to){
- // Locate both fill-ups on the recorded itinerary, including partial first
- // and last days. Never substitute planned distances for missing mileage.
- const eps=.01,span=to-from,segments=[];
- let distance=0,offset=null;
- for(const d of days){
-  if(d.actual===null)return 'unassigned';
-  const start=num(d.m.startKm),end=num(d.m.endKm);
-  for(const anchor of [start,end-d.actual]){
-   if(!Number.isFinite(anchor))continue;
-   const next=from-anchor+distance;
-   if(offset!==null&&Math.abs(next-offset)>eps)return 'unassigned';
-   offset=next;
-  }
-  let position=distance;
-  for(const s of d.fuelSegments){
-   if(s.km>0)segments.push({phase:s.phase,start:position,end:position+s.km});
-   position+=s.km;
-  }
-  distance+=d.actual;
- }
- // Older forms sometimes have only daily totals. Use them only when every
- // feasible position of the fill-ups yields the same phase.
- let lo=Math.max(0,distance-days.at(-1).actual-span),hi=Math.min(days[0].actual,distance-span);
- if(offset!==null){lo=Math.max(lo,offset);hi=Math.min(hi,offset)}
- if(lo>hi+eps)return 'unassigned';
- const phases=new Set(segments.filter(s=>s.end>lo+1e-7&&s.start<hi+span-1e-7).map(s=>s.phase));
- if(phases.size===1)return [...phases][0];
- return phases.size>1&&!phases.has('unassigned')&&hi-lo<=eps?'mixed':'unassigned';
+function reading(value){
+ const v=num(String(value??'').trim());
+ return Number.isFinite(v)&&v>=0?v:null;
 }
 function fuelSummary(journeys){
- const bucket=()=>({actual:0,km:0,used:0,rate:null});
- const phases={urban:bucket(),nonUrban:bucket(),mixed:bucket(),unassigned:bucket()};
- const tank={...bucket(),liters:0,fills:0,phases};
- for(const {days,fuel} of journeys){
-  for(const d of days)if(d.actual!==null){
-   tank.actual+=d.actual;
-   for(const s of d.fuelSegments)phases[s.phase].actual+=s.km;
-  }
-  for(const f of fuel){
-   tank.fills++;
-   if(Number.isFinite(f.liters)&&f.liters>0)tank.liters+=f.liters;
-   if(f.span)for(const b of [tank,phases[f.phase]]){b.km+=f.span;b.used+=f.liters}
-  }
+ // Each assessment has its own day numbering. Never bridge two independent odometers.
+ const ranges=[];
+ let liters=0,fills=0;
+ for(const {tab,days,fuel} of journeys){
+  const recorded=days.filter(d=>d.actual!==null||d.m.dailyInfoSavedAt||d.start!==null||d.end!==null||d.hasFill);
+  if(!recorded.length)continue;
+  // Keep the first day fixed even when its opening reading is missing.
+  // Empty future days in the plan must not move the closing reading.
+  const first=days[0],last=recorded.at(-1),start=first.start,end=last.end;
+  const distance=start!==null&&end!==null&&end>=start?end-start:null;
+  ranges.push({tab,first:first.day,last:last.day,start,end,distance});
+  fills+=fuel.length;
+  for(const f of fuel)if(Number.isFinite(f.liters)&&f.liters>0)liters+=f.liters;
  }
- for(const b of [tank,...Object.values(phases)])if(b.km)b.rate=100*b.used/b.km;
- return tank;
+ const actual=ranges.length&&ranges.every(r=>r.distance!==null)?ranges.reduce((s,r)=>s+r.distance,0):null;
+ const rate=actual>0&&liters>0?100*liters/actual:null;
+ return {actual,fills,liters,rate,ranges};
 }
 function journey(snapshot,tab,plan=[]){
  const mileage=snapshot.mileage?.[tab]||{},missions=snapshot.missions||{};
@@ -241,7 +206,6 @@ function journey(snapshot,tab,plan=[]){
  }
  if(tab==='comprehensive')for(const g of missions['comprehensive:routing']?.groups||[])
   for(const trip of g.itineraries||[])for(const leg of trip.legs||[])if(leg)tally({...leg,route:[leg.origin,leg.destination].join(' — ')},null,num(leg.km)||0,null);
- let prior=null;
  for(const day of dates){
   const raw=missions[prefix+day]||{},m={...raw.dailyInfo,...raw};
   const p=plan.find(p=>Number(p.day)===day)||{origin:m.origin,destination:m.destination,routeId:m.roadType,km:0};
@@ -252,16 +216,13 @@ function journey(snapshot,tab,plan=[]){
   const split=legs.length>1&&a!==null&&!valid;
   if(a!==null){sum.actual+=a;sum.count++;if(split)sum.unassigned+=a}
   for(const [i,l] of legs.entries())tally(l,day,num(l.km)||0,split?null:valid?num(manual[i].km):a,split);
-  const d={tab,day,km,actual:a,split,m,legs,kinds:routeIds(p),fuelSegments:fuelSegments(legs,a,valid?manual:null),label:legs.map(l=>l.route||[l.origin,l.destination].filter(Boolean).join(' — ')||l.type||'—').join(' / ')};
+  const d={tab,day,km,actual:a,split,m,legs,kinds:routeIds(p),start:reading(m.startKm),end:reading(m.endKm),label:legs.map(l=>l.route||[l.origin,l.destination].filter(Boolean).join(' — ')||l.type||'—').join(' / ')};
   days.push(d);
-  const liters=num(m.fuelLiters??m.liters),odo=num(m.fuelOdometer);
-  if(!(m.refueled||m.fuelType||m.fuel||m.fuelStation||m.station||liters>0||Number.isFinite(odo)&&odo>=0))continue;
-  const span=prior&&Number.isFinite(odo)&&odo>prior.odo&&Number.isFinite(liters)&&liters>0?odo-prior.odo:null;
-  const phase=span?intervalPhase(days.slice(prior.index),prior.odo,odo):null;
-  fuel.push({...d,liters,odo,span,phase,rate:span?100*liters/span:null});
-  prior=Number.isFinite(odo)&&odo>=0?{odo,index:days.length-1}:null;
+  const liters=num(m.fuelLiters??m.liters),odo=reading(m.fuelOdometer);
+  d.hasFill=Boolean(m.refueled||m.fuelType||m.fuel||m.fuelStation||m.station||liters>0||odo!==null);
+  if(d.hasFill)fuel.push({tab,day,m,liters,odo});
  }
- const tank=fuelSummary([{days,fuel}]);
+ const tank=fuelSummary([{tab,days,fuel}]);
  return {tab,days,fuel,tank,sum,routes:[...routes.values()],types:[...types.values()]};
 }
 

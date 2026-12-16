@@ -173,6 +173,22 @@ async function create(d,valid=()=>true){
    lines.forEach((s,j)=>text(s,cx,y+75+(j-(lines.length-1)/2)*19,14,fg,'center',true,w-16));
   });y+=124;
  }
+ async function fuelRange({heads,rows}){
+  await space(106);
+  rect(M,y,A,88,'#eff8f6',13);
+  const mid=W/2;
+  for(let dx=48;dx<A*.18;dx+=12){
+   rect(mid+dx,y+45,6,2,'#9ccaba',1);
+   rect(mid-dx-6,y+45,6,2,'#9ccaba',1);
+  }
+  illustrate('car1',mid,y+42,83);
+  heads.forEach((head,i)=>{
+   const x=pos(i?A*.8:A*.2),ink=i?'#22664f':'#235f79';
+   text(head,x,y+25,15,ink,'center',false,A*.36);
+   text(rows[0][i],x,y+58,25,ink,'center',true,A*.36);
+  });
+  y+=106;
+ }
  async function highlights(items){
   const width=(A-12*(items.length-1))/items.length;
   const lines=items.map(a=>wrap(a.items.map(i=>i.name).join(' · '),width-28,15));
@@ -313,30 +329,25 @@ async function create(d,valid=()=>true){
    y+=h+12;
   }
  }
- async function table({heads,rows,widths,band,equipmentState,meters,phases,symbols,criteria,roadColumn,grades,gradeColumn}){
+ async function table({heads,rows,widths,band,equipmentState,meters,criteria,roadColumn,grades,gradeColumn}){
   const hc=equipmentState==='required'?'#96432e':{strength:'#246958',review:'#896218',weakness:'#a13e51'}[band]||teal;
   if(!rows.length||rows.length===1&&rows[0].length===1&&heads.length!==1){await space(48);rect(M,y,A,44,pale,8);text(rows[0]?.[0]||label('noData','No data'),W/2,y+22,15,muted);y+=60;return}
   const sizes=heads.map((_,i)=>widths?widths[i]*A/100:A/heads.length),size=heads.length>=7?13:14,step=22;
   const roadKeys=index=>(roadColumn?.keys[index]||[]).filter(key=>roadImages.has(key));
   const lines=(row,bold=false,index=-1)=>heads.map((_,i)=>{
    if(row[i]?.values||!bold&&meters&&i===heads.length-1)return [''];
-   const inset=(phases||criteria)&&i===0?44:20;
+   const inset=criteria&&i===0?44:20;
    const body=wrap(row[i],sizes[i]-inset,size,bold);
    if(roadColumn?.index===i&&roadKeys(index).length)body.unshift('');
    return body;
   });
   const head=lines(heads,true),height=cells=>Math.max(1,...cells.map(l=>l.length))*step+18;
   function paint(cells,h,bg,bold=false,row=[],index=-1){
-   const phase=phases?.[index],phaseInk={urban:'#236f83',nonUrban:'#1c7259',mixed:'#8a621b',unassigned:'#626c7c',total:'#185449'}[phase];
    rect(M,y,A,h,bg);let dx=0;
    cells.forEach((cell,i)=>{
     const x=pos(dx,sizes[i]),center=x+sizes[i]/2;
     if(i)rect(pos(dx),y,.6,h,bold?'#ffffff36':line);
     if(meters?.[index]&&i===heads.length-1)meter(meters[index],x+12,y+h/2-5,sizes[i]-24);
-    else if(phase&&(i===0||i===heads.length-1)){
-     if(!i)symbol(symbols[index],x+(rtl?sizes[i]-19:19),y+h/2,19,phaseInk);
-     cell.forEach((s,j)=>text(s,center+(i?0:rtl?-11:11),y+h/2+(j-(cell.length-1)/2)*step,i?17:size,phaseInk,'center',true,sizes[i]-(i?16:44)));
-    }
     else if(criteria?.[index]&&i===0){
      const art=criteria[index],cx=x+(rtl?sizes[i]-21:21);
      if(!illustrate(art.id,cx,y+h/2,Math.min(h,38)))symbol(art.path,cx,y+h/2,19,art.ink);
@@ -365,9 +376,8 @@ async function create(d,valid=()=>true){
    while(cells.some(c=>c.length)){
     if(y+step+18>B){await finish();begin();header()}
     const count=Math.max(1,Math.floor((B-y-18)/step)),part=cells.map(c=>c.splice(0,count));
-    const bg={urban:'#eff8fc',nonUrban:'#f1faf5',total:'#dfefe8'}[phases?.[index]];
     const stripe=equipmentState==='required'?'#fff5ef':'#f3f8f5';
-    paint(part,height(part),bg||(index%2?stripe:'#fff'),false,row,index);
+    paint(part,height(part),index%2?stripe:'#fff',false,row,index);
    }
   }y+=22;
  }
@@ -515,6 +525,7 @@ async function create(d,valid=()=>true){
    await heading(b.label,b.svg?chartHeight+(next?.legend?120:68):b.pictures?380:next?.kind==='roadPanels'&&next.panels.length?tripPair(next,0).h+60:next?.heads?175:180,b.art);
   }
   if(b.kind==='metrics')await metrics(b);
+  else if(b.kind==='fuelRange')await fuelRange(b);
   else if(b.kind==='highlights')await highlights(b.items);
   else if(b.kind==='criteria')await criterionCards(b);
   else if(b.kind==='bandChart')await bandChart(b.groups);

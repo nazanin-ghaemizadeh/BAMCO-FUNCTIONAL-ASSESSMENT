@@ -653,26 +653,22 @@ function feedbackView(){
 }
 function roadReports(fuel){
  if(!fuel||journeys.length<2)return journeys;
- const active=journeys.filter(j=>j.sum.count||j.fuel.length);
- if(active.length<2)return active.length?active:journeys;
- return [{tab:'all',tank:R.fuelSummary(active),summaryOnly:true},...active];
+ const active=journeys.filter(j=>j.tank.ranges.length);
+ if(active.length===1)return active;
+ return [{tab:'all',tank:R.fuelSummary(active),fuel:active.flatMap(j=>j.fuel)}];
 }
-const fuelPhaseName=phase=>phase?t(phase==='mixed'?'mixedInterval':phase):'—';
-function fuelTables(j){
- const {tank}=j;
- const row=(phase,b)=>[fuelPhaseName(phase),phase==='mixed'||phase==='unassigned'&&!b.actual?'—':n(b.actual,2),b.km?n(b.km,2):'—',b.km?n(b.used,2):'—',n(b.rate,2)];
- const phases=Object.keys(tank.phases).filter(k=>['urban','nonUrban'].includes(k)||tank.phases[k].km||tank.phases[k].actual);
- const rows=phases.map(k=>row(k,tank.phases[k]));
- phases.push('total');rows.push(row('total',tank));
- const summary={name:t('fuel')+' · '+t(j.tab),heads:['fuelPhase','totalDistance','fuelDistance','fuelUsed','consumption'].map(t),rows,widths:[19,17,21,19,24],phases};
- if(j.summaryOnly)return [summary];
- const log={name:t('fuelLog')+' · '+t(j.tab),heads:['day','date','fuelType','station','fuelVolume','fuelReading','fuelSpan','intervalPhase','consumption'].map(t),
-  rows:j.fuel.map(d=>[n(d.day),d.m.date||'—',tx(d.m.fuelType||d.m.fuel||'—'),d.m.fuelStation||d.m.station||'—',n(d.liters,2),n(d.odo,2),n(d.span,2),d.phase?t(d.phase==='unassigned'?'unknownPhase':d.phase):'—',n(d.rate,2)]),
-  widths:[6,12,9,13,9,11,11,12,17]};
- return [summary,log];
+function fuelReadings(j){
+ return j.tank.ranges.map(r=>{
+  const label=(key,day)=>[j.tab==='all'?t(r.tab):'',t(key),t('day')+' '+n(day)].filter(Boolean).join(' · ');
+  return [[label('startReading',r.first),n(r.start,2)],[label('endReading',r.last),n(r.end,2)]];
+ });
 }
-function roadTables(j,fuel){
- if(fuel)return fuelTables(j);
+function fuelLog(j){
+ return {name:t('fuelLog'),heads:['day','date','fuelType','station','fuelVolume','fuelReading'].map(t),
+  rows:j.fuel.map(d=>[(j.tab==='all'?t(d.tab)+' · ':'')+t('day')+' '+n(d.day),d.m.date||'—',tx(d.m.fuelType||d.m.fuel||'—'),d.m.fuelStation||d.m.station||'—',n(d.liters,2),n(d.odo,2)]),
+  widths:[15,16,15,20,15,19]};
+}
+function roadTables(j){
  const heads=[t('day'),t('plan'),t('actual'),t('remain'),t('coveragePct')];
  const summary=r=>[n(r.days.size),n(r.km),r.unknown?t('unassigned'):r.recorded?n(r.actual):'—',r.unknown?'—':n(Math.max(0,r.km-r.actual)),r.unknown||!r.km?'—':n(100*r.actual/r.km)+pct()];
  return [
@@ -684,8 +680,7 @@ function roadTables(j,fuel){
 function roadMetrics({sum:s,tank},fuelView){
  return fuelView?[[t('totalDistance'),n(tank.actual,2)],[t('fills'),n(tank.fills)],[t('fuelTotal'),n(tank.liters,2)],[t('consumption'),n(tank.rate,2)]]:[[t('plan'),n(s.km)],[t('actual'),n(s.actual)],[t('remain'),n(Math.max(0,s.km-s.actual))],[t('coveragePct'),s.km?n(100*s.actual/s.km)+pct():'—'],...(s.unassigned?[[t('unassigned'),n(s.unassigned)]]:[])];
 }
-function fuelScene(phase){
- const city=phase==='urban';
+function fuelScene(city){
  const skyline=`<path opacity=".13" d="M0 66h13V45h14v11h16V30h20v36h14V51h20V21h9v-5h7v5h10v45h10V42h17v24h7V54h17v17h14v-7h14v36H0Z"/>
   <path opacity=".45" d="M0 84V60h20V33l18-6v57h5V51h12v-8h14v41h9V16l10-6 10 6v68h9V57h17V37h17v47h7V61h19v23h16v16H0Z"/>
   <path d="M0 100V74h12V52h17v35h6V65h18V36h21v52h9V58h15v33h7V45h22v48h12V72h16v17h9v11Z"/>
@@ -704,28 +699,16 @@ function fuelScene(phase){
 const fuelIcons=['mileage','fuel','drop','efficiency'];
 const fuelArt=['car1','fuel','drop','C5'];
 function fuelPanel(j){
- const [summary,log]=fuelTables(j);
+ const log=fuelLog(j);
  const metrics=roadMetrics(j,true).map(([name,value],i)=>`<article class="report-metric rd-fuel-${fuelIcons[i]}">
-  <span class="rd-fuel-symbol">${art(fuelArt[i])}</span><div><span>${esc(i===3?t('estimatedFuel'):name)}</span>
+  <span class="rd-fuel-symbol">${art(fuelArt[i])}</span><div><span>${esc(i===3?t('combinedFuel'):name)}</span>
   <strong>${esc(value)}</strong>${i===3?'<small>'+esc(t('perHundred'))+'</small>':''}</div></article>`).join('');
- const phaseRows=summary.rows.map((row,i)=>{
-  const key=summary.phases[i],main=key==='urban'||key==='nonUrban';
-  return `<tr data-phase="${key}" class="${main?'rd-phase-panel':'rd-phase-extra'}">
-   ${row.map((v,k)=>`<td data-label="${esc(main&&k===4?t('perHundred'):summary.heads[k])}">${k===0?icon(key):main&&k===4?fuelScene(key):''}<bdi>${esc(v)}</bdi></td>`).join('')}
-  </tr>`;
- }).join('');
- const phases=`<table class="rd-fuel-phases" aria-label="${esc(t('fuelPhase'))}">
-  <thead><tr>${summary.heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')}</tr></thead><tbody>${phaseRows}</tbody></table>`;
- const panel=card(summary.name,'<div class="report-metrics">'+metrics+'</div>'+phases,'','rd-fuel','fuel');
- if(!log)return panel;
- const records=log.rows.map((row,i)=>{
-  const phase=j.fuel[i].phase;
-  return row.map((v,k)=>{
-   if(k===0)return '<span class="rd-fuel-day">'+art('fuel')+esc(t('day')+' '+v)+'</span>';
-   if(k===7&&phase)return `<span class="rd-fuel-tag" data-phase="${phase}">${icon(phase)}${esc(v)}</span>`;
-   return k===8&&j.fuel[i].rate!==null?'<b>'+esc(v)+'</b>':esc(v);
-  });
- });
+ const reading=([label,value])=>`<div><span>${esc(label)}</span><strong dir="ltr">${esc(value)}</strong></div>`;
+ const meter=fuelReadings(j).map(([first,last])=>`<div class="rd-fuel-range">
+  ${fuelScene(true)}${reading(first)}<span class="rd-fuel-track">${art('car1')}</span>${reading(last)}${fuelScene(false)}
+ </div>`).join('');
+ const panel=card(t('fuel')+' · '+t(j.tab),'<div class="report-metrics">'+metrics+'</div>'+meter,'','rd-fuel','fuel');
+ const records=log.rows.map(row=>row.map((v,k)=>k===0?'<span class="rd-fuel-day">'+art('fuel')+esc(v)+'</span>':esc(v)));
  return panel+card(log.name,records.length?table(log.heads,records,'rd-fuel-log',true):empty('noFuel'),'','rd-fuel rd-fuel-history','fuelLog');
 }
 const journeySymbols=['target','mileage','finish','efficiency','unassigned'];
@@ -810,7 +793,7 @@ function showMileage(tab,day){
 function roadView(fuel){
  if(fuel)return roadReports(true).map(fuelPanel).join('')||card(t('fuel'),empty('noData'));
  return journeys.map(j=>{
-  const [summary,...rest]=roadTables(j,false),charts=mileageCharts(j,true);
+  const [summary,...rest]=roadTables(j),charts=mileageCharts(j,true);
   const cards=[card(summary.name+' · '+t('km'),journeyPanel(j,summary),'','rd-journey','routes')];
   if(charts.length)cards.push(card(t('mileageChart')+' · '+t('km'),charts.map(svg=>chartFrame(svg,'mileage')).join(''),'','','performance'));
   rest.forEach((section,i)=>{
@@ -1101,17 +1084,19 @@ function pdfData(){
    heading(t(fuel?'fuel':'routes')+' · '+t(j.tab)+(fuel?'':' · '+t('km')));
    const top=roadMetrics(j,fuel);
    grid(top.map(x=>x[0]),[top.map(x=>x[1])],undefined,{kind:'metrics',images:fuel?fuelArt:null,symbols:(fuel?fuelIcons:journeySymbols).map(key=>icons[key])});
-   for(const [i,a] of roadTables(j,fuel).entries()){
-    const caption=fuel?a.name:a.name+' · '+t('km');
-    if(!fuel||i)heading(caption);
-    if(fuel)grid(a.heads,a.rows,a.widths,a.phases?{phases:a.phases,symbols:a.phases.map(key=>icons[key])}:undefined);
-    else {
-     const group=['types','routes','days'][i];
-     grid(a.heads,a.rows,a.widths,{kind:'roadPanels',group,caption,panels:roadPanels(j,group),symbols:distanceIcons.map(k=>icons[k])});
-     if(i!==0)continue;
-     const charts=mileageCharts(j);
-     charts.forEach((svg,index)=>chart(t('mileageChart')+' · '+t('km')+(charts.length>1?' · '+ratio(index+1,charts.length):''),svg,280));
-    }
+   if(fuel){
+    for(const ends of fuelReadings(j))grid(ends.map(x=>x[0]),[ends.map(x=>x[1])],undefined,{kind:'fuelRange'});
+    const log=fuelLog(j);
+    heading(log.name);grid(log.heads,log.rows,log.widths);
+    continue;
+   }
+   for(const [i,a] of roadTables(j).entries()){
+    const caption=a.name+' · '+t('km'),group=['types','routes','days'][i];
+    heading(caption);
+    grid(a.heads,a.rows,a.widths,{kind:'roadPanels',group,caption,panels:roadPanels(j,group),symbols:distanceIcons.map(k=>icons[k])});
+    if(i!==0)continue;
+    const charts=mileageCharts(j);
+    charts.forEach((svg,index)=>chart(t('mileageChart')+' · '+t('km')+(charts.length>1?' · '+ratio(index+1,charts.length):''),svg,280));
    }
   }
  }

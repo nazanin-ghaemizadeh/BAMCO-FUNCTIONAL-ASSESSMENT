@@ -269,3 +269,5 @@ html[dir] body #assessmentDashboard .rd-specs :is(td,th,span,bdi){vertical-align
 .rd-point-note{padding:10px 12px;border-radius:10px;background:#f0f6f3;line-height:1.9;overflow-wrap:anywhere}.rd-point-note strong{display:block;color:#50766a}
 .rd-point-record img{border-radius:10px;margin-top:12px}.rd-standard-source{display:block;margin-top:8px;color:#276b58;text-underline-offset:3px;overflow-wrap:anywhere}
 .rd-analysis-table{min-width:1050px}.rd-analysis-table td{min-width:150px;vertical-align:top}
+
+.rd-point-dialog .report-metric strong{direction:ltr;unicode-bidi:isolate}

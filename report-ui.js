@@ -712,12 +712,12 @@ function bedReport(){
  const rows=api.bedRows(model.snapshot.config||{});
  const prior=rows.some(r=>Number.isFinite(r.legacy));
  const heads=[t('bedPoint'),t('bedBefore'),t('bedAfter'),t('bedDelta'),...(prior?[t('bedPrior')]:[])];
- const values=rows.map(r=>[n(r.id)+' · '+tx(r.label),api.bedValue(r.before),api.bedValue(r.after),api.bedValue(r.change,true),...(prior?[api.bedValue(r.legacy)]:[])]);
+ const values=rows.map(r=>[n(r.id)+' · '+tx(r.label),api.bedValue(r.before),api.bedValue(r.after),api.bedPercent(r.change),...(prior?[api.bedValue(r.legacy)]:[])]);
  return {rows,heads,values,prior};
 }
 function bedPanel(){
- const {rows,heads,values}=bedReport(),paired=rows.filter(r=>r.change!==null);
- const metrics=[[t('bedCount'),n(paired.length)+' / '+n(rows.length)],[t('bedPeak'),paired.length?api.bedValue(Math.max(...paired.map(r=>Math.abs(r.change))))+' '+t('bedUnit'):'—'],[t('bedSame'),paired.length?n(paired.filter(r=>r.change===0).length):'—']];
+ const {rows,heads,values}=bedReport(),paired=rows.filter(r=>Number.isFinite(r.before)&&Number.isFinite(r.after)),valid=paired.filter(r=>r.change!==null);
+ const metrics=[[t('bedCount'),n(paired.length)+' / '+n(rows.length)],[t('bedPeak'),valid.length?api.bedPercent(Math.max(...valid.map(r=>Math.abs(r.change))),false):'—'],[t('bedSame'),paired.length?n(paired.filter(r=>r.before===r.after).length):'—']];
  const stats=metrics.map(([label,value],i)=>`<div>${art(['focus','trends','car1'][i])}<span>${esc(label)}</span><strong><bdi data-no-translate>${esc(value)}</bdi></strong></div>`).join('');
  const cards=rows.map((r,i)=>`<div class="bed-line" id="rd-bed-${r.id}" data-bed-row="${r.id}" tabindex="0">
   <b data-no-translate>${n(r.id)}</b><span>${esc(tx(r.label))}</span>

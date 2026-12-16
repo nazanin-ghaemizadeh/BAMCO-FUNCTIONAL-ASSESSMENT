@@ -516,11 +516,11 @@ Object.assign(measured.config,{body:'Off-road',bedMeasurementsMm:{cabLeft:14},be
 api.open(measured,()=>{},false);click('[data-open="results"]');await tick();
 click('[data-report-tab="bed"]');
 assert.equal(d.querySelectorAll('.bed-report .bed-line').length,7);
-assert.deepEqual([...d.querySelectorAll('.bed-report [data-sign]')].map(e=>e.textContent),['+0.3','—','−1.2','—','0','—','—']);
+assert.deepEqual([...d.querySelectorAll('.bed-report [data-sign]')].map(e=>e.textContent),['+6.52%','—','−0.27%','—','—','—','—']);
 assert.equal(d.querySelector('.bed-report .bed-old bdi').textContent,'14');
 const bedBlocks=w.BAMCO_DASHBOARD.pdfData().blocks;
 const bedIndex=bedBlocks.findIndex(b=>b.section==='bed');
-assert(bedIndex>=0);assert.equal(bedBlocks[bedIndex+2].rows[2][3],'−1.2');
+assert(bedIndex>=0);assert.equal(bedBlocks[bedIndex+2].rows[2][3],'−0.27%');
 api.home();
 assert.deepEqual(errors,[]);w.close();console.log('PASS reports: route totals, daily aggregation, checkpoint trends, custom scores, weights, XLSX, completed-case comparison, persistence, readonly, stale requests, AI contract, static form placement and Excel load labels.');
 })().catch(e=>{console.error(e);process.exit(1)});

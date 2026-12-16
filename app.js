@@ -315,13 +315,13 @@ function fuelIcon(key){
 }
 // Measurements are independent millimetre readings, never inferred from the illustration.
 const bedMeasures=[
- ['cabLeft','فاصله اتاق بار تا کابین، سمت چپ'],
- ['cabRight','فاصله اتاق بار تا کابین، سمت راست'],
- ['axisLeft','فاصله محور مرکزی گلگیر عقب تا لبه جلویی اتاق بار، سمت چپ'],
- ['axisRight','فاصله محور مرکزی گلگیر عقب تا لبه جلویی اتاق بار، سمت راست'],
- ['archRight','فاصله لبه بالایی اتاق بار تا قوس گلگیر عقب، سمت راست'],
- ['archLeft','فاصله لبه بالایی اتاق بار تا قوس گلگیر عقب، سمت چپ'],
- ['seatPanel','فاصله وسط لبه جلویی اتاق بار تا سینی پشت صندلی']
+ ['cabLeft','فاصله بین کارگو و کابین سمت چپ'],
+ ['cabRight','فاصله بین کارگو و کابین سمت راست'],
+ ['axisLeft','فاصله خط مرکزی گلگیر عقب با کارگو سمت چپ'],
+ ['axisRight','فاصله خط مرکزی گلگیر عقب با کارگو سمت راست'],
+ ['archRight','فاصله بین لبه کارگو به با گلگیر عقب راست'],
+ ['archLeft','فاصله بین لبه کارگو به با گلگیر عقب چپ'],
+ ['seatPanel','فاصله لبه کارگو وسط از سینی پشت صندلی']
 ];
 function bedDiagram(prefix='bed-'){
  const pin=(n,x,y,h)=>`<button type="button" class="bed-pin" data-bed-pin="${n}" style="left:${x/4.8}%;top:${y/h*100}%" aria-label="${bedMeasures[n-1][1]}" aria-controls="${prefix}${n}"><span data-no-translate style="pointer-events:none">${bedValue(n)}</span></button>`;
@@ -329,40 +329,57 @@ function bedDiagram(prefix='bed-'){
   <path d="${leader}" stroke-dasharray="4 3" stroke-width="1.6"/>
   <path d="${path} ${ticks}" stroke-width="2.7" stroke-linecap="round"/></g>`;
  const top=`<div class="bed-view"><span>نمای بالا</span><div class="bed-sketch">
- <svg viewBox="0 0 480 172" aria-hidden="true">
-  <rect x="76" y="6" width="328" height="55" rx="14" fill="#bbdbd9" stroke="#548785" stroke-width="2"/>
-  <rect x="99" y="8" width="282" height="36" rx="8" fill="#28545d"/>
-  <path d="M121 11v30m61-30v30m116-30v30m61-30v30" stroke="#80b1b8" stroke-width="3"/>
-  <path d="M108 12h42l-19 27h-24zM230 12h40l-19 27h-40z" fill="#fff" opacity=".14"/>
-  <path d="M108 61h264" stroke="#628c91" stroke-width="5" stroke-linecap="round"/>
-  <path d="M76 167v-54q0-12 12-12h304q12 0 12 12v54" fill="#b5d8ce" stroke="#538c7a" stroke-width="2"/>
-  <path d="M94 167v-46q0-5 5-5h282q5 0 5 5v46" fill="#e1f0eb" stroke="#73a99b" stroke-width="2"/>
-  ${Array.from({length:15},(_,i)=>`<path d="M${113+18*i} 127v35" stroke="#bfded5" stroke-width="6" stroke-linecap="round"/>`).join('')}
-  ${[1,2,7].map((n,i)=>{const x=[96,384,240][i],end=[49,431,198][i];return measure(n,`M${x} 61v40`,`M${x-5} 68l5-7 5 7m-10 26 5 7 5-7`,`M${x} 81H${end}`)}).join('')}
- </svg>${pin(1,38,81,172)}${pin(2,442,81,172)}${pin(7,189,81,172)}</div></div>`;
+ <svg viewBox="0 0 480 210" aria-hidden="true">
+  <rect x="30" y="46" width="420" height="126" rx="26" fill="#204b50" opacity=".09"/>
+  <path d="M228 65h40v80h-40z" fill="#d9e5e6"/>
+  <g fill="#bcded5" stroke="#4d837c" stroke-width="2">
+   <path d="M233 50v110q0 7-8 7H79Q29 167 29 141V69q0-26 50-26h146q8 0 8 7Z"/>
+   <rect x="263" y="43" width="181" height="124" rx="7"/>
+   <path d="M124 45q-7-29 10-17l6 17M124 165q-7 29 10 17l6-17"/>
+  </g>
+  <path d="M54 61l40-5q-14 49 0 98l-40-5q-19-44 0-88Z" fill="#d9eee8" stroke="#8ebfb0"/>
+  <path d="M38 61v21m0 46v21" stroke="#ffe0a2" stroke-width="7" stroke-linecap="round"/>
+  <g fill="#365e69">
+   <path d="M111 53l28 12q-8 40 0 80l-28 12q-19-52 0-104Z"/>
+   <path d="M120 50h99l-13 12h-60zm0 110h99l-13-12h-60z"/>
+   <rect x="213" y="64" width="11" height="82" rx="4"/>
+  </g>
+  <path d="M114 64l16 8-2 17-21-9z" fill="#69949c"/>
+  <rect x="144" y="66" width="63" height="78" rx="10" fill="#d8eee8" stroke="#99c9bd"/>
+  <rect x="274" y="55" width="156" height="100" rx="5" fill="#e1f0eb" stroke="#73a99b" stroke-width="2"/>
+  ${Array.from({length:10},(_,i)=>`<path d="M282 ${65+i*9}h139" stroke="#bfded5" stroke-width="4" stroke-linecap="round"/>`).join('')}
+  <path d="M326 56v13q0 9 10 9h32q10 0 10-9V56M326 154v-13q0-9 10-9h32q10 0 10 9v13" fill="#a2cbbf" stroke="#659c8e"/>
+  <path d="M440 50v19m0 72v19" stroke="#d47063" stroke-width="7"/>
+  <path d="M230 79v52" stroke="#e1ac62" stroke-width="5"/>
+  ${measure(1,'M233 157h30','M239 152l-6 5 6 5m18-10 6 5-6 5','M248 157v31')}
+  ${measure(2,'M233 53h30','M239 48l-6 5 6 5m18-10 6 5-6 5','M248 53V22')}
+  ${measure(7,'M233 105h30','M239 100l-6 5 6 5m18-10 6 5-6 5','M263 105h39')}
+ </svg>${pin(1,248,190,210)}${pin(2,248,20,210)}${pin(7,315,105,210)}</div></div>`;
  const wheel=x=>`<g transform="translate(${x} 119)">
   <circle r="30" fill="#293e49"/><circle r="25" stroke="#57717b" stroke-width="2" fill="none"/>
   <circle r="18" fill="#dbe8ec"/><path d="M-14 0h28M0-14v28M-10-10l20 20M10-10l-20 20" stroke="#7798a1" stroke-width="5"/><circle r="6" fill="#46646c"/></g>`;
  function side(right){
-  const axial=right?4:3,arch=right?5:6;
+  const gap=right?2:1,axial=right?4:3,arch=right?5:6;
   return `<div class="bed-view"><span>${right?'نمای سمت راست':'نمای سمت چپ'}</span><div class="bed-sketch">
-  <svg viewBox="0 0 480 158" aria-hidden="true"><g transform="${right?'translate(480 0) scale(-1 1)':'translate(0 0)'}">
+  <svg viewBox="0 0 480 198" aria-hidden="true"><g transform="${right?'translate(480 0) scale(-1 1)':'translate(0 0)'}">
    <ellipse cx="243" cy="147" rx="209" ry="5" fill="#d9e8e7"/>
    <path d="M42 96h396v19H42z" fill="#435b64"/>
    <g fill="#bcded5" stroke="#4d837c" stroke-width="2" stroke-linejoin="round">
     <path d="M30 110V83L44 65l64-10 43-34q6-5 17-5h55q10 0 10 10v86H145a39 39 0 0 0-78 0z"/>
-    <path d="M246 49h197v70h-48a43 43 0 0 0-86 0h-63z"/>
+    <path d="M263 49h180v70h-48a43 43 0 0 0-86 0h-46z"/>
    </g>
    <path d="M124 55l36-30h11v30zm56-30h42v30h-42z" fill="#365e69"/>
    <path d="M183 27h19l-16 25h-3zm-21 0h7l-17 25h-18z" fill="#69949c"/>
    <path d="M175 23v80m-32-37v36h82V62H118" fill="none" stroke="#6b9f97" stroke-width="1.6"/>
-   <path d="M153 70h11m41 0h11m31-21h196" stroke="#45666b" stroke-width="4" stroke-linecap="round"/>
+   <path d="M153 70h11m41 0h11m48-21h179" stroke="#45666b" stroke-width="4" stroke-linecap="round"/>
    <path d="M30 88h15v11H30" fill="#ffd698"/><path d="M430 59h14v22h-14z" fill="#d47063"/>
-   <path d="M25 107h35m95 7h115m139-5h39" stroke="#4e6871" stroke-linecap="round" stroke-width="8"/>
+   <path d="M25 107h35m95 7h76m178-5h39" stroke="#4e6871" stroke-linecap="round" stroke-width="8"/>
    ${wheel(106)}${wheel(352)}
-   ${measure(axial,'M246 23H352','M253 18l-7 5 7 5M345 18l7 5-7 5','M246 15v31M352 15v104')}
-   ${measure(arch,'M411 49V76','M406 55l5-6 5 6M406 70l5 6 5-6','M352 76H420M411 63h35')}
-  </g></svg>${pin(axial,right?181:299,23,158)}${pin(arch,right?27:453,63,158)}</div></div>`;
+   <rect x="234" y="49" width="28" height="46" fill="#b9ece2" opacity=".55"/>
+   ${measure(gap,'M233 66h30','M239 61l-6 5 6 5m18-10 6 5-6 5','M248 66V21')}
+   ${measure(axial,'M263 172H352','M270 167l-7 5 7 5M345 167l7 5-7 5','M263 119v61M352 119v61')}
+   ${measure(arch,'M352 49V76','M347 55l5-6 5 6M347 70l5 6 5-6','M352 63h42')}
+  </g></svg>${pin(gap,right?232:248,22,198)}${pin(axial,right?172:308,172,198)}${pin(arch,right?78:402,63,198)}</div></div>`;
  }
  return top+side(false)+side(true);
 }
@@ -370,8 +387,16 @@ function hasBed({body,driveType,twoDiff}){
  return body==='Off-road'||driveType==='4WD'||(body==='Pickup'&&twoDiff==='yes');
 }
 function bedChange(before,after){
- if(!Number.isFinite(before)||!Number.isFinite(after))return null;
- return Number((after-before).toFixed(6))||0;
+ if(!Number.isFinite(before)||!Number.isFinite(after)||before===0)return null;
+ const percentage=(after-before)/before*100;
+ return Number.isFinite(percentage)?percentage:null;
+}
+function bedPercent(value,signed=true){
+ if(!Number.isFinite(value))return '—';
+ const sign=value<0?'−':signed&&value>0?'+':'';
+ const amount=Math.abs(value);
+ const text=amount>0&&amount<0.01?'<'+bedValue(0.01):bedValue(Number(amount.toFixed(2)));
+ return sign+text+(window.BAMCO_I18N?.language==='fa'?'٪':'%');
 }
 function bedRows(config){
  return bedMeasures.map(([key,label],i)=>{
@@ -399,7 +424,7 @@ function updateBedLine(id){
  const change=bedChange(bedNumber(byId('bed-'+id)),bedNumber(byId('bed-after-'+id)));
  const out=byId('bed-delta-'+id);
  out.dataset.sign=change===null?'':Math.sign(change);
- out.textContent=bedValue(change,true);
+ out.textContent=bedPercent(change);
 }
 function highlightBed(panel,n){
  for(const node of panel.querySelectorAll('[data-bed-row],[data-bed-dim],[data-bed-pin]'))node.classList.toggle('bed-selected',(node.dataset.bedRow||node.dataset.bedDim||node.dataset.bedPin)===n);
@@ -410,7 +435,7 @@ function renderBedMeasurements(){
   panel.querySelector('.bed-views').innerHTML=bedDiagram();
   const field=(id,after)=>`<label><span>${after?'بعد از پیمایش':'قبل از پیمایش'}</span><input id="bed-${after?'after-':''}${id}" aria-describedby="bed-name-${id}" type="text" inputmode="decimal" dir="ltr" data-numeric="decimal" data-bed-field="${id}" autocomplete="off" placeholder="—"></label>`;
   panel.querySelector('.bed-fields').innerHTML=bedMeasures.map(([,label],i)=>`<div class="bed-line" data-bed-row="${i+1}"><b data-no-translate>${bedValue(i+1)}</b><label id="bed-name-${i+1}" for="bed-${i+1}">${label}</label>
-    <div class="bed-pair">${field(i+1,false)}${field(i+1,true)}<div><span>اختلاف</span><output data-no-translate dir="ltr" id="bed-delta-${i+1}" for="bed-${i+1} bed-after-${i+1}"></output></div></div>
+    <div class="bed-pair">${field(i+1,false)}${field(i+1,true)}<div><span>درصد تغییر</span><output data-no-translate dir="ltr" id="bed-delta-${i+1}" for="bed-${i+1} bed-after-${i+1}"></output></div></div>
     <div class="bed-old" hidden><span>ثبت قبلی بدون تعیین زمان</span><bdi dir="ltr"></bdi></div></div>`).join('');
   panel.addEventListener('focusin',e=>highlightBed(panel,e.target.dataset.bedField||e.target.dataset.bedPin));
   panel.addEventListener('click',e=>{
@@ -1402,7 +1427,7 @@ window.BAMCO_ASSESSMENT={
   durabilityPlan(){return dayCategoryPlan()},
   phaseState(){return {settingsNotice:phaseSettingsNotice,origins:originOptions(),destinations:destinationOptions(),phaseCount:phaseCount(),active:state.tab==='durability'&&dayScreen==='phase',generation:caseGeneration,snapshot:workingSnapshot(),plan:dayCategoryPlan(),rows:targetRows(),phase:state.durPhase,tests:candidates('durability'),catalog:DB.roadCatalog,readOnly:readOnly||!hasPermission('durability')}},
   openPhase(phase,section='phase'){if(!phases||!Number.isInteger(phase)||phase<1||phase>phaseCount())return;state.durPhase=phase;dayScreen=section;state.category='همه';state.query='';state.page=0;finishNavigation()},
-  phaseIllustration:dayRouteAppearance,fuelIcon,hasBed,bedRows,bedDiagram,highlightBed,bedValue,
+  phaseIllustration:dayRouteAppearance,fuelIcon,hasBed,bedRows,bedDiagram,highlightBed,bedValue,bedPercent,
   async savePhaseCircuit(program){
     if(readOnly||!cloudSave||!hasPermission('durability')||state.tab!=='durability'||dayScreen!=='phase')return false;
     const original=snapshot(),generation=caseGeneration,phase=program.phase;

@@ -1,5 +1,9 @@
 (function(){
 const text={
+ saveEquipment:['ذخیره آپشن‌ها','Save equipment','保存配置'],
+ savingEquipment:['در حال ذخیره آپشن‌ها…','Saving equipment…','正在保存配置…'],
+ equipmentSaved:['آپشن‌ها ذخیره شدند.','Equipment saved.','配置已保存。'],
+ equipmentFailed:['ذخیره آپشن‌ها تأیید نشد.','Equipment save not confirmed.','未能确认配置已保存。'],
  docFuel:['مصرف سوخت طبق مستندات خودرو (لیتر در ۱۰۰ کیلومتر)','Documented fuel consumption (L/100 km)','车辆资料标注油耗（升/百公里）'],
  fuelInvalid:['مصرف سوخت را به صورت عدد وارد کنید.','Enter a numeric fuel consumption value.','请输入油耗数值。'],
  excludeOnce:['حذف این نوبت از ارزیابی','Exclude this occurrence','排除本次评估'],

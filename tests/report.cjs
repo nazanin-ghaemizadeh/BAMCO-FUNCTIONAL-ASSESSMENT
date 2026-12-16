@@ -417,6 +417,15 @@ for(const type of ['drive','durability','static','comprehensive',null]){
  const query=d.querySelector('[data-eq-query]');
  query.value='A۲۲۰';query.dispatchEvent(new w.Event('input',{bubbles:true}));
  selectItem('A220','required').click();
+ let verified=false;
+ w.BAMCO_CASES.confirmSave=async()=>{verified=true;return false};
+ click('#saveEquipment');await tick();
+ assert(verified);assert(!d.querySelector('#saveEquipment').disabled);
+ const failure=d.querySelector('#toast').textContent;
+ w.BAMCO_CASES.confirmSave=async()=>true;
+ click('#saveEquipment');await tick();
+ assert.notEqual(d.querySelector('#toast').textContent,failure);
+ delete w.BAMCO_CASES.confirmSave;
  assert.deepEqual(record.missions[equipmentKey],{F001:'present',F002:'required',A220:'required'});
  assert.equal(record.missions['drive:1'].date,'1405/01/01');
  record.setupComplete=true;
@@ -424,6 +433,7 @@ for(const type of ['drive','durability','static','comprehensive',null]){
  click('[data-open="equipment"]');
  assert(selectItem('F001','present').checked);
  assert(selectItem('F001','present').disabled);
+ assert(!d.querySelector('#saveEquipment'));
  click('#backModulesBtn');
  if(type)click('[data-module-dashboard]');else click('[data-open="results"]');
  click('[data-show-equipment]');

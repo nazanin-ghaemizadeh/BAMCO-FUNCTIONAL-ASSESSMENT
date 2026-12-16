@@ -1114,6 +1114,13 @@ window.addEventListener('beforeunload',event => {
 
 window.BAMCO_CASES={
  hasUnsaved(){return Boolean(pending||saving)},
+ async confirmSave(){
+  const row=current;
+  if(!row||row.status!=='active'||app.isReadOnly())return false;
+  // Drain the existing autosave queue, including retries, without replacing conflict data.
+  if(pending||saving)await flush();
+  return current===row&&!pending&&!saving&&(!syncState||syncState==='saved');
+ },
  async saveNow(snapshot){
   if(!current||current.status!=='active'||app.isReadOnly())return false;
   const row=current;recovery=null;pending=structuredClone(snapshot);if(syncState==='overlap')syncState='unsaved';await flush();

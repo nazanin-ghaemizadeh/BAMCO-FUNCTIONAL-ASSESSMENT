@@ -151,9 +151,9 @@ html[lang="zh"] .app-header .brand b {font-family:'Assessment Latin',"Ma Shan Zh
   #assessmentHub .assessment-list-heading h2 {font-size:21px}
   #assessmentHub .assessment-row {min-height:0;padding:16px}
   #assessmentHub .assessment-row-top {align-items:flex-start;flex-direction:column}
-  #assessmentHub .assessment-row-actions {grid-template-columns:1fr 1fr}
+  #assessmentHub .assessment-row .assessment-action {padding:.4rem .15rem;font-size:14px;white-space:normal;overflow-wrap:anywhere}
   #assessmentHub .assessment-row .assessment-open-action {grid-column:1/-1}
-  #assessmentHub .assessment-row .assessment-delete-action {grid-column:1/-1}
+  #assessmentHub .assessment-row-actions {gap:5px}
 }
 
 
@@ -700,7 +700,7 @@ html[dir] body .drive-day-number {margin:0;display:grid;place-items:center;gap:2
  #caseProgressDialog tbody tr+tr :is(td,th) {border-top:none}
  #caseProgressDialog .cp-badge {justify-self:center}
 }
-#assessmentHub .assessment-row .assessment-finish{grid-column:1/-1;order:5;color:#155746;border:1px solid #a6d2c3;background:#e6f5ee;font-weight:bold}
+#assessmentHub .assessment-row .assessment-finish{color:#155746;border:1px solid #a6d2c3;background:#e6f5ee;font-weight:bold}
 #assessmentHub .assessment-row .assessment-finish:hover{color:white;background:#206a55}
 .spec-fuel{padding:18px;margin-block:20px;border:1px solid #d5e7df;border-radius:20px;background:#fafdfb}
 .spec-fuel>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}

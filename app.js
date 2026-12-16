@@ -921,6 +921,23 @@ document.body.classList.toggle('assessment-readonly',readOnly);
 if(readOnly)document.querySelectorAll('#vehicleForm button,#vehicleForm input,#vehicleForm select,[data-score],[data-note],[data-photo],[data-import],[data-clear]').forEach(el=>el.disabled=true);
 const actions=byId('assessmentTabActions');
 actions.replaceChildren();
+if(state.tab==='equipment'&&!readOnly&&equipmentPermission()){
+ const generation=caseGeneration,button=document.createElement('button');
+ const label=text=>window.BAMCO_I18N?.text(text)||text;
+ button.type='button';button.className='primary';button.id='saveEquipment';
+ button.textContent=label('ذخیره آپشن‌ها');
+ button.onclick=async()=>{
+  if(button.disabled||generation!==caseGeneration||state.tab!=='equipment'||readOnly||!equipmentPermission())return;
+  button.disabled=true;button.textContent=label('در حال ذخیره آپشن‌ها…');
+  let ok=false;
+  try{ok=cloudSave&&window.BAMCO_CASES?.confirmSave?await window.BAMCO_CASES.confirmSave():save()}
+  catch{ok=false}
+  if(generation!==caseGeneration||!button.isConnected)return;
+  button.disabled=false;button.textContent=label('ذخیره آپشن‌ها');
+  toast(label(ok?'آپشن‌ها ذخیره شدند.':'ذخیره آپشن‌ها تأیید نشد.'));
+ };
+ actions.append(button);
+}
 const resultActions=byId('resultsPanel').querySelector('.toolbar');
 if(phases&&state.tab==='durability'&&['phase','phaseScores','days'].includes(dayScreen)){
  const back=document.createElement('button');back.type='button';back.className='secondary';back.textContent=dayScreen==='phase'?'بازگشت به فازها':'بازگشت به برنامه فاز';back.onclick=()=>{dayScreen=dayScreen==='phase'?'phases':'phase';finishNavigation()};actions.append(back);

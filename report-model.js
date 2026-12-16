@@ -98,6 +98,12 @@ function build(snapshot={},filter={}){
  const histogram=Array(10).fill(0);for(const entry of selectedEntries)if(rows.find(r=>r.id===categoryId(entry.test))?.weight>0)histogram[Math.round(entry.score)-1]++;
  return {snapshot,filter,settings,observations:observations.filter(e=>!filter.category||categoryId(e.test)===filter.category),hasMainDefaults:!!defaults,weighting:window.BAMCO_WEIGHTING_POLICY?.active||null,rows,units:allUnits,entries:selectedEntries,total,answered,completion,final,histogram,pointBands:pointBands(selectedEntries,rows),provisional:completion<1,decision:decision(final)};
 }
+// Use exactly the same scored occurrences and active weights as the histogram.
+function qualityEntries(model,grade){
+ if(!Number.isInteger(grade)||grade<1||grade>10)return [];
+ const active=new Set(model.rows.filter(row=>row.weight>0).map(row=>row.id));
+ return model.entries.filter(e=>active.has(categoryId(e.test))&&Math.round(e.score)===grade);
+}
 function pointBands(entries,rows){const result={strength:[],review:[],weakness:[]};for(const e of entries){if(!(rows.find(r=>r.id===categoryId(e.test))?.weight>0))continue;const band=window.BAMCO_REVIEW_CONTRACT.band(e.score);if(band)result[band].push(e);}result.strength.sort((a,b)=>b.score-a.score);result.review.sort((a,b)=>a.score-b.score);result.weakness.sort((a,b)=>a.score-b.score);return result;}
 function decision(score){return score===null?'unrated':score>=85?'pass':score>=75?'conditional':score>=65?'revise':'reject'}
 function trends(model,unitKey,route='all'){
@@ -200,5 +206,5 @@ function parseWeightRows(data,aliases={}){
  for(const values of data){let found=false;for(let i=0;i<values.length;i++){const id=names.get(norm(values[i]));if(!id)continue;const candidates=values.slice(i+1).filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='');const weight=candidates.find(x=>Number.isFinite(num(x)));rows.push({id,weight:weight??NaN});found=true;break}if(!found&&values.some(x=>/^C\d+$/i.test(String(x).trim())))rows.push({id:String(values.find(x=>/^C\d+$/i.test(String(x).trim()))),weight:NaN});}
  return validateWeights(rows);
 }
-window.BAMCO_REPORT={build,journey,pointSummary,pointDetails,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,routeKind,validateWeights,parseWeightRows,num,mean,valid};
+window.BAMCO_REPORT={build,journey,pointSummary,pointDetails,qualityEntries,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,routeKind,validateWeights,parseWeightRows,num,mean,valid};
 })();

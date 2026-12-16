@@ -73,6 +73,7 @@ const comparison=structuredClone(source);comparison.records[`drive:${day1}:${dri
 api.open(source,v=>{saved=structuredClone(v);writes++},false);click('[data-open="results"]');await tick();assert(d.querySelector('.reference-score'));assert(d.querySelectorAll('.report-tabs [data-report-tab]').length===10);
 assert.equal(d.querySelectorAll('#assessmentTabActions button').length,1);assert.equal(d.querySelector('[data-dashboard-pdf]').textContent.trim(),'گزارش ارزیابی');
 assert.equal(d.querySelectorAll('[data-report-photo]').length,1);
+assert(d.querySelector('[data-dashboard-pdf]').classList.contains('secondary'));assert(!d.querySelector('[data-dashboard-pdf]').classList.contains('primary'));
 assert.equal(d.querySelector('.rd-preview img').src,oldPhoto);
 assert.equal(d.querySelectorAll('table.rd-specs tbody td').length,6);
 assert(!d.querySelector('.rd-grades'));
@@ -91,6 +92,22 @@ const qualityRects=[...qualityDoc.querySelectorAll('rect')];
 for(let i=0;i<qualityRects.length;i+=2)assert.equal(qualityRects[i].getAttribute('x'),qualityRects[i+1].getAttribute('x'));
 const counts=w.BAMCO_DASHBOARD.model().histogram;
 bars.forEach((bar,i)=>assert.equal(parseFloat(bar.style.width),counts[i]/Math.max(...counts)*100));
+// Grade drilldowns must match the plotted occurrences, including active weights.
+for(let grade=1;grade<=10;grade++){
+ const entries=R.qualityEntries(w.BAMCO_DASHBOARD.model(),grade),bar=d.querySelector('[data-quality-grade="'+grade+'"]');
+ assert.equal(entries.length,counts[grade-1]);assert.equal(bar.tagName,'BUTTON');assert.equal(bar.getAttribute('aria-haspopup'),'dialog');
+ bar.querySelector('i').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+ const modal=d.querySelector('.rd-quality-dialog[open]');assert(modal);
+ assert.equal(modal.querySelectorAll('.rd-point-record').length,counts[grade-1]);
+ for(const entry of entries){assert(modal.textContent.includes(entry.test.name));if(entry.note)assert(modal.textContent.includes(entry.note));}
+ assert(!modal.textContent.includes('ARCHIVED MANAGER'));modal.remove();
+}
+assert.equal(R.qualityEntries(w.BAMCO_DASHBOARD.model(),0).length,0);
+const qualityPdf=w.BAMCO_DASHBOARD.pdfData();
+const qualityIndex=qualityPdf.blocks.findIndex(b=>b.label===w.BAMCO_DASHBOARD_TEXT.qualityTests[0]);
+assert(qualityIndex>0);const qualityRows=qualityPdf.blocks[qualityIndex+1].rows;
+assert.equal(qualityRows.reduce((sum,row)=>sum+R.num(row[4]),0),counts.reduce((a,b)=>a+b));
+for(let grade=1;grade<=10;grade++)assert.equal(qualityRows.filter(row=>row[0]===w.BAMCO_DASHBOARD_TEXT['grade'+grade][0]).reduce((sum,row)=>sum+R.num(row[4]),0),counts[grade-1]);
 assert(!d.querySelector('[data-report-chart="weighted-radar"]').textContent.includes(R.criteria.find(c=>c.id!==R.categoryId(drive)).name));
 click('[data-report-tab="details"]');
 const detailRows=w.BAMCO_DASHBOARD.model().rows;
@@ -143,6 +160,7 @@ assert(JSON.stringify(roundtrip.getWorksheet('Test notes').getSheetValues()).inc
 assert(!roundtrip.getWorksheet('Change log'));assert(roundtrip.getWorksheet('Charts'));assert.equal(roundtrip.getWorksheet('Test records').rowCount,8);
 click('[data-report-tab="trends"]');
 assert(d.querySelector('button#reportTrendTest'));
+assert(d.querySelector('section.rd-records table'));assert(!d.querySelector('details.rd-records, .rd-records summary'));
 click('#reportTrendTest');
 const query=d.getElementById('reportTrendSearch');
 assert.equal(d.activeElement,query);
@@ -159,6 +177,7 @@ key('Enter');
 assert(d.querySelector('.rd-menu').hidden);
 assert.equal(d.querySelector('#reportTrendTest span').textContent,drive.name);
 assert(d.querySelector('.report-line-chart svg'));assert(d.querySelector('.report-content').textContent.includes('KEEP USER TEXT'));
+assert.equal(d.querySelector('.rd-records').tagName,'SECTION');assert.equal(d.querySelectorAll('.rd-records tbody tr').length,2);
 d.querySelector('[data-point]').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));assert(d.querySelector('.rd-dialog[open]').textContent.includes('KEEP USER TEXT'));d.querySelector('.rd-dialog').remove();
 change('reportDay',String(day1));change('reportCategory',R.categoryId(drive));change('reportTrendRoute',R.routeKind(api.drivePlan().find(d=>d.day===day1)));
 assert(d.querySelector('[data-point]'));const pdf=w.BAMCO_DASHBOARD.pdfData();

@@ -99,13 +99,17 @@ html[dir] body #assessmentDashboard .rd-specs :is(td,th,span,bdi){vertical-align
 .rd-quality>[role=listitem]{display:contents}
 .rd-quality span{overflow-wrap:anywhere;line-height:1.45}
 .rd-quality b{min-width:2ch;text-align:center;font-variant-numeric:tabular-nums}
-.rd-quality-track{width:100%;background:#edf4f1;border-radius:8px;height:clamp(16px,1.6vw,23px);overflow:hidden}
+#assessmentDashboard .rd-quality-track{appearance:none;display:block;width:100%;background:#edf4f1;border-radius:8px;height:clamp(16px,1.6vw,23px);min-height:0;overflow:hidden;padding:0;border:0;box-shadow:none;transform:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#assessmentDashboard .rd-quality-track:hover i{filter:brightness(.94)}
+#assessmentDashboard .rd-quality-track:focus:not(:focus-visible){outline:none}
 .rd-quality-track i{display:block;height:100%;border-radius:inherit}
 @media(max-width:600px){.rd-quality{font-size:15px;row-gap:12px}}
 .reference-chart-scroll[data-chart-container*=radar] svg{max-width:895px}
 .report-chart-target,.rd-dot{cursor:pointer}
 .rd-dot:hover circle:first-child,.rd-dot:focus circle:first-child{stroke:#224f4a;stroke-width:3}
-.report-chart-target:hover text{text-decoration:underline}
+.report-chart-target:hover text,.report-chart-target:focus-visible text{text-decoration:underline;text-underline-offset:3px}
+#assessmentDashboard .report-chart-target:focus{outline:none;box-shadow:none}
+#assessmentDashboard .report-chart-target{-webkit-tap-highlight-color:transparent}
 .report-line-chart{direction:ltr}
 .report-line-chart svg{max-width:970px}
 .report-line-chart text{font-family:inherit}
@@ -149,6 +153,7 @@ html[dir] body #assessmentDashboard .rd-specs :is(td,th,span,bdi){vertical-align
 #assessmentDashboard fieldset{margin:15px 0;border:var(--edge);min-width:0;border-radius:11px}
 .report-criterion,.rd-records{margin:12px 0;padding:10px 14px;background:#f9fbfa;border-radius:12px;border:var(--edge)}
 .report-card summary{cursor:pointer;color:#285d50;font-weight:bold}
+.rd-records>h3{margin:0 0 12px;font-size:17px;color:#285d50}
 .report-sub{margin:20px 0}.rd-question header{margin-bottom:6px}.rd-question h2{font-size:18px}
 .rd-bands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .rd-bands section{min-width:0;border:1px solid var(--stroke);border-radius:15px;overflow:hidden;background:var(--tint)}
@@ -266,6 +271,7 @@ html[dir] body #assessmentDashboard .rd-specs :is(td,th,span,bdi){vertical-align
 .rd-point-record p{margin:8px 0;color:#658078;font-size:15px;line-height:1.8}
 .rd-point-score{direction:ltr;white-space:nowrap;display:block;padding:4px 10px;border-radius:9px;background:#edf3f0;color:#355b51}
 .rd-point-score.strength{background:#e5f4ec;color:#246548}.rd-point-score.review{background:#fcf1d9;color:#86601f}.rd-point-score.weakness{background:#f9e6e9;color:#923a46}
+.rd-point-note+.rd-point-note{margin-top:8px}
 .rd-point-note{padding:10px 12px;border-radius:10px;background:#f0f6f3;line-height:1.9;overflow-wrap:anywhere}.rd-point-note strong{display:block;color:#50766a}
 .rd-point-record img{border-radius:10px;margin-top:12px}.rd-standard-source{display:block;margin-top:8px;color:#276b58;text-underline-offset:3px;overflow-wrap:anywhere}
 .rd-analysis-table{min-width:1050px}.rd-analysis-table td{min-width:150px;vertical-align:top}

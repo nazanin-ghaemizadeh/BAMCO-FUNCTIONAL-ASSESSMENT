@@ -1,5 +1,6 @@
 (function(){
 'use strict';
+const Art=window.BAMCO_REPORT_ART,art=Art.image;
 const Charts=window.BAMCO_REPORT_CHARTS,Contract=window.BAMCO_REVIEW_CONTRACT;
 const R=window.BAMCO_REPORT,api=window.BAMCO_ASSESSMENT,$=id=>document.getElementById(id);
 const lang=()=>window.BAMCO_I18N?.language||'fa',t=key=>window.BAMCO_DASHBOARD_TEXT?.[key]?.[lang()==='fa'?0:lang()==='zh'?2:1]||key;
@@ -57,38 +58,39 @@ function completionMeter(item,variant='main',name=''){
   <div class="${variant==='main'?'rd-track':'report-mini-bar'}" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}" aria-valuetext="${percent}"><i style="width:${value}%"></i></div>
  </div>`;
 }
-const inkPairs=[['#226854','#e5f5ec'],['#326392','#eaf3fc'],['#7855a1','#f2ecfa'],['#926020','#fff2da'],['#246e81','#e5f5f8'],['#9b4866','#fbeaef']];
 function criterionArt(id){
- const i=R.criteria.findIndex(c=>c.id===id);
- const [ink,wash]=inkPairs[(i+inkPairs.length)%inkPairs.length];
- return {path:icons[id]||icons.category,ink,wash};
+ const {ink,wash}=Art.get(id);
+ return {id,path:icons[id]||icons.category,ink,wash};
 }
 function criterionLabel(id,label,action){
- const {ink,wash}=criterionArt(id);
- return `<span class="rd-criterion-label"><i style="background:${wash};color:${ink}">${icon(icons[id]?id:'category')}</i>${action?button(label,action+'="'+esc(id)+'"','report-text-button'):esc(label)}</span>`;
+ return `<span class="rd-criterion-label">${art(id)}${action?button(label,action+'="'+esc(id)+'"','report-text-button'):esc(label)}</span>`;
 }
 function highlights(rows){
  const rated=rows.filter(r=>r.weight>0&&r.avg!=null);
  if(rated.length<2)return [];
  const list=[];
- for(const [label,key,symbol,palette,dir] of [['highestAverage','avg','award',0,1],['lowestAverage','avg','focus',3,-1],['largestContribution','contribution','share',2,1]]){
+ for(const [label,key,symbol,dir] of [['highestAverage','avg','award',1],['lowestAverage','avg','focus',-1],['largestContribution','contribution','share',1]]){
   const best=Math.max(...rated.map(r=>dir*r[key]))*dir;
   const same=rated.filter(r=>n(r[key],2)===n(best,2));
   if(same.length===rated.length)continue;
-  const [ink,wash]=inkPairs[palette];
+  const {ink,wash}=Art.get(symbol);
   list.push({label:t(label),symbol,path:icons[symbol],ink,wash,value:n(best,2),scale:n(key==='avg'?10:100),items:same.map(r=>({name:tx(r.name),id:r.id}))});
  }
  return list;
 }
 function summaryTable(m){
  const top=highlights(m.rows);
- const callouts=top.map(a=>`<article style="--wash:${a.wash};--color:${a.ink}">
-  <div><i>${icon(a.symbol)}</i>${esc(a.label)}</div>
+ const callouts=top.map(a=>`<article style="${Art.style(a.symbol)}">
+  ${art(a.symbol)}<div><span>${esc(a.label)}</span>
   <bdi dir="ltr">${a.value}<small> / ${a.scale}</small></bdi>
-  <footer>${a.items.map(r=>button(r.name,'data-report-detail="'+esc(r.id)+'"','report-text-button')).join(' · ')}</footer></article>`);
- return (top.length?'<div class="rd-highlights">'+callouts.join('')+'</div>':'')+table(
-  [t('criterion'),t('average')+' / '+n(10),t('weight'),t('contribution'),t('completion')],
-  m.rows.map(r=>[criterionLabel(r.id,tx(r.name),'data-report-detail'),scoreCell(r.avg),n(r.weight*100,3)+pct(),n(r.contribution,2),completionMeter(r,'summary',tx(r.name))]),'rd-summary-table');
+  <footer>${a.items.map(r=>button(r.name,'data-report-detail="'+esc(r.id)+'"','report-text-button')).join(' · ')}</footer></div></article>`);
+ const tiles=m.rows.map(r=>`<article class="rd-criterion-tile" style="${Art.style(r.id)}">
+  ${art(r.id)}<div><h3>${button(tx(r.name),'data-report-detail="'+esc(r.id)+'"','report-text-button')}</h3>
+  <dl><div><dt>${t('average')} <bdi dir="ltr">/ ${n(10)}</bdi></dt><dd>${scoreCell(r.avg)}</dd></div>
+  <div><dt>${t('weight')}</dt><dd><bdi dir="ltr">${n(r.weight*100,3)}${pct()}</bdi></dd></div>
+  <div><dt>${t('contribution')}</dt><dd>${n(r.contribution,2)}</dd></div></dl></div>
+  ${completionMeter(r,'summary',tx(r.name))}</article>`);
+ return (top.length?'<div class="rd-leaders">'+callouts.join('')+'</div>':'')+'<div class="rd-criterion-grid">'+tiles.join('')+'</div>';
 }
 function scoreCell(value){
  return value==null?'—':`<bdi class="rd-point-score ${Contract.band(value)||''}">${n(value,2)}</bdi>`;
@@ -102,11 +104,15 @@ function details(){
  const body=rows.map(row=>{
   const groups=[...new Set(row.units.map(u=>u.test.sub))].map(sub=>{
    const units=row.units.filter(u=>u.test.sub===sub);
-   return '<section class="report-sub"><h3>'+esc(tx(sub))+'</h3>'+table(
-    [t('section'),t('test'),t('average'),t('scored'),t('scheduled'),t('trends')],
-    units.map(u=>[t(u.tab),'<span class="'+(/^(CUSTOM|custom)/.test(u.test.id)?'report-user-text':'')+'">'+esc(testName(u.test))+'</span>',
-     scoreCell(u.avg),n(u.answered),n(u.total),button(t('records'),'data-report-trend="'+esc(u.key)+'"','report-text-button')])
-   )+'</section>';
+   return `<section class="report-sub" style="${Art.style(row.id)}">
+    <div class="rd-subject">${art(row.id)}<div>${!view.detail?'<small>'+esc(tx(row.name))+'</small>':''}<h3>${esc(tx(sub))}</h3></div></div>
+    <div class="rd-test-grid">${units.map(u=>`<article>
+     <div><small>${esc(t(u.tab))}</small><h4 class="${/^(CUSTOM|custom)/.test(u.test.id)?'report-user-text':''}">${esc(testName(u.test))}</h4></div>
+     <dl><div><dt>${t('average')}</dt><dd>${scoreCell(u.avg)}</dd></div>
+     <div><dt>${t('scored')}</dt><dd>${n(u.answered)}</dd></div>
+     <div><dt>${t('scheduled')}</dt><dd>${n(u.total)}</dd></div></dl>
+     <button type="button" class="report-text-button" data-report-trend="${esc(u.key)}">${icon('trends')}${t('records')}</button>
+    </article>`).join('')}</div></section>`;
   }).join('');
   return '<section class="report-criterion" data-criterion-id="'+row.id+'" aria-label="'+esc(tx(row.name))+'">'+groups+'</section>';
  }).join('');
@@ -182,7 +188,12 @@ const icons={
  performance:'M4 20V10h3v10z M11 20V4h3v16z M18 20v-7h3v7z'
 };
 const icon=key=>`<svg class="rd-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[key]||icons[view.tab]}"/></svg>`;
-const card=(label,body,hint='',cls='',symbol)=>`<section class="report-card ${cls}"><header>${icon(symbol)}<h2>${esc(label)}</h2></header>${body}</section>`;
+const card=(label,body,illustration='',cls='',symbol)=>{
+ const key=illustration||symbol||view.tab;
+ const heading=view.tab==='routes'?`<header>${icon(symbol)}<h2>${esc(label)}</h2></header>`:
+  `<header class="rd-banner" style="${Art.style(key)}">${key==='technical'?'':art(key)}<h2>${esc(label)}</h2></header>`;
+ return `<section class="report-card ${cls}">${heading}${body}</section>`;
+};
 const pct=()=>lang()==='fa'?'٪':'%';
 const signed=value=>value==null?'—':(value>0?'+':'')+n(value,2);
 const user=s=>'<span class="report-user-text" dir="auto">'+esc(s||'—')+'</span>';
@@ -320,12 +331,7 @@ function vehiclePhoto(){
  if(!editable&&!photo)return '';
  const input=editable?`<label class="rd-upload">${icon('camera')}<span>${t(src?'changePhoto':'addPhoto')}</span>
   <input type="file" data-report-photo="cover" accept="image/jpeg,image/png,image/webp" aria-label="${t(src?'changePhoto':'addPhoto')}"></label>`:'';
- const outline=`<svg class="rd-outline" aria-hidden="true" viewBox="0 0 220 92" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M25 67h170M17 76h22m8 0h126m8 0h22" opacity=".24"/>
-  <path d="M43 40 56 16Q59 9 69 8Q110 4 151 8Q161 9 164 16L177 40M50 37Q110 29 170 37M36 42L24 36Q21 27 31 27H41l5 8M184 42l12-6q3-9-7-9h-10l-5 8"/>
-  <path d="M41 39Q32 44 32 52V70Q32 74 37 74H49Q54 74 54 68H166Q166 74 171 74H183Q188 74 188 70V52Q188 44 179 39M41 48l26 4 5 6-25-3zM179 48l-26 4-5 6 25-3zM84 55h52l-4 6H88zM61 40l17 6h64l17-6"/>
- </svg>`;
- return `<figure class="rd-vehicle-photo ${src?'has-image':'is-empty'}">${photo||outline}${input}</figure>`;
+ return `<figure class="rd-vehicle-photo ${src?'has-image':'is-empty'}">${photo||art('car0')}${input}</figure>`;
 }
 const bands=[['rangePass','pass'],['rangeConditional','conditional'],['rangeRevise','revise'],['rangeReject','reject']];
 const ratio=(a,b)=>'\u2066'+n(a)+' / '+n(b)+'\u2069';
@@ -385,7 +391,7 @@ function overview(){
 function evidence(){
  const list=[];
  for(const e of model.observations)if((!view.detail||R.categoryId(e.test)===view.detail)&&safeImage(e.photo))list.push([e.photo,testName(e.test)+' · '+period(e)]);
- return list.length?card(t('photos'),'<div class="rd-photos">'+list.map(([src,label])=>`<figure><button data-evidence type="button"><img loading="lazy" src="${src}" alt="${esc(label)}"></button><figcaption>${esc(label)}</figcaption></figure>`).join('')+'</div>'):'';
+ return list.length?card(t('photos'),'<div class="rd-photos">'+list.map(([src,label])=>`<figure><button data-evidence type="button"><img loading="lazy" src="${src}" alt="${esc(label)}"></button><figcaption>${esc(label)}</figcaption></figure>`).join('')+'</div>','camera'):'';
 }
 function bandCounts(summary){
  const palette={strength:['#218361','pass'],review:['#d69931','conditional'],weakness:['#c44c62','reject']};
@@ -399,20 +405,19 @@ function bandChart(groups){
   const value=100*g.count/total,from=offset;offset+=value;
   return value?`<circle cx="70" cy="70" r="58" fill="none" stroke="${g.color}" stroke-width="15" pathLength="100" stroke-dasharray="${value} 100" stroke-dashoffset="-${from}"/>`:'';
  }).join('');
- const rows=groups.map(g=>`<div><i style="background:${g.color}"></i>${g.label}<b>${n(g.count)}</b><bdi dir="ltr">${n(100*g.count/total,1)}${pct()}</bdi></div>`).join('');
+ const rows=groups.map(g=>`<div style="--band:${g.color};--coverage:${100*g.count/total}%"><i style="background:${g.color}"></i>${g.label}<b>${n(g.count)}</b><bdi dir="ltr">${n(100*g.count/total,1)}${pct()}</bdi></div>`).join('');
  return `<div class="rd-band-chart"><div class="rd-ring"><svg aria-hidden="true" viewBox="0 0 140 140">${arcs}</svg><strong>${n(total)}</strong></div><div><h3>${t('scoredSubs')}</h3>${rows}</div></div>`;
 }
 function pointsView(){
- const symbols={strength:'pass',review:'conditional',weakness:'reject'};
  view.pointGroups=[];
  const link=(r,subs,label)=>{const index=view.pointGroups.push({criterion:r.id,subs,label})-1;return button(label,'data-point-group="'+index+'" aria-haspopup="dialog"','rd-point-link')};
  const summary=R.pointSummary(model);
  const sections=Object.entries(summary).map(([k,rows])=>{
   const count=rows.reduce((sum,r)=>sum+r.subs.length,0);
-  const items=rows.map(r=>`<article><b>${icon(icons[r.id]?r.id:'category')}${link(r,r.subs,tx(r.name))}</b>
+  const items=rows.map(r=>`<article><b>${art(r.id)}${link(r,r.subs,tx(r.name))}</b>
     <ul>${r.subs.map(sub=>'<li>'+link(r,[sub],tx(sub))+'</li>').join('')}</ul></article>`).join('');
   return `<section class="${k}" data-point-band="${k}">
-   <h3>${icon(symbols[k])}${t(k+'Band')}<span aria-label="${t('sub')}">${n(count)}</span></h3>
+   <h3>${art(k)}${t(k+'Band')}<span aria-label="${t('sub')}">${n(count)}</span></h3>
    ${items||empty('none')}</section>`;
  });
  return card(t('pointSummary'),bandChart(bandCounts(summary))+'<div class="rd-bands">'+sections.join('')+'</div>');
@@ -450,10 +455,15 @@ function trendUnits(f=resetFilters()){
 function lineSvg(entries,offset=0){
  const W=Math.max(560,entries.length*64+52),base=169,x=i=>entries.length===1?W/2:44+(W-82)*i/(entries.length-1),y=score=>base-score*14;
  let svg=[0,2,4,6,8,10].map(v=>`<path d="M32 ${y(v)}H${W-10}" stroke="#dceae6" stroke-dasharray="4 4"/><text x="15" y="${y(v)+5}">${n(v)}</text>`).join('');
- if(entries.length>1)svg+=`<polyline points="${entries.map((e,i)=>x(i)+','+y(e.score)).join(' ')}" fill="none" stroke="#287c66" stroke-width="2.6" stroke-linejoin="round"/>`;
+ if(entries.length>1){
+  const line=entries.map((e,i)=>x(i)+','+y(e.score)).join(' ');
+  svg+=`<defs><linearGradient id="rd-fill-${offset}" x2="0" y2="1"><stop stop-color="#56c6a9" stop-opacity=".25"/><stop offset="1" stop-color="#bff7df" stop-opacity=".04"/></linearGradient></defs>
+   <polygon points="${x(0)},${base} ${line} ${x(entries.length-1)},${base}" fill="url(#rd-fill-${offset})"/>
+   <polyline points="${line}" fill="none" stroke="#287c66" stroke-width="3" stroke-linejoin="round"/>`;
+ }
  entries.forEach((e,i)=>{
   const label=period(e)||t(e.tab),color=Charts.gradeColors[Math.round(e.score)-1];
-  svg+=`<g role="button" class="rd-dot" tabindex="0" data-point="${offset+i}" aria-label="${esc(label+' · '+n(e.score))}" transform="translate(${x(i)} ${y(e.score)})"><circle r="6" fill="${color}" stroke="white" stroke-width="2"/><text y="-12" font-weight="bold">${n(e.score)}</text><circle r="15" fill="transparent"/></g><text direction="${lang()==='fa'?'rtl':'ltr'}" x="${x(i)}" y="191">${esc(label)}</text>`;
+  svg+=`<g role="button" class="rd-dot" tabindex="0" data-point="${offset+i}" aria-label="${esc(label+' · '+n(e.score))}" transform="translate(${x(i)} ${y(e.score)})"><circle r="10" opacity=".16" fill="${color}"/><circle r="6" fill="${color}" stroke="white" stroke-width="2"/><text y="-12" font-weight="bold">${n(e.score)}</text><circle r="15" fill="transparent"/></g><text direction="${lang()==='fa'?'rtl':'ltr'}" x="${x(i)}" y="191">${esc(label)}</text>`;
   if(e.quarter)svg+=`<text x="${x(i)}" y="208">${n(25*e.quarter)+pct()}</text>`;
  });
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} 218" style="min-width:${W}px;direction:ltr" font-size="13" fill="#355b52" text-anchor="middle" data-report-chart="trend">${svg}</svg>`;
@@ -540,8 +550,8 @@ function trendView(){
  view.dots=[];
  const charts=set.slice(start,start+size).map(({u,entries})=>{
   const offset=view.dots.length;view.dots.push(...entries);
-  const records=entries.length?'<div class="report-line-chart">'+lineSvg(entries,offset)+'</div><section class="rd-records"><h3>'+t('records')+' · '+n(entries.length)+'</h3>'+table([t('day'),t('date'),t('route'),t('score'),t('distance'),t('note')],entries.map((e,i)=>[button(period(e)||t(e.tab),'data-point="'+(i+offset)+'"','report-text-button'),esc(e.date||'—'),roadTags(roadKeys(e)),scoreCell(e.score),n(e.distance),user(e.note)]))+'</section>':empty();
-  return card(testName(u.test),'<small>'+esc([t(u.tab),tx(u.test.cat),tx(u.test.sub)].join(' · '))+'</small>'+records,'','rd-question');
+  const records=entries.length?'<div class="report-line-chart">'+lineSvg(entries,offset)+'</div><section class="rd-records"><h3>'+t('records')+' · '+n(entries.length)+'</h3>'+table([t('day'),t('date'),t('route'),t('score'),t('distance'),t('note')],entries.map((e,i)=>[button(period(e)||t(e.tab),'data-point="'+(i+offset)+'"','report-text-button'),esc(e.date||'—'),roadTags(roadKeys(e)),scoreCell(e.score),n(e.distance),user(e.note)]),'rd-history-grid',true)+'</section>':empty();
+  return card(testName(u.test),'<small>'+esc([t(u.tab),tx(u.test.cat),tx(u.test.sub)].join(' · '))+'</small>'+records,u.categoryId,'rd-question');
  }).join('');
  return card(t('trends')+' · '+n(set.length),controls+pages)+(charts||empty('noData'))+pages;
 }
@@ -616,7 +626,7 @@ function noteContext(entry){
 }
 function noteMeta(e){
  const category=e.test?R.categoryId(e.test):'dailyNotes';
- return {category,art:e.test?criterionArt(category):{ink:'#226854',wash:'#e5f5ec',path:icons.dailyNotes},
+ return {category,art:criterionArt(category),
   score:Contract.band(e.score)?n(e.score,2)+' / '+n(10):'',band:Contract.band(e.score)};
 }
 function feedbackView(){
@@ -624,10 +634,10 @@ function feedbackView(){
  return header+noteGroups(view.filters).map(({id,items})=>{
   const controls=id==='testNotes'?'<div class="report-filters">'+criterionFilter()+'</div>':'';
   const cards=items.map(e=>{
-   const {category,art,score,band}=noteMeta(e);
+   const {category,score,band}=noteMeta(e);
    const fields=noteDetails(e),subject=fields.at(-2);
-   return `<article class="rd-comment" style="--wash:${art.wash};--color:${art.ink}">
-    <div class="rd-comment-title"><i>${icon(icons[category]?category:'category')}</i><div>${e.test?'<small>'+esc(fields[0])+'</small>':''}<h3>${esc(subject)}</h3></div>
+   return `<article class="rd-comment" style="${Art.style(category)}">
+    <div class="rd-comment-title">${art(category)}<div>${e.test?'<small>'+esc(fields[0])+'</small>':''}<h3>${esc(subject)}</h3></div>
     ${score?`<bdi dir="ltr" class="rd-point-score ${band}">${score}</bdi>`:''}</div>
     <div class="rd-comment-meta"><span>${icon('calendar')}${esc([t(e.tab),period(e),e.date].filter(Boolean).join(' · '))}</span>
     ${e.driver?'<span>'+icon('driver')+user(e.driver)+'</span>':''}${roadTags(roadKeys(e))}</div>
@@ -689,10 +699,11 @@ function fuelScene(phase){
   <circle cx="${city?145:64}" cy="27" r="13" fill="#edb955"/><path opacity=".24" d="M4 20h15a5 5 0 0 1 10-1h12v2H4ZM147 39h18a7 7 0 0 1 14 0h12v2h-44Z"/>${city?skyline:mountains}</svg>`.replace(/>\s+</g,'><');
 }
 const fuelIcons=['mileage','fuel','drop','efficiency'];
+const fuelArt=['car1','fuel','drop','C5'];
 function fuelPanel(j){
  const [summary,log]=fuelTables(j);
  const metrics=roadMetrics(j,true).map(([name,value],i)=>`<article class="report-metric rd-fuel-${fuelIcons[i]}">
-  <span class="rd-fuel-symbol">${icon(fuelIcons[i])}</span><div><span>${esc(i===3?t('estimatedFuel'):name)}</span>
+  <span class="rd-fuel-symbol">${art(fuelArt[i])}</span><div><span>${esc(i===3?t('estimatedFuel'):name)}</span>
   <strong>${esc(value)}</strong>${i===3?'<small>'+esc(t('perHundred'))+'</small>':''}</div></article>`).join('');
  const phaseRows=summary.rows.map((row,i)=>{
   const key=summary.phases[i],main=key==='urban'||key==='nonUrban';
@@ -707,7 +718,7 @@ function fuelPanel(j){
  const records=log.rows.map((row,i)=>{
   const phase=j.fuel[i].phase;
   return row.map((v,k)=>{
-   if(k===0)return '<span class="rd-fuel-day">'+icon('calendar')+esc(v)+'</span>';
+   if(k===0)return '<span class="rd-fuel-day">'+art('fuel')+esc(t('day')+' '+v)+'</span>';
    if(k===7&&phase)return `<span class="rd-fuel-tag" data-phase="${phase}">${icon(phase)}${esc(v)}</span>`;
    return k===8&&j.fuel[i].rate!==null?'<b>'+esc(v)+'</b>':esc(v);
   });
@@ -946,15 +957,18 @@ function comparisonData(){
  })]);
  return {cases,metrics,series,items,deltas};
 }
+// Match the selected car to its line color in the radar and comparison charts.
+const seriesArt=['car1','car0','car3','car2','car4','car5'];
 function comparison(){
  let body=`<div class="rd-compare-toolbar"><b>${t('closed')}</b><div class="report-actions rd-compare-actions">${button(t('refresh'),'data-case-refresh')}${button(t('runCompare'),'data-case-compare','primary',!view.selected.length)}</div></div><p role="status">${esc(view.compareStatus)}</p>`;
- if(view.caseList)body+=view.caseList.length?'<div class="report-case-picker">'+view.caseList.map(c=>{
+ if(view.caseList)body+=view.caseList.length?'<div class="report-case-picker">'+view.caseList.map((c,i)=>{
   const checked=view.selected.includes(c.id);
-  return `<label><input type="checkbox" data-compare-id="${esc(c.id)}" ${checked?'checked':view.selected.length>=5?'disabled':''}>${user(c.title)}<small>${esc(formatDate(c.updated_at))}</small></label>`;
+  const car=seriesArt[checked?1+view.selected.indexOf(c.id):1+i%5];
+  return `<label style="${Art.style(car)}"><input type="checkbox" data-compare-id="${esc(c.id)}" ${checked?'checked':view.selected.length>=5?'disabled':''}>${art(car)}<span>${user(c.title)}<small>${esc(formatDate(c.updated_at))}</small></span></label>`;
  }).join('')+'</div>':empty('noCases');
  if(!view.comparisons.length)return card(t('compare'),body);
  const {cases,metrics,series,items}=comparisonData(),legend=caseLegend(cases);
- body+='<div class="report-compare-cards">'+cases.map((c,i)=>`<article style="--series:${Charts.seriesColors[i]}"><div class="rd-car-name">${icon('car')}${user(c.title)}</div><strong>${n(metrics[i].final,2)} / ${n(100)}</strong><small>${t('completion')}</small>${completionMeter(metrics[i],'compare',c.title)}</article>`).join('')+'</div>';
+ body+='<div class="report-compare-cards">'+cases.map((c,i)=>`<article style="--series:${Charts.seriesColors[i]};${Art.style(seriesArt[i])}"><div class="rd-car-name">${art(seriesArt[i])}${user(c.title)}</div><strong dir="ltr">${n(metrics[i].final,2)} <small>/ ${n(100)}</small></strong><small>${t('completion')}</small>${completionMeter(metrics[i],'compare',c.title)}</article>`).join('')+'</div>';
  if(view.detail){
   const units=new Map();for(const m of metrics)for(const u of m.units)if(u.categoryId===view.detail&&u.avg!=null)units.set(u.key,u);
   const tests=[...units.values()].map(u=>({id:u.key,name:testName(u.test)}));
@@ -967,7 +981,7 @@ function comparison(){
   const base=series[0].values[c.id],val=s.values[c.id],diff=base-val;
   return n(val,2)+(i&&base!=null&&val!=null?`<bdi dir="ltr" class="rd-delta ${diff>0?'plus':diff<0?'minus':''}">${signed(diff)}</bdi>`:'');
  })]));
- return card(t('compare'),body)+card(t('comparisonRadar'),toggles+charts)+card(t('difference')+' · '+t('out10'),differences)+card(t('criterionComparison'),legend+chartFrame(Charts.grouped(items,series,chartOptions(t('criterionComparison'))),'comparison-criterion-columns'));
+ return card(t('compare'),body)+card(t('comparisonRadar'),toggles+charts,'radar')+card(t('difference')+' · '+t('out10'),differences,'C11')+card(t('criterionComparison'),legend+chartFrame(Charts.grouped(items,series,chartOptions(t('criterionComparison'))),'comparison-criterion-columns'),'performance');
 }
 const endpoint='https://cwpfzvcwuiawjtvsnpkq.supabase.co/functions/v1/vehicle-technical-review';
 const review=()=>view.transientTechnical||settings().technicalReview;
@@ -981,8 +995,10 @@ function technical(){
  const field=`<label class="field">${t('prompt')}<textarea id="rdPrompt" dir="auto" maxlength="12000" rows="8" ${view.running?'readonly':''}>${esc(getPrompt())}</textarea></label>`;
  const controls=`<div class="report-actions">${button(t('send'),'data-ai-run','primary',view.running||!hasEvidence()||!getPrompt().trim())}</div>`;
  const cells=rows.map((r,i)=>r.map((v,col)=>col===5?user(saved.report.suggestions[i].relatedStandards||t('standardUnverified'))+(saved.report.suggestions[i].standardSources||[]).filter(a=>/^https:\/\//.test(a.url)).map(a=>'<a class="rd-standard-source" target="_blank" rel="noopener noreferrer" href="'+esc(a.url)+'">'+esc(a.title||t('source'))+'</a>').join(''):user(v)));
- const results=rows.length?(saved.fingerprint!==fingerprint()?'<p>'+t('analysisStale')+'</p>':'')+`<p>${t('lastAnalysis')} · ${esc(formatDate(saved.at))}</p>`+(saved.prompt&&saved.prompt!==getPrompt()?'<details><summary>'+t('analysisSaved')+'</summary>'+user(saved.prompt)+'</details>':'')+table(heads,cells,'rd-analysis-table'):'';
- return card(t('technical'),field+controls+'<p role="status">'+esc(view.aiStatus||(!hasEvidence()?t('empty'):''))+'</p>'+results);
+ const results=rows.length?(saved.fingerprint!==fingerprint()?'<p>'+t('analysisStale')+'</p>':'')+`<p>${t('lastAnalysis')} · ${esc(formatDate(saved.at))}</p>`+(saved.prompt&&saved.prompt!==getPrompt()?'<details><summary>'+t('analysisSaved')+'</summary>'+user(saved.prompt)+'</details>':'')+table(heads,cells,'rd-analysis-table',true):'';
+ const facts=[[t('recordCount'),model.entries.length],[t('ratedCriteria'),model.rows.filter(r=>r.avg!=null).length],[t('feedback'),notes.length]];
+ const panel=`<div class="rd-studio"><aside>${art('technical')}<dl>${facts.map(([name,value])=>`<div><dt>${esc(name)}</dt><dd>${n(value)}</dd></div>`).join('')}</dl></aside><div>${field}${controls}</div></div>`;
+ return card(t('technical'),panel+'<p role="status">'+esc(view.aiStatus||(!hasEvidence()?t('empty'):''))+'</p>'+results,'technical','rd-analysis');
 }
 async function loadPrompt(){
  if(activePromptRow)return;
@@ -1034,7 +1050,7 @@ function pdfData(){
  section('summary',t('summary'));
  const leaders=highlights(model.rows);
  if(leaders.length)blocks.push({kind:'highlights',items:leaders});
- grid([t('criterion'),t('average'),t('weight'),t('contribution'),t('completion')],model.rows.map(r=>[tx(r.name),n(r.avg,2),n(r.weight*100,3)+pct(),n(r.contribution,2),ratio(r.answered,r.total)]),[31,13,16,17,23],{meters:model.rows.map(answerProgress),criteria:model.rows.map(r=>criterionArt(r.id)),grades:model.rows.map(r=>Contract.band(r.avg)),gradeColumn:1});
+ grid([t('criterion'),t('average'),t('weight'),t('contribution'),t('completion')],model.rows.map(r=>[tx(r.name),n(r.avg,2),n(r.weight*100,3)+pct(),n(r.contribution,2),ratio(r.answered,r.total)]),[31,13,16,17,23],{kind:'criteria',meters:model.rows.map(answerProgress),criteria:model.rows.map(r=>criterionArt(r.id)),grades:model.rows.map(r=>Contract.band(r.avg)),gradeColumn:1});
  section('points',t('pointSummary'));
  const summary=R.pointSummary(model),groupsByBand=bandCounts(summary);
  if(groupsByBand.some(g=>g.count))blocks.push({kind:'bandChart',groups:groupsByBand});
@@ -1071,7 +1087,7 @@ function pdfData(){
   for(const j of roadReports(fuel)){
    heading(t(fuel?'fuel':'routes')+' · '+t(j.tab)+(fuel?'':' · '+t('km')));
    const top=roadMetrics(j,fuel);
-   grid(top.map(x=>x[0]),[top.map(x=>x[1])],undefined,{kind:'metrics',symbols:(fuel?fuelIcons:journeySymbols).map(key=>icons[key])});
+   grid(top.map(x=>x[0]),[top.map(x=>x[1])],undefined,{kind:'metrics',images:fuel?fuelArt:null,symbols:(fuel?fuelIcons:journeySymbols).map(key=>icons[key])});
    for(const [i,a] of roadTables(j,fuel).entries()){
     const caption=fuel?a.name:a.name+' · '+t('km');
     if(!fuel||i)heading(caption);
@@ -1105,11 +1121,13 @@ function pdfData(){
  const executive={meter,metrics:[[t('completion'),meter.percent],[t('recordCount'),n(model.entries.length)],[t('ratedCriteria'),n(model.rows.filter(r=>r.avg!==null).length)]],groups:groupsByBand,attention:attention.slice(0,5).map(a=>[a.criterion,a.name,n(a.score,2)]),attentionHeads:[t('criterion'),t('sub'),t('average')+' / '+n(10)]};
  const reportLabels=Object.fromEntries(['contents','executiveSummary','executiveEdition','reportDate','reportPages','backContents','priorityScores','classification','noData','scoredSubs'].map(k=>[k,t(k)]));
  const chapterIcons={executive:'award',summary:'summaryNav',points:'pointSummary',notes:'feedback',records:'dailyNotes',quality:'distribution',photos:'camera'};
- const chapterArt=Object.fromEntries(['executive',...blocks.filter(b=>b.section).map(b=>b.section)].map((key,i)=>{
-  const [ink,wash]=inkPairs[[0,4,1,3,5,2][i%6]];
+ const chapterArt=Object.fromEntries(['executive',...blocks.filter(b=>b.section).map(b=>b.section)].map(key=>{
+  const {ink,wash}=Art.get(key);
   return [key,{ink,wash,path:icons[chapterIcons[key]||key]}];
  }));
- return {executive,reportLabels,chapterArt,roads,specIcons:specIcons.map(k=>icons[k]),quoteIcon:icons.quote,lang:lang(),title:title(),font:getComputedStyle(document.body).fontFamily,rtl:lang()==='fa',brand:$('brandName')?.textContent||'BAMCO',subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:s.date||formatDate(new Date()),score:n(model.final,2),result:t(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:meter.percent,specs:specs(),bands:bands.map(([range,k])=>[t(range),t(k),k]),pictures,blocks};
+ const artKeys=new Set([...Object.keys(chapterArt),...R.criteria.map(r=>r.id),...fuelArt,'award','focus','share','strength','review','weakness','dailyNotes']);
+ const artwork=Object.fromEntries([...artKeys].map(key=>[key,Art.svg(key)]));
+ return {executive,reportLabels,chapterArt,artwork,roads,specIcons:specIcons.map(k=>icons[k]),quoteIcon:icons.quote,lang:lang(),title:title(),font:getComputedStyle(document.body).fontFamily,rtl:lang()==='fa',brand:$('brandName')?.textContent||'BAMCO',subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:s.date||formatDate(new Date()),score:n(model.final,2),result:t(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:meter.percent,specs:specs(),bands:bands.map(([range,k])=>[t(range),t(k),k]),pictures,blocks};
 }
 async function pdf(){
  const v=view;if(v.pdf)return;
@@ -1165,10 +1183,16 @@ document.addEventListener('change',event=>{
  if(field){view.filters[field]=el.value;view.filters.page=0;if(field!=='test')view.filters.test='';render()}
  if(el.dataset.reportPhoto==='cover')photo(el.files?.[0]);
  if(el.dataset.compareId){
+  const top=el.closest('.report-case-picker').scrollTop;
   sequence++;view.compareStatus='';const id=el.dataset.compareId;
   if(el.checked&&view.selected.length<5)view.selected.push(id);
   if(!el.checked)view.selected=view.selected.filter(x=>x!==id);
   view.comparisons=[];render();
+  const picker=$('assessmentDashboard').querySelector('.report-case-picker');
+  if(picker){
+   picker.scrollTop=top;
+   [...picker.querySelectorAll('input')].find(input=>input.dataset.compareId===id)?.focus({preventScroll:true});
+  }
  }
 });
 document.addEventListener('keydown',event=>{

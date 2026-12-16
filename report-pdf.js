@@ -53,16 +53,25 @@ async function create(d,valid=()=>true){
  const [,resultInk,resultTint]=colors[d.decision]||colors.unrated;
  let pages=[],offset=2,y=0,links=[],current=null,subsection=0;
  const chapters=[],frontPages=[],bodyPages=pages;
- // Decode each of the day planner's five illustrations just once, including for long trip logs.
+ // Decode each illustration once, including for long reports.
  const roadImages=new Map(),roadScenes=new Map();
- async function decodeRoad(key,svg,cache){
+ async function decodeSvg(key,svg,cache){
   if(!svg)return;
   const img=new Image(),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
   try{img.src=url;await img.decode();cache.set(key,img)}finally{URL.revokeObjectURL(url)}
  }
  await Promise.all(Object.entries(d.roads||{}).flatMap(([key,{svg,scene}])=>[
-  decodeRoad(key,svg,roadImages),decodeRoad(key,scene,roadScenes)
+  decodeSvg(key,svg,roadImages),decodeSvg(key,scene,roadScenes)
  ]));
+ const artwork=new Map();
+ await Promise.all(Object.entries(d.artwork||{}).map(([key,svg])=>decodeSvg(key,svg,artwork)));
+ function illustrate(key,x,cy,size){
+  const img=artwork.get(key);
+  if(!img)return false;
+  const h=size*104/112;
+  ctx.drawImage(img,x-size/2,cy-h/2,size,h);
+  return true;
+ }
  function roadImage(key,x,cy,size){
   const img=roadImages.get(key);
   if(img)ctx.drawImage(img,x-size/2,cy-size/2,size,size);
@@ -115,7 +124,7 @@ async function create(d,valid=()=>true){
   current={title,id,index:chapters.length+1,page:offset+pages.length+1};subsection=0;chapters.push({...current});begin();
   const art=d.chapterArt?.[id];
   rect(M,y,A,88,art?.wash||pale,15);rect(pos(16,54),y+17,54,54,art?.ink||teal,12);
-  if(art){rect(pos(A-70,54),y+17,54,54,'#ffffffc0',15);symbol(art.path,pos(A-43),y+44,30,art.ink)}
+  if(art&&!illustrate(id,pos(A-51),y+44,86)){rect(pos(A-70,54),y+17,54,54,'#ffffffc0',15);symbol(art.path,pos(A-43),y+44,30,art.ink)}
   text(number(current.index).padStart(2,d.lang==='fa'?'۰':'0'),pos(43),y+44,24,'#fff','center',true);
   text(title,pos(88),y+43,25,navy,start,true,A-172);y+=115;
  }
@@ -123,7 +132,7 @@ async function create(d,valid=()=>true){
   await space(need);subsection++;
   const no=number(current?.index||1)+'.'+number(subsection);
   rect(pos(0,47),y,47,29,pale,7);text(no,pos(23.5),y+15,13,teal,'center',true);
-  if(art)symbol(art.path,pos(73),y+15,24,art.ink);
+  if(art&&!illustrate(art.id,pos(73),y+15,39))symbol(art.path,pos(73),y+15,24,art.ink);
   text(title,pos(art?96:60),y+15,19,navy,start,true,A-(art?100:63));y+=46;
  }
  function spark(values,x,top,w,h){
@@ -152,13 +161,13 @@ async function create(d,valid=()=>true){
   ctx.save();ctx.translate(x-size/2,cy-size/2);ctx.scale(size/24,size/24);
   ctx.lineWidth=1.8;ctx.strokeStyle=color;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke(new Path2D(path));ctx.restore();
  }
- async function metrics({heads,rows,symbols}){
+ async function metrics({heads,rows,symbols,images}){
   const palette=[['#edf6fc','#27678d'],['#fff6df','#926116'],['#f4effb','#72579c'],[navy,'#fff'],['#edf4f1',muted]],w=(A-10*(heads.length-1))/heads.length;
   await space(125);
   heads.forEach((name,i)=>{
    const x=pos(i*(w+10),w),[bg,fg]=palette[i],cx=x+w/2;
    rect(x,y,w,104,bg,12);
-   symbol(symbols[i],cx+(rtl?1:-1)*(w/2-31),y+33,27,fg);
+   if(!illustrate(images?.[i],cx+(rtl?1:-1)*(w/2-31),y+33,55))symbol(symbols[i],cx+(rtl?1:-1)*(w/2-31),y+33,27,fg);
    text(rows[0][i],cx+(rtl?-1:1)*12,y+33,26,fg,'center',true,w-77);
    const lines=wrap(name,w-16,14,true);
    lines.forEach((s,j)=>text(s,cx,y+75+(j-(lines.length-1)/2)*19,14,fg,'center',true,w-16));
@@ -172,14 +181,42 @@ async function create(d,valid=()=>true){
   items.forEach((a,i)=>{
    const x=pos(i*(width+12),width),cx=x+width/2;
    rect(x,y,width,h,a.wash,14);
-   symbol(a.path,cx+(rtl?1:-1)*(width/2-23),y+25,22,a.ink);
-   text(a.label,cx+(rtl?-1:1)*12,y+25,15,a.ink,'center',true,width-57);
-   text('\u2066'+a.value+' / '+a.scale+'\u2069',cx,y+61,24,a.ink,'center',true,width-16);
+   const sx=cx+(rtl?1:-1)*(width/2-42),labelX=cx+(rtl?-1:1)*33;
+   if(!illustrate(a.symbol,sx,y+43,71))symbol(a.path,sx,y+43,32,a.ink);
+   text(a.label,labelX,y+25,15,a.ink,'center',true,width-85);
+   text('\u2066'+a.value+' / '+a.scale+'\u2069',labelX,y+58,24,a.ink,'center',true,width-85);
    lines[i].forEach((s,k)=>text(s,cx,y+92+k*22,15,ink,'center',false,width-22));
   });
   y+=h+20;
  }
  const tones={strength:['#246958','#eaf5ee'],review:['#8f661e','#fcf5e6'],weakness:['#a03e51','#fcedf0']};
+ async function criterionCards({heads,rows,criteria,meters,grades}){
+  const gap=14,w=(A-gap)/2;
+  for(let i=0;i<rows.length;i+=2){
+   const pair=rows.slice(i,i+2),labels=pair.map(row=>wrap(row[0],w-108,17,true));
+   const header=Math.max(73,Math.max(...labels.map(a=>a.length))*23+15),h=header+108;
+   await space(h+gap);
+   pair.forEach((row,j)=>{
+    const x=pos(j*(w+gap),w),a=criteria[i+j],center=x+w/2;
+    rect(x,y,w,h,line,15);rect(x+1,y+1,w-2,h-2,'#fff',14);
+    rect(x+1,y+1,w-2,header,a.wash,14);
+    const sx=x+(rtl?w-44:44);
+    if(!illustrate(a.id,sx,y+header/2,72))symbol(a.path,sx,y+header/2,34,a.ink);
+    labels[j].forEach((s,k)=>text(s,center+(rtl?-1:1)*36,y+header/2+(k-(labels[j].length-1)/2)*23,17,a.ink,'center',true,w-100));
+    const top=y+header;
+    for(let k=0;k<3;k++){
+     const cx=x+w*((rtl?2-k:k)+.5)/3;
+     text(heads[k+1],cx,top+18,13,muted,'center',false,w/3-6);
+     const [fg,bg]=!k&&tones[grades[i+j]]||[ink,null];
+     if(bg)rect(cx-34,top+30,68,25,bg,9);
+     text(row[k+1],cx,top+43,17,fg,'center',true,w/3-10);
+    }
+    const progress=meters[i+j];
+    meter({...progress,count:heads[4]+'   '+progress.count},x+14,top+76,w-28);
+   });
+   y+=h+gap;
+  }
+ }
  async function bandChart(groups){
   const total=groups.reduce((sum,g)=>sum+g.count,0);
   if(!total)return;
@@ -191,7 +228,7 @@ async function create(d,valid=()=>true){
    const next=angle+2*Math.PI*g.count/total,sy=y+66+i*39,[fg,bg]=tones[g.key];
    if(g.count){ctx.beginPath();ctx.arc(cx,cy,67,angle,next);ctx.strokeStyle=g.color;ctx.lineWidth=16;ctx.stroke()}
    angle=next;
-   rect(pos(231,30),sy-15,30,30,bg,9);symbol(g.path,pos(246),sy,21,fg);
+   if(!illustrate(g.key,pos(246),sy,40))symbol(g.path,pos(246),sy,21,fg);
    text(g.label,pos(276),sy,16,fg,start,true,298);
    text(number(g.count),pos(615),sy,18,navy,'center',true,68);
    rect(pos(668,104),sy-15,104,30,bg,10);
@@ -302,8 +339,7 @@ async function create(d,valid=()=>true){
     }
     else if(criteria?.[index]&&i===0){
      const art=criteria[index],cx=x+(rtl?sizes[i]-21:21);
-     rect(cx-14,y+h/2-14,28,28,art.wash,8);
-     symbol(art.path,cx,y+h/2,19,art.ink);
+     if(!illustrate(art.id,cx,y+h/2,Math.min(h,38)))symbol(art.path,cx,y+h/2,19,art.ink);
      cell.forEach((s,j)=>text(s,center+(rtl?-14:14),y+h/2+(j-(cell.length-1)/2)*step,size,ink,'center',false,sizes[i]-44));
     }
     else if(roadColumn?.index===i&&roadKeys(index).length&&cell[0]===''){
@@ -369,8 +405,7 @@ async function create(d,valid=()=>true){
     const part=body.slice(i,i+maxLines),height=header+part.length*24+32;
     await space(height+2);
     rect(M,y,A,height,line,14);rect(M+1,y+1,A-2,height-2,'#fff',14);
-    rect(pos(13,40),y+13,40,40,art.wash,11);
-    symbol(art.path,pos(33),y+33,25,art.ink);
+    if(!illustrate(meta.category,pos(33),y+33,56))symbol(art.path,pos(33),y+33,25,art.ink);
     subject.forEach((s,j)=>text(s,pos(66),y+23+j*23,16,navy,start,true,A-180));
     if(score){
      const [fg,bg]=tones[band];
@@ -423,7 +458,7 @@ async function create(d,valid=()=>true){
   meter({...progress,count:d.answered},M,y+8,A,true);y+=64;
   const groups=d.executive?.groups||[],gw=(A-24)/3;
 
-  groups.forEach((g,i)=>{const x=pos(i*(gw+12),gw),[fg,bg]=tones[g.key];rect(x,y,gw,86,bg,12);symbol(g.path,x+gw/2+(rtl?1:-1)*52,y+29,24,fg);text(number(g.count),x+gw/2,y+29,28,fg,'center',true);text(g.label,x+gw/2,y+62,15,fg,'center',true,gw-16)});y+=109;
+  groups.forEach((g,i)=>{const x=pos(i*(gw+12),gw),[fg,bg]=tones[g.key];rect(x,y,gw,86,bg,12);if(!illustrate(g.key,x+gw/2+(rtl?1:-1)*65,y+29,51))symbol(g.path,x+gw/2+(rtl?1:-1)*52,y+29,24,fg);text(number(g.count),x+gw/2,y+29,28,fg,'center',true);text(g.label,x+gw/2,y+62,15,fg,'center',true,gw-16)});y+=109;
   await heading(label('priorityScores','Lowest-scoring subcriteria'),240);
   await table({heads:d.executive?.attentionHeads||['Criterion','Subcriterion','Score'],rows:d.executive?.attention?.length?d.executive.attention:[[label('noData','No data')]],widths:[24,62,14]});
  }
@@ -460,7 +495,7 @@ async function create(d,valid=()=>true){
   for(const chapter of chapters){
    const art=d.chapterArt?.[chapter.id];
    rect(M,y,A,rowH-8,art?.wash||(chapter.index%2?pale:'#fff'),10);rect(pos(12,38),y+7,38,rowH-22,art?.ink||teal,7);
-   if(art)symbol(art.path,pos(79),y+(rowH-8)/2,23,art.ink);
+   if(art&&!illustrate(chapter.id,pos(79),y+(rowH-8)/2,Math.min(49,rowH-8)))symbol(art.path,pos(79),y+(rowH-8)/2,23,art.ink);
    text(number(chapter.index).padStart(2,d.lang==='fa'?'۰':'0'),pos(31),y+(rowH-8)/2,16,'#fff','center',true);
    text(chapter.title,pos(art?105:65),y+(rowH-8)/2,18,navy,start,true,A-155);
    text(number(chapter.page),pos(A-31),y+(rowH-8)/2,18,teal,'center',true,55);
@@ -480,6 +515,7 @@ async function create(d,valid=()=>true){
   }
   if(b.kind==='metrics')await metrics(b);
   else if(b.kind==='highlights')await highlights(b.items);
+  else if(b.kind==='criteria')await criterionCards(b);
   else if(b.kind==='bandChart')await bandChart(b.groups);
   else if(b.kind==='roadPanels')await roadPanels(b);
   else if(b.kind==='notes')await notes(b);

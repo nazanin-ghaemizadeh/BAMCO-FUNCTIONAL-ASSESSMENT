@@ -69,6 +69,24 @@ for(const [i] of routes.entries()){
  assert.equal(matches.length,1);
  assert(matches[0].some(t=>t.value==='RATE_'+i));
 }
+// The last indicator may be unpaired. Its label, score and meter must stay together.
+const indicators=Array.from({length:15},(_,i)=>({id:'C'+(i+1),ink:'#156853',wash:'#e5f8ee'}));
+for(const [lang,rtl] of [['fa',true],['en',false],['zh',false]]){
+ const first=encoded.length;
+ await create({...data,lang,rtl,artwork:Object.fromEntries(indicators.map(c=>[c.id,'<svg/>'])),blocks:[
+  {section:'summary',label:'Summary'},
+  {kind:'criteria',criteria:indicators,heads:['Criterion','Score','Weight','Contribution','Completed'],
+   rows:indicators.map(c=>[c.id+' '+('شاخص '.repeat(11)),'SCORE_'+c.id,'15%','4.5','2/5']),
+   grades:indicators.map(()=> 'strength'),
+   meters:indicators.map(c=>({percent:'PROGRESS_'+c.id,count:'2/5',value:40,colors:['#124','#456','#444','#eee']}))}
+ ]});
+ const pages=encoded.slice(first,-2);
+ for(const {id} of indicators){
+  const found=pages.filter(page=>page.some(t=>t.value.split(' ')[0]===id));
+  assert.equal(found.length,1);
+  for(const label of ['SCORE_','PROGRESS_'])assert(found[0].some(t=>t.value===label+id));
+ }
+}
 await assert.rejects(create(data,()=>false),/Case changed/,'Changing cases cancels the download');
 for(const [lang,rtl] of [['en',false],['zh',false]]){const empty={...data,lang,rtl,blocks:[],pictures:[],title:lang==='zh'?'车辆评估':'Vehicle assessment',executive:{metrics:[],groups:[],attention:[]},score:'—',decision:'unrated',progress:0};const generated=await create(empty);assert(generated.size>0)}
 console.log('PASS report PDF: clickable contents, Unicode bookmarks, exact page destinations, long-note pagination, all records, repeated headers, coverage, images, empty cases, cancellation and three languages.');

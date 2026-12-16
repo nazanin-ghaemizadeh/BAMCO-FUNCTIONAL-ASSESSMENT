@@ -1,5 +1,18 @@
 (function(){
 const text={
+ bedTitle:['اندازه‌گیری درز و اختلاف سطح اتاق بار','Cargo bed gap and offset measurements','货箱间隙与面差测量'],
+ bedUnit:['میلی‌متر','mm','毫米'],
+ bedInvalid:['فاصله را به میلی‌متر وارد کنید.','Enter a distance in millimetres.','请输入以毫米为单位的距离。'],
+ bedTop:['نمای بالا','Top view','俯视图'],
+ bedL:['نمای سمت چپ','Left side','左视图'],
+ bedR:['نمای سمت راست','Right side','右视图'],
+ bed1:['فاصله اتاق بار تا کابین، سمت چپ','Left gap between cab and cargo bed','驾驶室与货箱间隙（左侧）'],
+ bed2:['فاصله اتاق بار تا کابین، سمت راست','Right gap between cab and cargo bed','驾驶室与货箱间隙（右侧）'],
+ bed3:['فاصله محور مرکزی گلگیر عقب تا لبه جلویی اتاق بار، سمت چپ','Left rear wheel arch centreline to front edge of cargo bed','左后轮拱中心线至货箱前缘的水平距离'],
+ bed4:['فاصله محور مرکزی گلگیر عقب تا لبه جلویی اتاق بار، سمت راست','Right rear wheel arch centreline to front edge of cargo bed','右后轮拱中心线至货箱前缘的水平距离'],
+ bed5:['فاصله لبه بالایی اتاق بار تا قوس گلگیر عقب، سمت راست','Top of right bed rail to crown of rear wheel arch','右侧货箱上缘至后轮拱顶点的垂直距离'],
+ bed6:['فاصله لبه بالایی اتاق بار تا قوس گلگیر عقب، سمت چپ','Top of left bed rail to crown of rear wheel arch','左侧货箱上缘至后轮拱顶点的垂直距离'],
+ bed7:['فاصله وسط لبه جلویی اتاق بار تا سینی پشت صندلی','Centre of front bed edge to panel behind rear seat','货箱前缘中点至后排座椅后方钣金的距离'],
  kalutDistance:['مسافت برآوردی رفت‌وبرگشت ۱۰۰ کیلومتر، نقطه پایان تقریبی','Estimated round trip 100 km, approximate endpoint','预计往返 100 公里，终点为估算位置'],
  shahdadKalut:['کلوت شهداد','Shahdad Kaluts','沙赫达德雅丹地貌'],
  kalutRoute:['شهداد — کلوت شهداد','Shahdad — Shahdad Kaluts','沙赫达德 — 沙赫达德雅丹地貌'],

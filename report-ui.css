@@ -691,3 +691,28 @@ html[dir] body #assessmentDashboard .rd-specs :is(td,th,span,bdi){vertical-align
  :lang(en).rd-criterion-tile dl>div{flex-direction:row;align-items:center;text-align:start;border:0}
  :lang(en).rd-criterion-tile dd{flex-shrink:0}
 }
+
+/* Dashboard dialogs share the case review header and keep actions in view. */
+dialog.rd-dialog[open]{display:flex;flex-direction:column;overflow:hidden;padding:0;background:#fff;border:1px solid #dfece7;max-height:88dvh}
+dialog.rd-dialog::backdrop{background:#123d4666;backdrop-filter:blur(5px)}
+dialog.rd-dialog>header{display:flex;align-items:center;margin:0;padding:13px 20px;gap:12px;background:linear-gradient(112deg,#eef5fe,#f9fcff 39%,#e8faf2);border-bottom:1px solid #d9eae5;flex:none}
+dialog.rd-dialog>header .rd-art{width:53px;height:50px;flex:none}
+dialog.rd-dialog>header h2{flex:1;min-width:0;text-align:start;overflow-wrap:anywhere;line-height:1.55;font-size:clamp(17px,2.1vw,22px)}
+dialog.rd-dialog>header button{display:grid;place-items:center;flex:none;width:35px;height:35px;min-width:0;min-height:0;padding:0;margin:0;border-radius:10px;background:#ffffffd9;border:1px solid #d4e4e0;color:#305951;font:22px/1 Arial,sans-serif}
+dialog.rd-dialog>header button:hover{background:#fff1ef;color:#a63435;border-color:#efc6c3}
+.rd-dialog-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:20px;scrollbar-color:#b1cec5 transparent}
+.rd-dialog-body>:first-child{margin-block-start:0}
+.rd-dialog-body>:last-child{margin-block-end:0}
+.rd-dialog-body dl{border:1px solid #deebe7;border-radius:14px;overflow:hidden}
+.rd-dialog-body dl div{grid-template-columns:30% minmax(0,1fr);padding:11px 15px}
+.rd-dialog-body dl div:nth-child(odd){background:#f6faf8}
+.rd-dialog-body dl div:last-child{border-bottom:0}
+.rd-dialog-body dd{overflow-wrap:anywhere}
+.rd-dialog-body img{display:block;border-radius:12px}
+@media(max-width:600px){
+ dialog.rd-dialog>header{gap:7px;padding:9px 12px}
+ dialog.rd-dialog>header .rd-art{width:39px;height:39px}
+ dialog.rd-dialog>header h2{max-height:24dvh;overflow:auto}
+ .rd-dialog-body{padding:12px}
+ .rd-dialog-body dl div{padding:9px}
+}

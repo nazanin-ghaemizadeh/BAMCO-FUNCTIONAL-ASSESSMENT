@@ -345,7 +345,7 @@ function classification(){
   <strong>${t(k)}</strong>
   ${model.decision===k?`<small>${t('currentScore')} · ${n(model.final,2)}</small>`:''}
   <b>${t(range)}</b></li>`).join('');
- popup(t('classification'),'<ul class="rd-grades">'+rows+'</ul>','rd-guide-dialog');
+ popup(t('classification'),'<ul class="rd-grades">'+rows+'</ul>','rd-guide-dialog','award');
 }
 function scoreGauge(){
  const score=Math.min(100,Math.max(0,model.final||0));
@@ -559,9 +559,9 @@ function trendView(){
  }).join('');
  return card(t('trends')+' · '+n(set.length),controls+pages)+(charts||empty('noData'))+pages;
 }
-function popup(label,body,extra=''){
+function popup(label,body,extra='',symbol='trends'){
  const dialog=document.createElement('dialog');dialog.className=('rd-dialog '+extra).trim();dialog.setAttribute('aria-label',label);
- dialog.innerHTML=`<header><h2>${esc(label)}</h2><button class="secondary" aria-label="${t('close')}">×</button></header>${body}`;
+ dialog.innerHTML=`<header>${art(symbol)}<h2>${esc(label)}</h2><button type="button" class="secondary" aria-label="${t('close')}">×</button></header><div class="rd-dialog-body">${body}</div>`;
  document.body.append(dialog);dialog.querySelector('button').onclick=()=>dialog.close();
  dialog.onclose=()=>dialog.remove();dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
  dialog.showModal();
@@ -589,12 +589,12 @@ function showPointGroup(index){
  const group=view.pointGroups?.[index];if(!group)return;
  const result=R.pointDetails(model,group.criterion,group.subs);
  const summary=group.subs.length===1?'<div class="report-metrics">'+metric(t('average'),n(result.average,2)+' / '+n(10))+'</div>':'';
- popup(group.label,summary+observationCards(result.observations),'rd-point-dialog');
+ popup(group.label,summary+observationCards(result.observations),'rd-point-dialog','focus');
 }
 function showQuality(grade){
  if(!Number.isInteger(grade)||grade<1||grade>10)return;
  const entries=R.qualityEntries(model,grade);
- popup(t('grade'+grade)+' · '+n(entries.length),entries.length?observationCards(entries):empty('noData'),'rd-point-dialog rd-quality-dialog');
+ popup(t('grade'+grade)+' · '+n(entries.length),entries.length?observationCards(entries):empty('noData'),'rd-point-dialog rd-quality-dialog','performance');
 }
 function qualitySummaryRows(){
  const rows=[];
@@ -796,7 +796,7 @@ function showMileage(tab,day){
  const entry=journeys.find(j=>j.tab===tab)?.days.find(d=>d.day===Number(day));
  if(!entry)return;
  const details=[['date',entry.m.date],['routeName',tx(entry.label)],['plan',n(entry.km)+' '+t('km')],['actual',entry.actual==null?t('missingMileage'):n(entry.actual)+' '+t('km')]];
- popup(t('day')+' '+n(entry.day),roadTags(roadKeys(entry))+'<dl>'+details.filter(([,v])=>v).map(([k,v])=>`<div><dt>${t(k)}</dt><dd>${esc(v)}</dd></div>`).join('')+'</dl>');
+ popup(t('day')+' '+n(entry.day),roadTags(roadKeys(entry))+'<dl>'+details.filter(([,v])=>v).map(([k,v])=>`<div><dt>${t(k)}</dt><dd>${esc(v)}</dd></div>`).join('')+'</dl>','','car1');
 }
 function roadView(fuel){
  if(fuel)return roadReports(true).map(fuelPanel).join('')||card(t('fuel'),documentPanel());
@@ -1187,7 +1187,7 @@ document.addEventListener('click',async event=>{
  if(d.radarMode){view.radarMode=d.radarMode;render()}
  if('pointGroup' in d)return showPointGroup(Number(d.pointGroup));
  if('point' in d)return showPoint(view.dots?.[Number(d.point)]);
- if('enlarge' in d||'evidence' in d){const img=b.querySelector('img');return popup(img.alt,img.outerHTML)}
+ if('enlarge' in d||'evidence' in d){const img=b.querySelector('img');return popup(img.alt,img.outerHTML,'rd-photo-dialog','camera')}
  if(d.page){view.filters.page+=Number(d.page);render();$('assessmentDashboard').scrollIntoView({block:'start'})}
  if('retrySave' in d)return persist();
  if('aiRun' in d)return runAI();

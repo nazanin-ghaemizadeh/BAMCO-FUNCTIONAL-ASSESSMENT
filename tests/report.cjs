@@ -44,6 +44,7 @@ const twoDays=structuredClone(extremes);
 twoDays.records[`drive:${day2}:${drive.id}`].score=9;
 const repeated=R.build(twoDays,{mode:'drive'});
 assert.equal(repeated.units.find(u=>u.key==='drive:'+drive.id).avg,5.5);
+const evidenceGroup=R.pointDetails(repeated,R.categoryId(drive),[drive.sub]);assert.equal(evidenceGroup.average,5.5);assert.deepEqual(Array.from(evidenceGroup.observations,e=>e.score),[2,9]);
 const repeatedSummary=R.pointSummary(repeated);
 assert(repeatedSummary.review.some(g=>g.subs.includes(drive.sub)));
 for(const group of ['strength','weakness'])assert(!repeatedSummary[group].some(g=>g.subs.includes(drive.sub)));
@@ -108,6 +109,16 @@ assert(!d.querySelector('[data-point-band]').textContent.includes('KEEP USER TEX
 const shownSubs=[...d.querySelectorAll('.rd-bands li')].map(li=>li.closest('article').querySelector('b').textContent+'|'+li.textContent);
 assert(shownSubs.length>0);assert.equal(new Set(shownSubs).size,shownSubs.length);
 for(const excluded of ['KEEP USER TEXT','FORM NOTE','INSPECTION NOTE','USER ADDED'])assert(!d.querySelector('.rd-bands').textContent.includes(excluded));
+// All visible group and subcriterion buttons open their own recorded test evidence.
+const groupLinks=[...d.querySelectorAll('[data-point-group]')];
+for(const link of groupLinks){
+ link.click();const modal=d.querySelector('.rd-point-dialog[open]');assert(modal);
+ assert.equal(modal.getAttribute('aria-label'),link.textContent);
+ assert(modal.querySelector('.rd-point-record h3'));assert(modal.querySelector('.rd-point-score'));
+ assert(!modal.textContent.includes('ARCHIVED MANAGER'));modal.remove();
+}
+const subLink=groupLinks.find(link=>link.closest('li')&&link.textContent===drive.sub);
+assert(subLink);subLink.click();assert(d.querySelector('.rd-point-dialog').textContent.includes('KEEP USER TEXT'));d.querySelector('.rd-point-dialog').remove();
 click('[data-report-tab="feedback"]');
 const dailyNotes=()=>d.querySelector('.dailyNotes').textContent,testNotes=()=>d.querySelector('.testNotes').textContent;
 for(const note of ['FORM NOTE','INSPECTION NOTE']){assert(dailyNotes().includes(note));assert(!testNotes().includes(note))}
@@ -169,7 +180,7 @@ assert(d.querySelector('[data-compare-id="B"]'));assert(!d.querySelector('[data-
 assert(d.querySelector('[data-report-chart="comparison-criterion-columns"]'));assert.equal(d.querySelectorAll('[data-report-chart="comparison-radar-separate"]').length,2);click('[data-radar-mode="overlap"]');assert(d.querySelector('[data-report-chart="comparison-radar-overlay"]'));assert.equal(w.BAMCO_DASHBOARD.exportCharts().length,7);click('button[data-compare-detail]');assert(d.querySelector('[data-report-chart="comparison-test-columns"]'));assert(w.BAMCO_DASHBOARD.exportCharts().some(c=>c.svg.includes('comparison-test-columns')));click('[data-compare-back]');
 click('[data-report-tab="technical"]');assert(!d.querySelector('a[href="https://chatgpt.com/"]'));
 assert.equal(d.querySelectorAll('.report-content button').length,1);
-assert.equal(d.querySelector('[data-ai-run]').textContent,'تحلیل');const payload=w.BAMCO_DASHBOARD.analysisPayload();assert.equal(payload.version,4);assert(!JSON.stringify(payload).includes('ARCHIVED'));assert.equal(payload.criteria.flatMap(c=>c.subgroups.flatMap(s=>s.items)).length,7);assert(!JSON.stringify(payload).includes('data:image'));assert(!w.BAMCO_DASHBOARD.validReport({suggestions:[]}));
+assert.equal(d.querySelector('[data-ai-run]').textContent,'تحلیل');const payload=w.BAMCO_DASHBOARD.analysisPayload();assert.equal(payload.version,4);assert(!JSON.stringify(payload).includes('ARCHIVED'));assert.equal(payload.criteria.flatMap(c=>c.subgroups.flatMap(s=>s.items)).length,7);assert.equal(payload.photos.length,2);assert.equal(payload.photos[0].src,oldPhoto);assert(payload.dailyForms.some(day=>day.fields.some(f=>f.value==='FORM NOTE')));assert(payload.dailyForms.some(day=>day.checklist.some(f=>f.value==='INSPECTION NOTE')));assert(payload.vehicle.specifications.length);assert(!payload.criteria.some(c=>c.subgroups.some(sub=>sub.items.some(e=>e.route==='rural'))));assert(!w.BAMCO_DASHBOARD.validReport({suggestions:[]}));
 const report={suggestions:Array.from({length:5},(_,i)=>({improvementOpportunity:'Opportunity '+i,linkedResultsReasoning:'Evidence',probableCauses:['Possible'],diagnosticTest:'Diagnostic',correctiveActionIfConfirmed:'Conditional'}))};
 w.fetch=async(url,options)=>{assert(url.endsWith('/vehicle-technical-review'));assert(JSON.parse(options.body).criteria.length);assert.equal(JSON.parse(options.body).prompt,'Analyse recorded answers.');return {ok:true,json:async()=>({ok:true,report})}};
 await tick();assert(!d.querySelector('[data-ai-run]').disabled);click('[data-ai-run]');await tick();assert(saved.missions['results:general'].technicalReview);assert.equal(saved.missions['results:general'].technicalReview.prompt,'Analyse recorded answers.');assert(!d.querySelector('[data-ai-export]'));

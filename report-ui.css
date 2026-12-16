@@ -256,3 +256,16 @@ html[dir] body #assessmentDashboard .rd-specs :is(td,th,span,bdi){vertical-align
  .reference-chart-scroll[data-chart-container*=radar] svg{min-width:560px}
  .report-criterion{padding:8px}
 }
+
+.rd-bands .rd-point-link{display:inline;padding:3px 0;border:0;border-radius:4px;background:none;color:inherit;font:inherit;text-align:start;line-height:1.75;cursor:pointer;box-shadow:none}
+.rd-bands .rd-point-link:hover{color:var(--heading);text-decoration:underline;text-underline-offset:4px}
+.rd-point-dialog{width:min(780px,93vw)}
+.rd-point-record{border:1px solid #dfeae5;border-radius:14px;padding:16px;margin-block:14px;background:#fcfefd}
+.rd-point-record header{margin:0;gap:14px;justify-content:space-between;align-items:flex-start}
+.rd-point-record h3{margin:0;font-size:18px;line-height:1.7;color:#23584c}
+.rd-point-record p{margin:8px 0;color:#658078;font-size:15px;line-height:1.8}
+.rd-point-score{direction:ltr;white-space:nowrap;display:block;padding:4px 10px;border-radius:9px;background:#edf3f0;color:#355b51}
+.rd-point-score.strength{background:#e5f4ec;color:#246548}.rd-point-score.review{background:#fcf1d9;color:#86601f}.rd-point-score.weakness{background:#f9e6e9;color:#923a46}
+.rd-point-note{padding:10px 12px;border-radius:10px;background:#f0f6f3;line-height:1.9;overflow-wrap:anywhere}.rd-point-note strong{display:block;color:#50766a}
+.rd-point-record img{border-radius:10px;margin-top:12px}.rd-standard-source{display:block;margin-top:8px;color:#276b58;text-underline-offset:3px;overflow-wrap:anywhere}
+.rd-analysis-table{min-width:1050px}.rd-analysis-table td{min-width:150px;vertical-align:top}

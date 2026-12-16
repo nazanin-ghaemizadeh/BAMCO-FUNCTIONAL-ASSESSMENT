@@ -126,10 +126,16 @@ function pointSummary(model){
    if(band)buckets[band].push(sub);
   }
   for(const [key,subs] of Object.entries(buckets)){
-   if(subs.length)groups[key].push({name:row.name,subs});
+   if(subs.length)groups[key].push({id:row.id,name:row.name,subs});
   }
  }
  return groups;
+}
+function pointDetails(model,criterionId,subs){
+ const names=new Set(subs.map(canonical));
+ const row=model.rows.find(r=>r.id===criterionId);
+ const questions=questionMeans((row?.units||[]).filter(u=>u.avg!==null)).filter(q=>names.has(canonical(q.sub)));
+ return {average:mean(questions.map(q=>q.value)),observations:model.observations.filter(e=>categoryId(e.test)===criterionId&&names.has(canonical(e.test.sub)))};
 }
 function routeIds(day){
  const ids=[...new Set((day?.legs?.length?day.legs:[day]).map(routeKind))];
@@ -194,5 +200,5 @@ function parseWeightRows(data,aliases={}){
  for(const values of data){let found=false;for(let i=0;i<values.length;i++){const id=names.get(norm(values[i]));if(!id)continue;const candidates=values.slice(i+1).filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='');const weight=candidates.find(x=>Number.isFinite(num(x)));rows.push({id,weight:weight??NaN});found=true;break}if(!found&&values.some(x=>/^C\d+$/i.test(String(x).trim())))rows.push({id:String(values.find(x=>/^C\d+$/i.test(String(x).trim()))),weight:NaN});}
  return validateWeights(rows);
 }
-window.BAMCO_REPORT={build,journey,pointSummary,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,routeKind,validateWeights,parseWeightRows,num,mean,valid};
+window.BAMCO_REPORT={build,journey,pointSummary,pointDetails,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,routeKind,validateWeights,parseWeightRows,num,mean,valid};
 })();

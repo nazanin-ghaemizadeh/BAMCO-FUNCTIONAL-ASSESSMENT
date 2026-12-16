@@ -31,6 +31,32 @@ const OUTPUT_SCHEMA = {
   additionalProperties: false
 };
 
+const STANDARD_DOMAINS = ["inso.gov.ir", "isiri.gov.ir", "unece.org"];
+const FUNCTIONAL_SCHEMA = structuredClone(OUTPUT_SCHEMA);
+Object.assign(FUNCTIONAL_SCHEMA.properties.suggestions.items.properties, {
+  relatedStandards: {type:"string"},
+  standardSources: {type:"array", maxItems:3, items:{type:"object", properties:{title:{type:"string"},url:{type:"string"}}, required:["title","url"], additionalProperties:false}}
+});
+FUNCTIONAL_SCHEMA.properties.suggestions.items.required.push("relatedStandards","standardSources");
+function officialUrl(value: unknown) {
+  try { const url=new URL(String(value));return url.protocol==="https:"&&STANDARD_DOMAINS.some(host=>url.hostname===host||url.hostname.endsWith("."+host)) ? url.href.split("#")[0] : ""; } catch { return ""; }
+}
+function verifyStandards(report: any, data: any, language: string) {
+  const retrieved=new Set<string>();
+  for(const item of data.output||[]) {
+    if(item.type==="web_search_call")for(const source of item.action?.sources||[]) {const url=officialUrl(source.url);if(url)retrieved.add(url);}
+    if(item.type==="message")for(const part of item.content||[])for(const source of part.annotations||[]) {const url=officialUrl(source.url);if(url)retrieved.add(url);}
+  }
+  for(const suggestion of report.suggestions) {
+    if(typeof suggestion.relatedStandards!=="string"||!Array.isArray(suggestion.standardSources))throw Error("invalid_model_response");
+    const sources=suggestion.standardSources.filter((source: any)=>typeof source.title==="string"&&retrieved.has(officialUrl(source.url)));
+    // Never present a fabricated or unverified link as a standards reference.
+    suggestion.standardSources=sources;
+    if(!sources.length)suggestion.relatedStandards=language==="fa"?"نیازمند تطبیق با متن رسمی استاندارد؛ ارتباط و دامنه کاربرد تایید نشده است.":language==="zh"?"需与官方标准核实；相关性及适用范围尚未确认。":"Requires verification against the official standard; relevance and applicability are unconfirmed.";
+  }
+  return report;
+}
+
 const FIXED_PROMPT = `
 نقش: مهندس ارشد توسعه محصول خودرو با تمرکز بر NVH، شاسی، قوای محرکه، ترمز و تحلیل ریشه‌ای.
 فقط داده‌های پاسخ‌داده‌شده را تحلیل کن و دقیقاً ۵ پیشنهاد فنی اولویت‌دار بده.
@@ -119,18 +145,20 @@ function normalizePayload(raw: any) {
 // Repeated day/phase scores share a question title and test conditions.
 // Preserve every observation without sending hundreds of copies of the profile.
 function reviewEvidence(payload: any) {
-  if (!payload.promptId || payload.answeredItems < 100) return payload;
-  return {...payload, criteria:payload.criteria.map((criterion: any)=>({
-    ...criterion, subgroups:criterion.subgroups.map((sub: any)=>{
+  if (!payload.promptId) return payload;
+  const labels: any={drive:["قابلیت رانندگی","Driveability","驾驶性能"],durability:["دوام","Durability","耐久性"],supplementary:["بررسی استاتیک","Static inspection","静态检查"],comprehensive:["آزمون جامع","Comprehensive assessment","综合评估"]};
+  const li=payload.language==="fa"?0:payload.language==="zh"?2:1;
+  const captions=new Map(payload.photos.map((p: any)=>[p.id,p.caption]));
+  return {vehicle:payload.vehicle,dailyForms:payload.dailyForms,photos:payload.photos.map((p: any)=>p.caption),answeredItems:payload.answeredItems,
+    criteria:payload.criteria.map((criterion: any)=>({title:criterion.title,subgroups:criterion.subgroups.map((sub: any)=>{
       const tests=new Map();
-      for (const item of sub.items) {
-        const key=JSON.stringify([item.testId,item.title,item.section]);
-        if (!tests.has(key)) tests.set(key,{testId:item.testId,title:item.title,section:item.section,observations:[]});
-        tests.get(key).observations.push([item.id,item.day,item.route,item.checkpoint,item.score,item.evaluatorNote]);
+      for(const item of sub.items) {
+        const key=JSON.stringify([item.testId,item.title,item.section,item.instructions]);
+        if(!tests.has(key))tests.set(key,{title:item.title,section:labels[item.section][li],instructions:item.instructions,observations:[]});
+        tests.get(key).observations.push({day:item.day,phase:item.phase,legacy:item.legacy,road:item.route,routeName:item.routeName,date:item.date,driver:item.driver,checkpoint:item.checkpoint,score:item.score,note:item.evaluatorNote,images:item.images.map((id: string)=>captions.get(id))});
       }
-      return {id:sub.id,title:sub.title,columns:["recordId","day","road","checkpoint","score","note"],tests:[...tests.values()]};
-    })
-  }))};
+      return {title:sub.title,tests:[...tests.values()]};
+    })}))};
 }
 function extractOutputText(data: any) {
   if (typeof data?.output_text === "string" && data.output_text.trim()) return data.output_text.trim();
@@ -159,12 +187,12 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(origin) });
 
   const apiKey = Deno.env.get("OPENAI_API_KEY") || "";
-  if (req.method === "GET") return jsonResponse({ ok: true, configured: Boolean(apiKey), model: MODEL, version: 11, functional: { promptId: FunctionalReview.promptId, prompt: FunctionalReview.prompt("fa") } }, 200, origin);
+  if (req.method === "GET") return jsonResponse({ ok: true, configured: Boolean(apiKey), model: MODEL, version: 12, functional: { promptId: FunctionalReview.promptId, prompt: FunctionalReview.prompt("fa") } }, 200, origin);
   if (req.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405, origin);
   if (!apiKey) return jsonResponse({ error: "openai_key_missing" }, 503, origin);
 
   const length = Number(req.headers.get("content-length") || 0);
-  const MAX_REVIEW_BYTES = 2_000_000;
+  const MAX_REVIEW_BYTES = 10_000_000;
   if (length > MAX_REVIEW_BYTES) return jsonResponse({ error: "payload_too_large" }, 413, origin);
 
   let needsPortalAccess = false;
@@ -187,7 +215,7 @@ Deno.serve(async (req: Request) => {
   }
   catch (error) {
     const code = error instanceof Error ? error.message : "invalid_payload";
-    return jsonResponse({ error: code === "empty_assessment" ? code : "invalid_payload" }, 400, origin);
+    return jsonResponse({ error: ["empty_assessment","payload_too_large","invalid_image"].includes(code) ? code : "invalid_payload" }, code==="payload_too_large"?413:400, origin);
   }
 
   if (needsPortalAccess) {
@@ -212,9 +240,13 @@ Deno.serve(async (req: Request) => {
     } catch { return jsonResponse({error:"prompt_bank_unavailable"},503,origin); }
   }
   const evidence = JSON.stringify(reviewEvidence(payload));
-  if (new TextEncoder().encode(evidence).length > 350000) return jsonResponse({error:"payload_too_large"},413,origin);
+  const images = payload.promptId ? payload.photos.flatMap((photo: any)=>[
+    {type:"input_text",text:photo.caption}, {type:"input_image",image_url:photo.src,detail:"auto"}
+  ]) : [];
+  const content = images.length ? [{type:"input_text",text:evidence},...images] : evidence;
+  if (new TextEncoder().encode(evidence).length > 1500000) return jsonResponse({error:"payload_too_large"},413,origin);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 90000);
+  const timer = setTimeout(() => controller.abort(), 130000);
   try {
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
@@ -227,10 +259,11 @@ Deno.serve(async (req: Request) => {
         input: [
           { role: "system", content: userPrompt ? FunctionalReview.composePrompt("Review the supplied vehicle assessment. The first user message is the requested analysis and the second is evidence.",payload.language) : selectedPrompt ? FunctionalReview.composePrompt(selectedPrompt.definition.content,payload.language) : FIXED_PROMPT },
           ...(userPrompt ? [{role:"user", content:userPrompt}] : []),
-          { role: "user", content: evidence }
+          { role: "user", content }
         ],
-        text: { format: { type: "json_schema", name: "bamco_vehicle_technical_review", strict: true, schema: OUTPUT_SCHEMA } },
-        max_output_tokens: payload.promptId ? 3800 : 2200
+        ...(payload.promptId ? {tools:[{type:"web_search",filters:{allowed_domains:STANDARD_DOMAINS}}],include:["web_search_call.action.sources"]} : {}),
+        text: { format: { type: "json_schema", name: "bamco_vehicle_technical_review", strict: true, schema: payload.promptId ? FUNCTIONAL_SCHEMA : OUTPUT_SCHEMA } },
+        max_output_tokens: payload.promptId ? 6500 : 2200
       })
     });
 
@@ -246,7 +279,8 @@ Deno.serve(async (req: Request) => {
     if (!text) return jsonResponse({ error: "empty_model_response" }, 502, origin);
     try {
       const report = validateReport(JSON.parse(text));
-      return jsonResponse({ ok: true, report, model: MODEL, answeredItems: payload.answeredItems, ...(userPrompt ? {promptId:"custom",language:payload.language} : payload.promptId ? {promptId:selectedPrompt.id,promptRevision:selectedPrompt.definition.version,promptTitle:selectedPrompt.definition.title,language:payload.language} : {}) }, 200, origin);
+      if(payload.promptId)verifyStandards(report,data,payload.language);
+      return jsonResponse({ ok: true, report, model: MODEL, answeredItems: payload.answeredItems, ...(payload.promptId?{imageCount:payload.photos.length,contractVersion:FunctionalReview.promptId}:{}), ...(userPrompt ? {promptId:"custom",language:payload.language} : payload.promptId ? {promptId:selectedPrompt.id,promptRevision:selectedPrompt.definition.version,promptTitle:selectedPrompt.definition.title,language:payload.language} : {}) }, 200, origin);
     } catch (error) {
       console.error("Invalid structured model response", error);
       return jsonResponse({ error: "invalid_model_response" }, 502, origin);

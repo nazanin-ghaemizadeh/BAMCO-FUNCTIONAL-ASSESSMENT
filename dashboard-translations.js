@@ -39,6 +39,9 @@ Object.assign(text,{
  routeStart:['شهر پایان برنامه','Final city','结束城市'],routeDistance:['پیمایش برنامه این روز','Planned distance for the day','当日计划里程'],routeOdo:['پیمایش تجمعی برنامه','Cumulative planned mileage','计划累计里程'],
  routeLeg:['پیمایش این مسیر','Route distance','该路线里程'],routeSegment:[' ـ ',' – ',' – '],routeCycleLatin:['برنامه در 4 چرخه اجرا می‌شود.','Four planned cycles.','计划共四个周期。'],routeCycle:['برنامه در ۴ چرخه اجرا می‌شود.','Four planned cycles.','计划共四个周期。'],
  routeMismatch:['جمع پیمایش مسیرها باید با پیمایش روز برابر باشد.','Route distances must add up to the daily mileage.','路段里程之和须等于当天里程。'],
+ relatedStandards:['ارتباط احتمالی با استاندارد و اقدام لازم','Possible standards relation and action','可能相关的标准与措施'],
+ standardUnverified:['نیازمند تطبیق با متن رسمی استاندارد','Requires verification against the official standard','需与官方标准核实'],
+ source:['منبع','Source','来源'],
  analysisLarge:['حجم داده برای تحلیل بیش از حد مجاز است.','The report exceeds the analysis limit.','报告超出分析限制。']
 });
 window.BAMCO_DASHBOARD_TEXT=text;

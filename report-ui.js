@@ -249,10 +249,12 @@ function evidence(){
 }
 function pointsView(){
  const symbols={strength:'pass',review:'conditional',weakness:'reject'};
+ view.pointGroups=[];
+ const link=(r,subs,label)=>{const index=view.pointGroups.push({criterion:r.id,subs,label})-1;return button(label,'data-point-group="'+index+'" aria-haspopup="dialog"','rd-point-link')};
  const sections=Object.entries(R.pointSummary(model)).map(([k,rows])=>{
   const count=rows.reduce((sum,r)=>sum+r.subs.length,0);
-  const items=rows.map(r=>`<article><b>${esc(tx(r.name))}</b>
-    <ul>${r.subs.map(sub=>'<li>'+esc(tx(sub))+'</li>').join('')}</ul></article>`).join('');
+  const items=rows.map(r=>`<article><b>${link(r,r.subs,tx(r.name))}</b>
+    <ul>${r.subs.map(sub=>'<li>'+link(r,[sub],tx(sub))+'</li>').join('')}</ul></article>`).join('');
   return `<section class="${k}" data-point-band="${k}">
    <h3>${icon(symbols[k])}${t(k+'Band')}<span aria-label="${t('sub')}">${n(count)}</span></h3>
    ${items||empty('none')}</section>`;
@@ -401,6 +403,20 @@ function showPoint(e){
  for(const a of more)fields.push([a.subject,a.note]);
  popup(testName(e.test),'<dl>'+fields.filter(([,v])=>v&&v!=='—').map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+user(v)+'</dd></div>').join('')+'</dl>'+(safeImage(e.photo)?'<img src="'+e.photo+'" alt="'+t('image')+'">':''));
 }
+function showPointGroup(index){
+ const group=view.pointGroups?.[index];if(!group)return;
+ const result=R.pointDetails(model,group.criterion,group.subs);
+ const entries=result.observations.slice().sort(order);
+ const summary=group.subs.length===1?'<div class="report-metrics">'+metric(t('average'),n(result.average,2)+' / '+n(10))+'</div>':'';
+ const records=entries.map(e=>{
+  const context=[t(e.tab),period(e),e.date,roadNames(e),e.routeLabel,e.quarter?n(e.quarter*25)+pct():''].filter(Boolean).join(' · ');
+  return `<article class="rd-point-record"><header><h3>${esc(testName(e.test))}</h3><b class="rd-point-score ${Contract.band(e.score)||''}">${n(e.score)} / ${n(10)}</b></header>
+   <p>${user(context)}</p>${e.driver?'<p>'+esc(t('driver'))+' · '+user(e.driver)+'</p>':''}
+   ${e.note?'<div class="rd-point-note"><strong>'+t('note')+'</strong>'+user(e.note)+'</div>':''}
+   ${safeImage(e.photo)?'<img loading="lazy" src="'+e.photo+'" alt="'+esc(testName(e.test))+'">':''}</article>`;
+ }).join('');
+ popup(group.label,summary+records,'rd-point-dialog');
+}
 // The criterion filter belongs to scored tests. Day and road apply to both sources.
 function noteGroups(f={}){
  const daily=[],tests=[];
@@ -454,12 +470,47 @@ function roadView(fuel){
 function caseLegend(cases){return '<div class="reference-chart-legend">'+cases.map((c,i)=>'<span><i style="background:'+Charts.seriesColors[i%Charts.seriesColors.length]+'"></i><b class="report-user-text">'+esc(c.title)+'</b></span>').join('')+'</div>'}
 
 function analysisPayload(){
- const grouped=new Map();
- // Keep every scored occurrence: days, routes and quarter checkpoints are evidence.
- for(const e of model.entries){const cid=R.categoryId(e.test),sid=window.BAMCO_WORKBOOK.tests[e.sourceId]?.subId||'custom';if(!grouped.has(cid))grouped.set(cid,{id:cid,title:e.test.cat,subgroups:new Map()});const main=grouped.get(cid);if(!main.subgroups.has(sid))main.subgroups.set(sid,{id:sid,title:e.test.sub,items:[]});main.subgroups.get(sid).items.push({id:e.recordKey,testId:e.sourceId,section:e.tab,day:e.day,phase:e.phase,route:e.kinds?.join('/')||e.routeId,checkpoint:e.quarter?e.quarter*25:null,band:Contract.band(e.score),title:e.test.name,instructions:[t(e.tab),period(e),t(e.routeId),e.quarter?e.quarter*25+'%':'',e.test.profile||''].filter(Boolean).join(' · ').slice(0,900),score:e.score,evaluatorNote:e.note.slice(0,1800)});}
- return {version:4,source:'BAMCO_FUNCTIONAL_RECORDED',language:lang(),promptId:Contract.promptId,vehicle:{brand:'',model:title(),odometer:''},criteria:[...grouped.values()].map(c=>({...c,subgroups:[...c.subgroups.values()]}))};
+ const grouped=new Map(),photos=[];
+ const addPhoto=(src,caption)=>{if(!safeImage(src))return [];const id='photo-'+(photos.length+1);photos.push({id,caption,src});return [id]};
+ for(const e of model.observations){
+  const cid=R.categoryId(e.test),sid=e.test.sub||'custom';
+  if(!grouped.has(cid))grouped.set(cid,{id:cid,title:tx(e.test.cat),subgroups:new Map()});
+  const main=grouped.get(cid);if(!main.subgroups.has(sid))main.subgroups.set(sid,{id:sid,title:tx(e.test.sub),items:[]});
+  const context=[testName(e.test),t(e.tab),period(e),e.date,roadNames(e),e.routeLabel].filter(Boolean).join(' · ');
+  main.subgroups.get(sid).items.push({id:e.recordKey,testId:e.baseId,section:e.tab,day:e.day,phase:e.phase,legacy:e.legacy,route:roadNames(e),routeName:e.routeLabel||'',date:e.date||'',driver:e.driver||'',checkpoint:e.quarter?e.quarter*25:null,title:testName(e.test),instructions:tx(e.test.profile||''),score:e.score,evaluatorNote:e.note,images:addPhoto(e.photo,context)});
+ }
+ for(const [side,src] of Object.entries(settings().photos||{}))addPhoto(src,t('vehiclePhoto')+(side==='cover'?'':' · '+t(side)));
+ const labels={date:'تاریخ',startTime:'ساعت شروع',endTime:'ساعت پایان',startKm:'کیلومتر شروع',endKm:'کیلومتر پایان',distanceKm:'پیمایش روز',driver:'راننده',passengers:'سرنشینان',temperature:'دمای هوا',weather:'آب‌وهوا',refueled:'سوخت‌گیری',fuelType:'نوع سوخت',fuelStation:'جایگاه سوخت',fuelLiters:'حجم سوخت (لیتر)',fuelOdometer:'کیلومتر هنگام سوخت‌گیری',breakdown:'خرابی',breakdownTime:'زمان خرابی',breakdownCause:'علت خرابی ثبت‌شده',correctiveAction:'اقدام اصلاحی ثبت‌شده',otherNotes:'سایر توضیحات',origin:'مبدا',destination:'مقصد'};
+ const dailyForms=journeys.flatMap(j=>j.days).map(day=>{
+  const form={...day.m.dailyInfo,...day.m,...day.m.dailyFormDraft},fields=[];
+  for(const [key,old] of [['fuelType','fuel'],['fuelStation','station'],['fuelLiters','liters']])if(form[key]===undefined&&form[old]!==undefined)form[key]=form[old];
+  for(const [key,name] of Object.entries(labels)){
+   let value=form[key];if(value===null||value===undefined||value===''||Array.isArray(value)&&!value.length)continue;
+   if(typeof value==='boolean')value=value?'بله':'خیر';if(Array.isArray(value))value=value.join(' / ');
+   fields.push({name:tx(name),value:String(value)});
+  }
+  if(day.actual!==null)fields.push({name:t('actual')+' ('+t('km')+')',value:String(day.actual)});
+  if(day.km>0)fields.push({name:t('plan')+' ('+t('km')+')',value:String(day.km)});
+  const checklist=[];
+  for(const group of window.BAMCO_PRE_DRIVE||[]){
+   for(const item of group.items)if(Object.hasOwn(form.preDrive?.reviewed||{},item.key))checklist.push({name:tx(item.title),value:form.preDrive.reviewed[item.key]?'بررسی انجام شده؛ نتیجه سلامت ثبت نشده':'بررسی نشده'});
+   if(form.preDrive?.comments?.[group.id])checklist.push({name:tx(group.title),value:form.preDrive.comments[group.id]});
+  }
+  const knownGroups=new Set((window.BAMCO_PRE_DRIVE||[]).map(g=>g.id));
+  for(const [key,value] of Object.entries(form.preDrive?.comments||{}))if(!knownGroups.has(key)&&value)checklist.push({name:t('inspectionNotes'),value});
+  for(const [i,leg] of (form.legMileage||[]).entries()){
+   const route=day.legs.find(l=>(l.roadId||l.route||'')===leg.key);
+   const label=route?.route||[route?.origin,route?.destination].filter(Boolean).join(' — ')||t('route')+' '+n(i+1);
+   if(leg.km!==''&&leg.km!==null&&leg.km!==undefined)fields.push({name:t('actual')+' · '+label+' ('+t('km')+')',value:String(leg.km)});
+  }
+  if(form.preDrive?.note)checklist.push({name:t('inspectionNotes'),value:form.preDrive.note});
+  return {section:t(day.tab),day:day.day,status:day.m.dailyFormDraft?'draft':Object.keys(day.m).length||day.actual!==null?'recorded':'planned',route:form.roadType?Contract.roadName(form.roadType,lang()):roadNames(day),routeName:form.origin||form.destination?[form.origin,form.destination].filter(Boolean).join(' — '):day.label==='—'?'':day.label,fields,checklist};
+ }).filter(d=>d.fields.length||d.checklist.length);
+ const specifications=specs().filter(([,v])=>v!=='—').map(([name,value])=>({name,value}));
+ return {version:4,source:'BAMCO_FUNCTIONAL_RECORDED',language:lang(),promptId:Contract.promptId,vehicle:{model:title(),specifications},criteria:[...grouped.values()].map(c=>({...c,subgroups:[...c.subgroups.values()]})),dailyForms,photos};
 }
-function fingerprint(){return JSON.stringify(model.entries.map(e=>[e.recordKey,e.score,e.note]))+'|'+view.mode+'|'+view.category+'||'+lang()}
+function hasEvidence(){return model.observations.length||notes.length||Object.values(settings().photos||{}).some(safeImage)||journeys.some(j=>j.days.some(d=>d.actual!==null||Object.keys(d.m).length))}
+function fingerprint(){const value=JSON.stringify(analysisPayload());let hash=2166136261;for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);return Contract.promptId+'|'+value.length+'|'+(hash>>>0).toString(16)}
 function download(sheets,name){api.exportFile(api.buildExcelReport(sheets),name,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
 function reportSheets(){const m=model;let sheets=[{name:'Dashboard',rows:[[t('criterion'),t('average'),t('weight'),t('contribution'),t('scored'),t('scheduled')],...m.rows.map(r=>[tx(r.name),r.avg??'',r.weight,r.contribution??'',r.answered,r.total]),[t('final'),m.final??'']],widths:[50,18,18,20,20,20],percentCols:[2]},{name:'Test records',rows:[[t('section'),t('criterion'),t('sub'),t('test'),t('day'),t('route'),t('checkpoint'),t('average'),t('distance'),t('cumulative'),t('note')],...m.entries.map(e=>[t(e.tab),tx(e.test.cat),tx(e.test.sub),testName(e.test),e.day??'',t(e.routeId),e.quarter?e.quarter*25+'%':'',e.score,e.distance??'',e.cumulative??'',e.note])],widths:[25,35,45,70,12,25,16,14,18,22,70]}];
  for(const {id,name,items,heads} of noteGroups()){
@@ -582,17 +633,18 @@ function comparison(){
 }
 const endpoint='https://cwpfzvcwuiawjtvsnpkq.supabase.co/functions/v1/vehicle-technical-review';
 const review=()=>view.transientTechnical||settings().technicalReview;
-const getPrompt=()=>view.prompt??review()?.prompt??activePromptRow?.definition?.content??'';
+const getPrompt=()=>view.prompt??activePromptRow?.definition?.content??Contract.prompt(lang());
 function suggestions(){
  const list=review()?.report?.suggestions||[];
- return {heads:['opportunity','reasoning','causes','diagnostic','correction'].map(t),rows:list.map(s=>[s.improvementOpportunity,s.linkedResultsReasoning,s.probableCauses.join(' / '),s.diagnosticTest,s.correctiveActionIfConfirmed])};
+ return {heads:['opportunity','reasoning','causes','diagnostic','correction','relatedStandards'].map(t),rows:list.map(s=>[s.improvementOpportunity,s.linkedResultsReasoning,s.probableCauses.join(' / '),s.diagnosticTest,s.correctiveActionIfConfirmed,[s.relatedStandards||t('standardUnverified'),...(s.standardSources||[]).map(a=>a.url)].join('\n')])};
 }
 function technical(){
  const saved=review(),{heads,rows}=suggestions();
  const field=`<label class="field">${t('prompt')}<textarea id="rdPrompt" dir="auto" maxlength="12000" rows="8" ${view.running?'readonly':''}>${esc(getPrompt())}</textarea></label>`;
- const controls=`<div class="report-actions">${button(t('send'),'data-ai-run','primary',view.running||!model.entries.length||!getPrompt().trim())}</div>`;
- const results=rows.length?(saved.fingerprint!==fingerprint()?'<p>'+t('analysisStale')+'</p>':'')+`<p>${t('lastAnalysis')} · ${esc(formatDate(saved.at))}</p>`+(saved.prompt&&saved.prompt!==getPrompt()?'<details><summary>'+t('analysisSaved')+'</summary>'+user(saved.prompt)+'</details>':'')+table(heads,rows.map(r=>r.map(user))):'';
- return card(t('technical'),field+controls+'<p role="status">'+esc(view.aiStatus||(!model.entries.length?t('empty'):''))+'</p>'+results);
+ const controls=`<div class="report-actions">${button(t('send'),'data-ai-run','primary',view.running||!hasEvidence()||!getPrompt().trim())}</div>`;
+ const cells=rows.map((r,i)=>r.map((v,col)=>col===5?user(saved.report.suggestions[i].relatedStandards||t('standardUnverified'))+(saved.report.suggestions[i].standardSources||[]).filter(a=>/^https:\/\//.test(a.url)).map(a=>'<a class="rd-standard-source" target="_blank" rel="noopener noreferrer" href="'+esc(a.url)+'">'+esc(a.title||t('source'))+'</a>').join(''):user(v)));
+ const results=rows.length?(saved.fingerprint!==fingerprint()?'<p>'+t('analysisStale')+'</p>':'')+`<p>${t('lastAnalysis')} · ${esc(formatDate(saved.at))}</p>`+(saved.prompt&&saved.prompt!==getPrompt()?'<details><summary>'+t('analysisSaved')+'</summary>'+user(saved.prompt)+'</details>':'')+table(heads,cells,'rd-analysis-table'):'';
+ return card(t('technical'),field+controls+'<p role="status">'+esc(view.aiStatus||(!hasEvidence()?t('empty'):''))+'</p>'+results);
 }
 async function loadPrompt(){
  if(activePromptRow)return;
@@ -601,22 +653,18 @@ async function loadPrompt(){
   activePromptRow=await window.BAMCO_BANKS.activePrompt();
   if(!current(v)||v.tab!=='technical')return;
   const field=$('rdPrompt');
-  if(field&&v.prompt===null&&!field.value)field.value=getPrompt();
-  document.querySelector('[data-ai-run]').disabled=!!v.running||!model.entries.length||!getPrompt().trim();
+  if(field&&v.prompt===null)field.value=getPrompt();
+  document.querySelector('[data-ai-run]').disabled=!!v.running||!hasEvidence()||!getPrompt().trim();
  }catch{/* A manually supplied prompt works without a bank entry. */}
 }
 async function runAI(){
  const v=view,prompt=getPrompt();
- if(v.running||!model.entries.length||!prompt.trim())return;
+ if(v.running||!hasEvidence()||!prompt.trim())return;
  const payload={...analysisPayload(),prompt},stamp=fingerprint(),language=lang();
- const bytes=()=>new TextEncoder().encode(JSON.stringify(payload)).length;
- if(bytes()>1900000){
-  for(const c of payload.criteria)for(const sub of c.subgroups)for(const item of sub.items)item.instructions=item.instructions.split(' · ').slice(0,3).join(' · ');
- }
- if(bytes()>2000000){v.aiStatus=t('analysisLarge');render();return}
+ if(new TextEncoder().encode(JSON.stringify(payload)).length>10000000||payload.photos.length>300){v.aiStatus=t('analysisLarge');render();return}
  v.running=true;v.prompt=prompt;v.aiStatus=t('analyzing');render();
  try{
-  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await window.BAMCO_PORTAL.token()},body:JSON.stringify(payload),signal:AbortSignal.timeout(100000)});
+  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await window.BAMCO_PORTAL.token()},body:JSON.stringify(payload),signal:AbortSignal.timeout(145000)});
   const result=await response.json();
   if(!response.ok||!result.ok||!validReport(result.report))throw Error(result.openaiCode||result.error||'review');
   if(!current(v))return;
@@ -624,7 +672,7 @@ async function runAI(){
   v.aiStatus='';
   if(api.isReadOnly())v.transientTechnical=entry;
   else{saveSettings({technicalReview:entry});await persist()}
- }catch(error){v.aiStatus=t(error.message==='payload_too_large'?'analysisLarge':error.message==='insufficient_quota'?'apiQuota':error.message==='openai_key_missing'?'apiMissing':error.name==='TimeoutError'?'apiTimeout':'analysisFailed')}
+ }catch(error){v.aiStatus=t(error.message==='payload_too_large'?'analysisLarge':error.message==='insufficient_quota'?'apiQuota':error.message==='openai_key_missing'?'apiMissing':(error.name==='TimeoutError'||error.message==='openai_timeout')?'apiTimeout':'analysisFailed')}
  finally{v.running=false;if(current(v))render()}
 }
 
@@ -727,6 +775,7 @@ document.addEventListener('click',async event=>{
  if('caseCompare' in d)return compareCases();
  if('compareBack' in d||d.compareDetail)return changeTab('compare',{detail:d.compareDetail||''});
  if(d.radarMode){view.radarMode=d.radarMode;render()}
+ if('pointGroup' in d)return showPointGroup(Number(d.pointGroup));
  if('point' in d)return showPoint(view.dots?.[Number(d.point)]);
  if('enlarge' in d||'evidence' in d){const img=b.querySelector('img');return popup(img.alt,img.outerHTML)}
  if(d.page){view.filters.page+=Number(d.page);render();$('assessmentDashboard').scrollIntoView({block:'start'})}
@@ -757,7 +806,7 @@ document.addEventListener('keydown',event=>{
 });
 document.addEventListener('input',event=>{
  const field=event.target;
- if(field.id==='rdPrompt'){view.prompt=field.value;document.querySelector('[data-ai-run]').disabled=view.running||!model.entries.length||!view.prompt.trim()}
+ if(field.id==='rdPrompt'){view.prompt=field.value;document.querySelector('[data-ai-run]').disabled=view.running||!hasEvidence()||!view.prompt.trim()}
 });
 document.addEventListener('bamco:assessment-close',()=>{view=null;model=null;journeys=notes=null;sequence++;document.querySelector('.rd-dialog')?.remove()});
 document.addEventListener('bamco:render',()=>{if(document.body.dataset.view!=='results')document.querySelector('.rd-dialog')?.remove()});

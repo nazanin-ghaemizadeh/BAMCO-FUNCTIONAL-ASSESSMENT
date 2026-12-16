@@ -17,6 +17,16 @@ for(const mode of ['drive','durability','static','comprehensive']){
  }
 }
 const persian=/[آ-غف-يهپچژکگۀی]/;
+const fuel=d.getElementById('docFuel-urban');
+w.BAMCO_I18N.setLanguage('fa');
+for(const raw of ['9.5','۹٫۵','٩,٥']){
+ fuel.value=raw;fuel.dispatchEvent(new w.Event('input',{bubbles:true}));
+ assert.equal(fuel.value,'۹٫۵');
+}
+for(const locale of ['en','zh','fa']){
+ w.BAMCO_I18N.setLanguage(locale);
+ assert.equal(fuel.value,locale==='fa'?'۹٫۵':'9.5');
+}
 for(const lang of ['en','zh']){
  const audit=value=>{
    if(typeof value==='string')assert(!persian.test(w.BAMCO_I18N.text(value,lang)),lang+' '+value);

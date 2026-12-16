@@ -189,6 +189,7 @@ html[lang] body #assessmentName.assessment-name-latin {font-family:"Times New Ro
 #assessmentPageActions button[hidden] {display:none!important}
 #assessmentGps {width:100%;margin:0;padding:0;border:0}
 #assessmentGpsLabel {display:none}
+body:not([data-view="modules"]) :is(#assessmentShare,#assessmentStop,#assessmentGps){display:none!important}
 #assessmentSync:empty,#assessmentGpsStatus:empty {display:none}
 #assessmentPageActions #assessmentTabActions {display:contents}
 #assessmentTabActions:empty {display:none!important}
@@ -396,6 +397,7 @@ html[dir] body .scores button.score :is(strong,small,span) {display:block;width:
 }
 html[dir] body #bamco-day-form input[data-numeric="mileage"],
 html[dir] body #bamco-day-form input[data-numeric="mileage"]::placeholder {text-align:center!important;text-justify:auto!important}
+html[lang="fa"] body #vehicleForm input[data-doc-fuel],
 html[lang="fa"] body #bamco-day-form input[data-numeric="mileage"] {font-family:"B Nazanin","BNazanin","Daily Mileage Nazanin",serif!important}
 
 body[data-view="comprehensive"] #kpis {grid-template-columns:repeat(3,minmax(0,1fr))}

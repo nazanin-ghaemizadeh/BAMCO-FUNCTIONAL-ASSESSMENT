@@ -900,7 +900,7 @@ function firstPosition(options) {
 
 if(editor) $('assessmentGps').onsubmit = async event => {
   event.preventDefault();
-  if (!current || watch !== null || locationSession) return;
+  if (document.body.dataset.view!=='modules'||!current||current.status!=='active'||!canTrack(current.assessment_type)||watch!==null||locationSession)return;
   if (!navigator.geolocation) {setGpsStatus('gpsError');return}
   const row = current;
   const generation = ++gpsGeneration;

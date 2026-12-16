@@ -53,8 +53,10 @@ const panelOnly=!!document.getElementById('assessmentHub');
 const excluded='[data-no-translate],.report-user-text,script,style,textarea,input,code,#assessmentName,.assessment-row-title,.assessment-map-popup strong,.bamco-summary-item strong:not([data-i18n-static]),.bamco-custom-question h3,.bamco-custom-question .test-conditions dd,.user-authored h3,.user-authored .test-conditions dd';
 function formatDigits(value,lang=language,kind){
  const latin=digits(value).replace(/٫/g,'.').replace(/٬/g,',');
+ if(kind==='decimal'&&lang!=='fa')return latin.replace(/,/g,'.');
  if(lang!=='fa')return latin;
  const localized=latin.replace(/[0-9]/g,n=>'۰۱۲۳۴۵۶۷۸۹'[Number(n)]);
+ if(kind==='decimal')return localized.replace(/[.,]/g,'٫');
  return kind==='mileage'?localized.replace(/\./g,'٫').replace(/,/g,'٬'):localized;
 }
 function localizeNumericInputs(){

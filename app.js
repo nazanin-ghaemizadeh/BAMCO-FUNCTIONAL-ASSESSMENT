@@ -323,8 +323,8 @@ const bedMeasures=[
  ['archLeft','فاصله لبه بالایی اتاق بار تا قوس گلگیر عقب، سمت چپ'],
  ['seatPanel','فاصله وسط لبه جلویی اتاق بار تا سینی پشت صندلی']
 ];
-function bedDiagram(){
- const pin=(n,x,y,h)=>`<button type="button" class="bed-pin" data-bed-pin="${n}" style="left:${x/4.8}%;top:${y/h*100}%" aria-label="${bedMeasures[n-1][1]}" aria-controls="bed-${n}">${n}</button>`;
+function bedDiagram(prefix='bed-'){
+ const pin=(n,x,y,h)=>`<button type="button" class="bed-pin" data-bed-pin="${n}" style="left:${x/4.8}%;top:${y/h*100}%" aria-label="${bedMeasures[n-1][1]}" aria-controls="${prefix}${n}"><span data-no-translate style="pointer-events:none">${bedValue(n)}</span></button>`;
  const measure=(n,path,ticks,leader)=>`<g class="bed-dim" data-bed-dim="${n}" fill="none" stroke="currentColor">
   <path d="${leader}" stroke-dasharray="4 3" stroke-width="1.6"/>
   <path d="${path} ${ticks}" stroke-width="2.7" stroke-linecap="round"/></g>`;
@@ -366,44 +366,95 @@ function bedDiagram(){
  }
  return top+side(false)+side(true);
 }
+function hasBed({body,driveType,twoDiff}){
+ return body==='Off-road'||driveType==='4WD'||(body==='Pickup'&&twoDiff==='yes');
+}
+function bedChange(before,after){
+ if(!Number.isFinite(before)||!Number.isFinite(after))return null;
+ return Number((after-before).toFixed(6))||0;
+}
+function bedRows(config){
+ return bedMeasures.map(([key,label],i)=>{
+  const before=config.bedReadingsMm?.before?.[key],after=config.bedReadingsMm?.after?.[key];
+  return {id:i+1,key,label,before,after,change:bedChange(before,after),legacy:config.bedMeasurementsMm?.[key]};
+ });
+}
+function bedValue(value,signed=false){
+ if(!Number.isFinite(value))return '—';
+ const digits=String(Math.abs(value));
+ const localized=window.BAMCO_I18N?.formatDigits(digits,undefined,'decimal')??digits;
+ return (value<0?'−':signed&&value>0?'+':'')+localized;
+}
 function showBedMeasurements(){
  const panel=byId('bedMeasurements');
- panel.hidden=!(byId('body').value==='Off-road'||byId('driveType').value==='4WD'||(byId('body').value==='Pickup'&&byId('twoDiff').value==='yes'));
+ panel.hidden=!hasBed({body:byId('body').value,driveType:byId('driveType').value,twoDiff:byId('twoDiff').value});
  for(const input of panel.querySelectorAll('input'))input.disabled=panel.hidden||readOnly;
+}
+function bedNumber(field){
+ const raw=field.value.trim();
+ if(!raw)return null;
+ return /^[0-9۰-۹٠-٩]+(?:[.,٫][0-9۰-۹٠-٩]+)?$/.test(raw)?num(raw.replace(',','.')):NaN;
+}
+function updateBedLine(id){
+ const change=bedChange(bedNumber(byId('bed-'+id)),bedNumber(byId('bed-after-'+id)));
+ const out=byId('bed-delta-'+id);
+ out.dataset.sign=change===null?'':Math.sign(change);
+ out.textContent=bedValue(change,true);
+}
+function highlightBed(panel,n){
+ for(const node of panel.querySelectorAll('[data-bed-row],[data-bed-dim],[data-bed-pin]'))node.classList.toggle('bed-selected',(node.dataset.bedRow||node.dataset.bedDim||node.dataset.bedPin)===n);
 }
 function renderBedMeasurements(){
  const panel=byId('bedMeasurements');
  if(!panel.querySelector('.bed-sketch')){
   panel.querySelector('.bed-views').innerHTML=bedDiagram();
-  panel.querySelector('.bed-fields').innerHTML=bedMeasures.map(([,label],i)=>`<label class="bed-line" for="bed-${i+1}" data-bed-row="${i+1}"><b>${i+1}</b><span>${label}</span><input id="bed-${i+1}" type="text" inputmode="decimal" dir="ltr" data-numeric="decimal" data-bed-field="${i+1}" autocomplete="off" placeholder="—"></label>`).join('');
-  const highlight=n=>{
-   for(const node of panel.querySelectorAll('[data-bed-row],[data-bed-dim],[data-bed-pin]'))node.classList.toggle('bed-selected',(node.dataset.bedRow||node.dataset.bedDim||node.dataset.bedPin)===n);
-  };
-  panel.addEventListener('focusin',e=>highlight(e.target.dataset.bedField||e.target.dataset.bedPin));
-  panel.addEventListener('click',e=>{const n=e.target.dataset.bedPin;if(n)byId('bed-'+n).focus()});
+  const field=(id,after)=>`<label><span>${after?'بعد از پیمایش':'قبل از پیمایش'}</span><input id="bed-${after?'after-':''}${id}" aria-describedby="bed-name-${id}" type="text" inputmode="decimal" dir="ltr" data-numeric="decimal" data-bed-field="${id}" autocomplete="off" placeholder="—"></label>`;
+  panel.querySelector('.bed-fields').innerHTML=bedMeasures.map(([,label],i)=>`<div class="bed-line" data-bed-row="${i+1}"><b data-no-translate>${bedValue(i+1)}</b><label id="bed-name-${i+1}" for="bed-${i+1}">${label}</label>
+    <div class="bed-pair">${field(i+1,false)}${field(i+1,true)}<div><span>اختلاف</span><output data-no-translate dir="ltr" id="bed-delta-${i+1}" for="bed-${i+1} bed-after-${i+1}"></output></div></div>
+    <div class="bed-old" hidden><span>ثبت قبلی بدون تعیین زمان</span><bdi dir="ltr"></bdi></div></div>`).join('');
+  panel.addEventListener('focusin',e=>highlightBed(panel,e.target.dataset.bedField||e.target.dataset.bedPin));
+  panel.addEventListener('click',e=>{
+   const n=e.target.dataset.bedPin;
+   if(n)(byId('bed-'+n).value&&!byId('bed-after-'+n).value?byId('bed-after-'+n):byId('bed-'+n)).focus();
+  });
+  const refresh=e=>{if(e.target.dataset.bedField){e.target.setCustomValidity('');updateBedLine(e.target.dataset.bedField)}};
+  panel.addEventListener('input',refresh);
+  panel.addEventListener('change',refresh);
+  new MutationObserver(()=>{
+   for(const node of panel.querySelectorAll('[data-bed-row]>b,[data-bed-pin]>span')){
+    node.textContent=bedValue(Number(node.parentElement.dataset.bedRow||node.parentElement.dataset.bedPin));
+   }
+   bedMeasures.forEach((_,i)=>updateBedLine(i+1));
+  }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  }
  showBedMeasurements();
- for(const node of panel.querySelectorAll('.bed-selected'))node.classList.remove('bed-selected');
- bedMeasures.forEach(([key],i)=>{
-  const field=byId('bed-'+(i+1));
-  field.value=conf().bedMeasurementsMm?.[key]??'';
-  field.setCustomValidity('');
- });
+ highlightBed(panel,'');
+ for(const {id,before,after,legacy} of bedRows(conf())){
+  const a=byId('bed-'+id),b=byId('bed-after-'+id);
+  a.value=before??'';b.value=after??'';
+  a.setCustomValidity('');b.setCustomValidity('');
+  const prior=a.closest('.bed-line').querySelector('.bed-old');
+  prior.hidden=!Number.isFinite(legacy);
+  prior.querySelector('bdi').textContent=bedValue(legacy);
+  updateBedLine(id);
+ }
 }
 function readBedMeasurements(config){
  if(byId('bedMeasurements').hidden)return true;
- const values={};
+ const readings={before:{},after:{}};
  for(const [i,[key]] of bedMeasures.entries()){
-  const field=byId('bed-'+(i+1)),raw=field.value.trim();
-  if(!raw)continue;
-  const value=num(raw.replace(',','.'));
-  if(!/^[0-9۰-۹٠-٩]+(?:[.,٫][0-9۰-۹٠-٩]+)?$/.test(raw)||!Number.isFinite(value)){
-   field.setCustomValidity(window.BAMCO_I18N?.text('فاصله را به میلی‌متر وارد کنید.')||'فاصله را به میلی‌متر وارد کنید.');
-   field.reportValidity();return false;
+  for(const period of ['before','after']){
+   const field=byId((period==='before'?'bed-':'bed-after-')+(i+1));
+   const value=bedNumber(field);
+   if(value===null)continue;
+   if(!Number.isFinite(value)){
+    field.setCustomValidity(window.BAMCO_I18N?.text('فاصله را به میلی‌متر وارد کنید.')||'فاصله را به میلی‌متر وارد کنید.');
+    field.reportValidity();return false;
+   }
+   readings[period][key]=value;
   }
-  values[key]=value;
  }
- config.bedMeasurementsMm=values;
+ config.bedReadingsMm=readings;
  return true;
 }
 function renderSetup(){
@@ -1351,7 +1402,7 @@ window.BAMCO_ASSESSMENT={
   durabilityPlan(){return dayCategoryPlan()},
   phaseState(){return {settingsNotice:phaseSettingsNotice,origins:originOptions(),destinations:destinationOptions(),phaseCount:phaseCount(),active:state.tab==='durability'&&dayScreen==='phase',generation:caseGeneration,snapshot:workingSnapshot(),plan:dayCategoryPlan(),rows:targetRows(),phase:state.durPhase,tests:candidates('durability'),catalog:DB.roadCatalog,readOnly:readOnly||!hasPermission('durability')}},
   openPhase(phase,section='phase'){if(!phases||!Number.isInteger(phase)||phase<1||phase>phaseCount())return;state.durPhase=phase;dayScreen=section;state.category='همه';state.query='';state.page=0;finishNavigation()},
-  phaseIllustration:dayRouteAppearance,fuelIcon,
+  phaseIllustration:dayRouteAppearance,fuelIcon,hasBed,bedRows,bedDiagram,highlightBed,bedValue,
   async savePhaseCircuit(program){
     if(readOnly||!cloudSave||!hasPermission('durability')||state.tab!=='durability'||dayScreen!=='phase')return false;
     const original=snapshot(),generation=caseGeneration,phase=program.phase;

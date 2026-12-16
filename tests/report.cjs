@@ -510,5 +510,17 @@ click('[data-fr-clear]');assert.equal(submitted.missions['drive:2'].customTests[
 click('[data-fr-close]');startReview(submitted,true);
 assert(!d.querySelector('[data-fr-score],[data-fr-remove],[data-fr-undo],[data-fr-note]'));
 click('[data-fr-close]');api.home();
+w.BAMCO_I18N.setLanguage('en');
+const measured=structuredClone(source);
+Object.assign(measured.config,{body:'Off-road',bedMeasurementsMm:{cabLeft:14},bedReadingsMm:{before:{cabLeft:4.6,cabRight:0,axisLeft:452.5,archRight:0},after:{cabLeft:4.9,axisLeft:451.3,archRight:0}}});
+api.open(measured,()=>{},false);click('[data-open="results"]');await tick();
+click('[data-report-tab="bed"]');
+assert.equal(d.querySelectorAll('.bed-report .bed-line').length,7);
+assert.deepEqual([...d.querySelectorAll('.bed-report [data-sign]')].map(e=>e.textContent),['+0.3','—','−1.2','—','0','—','—']);
+assert.equal(d.querySelector('.bed-report .bed-old bdi').textContent,'14');
+const bedBlocks=w.BAMCO_DASHBOARD.pdfData().blocks;
+const bedIndex=bedBlocks.findIndex(b=>b.section==='bed');
+assert(bedIndex>=0);assert.equal(bedBlocks[bedIndex+2].rows[2][3],'−1.2');
+api.home();
 assert.deepEqual(errors,[]);w.close();console.log('PASS reports: route totals, daily aggregation, checkpoint trends, custom scores, weights, XLSX, completed-case comparison, persistence, readonly, stale requests, AI contract, static form placement and Excel load labels.');
 })().catch(e=>{console.error(e);process.exit(1)});

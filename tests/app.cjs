@@ -18,9 +18,12 @@ assert(!d.querySelector('#bedMeasurements').hidden);
 const axisInput=d.getElementById('bed-3');
 let focused=false;axisInput.focus=()=>{focused=true};
 d.querySelector('[data-bed-pin="3"]').click();assert(focused);delete axisInput.focus;
-set('bed-3','۳۸۰٫۵');set('bed-5','0');set('bed-7','-2');submit('vehicleForm');assert(!saved);
+set('bed-after-1','10');assert.equal(d.getElementById('bed-delta-1').textContent,'—');
+set('bed-after-3','۳۸۰٫۲');set('bed-after-5','0');set('bed-3','۳۸۰٫۵');
+assert.equal(d.getElementById('bed-delta-3').textContent,'−0.3');set('bed-5','0');set('bed-7','-2');submit('vehicleForm');assert(!saved);
 set('bed-7','12,5');d.querySelector('#bed-7').dispatchEvent(new w.Event('input',{bubbles:true}));
-set('gear','Manual');set('share-urban','20');set('share-hot','20');submit('vehicleForm');assert(saved);assert.deepEqual(saved.config.bedMeasurementsMm,{axisLeft:380.5,archRight:0,seatPanel:12.5});assert.deepEqual(saved.config.documentFuel,{urban:9.2,nonUrban:6.7,combined:7.8});assert.equal(saved.durabilitySchedule.length,saved.config.durDays);
+set('gear','Manual');set('share-urban','20');set('share-hot','20');submit('vehicleForm');assert(saved);assert.deepEqual(saved.config.bedReadingsMm.before,{axisLeft:380.5,archRight:0,seatPanel:12.5});
+assert.deepEqual(saved.config.bedReadingsMm.after,{axisLeft:380.2,archRight:0,cabLeft:10});assert.deepEqual(saved.config.documentFuel,{urban:9.2,nonUrban:6.7,combined:7.8});assert.equal(saved.durabilitySchedule.length,saved.config.durDays);
 assert.equal(api.drivePlan().reduce((s,p)=>s+p.km,0),6895);assert.equal(api.drivePlan().length,26);
 assert(api.eligibleTests('drive').every(t=>t.vehicle.gear.includes('Manual')));
 assert(!api.eligibleTests('drive').some(t=>t.sourceId==='T6.11.36'));
@@ -37,7 +40,9 @@ for(const mode of ['drive','durability','supplementary','comprehensive']){
 }
 click('#backModulesBtn');
 const initial=structuredClone(saved);api.open(initial,v=>saved=structuredClone(v),false);click('[data-open="setup"]');assert.equal(d.getElementById('share-urban').value,'۲۰');
-assert.equal(d.getElementById('bed-3').value,'380.5');assert.equal(d.getElementById('bed-5').value,'0');
+assert.equal(d.getElementById('bed-3').value,'380.5');
+assert.equal(d.getElementById('bed-after-3').value,'380.2');
+assert.equal(d.getElementById('bed-delta-5').textContent,'0');assert.equal(d.getElementById('bed-5').value,'0');
 submit('vehicleForm');api.open({...initial,records:{'durability:1:CR-0002':{score:8,note:'HISTORY'}}},v=>saved=structuredClone(v),false);
 api.setMission('durability:1',{driver:'UNCHANGED',dailyInfoSavedAt:'test'});api.setDayMileage('durability',1,100);
 const before=structuredClone(saved),planBefore=structuredClone(api.durabilityPlan());

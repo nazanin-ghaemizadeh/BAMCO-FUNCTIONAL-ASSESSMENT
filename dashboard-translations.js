@@ -1,5 +1,14 @@
 (function(){
 const text={
+ bed:['ابعاد اتاق بار','Cargo bed dimensions','货箱尺寸'],
+ bedBefore:['قبل از پیمایش','Before driving','行驶前'],
+ bedAfter:['بعد از پیمایش','After driving','行驶后'],
+ bedDelta:['اختلاف','Change','变化量'],
+ bedPrior:['ثبت قبلی بدون تعیین زمان','Previous reading, timing unknown','原始记录（时间未注明）'],
+ bedCount:['نقاط دارای هر دو اندازه','Paired readings','已完成两次测量的点位'],
+ bedPeak:['بیشترین تغییر مطلق','Largest absolute change','最大绝对变化量'],
+ bedSame:['بدون تغییر','Unchanged','无变化'],
+ bedPoint:['محل اندازه‌گیری','Measurement point','测量位置'],
  bedTitle:['اندازه‌گیری درز و اختلاف سطح اتاق بار','Cargo bed gap and offset measurements','货箱间隙与面差测量'],
  bedUnit:['میلی‌متر','mm','毫米'],
  bedInvalid:['فاصله را به میلی‌متر وارد کنید.','Enter a distance in millimetres.','请输入以毫米为单位的距离。'],

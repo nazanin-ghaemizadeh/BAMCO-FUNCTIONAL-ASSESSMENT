@@ -84,7 +84,7 @@ define('equipment','lilac',(a,b)=>box(42,14,28,21,6,'#f7f3ff',b)+box(16,26,80,61
 define('camera','sky',(a,b)=>box(35,21,42,19,7,a,b)+box(15,31,82,53,12,a,b)+dot(56,57,21,white,b)+dot(56,57,16,'#c7e9fd','#a3ccdd',2)+dot(84,42,5,yellow)+smile(56,55,.8));
 define('compare','sky',()=>group('translate(30 -1) scale(.8)',car('#c9b8ff','#9470c9'))+group('translate(-6 18) scale(.85)',car('#8edfc3','#47a581')));
 ['mint','sky','apricot','lilac','rose','sea'].forEach((tone,i)=>define('car'+i,tone,car));
-const aliases={overview:'car0',executive:'award',summary:'performance',summaryNav:'performance',details:'focus',pointSummary:'strength',points:'strength',testNotes:'feedback',notes:'feedback',quality:'share',distribution:'share',records:'dailyNotes',photos:'camera',routes:'car1',fuelLog:'fuel'};
+const aliases={bed:'car1',overview:'car0',executive:'award',summary:'performance',summaryNav:'performance',details:'focus',pointSummary:'strength',points:'strength',testNotes:'feedback',notes:'feedback',quality:'share',distribution:'share',records:'dailyNotes',photos:'camera',routes:'car1',fuelLog:'fuel'};
 const resolve=key=>Object.hasOwn(illustrations,key)?key:Object.hasOwn(aliases,key)?aliases[key]:'dailyNotes';
 const get=key=>illustrations[resolve(key)];
 function style(key){

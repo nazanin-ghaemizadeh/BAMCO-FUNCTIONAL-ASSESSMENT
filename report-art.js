@@ -80,6 +80,7 @@ define('trends','sea',(a,b)=>box(15,21,82,60,12,'#e7fbfe',b)+box(36,81,40,9,4,a,
 define('radar','lilac',(a,b)=>dot(56,53,39,'#eeeafe',b)+path('M18 53h76M56 15v76','none','#c9b8ec',2)+path('M55 22 86 43 67 77 33 70 28 42Z',a,b)+repeat(5,i=>dot([55,86,67,33,28][i],[22,43,77,70,42][i],4,'#ffe698','#e9a550',1.8))+smile(56,51,1.05));
 define('drop','lilac',(a,b)=>path('M56 12C50 26 25 46 25 64a31 29 0 0 0 62 0C87 46 62 26 56 12Z',a,b)+path('M38 57q3-7 11-16','none',white,5)+smile(56,65));
 define('fuel','apricot',(a,b)=>path('M65 45h7q8 0 8 9v14q0 11 8 11t8-11V41L84 26','none',b,5)+box(23,16,45,71,8,a,b)+box(30,23,31,22,5,'#ecffff',b,2)+path('M36 38q10-16 20 0m-10 2 6-7','none','#6a9fba',2.4)+box(17,82,58,8,4,'#ffdfa1',b)+smile(46,61,1.07));
+define('equipment','lilac',(a,b)=>box(42,14,28,21,6,'#f7f3ff',b)+box(16,26,80,61,11,a,b)+path('M16 40V55Q56 68 96 55V40Q96 26 85 26H27Q16 26 16 40Z','#ebddff',b)+smile(52,44,.95)+box(45,58,14,12,3,yellow,'#cf9851',2)+dot(88,76,15,'#68cbaa','#42977d',2)+path('M81 76l5 5 9-10','none',white,3));
 define('camera','sky',(a,b)=>box(35,21,42,19,7,a,b)+box(15,31,82,53,12,a,b)+dot(56,57,21,white,b)+dot(56,57,16,'#c7e9fd','#a3ccdd',2)+dot(84,42,5,yellow)+smile(56,55,.8));
 define('compare','sky',()=>group('translate(30 -1) scale(.8)',car('#c9b8ff','#9470c9'))+group('translate(-6 18) scale(.85)',car('#8edfc3','#47a581')));
 ['mint','sky','apricot','lilac','rose','sea'].forEach((tone,i)=>define('car'+i,tone,car));

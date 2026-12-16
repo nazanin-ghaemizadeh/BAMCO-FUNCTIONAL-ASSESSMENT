@@ -400,8 +400,8 @@ function visit(path,url,reply,options={}){
     };
     progress();
     const gates=[...doc.querySelectorAll('#moduleLanding button')];
-    assert.deepEqual(gates.map(b=>b.dataset.open),['setup',mode,undefined]);assert.equal(gates[2].dataset.moduleDashboard,mode);
-    gates[1].click();assert.equal(doc.body.dataset.view,'setup');
+    assert.deepEqual(gates.map(b=>b.dataset.open),['setup','equipment',mode,undefined]);assert.equal(gates[3].dataset.moduleDashboard,mode);
+    gates[2].click();assert.equal(doc.body.dataset.view,'setup');
     assert.equal(doc.querySelectorAll('#vehicleForm > .formgrid > .field:not([hidden])').length,kind==='drive'||kind==='durability'?7:6);
     assert.equal(doc.getElementById('driveKm').closest('.field').hidden,kind!=='drive');
     assert.equal(doc.querySelector('.durability-planner-setup').hidden,kind!=='durability');
@@ -447,7 +447,7 @@ function visit(path,url,reply,options={}){
   assert.equal(w.BAMCO_CASES.current().revision,5);
   assert(d.getElementById('caseEntry').hidden);
   const choices=()=>[...d.querySelectorAll('#moduleLanding button')].map(b=>b.dataset.open||b.dataset.moduleDashboard);
-  assert.deepEqual(choices(),['setup','assessmentTypes','results']);
+  assert.deepEqual(choices(),['setup','equipment','assessmentTypes','results']);
   const click=s=>d.querySelector(s).click();
   click('[data-open="assessmentTypes"]');
   assert.deepEqual(choices(),['driveMenu','durabilityMenu','supplementaryMenu','comprehensiveMenu']);
@@ -461,7 +461,7 @@ function visit(path,url,reply,options={}){
     if(mode==='comprehensive'){
       assert(!d.getElementById('resultsPanel').classList.contains('hidden'));
       assert.equal(w.BAMCO_ASSESSMENT.reportMode(),'comprehensive');
-      assert.equal(d.querySelectorAll('[data-report-tab]').length,10);
+      assert.equal(d.querySelectorAll('[data-report-tab]').length,11);
       assert(d.getElementById('workPanel').classList.contains('hidden'));
       assert.equal(w.BAMCO_ASSESSMENT.scoreContext(),null);
     }

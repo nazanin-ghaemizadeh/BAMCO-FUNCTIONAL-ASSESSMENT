@@ -3,7 +3,7 @@ const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('fs'),assert=require('a
 const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
 const dom=new JSDOM(fs.readFileSync('./case.html','utf8'),{url:'https://preview.example',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc}),w=dom.window,d=w.document;
 w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};w.confirm=()=>true;w.structuredClone=structuredClone;w.fetch=async()=>{throw Error('offline test')};
-for(const f of ['data.js','durability-planner.js','legacy-planner.js','route-map.js','review-contract.js','report-charts.js','workbook-metadata.js','report-model.js','app.js','dropdowns.js','polish.js','pre-drive-checklist.js','day-workflow.js','report-art.js','report-ui.js'])w.eval(fs.readFileSync('./'+f,'utf8'));
+for(const f of ['data.js','durability-planner.js','legacy-planner.js','route-map.js','review-contract.js','report-charts.js','workbook-metadata.js','report-model.js','app.js','dropdowns.js','polish.js','pre-drive-checklist.js','day-workflow.js','report-art.js','equipment-catalog.js','equipment.js','report-ui.js'])w.eval(fs.readFileSync('./'+f,'utf8'));
 const api=w.BAMCO_ASSESSMENT;let saved;
 const click=s=>{require('./navigation.cjs')(d,s);if(s==='[data-open="results"]'&&d.getElementById('assessmentDashboard'))return;assert(d.querySelector(s),s);d.querySelector(s).click()},set=(id,v)=>{d.getElementById(id).value=v;d.getElementById(id).dispatchEvent(new w.Event('change',{bubbles:true}))},submit=id=>d.getElementById(id).dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
 api.open({setupComplete:false},v=>saved=structuredClone(v),false);d.querySelector('[data-open="setup"]').click();
@@ -13,7 +13,7 @@ assert.equal(api.drivePlan().reduce((s,p)=>s+p.km,0),6895);assert.equal(api.driv
 assert(api.eligibleTests('drive').every(t=>t.vehicle.gear.includes('Manual')));
 assert(!api.eligibleTests('drive').some(t=>t.sourceId==='T6.11.36'));
 // Case navigation follows the same hierarchy for every assessment type.
-assert.deepEqual([...d.querySelectorAll('#moduleLanding [data-open]')].map(el=>el.dataset.open),['setup','assessmentTypes','results']);
+assert.deepEqual([...d.querySelectorAll('#moduleLanding [data-open]')].map(el=>el.dataset.open),['setup','equipment','assessmentTypes','results']);
 click('[data-open="assessmentTypes"]');
 assert.equal(d.querySelectorAll('#moduleLanding [data-open]').length,4);
 for(const mode of ['drive','durability','supplementary','comprehensive']){

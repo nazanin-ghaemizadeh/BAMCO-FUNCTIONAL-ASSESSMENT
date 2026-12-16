@@ -14,6 +14,15 @@ icons.editSetup='<svg viewBox="0 0 160 128" aria-hidden="true"><ellipse cx="78" 
 for(const [mode,symbol] of Object.entries({drive:'drive',durability:'durability',supplementary:'static',comprehensive:'comprehensive'})){
  icons[mode]='<svg viewBox="0 0 160 128" aria-hidden="true"><use href="./assets/assessment-modules.svg#'+symbol+'"></use></svg>';
 }
+icons.equipment=`<svg viewBox="0 0 160 128" aria-hidden="true" fill="none" stroke="#8476a5" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+ <ellipse cx="80" cy="116" rx="54" ry="5" fill="#4b8d7b" opacity=".09" stroke="none"/>
+ <rect x="61" y="21" width="38" height="24" rx="8" fill="#e7dcf3"/>
+ <rect x="32" y="35" width="96" height="72" rx="12" fill="#f3edfb"/>
+ <path d="M32 46Q32 35 44 35H116Q128 35 128 46V65Q80 82 32 65Z" fill="#d5c1eb"/>
+ <rect x="70" y="60" width="20" height="20" rx="6" fill="#ffe1aa" stroke="#c69856"/>
+ <circle cx="119" cy="88" r="20" fill="#b3e8d8" stroke="#5d9d89"/><path d="m110 88 6 6 12-13" stroke="white" stroke-width="5"/>
+ <path d="M21 27h11m-5.5-5.5v11" stroke="#9ac8ef"/><path d="M128 19h12m-6-6v12" stroke="#e9b873"/>
+</svg>`;
 icons.observer='<svg viewBox="0 0 160 128" aria-hidden="true"><ellipse cx="80" cy="115" rx="48" ry="6" fill="#4b8d7b" opacity=".09" stroke="none"/><path d="M29 53l35-13 33 13 34-13v56l-34 13-33-13-35 13z" fill="#edf7f3" stroke="#78a99a" stroke-width="2.5" stroke-linejoin="round"/><path d="M64 40v56m33-43v56M40 88l17-13 14 6 19-12 18 8 11-12" fill="none" stroke="#8ebbad" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M80 13c-15 0-27 12-27 27 0 17 27 38 27 38s27-21 27-38c0-15-12-27-27-27z" fill="#d9c8e9" stroke="#9980b5" stroke-width="2.5"/><circle cx="80" cy="40" r="10" fill="#fbf7fd" stroke="#9980b5" stroke-width="2"/><path d="M127 15v10m-5-5h10" stroke="#b5a0d1" stroke-width="2.5"/><path d="M24 30v8m-4-4h8" stroke="#dfba7e" stroke-width="2.5"/></svg>';
 function polish(root){if(root.nodeType===3){if(root.parentElement&&!root.parentElement.closest('script,style,textarea,input,select,option,code,#assessmentName,.assessment-row-title,.report-user-text'))root.nodeValue=digits(root.nodeValue);return;}if(root.nodeType!==1&&root!==document.body)return;root.querySelectorAll?.('.gate-card').forEach(c=>{const i=c.querySelector('.gate-illustration');if(i&&!i.querySelector('svg'))i.innerHTML=icons[c.dataset.gateIcon || c.dataset.open]||car;});const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=walk.nextNode())if(!n.parentElement.closest('script,style,textarea,input,select,option,code,#assessmentName,.assessment-row-title,.report-user-text')){const value=digits(n.nodeValue);if(n.nodeValue!==value)n.nodeValue=value;}}
 const observer=new MutationObserver(ms=>{observer.disconnect();ms.forEach(m=>{if(m.type==='characterData')polish(m.target);else m.addedNodes.forEach(polish)});observer.observe(document.body,{childList:true,subtree:true,characterData:true});});polish(document.body);

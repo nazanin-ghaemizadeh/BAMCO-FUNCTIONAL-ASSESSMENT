@@ -120,8 +120,9 @@ function details(){
 }
 
 let view,model,caseKey,journeys,notes,sequence=0,activePromptRow,lastLanguage=lang();
-const tabs=['overview','summaryNav','details','trends','pointSummary','feedback','technical','compare','fuel','routes'];
+const tabs=['overview','equipment','summaryNav','details','trends','pointSummary','feedback','technical','compare','fuel','routes'];
 const icons={
+ equipment:'M4 7h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2 12h20m-12-1v3h4v-3',
  driver:'M12 3a4 4 0 1 1-.01 0M4 21v-2a8 6 0 0 1 16 0v2Z',
  quote:'M10 6q-7 0-7 8v4h7v-7H6q1-2 4-2ZM21 6q-7 0-7 8v4h7v-7h-4q1-2 4-2Z',
  target:'M21 12a9 9 0 1 1-9-9M17 12a5 5 0 1 1-5-5M12 12l8-8M16 8V4l4-3v4h3l-3 3z',
@@ -303,7 +304,7 @@ function render(){
  if(pdf){pdf.innerHTML=icon('pdf')+t(view.pdf?'pdfWait':'pdf');pdf.disabled=!!view.pdf}
  const previousScroll=host.querySelector('.report-tabs')?.scrollLeft||0;
  const nav=tabs.map(k=>`<button type="button" class="rd-nav-${k}" data-report-tab="${k}" aria-current="${view.tab===k?'page':'false'}">${icon(k)}<span>${t(k)}</span></button>`).join('');
- const pages={overview,summaryNav:()=>card(t('summary'),summaryTable(model)),details:()=>details()+evidence(),trends:trendView,pointSummary:pointsView,feedback:feedbackView,technical,compare:comparison,fuel:()=>roadView(true),routes:()=>roadView(false)};
+ const pages={overview,equipment:()=>card(t('equipment'),window.BAMCO_EQUIPMENT.dashboard()),summaryNav:()=>card(t('summary'),summaryTable(model)),details:()=>details()+evidence(),trends:trendView,pointSummary:pointsView,feedback:feedbackView,technical,compare:comparison,fuel:()=>roadView(true),routes:()=>roadView(false)};
  host.innerHTML=`<div class="rd-layout"><nav class="report-tabs" aria-label="${t('title')}">${nav}</nav><div class="report-content"><div class="rd-status" role="status">${esc(view.saveStatus||view.error||'')}${view.retry?button(t('retry'),'data-retry-save'):''}</div>${pages[view.tab]()}</div></div>`;
  host.querySelector('.report-tabs').scrollLeft=previousScroll;
  window.BAMCO_DROPDOWNS?.(host);
@@ -385,7 +386,7 @@ function overview(){
   </div>
   ${completionMeter(model)}
  </section>`;
- return hero+vehicleSpecs()+card(t('performance'),bars(model.rows),'','','performance')+card(t('distribution'),histogram(),'','','distribution')+card(t('radar'),model.rows.some(r=>r.visual>0)?radar(model.rows):empty(),'','','radar');
+ return hero+vehicleSpecs()+window.BAMCO_EQUIPMENT.overview()+card(t('performance'),bars(model.rows),'','','performance')+card(t('distribution'),histogram(),'','','distribution')+card(t('radar'),model.rows.some(r=>r.visual>0)?radar(model.rows):empty(),'','','radar');
 }
 
 function evidence(){
@@ -874,6 +875,8 @@ function reportSheets(){const m=model;let sheets=[{name:'Dashboard',rows:[[t('cr
   rows.flatMap(r=>r.subs.map(sub=>[t(key+'Band'),tx(r.name),tx(sub)])));
  sheets.push({name:'Point groups',rows:[[t('pointSummary'),t('criterion'),t('sub')],...pointRows],widths:[35,40,65]});
  if(view.comparisons.length){const cases=[{title:title(),snapshot:api.snapshot()},...view.comparisons],metrics=cases.map(c=>R.build(c.snapshot,{mode:view.mode,category:view.category})),units=new Map();metrics.forEach(m=>m.units.forEach(u=>units.set(u.key,u)));sheets.push({name:'Test comparison',rows:[[t('section'),t('criterion'),t('test'),...cases.map(c=>c.title)],...[...units].map(([key,u])=>[t(u.tab),tx(u.test.cat),testName(u.test),...metrics.map(m=>m.units.find(v=>v.key===key)?.avg??'')])],widths:[25,40,70,...cases.map(()=>28)]})}
+ const equipment=window.BAMCO_EQUIPMENT.report();
+ if(equipment.length)sheets.push({name:t('equipment'),rows:[[t('equipmentStatus'),...equipment[0].heads],...equipment.flatMap(group=>group.rows.map(row=>[group.label,...row]))],widths:[34,28,30,55]});
  return sheets;}
 function exportCharts(includeComparison=true){const charts=[{name:t('performance'),svg:Charts.columns(model.rows,chartOptions(t('performance')))},{name:t('distribution'),svg:Charts.quality(model.histogram,gradeLabels(),chartOptions(t('distribution')))},{name:t('radar'),svg:Charts.radar(R.criteria,[{title:title(),rows:model.rows}],chartOptions(t('radar')))}];if(includeComparison&&view.comparisons.length){const cases=[{title:title(),snapshot:api.snapshot()},...view.comparisons],metrics=cases.map(c=>R.build(c.snapshot,{mode:view.mode,category:view.category}));charts.push({name:t('overlap'),svg:Charts.radar(R.criteria,metrics.map((m,i)=>({title:cases[i].title,rows:m.rows})),{...chartOptions(t('overlap')),compare:true})});charts.push({name:t('criterionComparison'),svg:Charts.grouped(R.criteria.map(c=>({id:c.id,name:tx(c.name)})),metrics.map((m,i)=>({title:cases[i].title,values:Object.fromEntries(m.rows.map(r=>[r.id,r.avg]))})),chartOptions(t('criterionComparison')))});
  cases.forEach((c,i)=>charts.push({name:t('radar')+' · '+c.title,svg:Charts.radar(R.criteria,[{title:c.title,rows:metrics[i].rows,color:Charts.seriesColors[i%Charts.seriesColors.length]}],{...chartOptions(t('radar')),compare:true})}));
@@ -1047,6 +1050,14 @@ function pdfData(){
  chart(initial[0].name,initial[0].svg,473);
  chart(initial[1].name,initial[1].svg,385);
  if(model.rows.some(r=>r.visual>0))chart(initial[2].name,initial[2].svg,550);
+ const equipment=window.BAMCO_EQUIPMENT.report();
+ if(equipment.length){
+  section('equipment',t('equipment'));
+  for(const group of equipment){
+   heading(group.title);
+   grid([...group.heads.slice(0,2),group.label],group.rows,[22,27,51],{equipmentState:group.state});
+  }
+ }
  section('summary',t('summary'));
  const leaders=highlights(model.rows);
  if(leaders.length)blocks.push({kind:'highlights',items:leaders});
@@ -1158,6 +1169,7 @@ document.addEventListener('click',async event=>{
  if(d.mileage)return showMileage(d.mileage,d.trip);
  if('classification' in d)return classification();
  if('qualityGrade' in d)return showQuality(Number(d.qualityGrade));
+ if('showEquipment' in d)return changeTab('equipment');
  if(d.reportTab)return changeTab(d.reportTab);
  if('reportDetail' in d)return changeTab('details',{detail:d.reportDetail});
  if(d.reportTrend)return changeTab('trends',{filters:{...resetFilters(),test:d.reportTrend}});

@@ -631,11 +631,15 @@ const modes={
 const pages=new Map();
 let dashboardModule=null;
 let hasPermission=()=>true;
+function equipmentPermission(){
+ return hasPermission('setup')||(caseType?hasPermission(caseType):['drive','durability','static','comprehensive'].some(key=>hasPermission(key)));
+}
 function pageAllowed(page){
  if(!page)return false;
  if(page.tab==='modules')return true;
  if(page.tab==='results')return hasPermission('results');
  if(page.tab==='setup')return hasPermission('setup');
+ if(page.tab==='equipment')return equipmentPermission()||hasPermission('results');
  if(caseType){
    const mode=caseMode();
    if(page.scope)return page.scope===mode&&hasPermission('results');
@@ -650,7 +654,8 @@ function pageAllowed(page){
 function definePage(tab,path,parent,title,cards=null,scope=null){
  pages.set(tab,{tab,path,parent,title,cards,scope});
 }
-definePage('modules','',null,'پرونده خودرو',[['setup','مشخصات','editSetup'],['assessmentTypes','شروع ارزیابی','comprehensive'],['results','داشبورد نتایج','results']]);
+definePage('modules','',null,'پرونده خودرو',[['setup','مشخصات','editSetup'],['equipment','آپشن‌ها و اکسسوری‌ها','equipment'],['assessmentTypes','شروع ارزیابی','comprehensive'],['results','داشبورد نتایج','results']]);
+definePage('equipment','equipment','modules','آپشن‌ها و اکسسوری‌ها');
 definePage('results','dashboard','modules','داشبورد نتایج');
 definePage('setup','specifications','modules','تنظیم مشخصات خودرو و برنامه آزمون');
 definePage('assessmentTypes','types','modules','انتخاب نوع ارزیابی',Object.entries(modes).map(([key,m])=>[key+'Menu',m.label,key]));
@@ -671,7 +676,7 @@ function renderGate(){
  if(page?.cards){
    const grid=document.createElement('div');grid.className='gate-grid';
    const cards=page.tab==='modules'&&caseType
-     ?[['setup','مشخصات','editSetup'],[caseMode(),'شروع ارزیابی',caseMode()],[caseMode()+'Dashboard','داشبورد نتایج','results']]:page.cards;
+     ?[['setup','مشخصات','editSetup'],['equipment','آپشن‌ها و اکسسوری‌ها','equipment'],[caseMode(),'شروع ارزیابی',caseMode()],[caseMode()+'Dashboard','داشبورد نتایج','results']]:page.cards;
    for(const [destination,label,icon] of cards){
      if(!pageAllowed(pages.get(destination)))continue;
      const card=document.createElement('button');card.type='button';card.className='gate-card';card.dataset.gateIcon=icon;
@@ -727,7 +732,7 @@ function restoreRoute(){
    }
  }
  if(!pageAllowed(page)){page=pages.get('modules');section='days'}
- if(!state.setupComplete&&!page.cards&&page.tab!=='setup'){page=pages.get(hasPermission('setup')?'setup':'modules');section='days'}
+ if(!state.setupComplete&&!page.cards&&!['setup','equipment'].includes(page.tab)){page=pages.get(hasPermission('setup')?'setup':'modules');section='days'}
  activatePage(page);
  dayScreen=section;
  if(page.tab==='comprehensive')state.comprehensiveDay=day;
@@ -772,6 +777,21 @@ if(daily&&dayScreen!=='days'){
 byId('pageSub').textContent=state.tab==='setup'&&caseType?'':titles[state.tab]?.[1]||'';
 byId('headerVehicle').textContent=conf().vclass+' · '+conf().body+' · '+conf().power+' · '+conf().driveType;
 byId('setupPanel').classList.toggle('hidden',state.tab!=='setup');
+const equipment=byId('equipmentPanel');
+if(equipment){
+ equipment.classList.toggle('hidden',state.tab!=='equipment');
+ if(state.tab==='equipment'){
+  const generation=caseGeneration;
+  window.BAMCO_EQUIPMENT?.mount(equipment,generation,readOnly||!equipmentPermission(),choices=>{
+   if(generation!==caseGeneration||state.tab!=='equipment'||readOnly||!equipmentPermission())return false;
+   const before=state.missions;
+   state.missions={...before,'equipment:general':choices};
+   if(save())return true;
+   state.missions=before;
+   return false;
+  });
+ }else if(equipment.childElementCount)equipment.replaceChildren();
+}
 byId('workPanel').classList.toggle('hidden',!['drive','durability','supplementary','comprehensive'].includes(state.tab));
 byId('resultsPanel').classList.toggle('hidden',state.tab!=='results');
 document.querySelectorAll('.bamco-day-final,.bamco-day-extra').forEach(el=>el.remove());
@@ -824,7 +844,7 @@ function changeTab(tab){
  let page=pages.get(tab);
  if(!pageAllowed(page))return;
  startAfterSetup=Boolean(caseType&&tab===caseMode()&&!state.setupComplete);
- if(!state.setupComplete&&!page.cards&&tab!=='setup'){
+ if(!state.setupComplete&&!page.cards&&!['setup','equipment'].includes(tab)){
    toast('ابتدا مشخصات خودرو را ثبت کنید.');
    page=pages.get(hasPermission('setup')?'setup':'modules');
  }
@@ -1064,7 +1084,7 @@ window.BAMCO_ASSESSMENT={
     syncPhaseSettings();
     if(phases&&hasDurabilitySetup()){state.durabilitySchedule=phases.manualPlan(snapshot(),readOnly,targetRows());state.config.durDays=state.durabilitySchedule.length;state.config.durabilityPhaseVersion=Math.max(2,Number(state.config.durabilityPhaseVersion)||0);}
     // The daily and setup forms may contain drafts that have not been submitted.
-    if(scoreContext()?.section==='scores'||state.tab==='results'){
+    if(scoreContext()?.section==='scores'||state.tab==='results'||state.tab==='equipment'){
       const focus=document.activeElement;
       const editingNote=focus?.matches('textarea[data-note],textarea[data-custom-note]');
       const cursor=editingNote?[focus.selectionStart,focus.selectionEnd]:null;

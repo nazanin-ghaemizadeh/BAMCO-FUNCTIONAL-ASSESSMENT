@@ -313,8 +313,8 @@ async function create(d,valid=()=>true){
    y+=h+12;
   }
  }
- async function table({heads,rows,widths,band,meters,phases,symbols,criteria,roadColumn,grades,gradeColumn}){
-  const hc={strength:'#246958',review:'#896218',weakness:'#a13e51'}[band]||teal;
+ async function table({heads,rows,widths,band,equipmentState,meters,phases,symbols,criteria,roadColumn,grades,gradeColumn}){
+  const hc=equipmentState==='required'?'#96432e':{strength:'#246958',review:'#896218',weakness:'#a13e51'}[band]||teal;
   if(!rows.length||rows.length===1&&rows[0].length===1&&heads.length!==1){await space(48);rect(M,y,A,44,pale,8);text(rows[0]?.[0]||label('noData','No data'),W/2,y+22,15,muted);y+=60;return}
   const sizes=heads.map((_,i)=>widths?widths[i]*A/100:A/heads.length),size=heads.length>=7?13:14,step=22;
   const roadKeys=index=>(roadColumn?.keys[index]||[]).filter(key=>roadImages.has(key));
@@ -366,7 +366,8 @@ async function create(d,valid=()=>true){
     if(y+step+18>B){await finish();begin();header()}
     const count=Math.max(1,Math.floor((B-y-18)/step)),part=cells.map(c=>c.splice(0,count));
     const bg={urban:'#eff8fc',nonUrban:'#f1faf5',total:'#dfefe8'}[phases?.[index]];
-    paint(part,height(part),bg||(index%2?'#f3f8f5':'#fff'),false,row,index);
+    const stripe=equipmentState==='required'?'#fff5ef':'#f3f8f5';
+    paint(part,height(part),bg||(index%2?stripe:'#fff'),false,row,index);
    }
   }y+=22;
  }

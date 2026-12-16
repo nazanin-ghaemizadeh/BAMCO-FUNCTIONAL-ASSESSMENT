@@ -1,5 +1,8 @@
 (function(){
 const text={
+ equipmentStatus:['وضعیت تجهیز','Equipment status','配置状态'],
+ equipment:['آپشن‌ها و اکسسوری‌ها','Options & accessories','选装配置与附件'],
+
  loadKerb:['وزن خالص خودرو','Vehicle kerb weight','车辆整备质量'],loadDriver:['فقط راننده','Driver only','仅驾驶员'],loadOccupants:['سرنشینان کامل','All passenger seats occupied','全员乘坐'],loadFull:['بار کامل','Full load','满载'],loadHalf:['نیمه بار','Half load','半载'],loadBootFull:['بار کامل صندوق','Fully loaded luggage compartment','行李厢满载'],loadBootEmpty:['بدون بار صندوق','Empty luggage compartment','行李厢空载'],loadTow:['بار یدک','Trailer load','拖挂载荷'],
 
  mixed:['ترکیبی','Mixed roads','混合道路'],

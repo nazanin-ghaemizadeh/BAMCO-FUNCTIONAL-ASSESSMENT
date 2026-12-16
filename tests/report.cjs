@@ -4,8 +4,8 @@ const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.mess
 const w=new JSDOM(fs.readFileSync('case.html','utf8'),{url:'https://example.test',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc}).window,d=w.document;
 w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};w.confirm=()=>true;w.structuredClone=structuredClone;w.TextEncoder=TextEncoder;w.BAMCO_PORTAL={token:async()=>'fixture',rpc:async()=>({data:{id:'prompt-fixture',definition:{title:'Test prompt',content:'Analyse recorded answers.',version:1}}})};w.AbortSignal=AbortSignal;
 w.fetch=async()=>{throw Error('offline')};
-for(const f of ['translations-en.js','translations-zh.js','planning-translations.js','dashboard-translations.js','pre-drive-checklist.js','i18n.js','data.js','durability-planner.js','legacy-planner.js','route-map.js','review-contract.js','catalog-banks.js','report-charts.js','report-export.js','workbook-metadata.js','report-model.js','app.js','dropdowns.js','polish.js','day-workflow.js','report-art.js','report-ui.js'])w.eval(fs.readFileSync(f,'utf8'));
-assert.equal(typeof w.BAMCO_REPORT_EXPORT.build,'function');for(const file of ['report-charts.js','review-contract.js','report-export.js','report-model.js','report-art.js','report-ui.js'])assert([...d.querySelector("#caseAssets").content.querySelectorAll("script[src]")].some(s=>s.src.includes('/'+file+'?')),file+' must be loaded in production');
+for(const f of ['translations-en.js','translations-zh.js','planning-translations.js','dashboard-translations.js','pre-drive-checklist.js','i18n.js','data.js','durability-planner.js','legacy-planner.js','route-map.js','review-contract.js','catalog-banks.js','report-charts.js','report-export.js','workbook-metadata.js','report-model.js','app.js','dropdowns.js','polish.js','day-workflow.js','report-art.js','equipment-catalog.js','equipment.js','report-ui.js'])w.eval(fs.readFileSync(f,'utf8'));
+assert.equal(typeof w.BAMCO_REPORT_EXPORT.build,'function');for(const file of ['report-charts.js','review-contract.js','report-export.js','report-model.js','report-art.js','equipment-catalog.js','equipment.js','report-ui.js'])assert([...d.querySelector("#caseAssets").content.querySelectorAll("script[src]")].some(s=>s.src.includes('/'+file+'?')),file+' must be loaded in production');
 d.getElementById('caseView').hidden=false;
 d.getElementById('workspaceMain').hidden=false;
 const api=w.BAMCO_ASSESSMENT,R=w.BAMCO_REPORT,tick=()=>new Promise(r=>setTimeout(r,20)),click=s=>{require('./navigation.cjs')(d,s);if(s==='[data-open="results"]'&&d.getElementById('assessmentDashboard'))return;assert(d.querySelector(s),s);d.querySelector(s).click()},change=(id,v)=>{const e=d.getElementById(id);assert(e,id);e.value=v;e.dispatchEvent(new w.Event('change',{bubbles:true}))};
@@ -109,7 +109,7 @@ source.missions['results:general'].history=[{at:'2026-03-16',action:'PRIVATE CHA
 Object.assign(source.missions['drive:'+day1],{fuelOdometer:1000,fuelLiters:30});
 source.missions['drive:'+day2]={...source.missions['drive:'+day2],fuelOdometer:1300,fuelLiters:24};
 const comparison=structuredClone(source);comparison.records[`drive:${day1}:${drive.id}`].score=10;comparison.records[`drive:${day2}:${drive.id}`].score=8;
-api.open(source,v=>{saved=structuredClone(v);writes++},false);click('[data-open="results"]');await tick();assert(d.querySelector('.reference-score'));assert(d.querySelectorAll('.report-tabs [data-report-tab]').length===10);
+api.open(source,v=>{saved=structuredClone(v);writes++},false);click('[data-open="results"]');await tick();assert(d.querySelector('.reference-score'));assert(d.querySelectorAll('.report-tabs [data-report-tab]').length===11);
 assert.equal(d.querySelectorAll('#assessmentTabActions button').length,1);assert.equal(d.querySelector('[data-dashboard-pdf]').textContent.trim(),'گزارش ارزیابی');
 assert.equal(d.querySelectorAll('[data-report-photo]').length,1);
 assert(d.querySelector('[data-dashboard-pdf]').classList.contains('secondary'));assert(!d.querySelector('[data-dashboard-pdf]').classList.contains('primary'));
@@ -383,5 +383,50 @@ for(const mode of ['drive','durability','supplementary','comprehensive']){
  click('#backModulesBtn');
  assert(d.querySelector('[data-module-dashboard="'+mode+'"]'));
 }
+// Inventory selections belong to a case, including mixed/legacy cases.
+const inventory=w.BAMCO_EQUIPMENT_CATALOG.flatMap(g=>g.items);
+assert.equal(inventory.length,766);
+assert.equal(new Set(inventory.map(r=>r[0])).size,766);
+assert(inventory.every(([id,fa,en,zh])=>/^[FA]\d{3}$/.test(id)&&fa&&en&&zh));
+const selectItem=(id,state)=>d.querySelector(`[data-eq-id="${id}"][value="${state}"]`);
+const equipmentKey='equipment:general';
+for(const type of ['drive','durability','static','comprehensive',null]){
+ let record;
+ api.open({setupComplete:false,missions:{'drive:1':{date:'1405/01/01'}}},s=>record=structuredClone(s),false,()=>true,type);
+ click('[data-open="equipment"]');
+ assert.equal(d.body.dataset.view,'equipment');
+ assert.equal(d.querySelectorAll('.eq-section').length,55);
+ assert(!selectItem('F001','present').checked);
+ selectItem('F001','present').click();
+ selectItem('F002','present').click();
+ selectItem('F002','required').click();
+ assert(!selectItem('F002','present').checked);
+ selectItem('F003','required').click();
+ selectItem('F003','required').click();
+ click('[data-eq-kind="A"]');
+ const query=d.querySelector('[data-eq-query]');
+ query.value='A۲۲۰';query.dispatchEvent(new w.Event('input',{bubbles:true}));
+ selectItem('A220','required').click();
+ assert.deepEqual(record.missions[equipmentKey],{F001:'present',F002:'required',A220:'required'});
+ assert.equal(record.missions['drive:1'].date,'1405/01/01');
+ record.setupComplete=true;
+ api.open(record,()=>assert.fail('Locked case was edited'),true,()=>true,type);
+ click('[data-open="equipment"]');
+ assert(selectItem('F001','present').checked);
+ assert(selectItem('F001','present').disabled);
+ click('#backModulesBtn');
+ if(type)click('[data-module-dashboard]');else click('[data-open="results"]');
+ click('[data-show-equipment]');
+ assert.equal(d.querySelectorAll('.eq-results .eq-present li').length,1);
+ assert.equal(d.querySelectorAll('.eq-results .eq-required li').length,2);
+ const report=w.BAMCO_DASHBOARD.pdfData();
+ assert.deepEqual(Array.from(report.blocks.filter(b=>b.equipmentState),b=>b.rows.length),[1,2]);
+ assert(!JSON.stringify(report.blocks.filter(b=>b.equipmentState)).includes(inventory[2][1]));
+}
+api.open({setupComplete:true},()=>assert.fail('Results-only permission wrote a choice'),false,k=>k==='results','drive');
+click('[data-open="equipment"]');
+assert(selectItem('F001','present').disabled);
+assert(!selectItem('F001','present').checked);
+assert.equal(w.BAMCO_EQUIPMENT.report().length,0);
 assert.deepEqual(errors,[]);w.close();console.log('PASS reports: route totals, daily aggregation, checkpoint trends, custom scores, weights, XLSX, completed-case comparison, persistence, readonly, stale requests, AI contract, static form placement and Excel load labels.');
 })().catch(e=>{console.error(e);process.exit(1)});

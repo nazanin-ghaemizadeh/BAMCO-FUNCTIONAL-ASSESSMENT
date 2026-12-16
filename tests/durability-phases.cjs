@@ -64,7 +64,7 @@ assert.equal(used.mileage.durability[1],240);
  const group=load=>[...d.querySelectorAll('[data-phase-load-card]')].find(e=>e.dataset.phaseLoadCard===load);
  const choice=(load,index=0)=>group(load).querySelectorAll('[data-circuit-route]')[index];
  const distance=(load,index=0)=>group(load).querySelectorAll('[data-circuit-distance]')[index];
- open();assert.equal(d.querySelectorAll('#moduleLanding .gate-card').length,3);
+ open();assert.equal(d.querySelectorAll('#moduleLanding .gate-card').length,4);
  click('[data-open=durability]');assert.equal(d.querySelectorAll('.phase-card').length,4);assert.match(d.querySelector('.phase-card').textContent,/۰ روز/);
  app.openPhase(1,'days');assert.equal(d.querySelectorAll('[data-day]').length,0);app.openPhase(1);assert.equal(d.querySelectorAll('[data-phase-coverage]').length,5);assert.equal(d.querySelectorAll('[data-phase-day]').length,0);
  const loads=[...d.querySelectorAll('[data-phase-add-circuit]')].map(e=>e.dataset.phaseAddCircuit);assert(loads.length>=2);const load=loads[0],other=loads[1];

@@ -198,6 +198,7 @@ html[lang=fa] #assessmentHub .bw-form-card {font-family:'Assessment Latin','B Na
 .bw-definitions th:first-child {width:3.6rem}
 .bw-definitions th:nth-child(2) {width:32%}
 html[dir] #assessmentHub .bw-definitions :is(th,td):not(:first-child) {text-align:start!important; overflow-wrap:anywhere}
+html[dir] #assessmentHub .bw-definitions td:nth-child(3) {text-align:justify!important; text-align-last:start}
 .bw-definitions td:nth-child(2) {font-weight:700; color:#315744}
 @media(max-width:540px){
   .bw-form-heading {gap:8px}

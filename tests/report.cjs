@@ -512,7 +512,7 @@ assert(!d.querySelector('[data-fr-score],[data-fr-remove],[data-fr-undo],[data-f
 click('[data-fr-close]');api.home();
 w.BAMCO_I18N.setLanguage('en');
 const measured=structuredClone(source);
-Object.assign(measured.config,{body:'Off-road',bedMeasurementsMm:{cabLeft:14},bedReadingsMm:{before:{cabLeft:4.6,cabRight:0,axisLeft:452.5,archRight:0},after:{cabLeft:4.9,axisLeft:451.3,archRight:0}}});
+Object.assign(measured.config,{body:'Off-road',bedMeasurementsMm:{cabLeft:14},bedReadingsMm:{before:{cabLeft:4.6,seatPanel:0,cabRight:452.5,cabLeftLower:0,axisLeft:30},after:{cabLeft:4.9,cabRight:451.3,cabLeftLower:0,axisLeft:60}}});
 api.open(measured,()=>{},false);click('[data-open="results"]');await tick();
 click('[data-report-tab="bed"]');
 assert.equal(d.querySelectorAll('.bed-report .bed-line').length,7);

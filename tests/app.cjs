@@ -15,7 +15,11 @@ set('body','Sedan');assert(d.getElementById('bedMeasurements').hidden);
 set('docFuel-urban','۹٫۲');set('docFuel-nonUrban','6.7');set('docFuel-combined','7,8');
 set('twoDiff','yes');set('driveType','4WD');set('body','Pickup');
 assert(!d.querySelector('#bedMeasurements').hidden);
-for(const id of [1,2]){
+for(const attr of ['bed-pin','bed-dim']){
+ const maps=[...d.querySelectorAll('#bedMeasurements .bed-view')].map(view=>[...view.querySelectorAll('[data-'+attr+']')].map(el=>Number(el.getAttribute('data-'+attr))).sort());
+ assert.deepEqual(maps,[[1,2,3],[1,4,5],[3,6,7]]);
+}
+for(const id of [1,3]){
  const pins=d.querySelectorAll('#bedMeasurements [data-bed-pin="'+id+'"]');
  assert.equal(pins.length,2);
  assert([...pins].every(pin=>pin.getAttribute('aria-controls')==='bed-'+id));
@@ -29,8 +33,8 @@ set('bed-after-1','10');assert.equal(d.getElementById('bed-delta-1').textContent
 set('bed-after-3','۳۸۰٫۲');set('bed-after-5','0');set('bed-3','۳۸۰٫۵');
 assert.equal(d.getElementById('bed-delta-3').textContent,'−0.08%');set('bed-5','0');set('bed-7','-2');submit('vehicleForm');assert(!saved);
 set('bed-7','12,5');d.querySelector('#bed-7').dispatchEvent(new w.Event('input',{bubbles:true}));
-set('gear','Manual');set('share-urban','20');set('share-hot','20');submit('vehicleForm');assert(saved);assert.deepEqual(saved.config.bedReadingsMm.before,{axisLeft:380.5,archRight:0,seatPanel:12.5});
-assert.deepEqual(saved.config.bedReadingsMm.after,{axisLeft:380.2,archRight:0,cabLeft:10});assert.deepEqual(saved.config.documentFuel,{urban:9.2,nonUrban:6.7,combined:7.8});assert.equal(saved.durabilitySchedule.length,saved.config.durDays);
+set('gear','Manual');set('share-urban','20');set('share-hot','20');submit('vehicleForm');assert(saved);assert.deepEqual(saved.config.bedReadingsMm.before,{cabRight:380.5,cabLeftLower:0,cabRightLower:12.5});
+assert.deepEqual(saved.config.bedReadingsMm.after,{cabRight:380.2,cabLeftLower:0,cabLeft:10});assert.deepEqual(saved.config.documentFuel,{urban:9.2,nonUrban:6.7,combined:7.8});assert.equal(saved.durabilitySchedule.length,saved.config.durDays);
 assert.equal(api.drivePlan().reduce((s,p)=>s+p.km,0),6895);assert.equal(api.drivePlan().length,26);
 assert(api.eligibleTests('drive').every(t=>t.vehicle.gear.includes('Manual')));
 assert(!api.eligibleTests('drive').some(t=>t.sourceId==='T6.11.36'));

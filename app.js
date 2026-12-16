@@ -316,12 +316,12 @@ function fuelIcon(key){
 // Measurements are independent millimetre readings, never inferred from the illustration.
 const bedMeasures=[
  ['cabLeft','فاصله بین کارگو و کابین سمت چپ'],
+ ['seatPanel','فاصله لبه کارگو وسط از سینی پشت صندلی'],
  ['cabRight','فاصله بین کارگو و کابین سمت راست'],
- ['axisLeft','فاصله خط مرکزی گلگیر عقب با کارگو سمت چپ'],
- ['axisRight','فاصله خط مرکزی گلگیر عقب با کارگو سمت راست'],
- ['archRight','فاصله بین لبه کارگو به با گلگیر عقب راست'],
- ['archLeft','فاصله بین لبه کارگو به با گلگیر عقب چپ'],
- ['seatPanel','فاصله لبه کارگو وسط از سینی پشت صندلی']
+ ['cabLeftMiddle','فاصله بین کارگو و کابین سمت چپ، وسط'],
+ ['cabLeftLower','فاصله بین کارگو و کابین سمت چپ، پایین'],
+ ['cabRightMiddle','فاصله بین کارگو و کابین سمت راست، وسط'],
+ ['cabRightLower','فاصله بین کارگو و کابین سمت راست، پایین']
 ];
 function bedDiagram(prefix='bed-'){
  const pin=(n,x,y,h)=>`<button type="button" class="bed-pin" data-bed-pin="${n}" style="left:${x/4.8}%;top:${y/h*100}%" aria-label="${bedMeasures[n-1][1]}" aria-controls="${prefix}${n}"><span data-no-translate style="pointer-events:none">${bedValue(n)}</span></button>`;
@@ -352,16 +352,17 @@ function bedDiagram(prefix='bed-'){
   <path d="M440 50v19m0 72v19" stroke="#d47063" stroke-width="7"/>
   <path d="M230 79v52" stroke="#e1ac62" stroke-width="5"/>
   ${measure(1,'M233 157h30','M239 152l-6 5 6 5m18-10 6 5-6 5','M248 157v31')}
-  ${measure(2,'M233 53h30','M239 48l-6 5 6 5m18-10 6 5-6 5','M248 53V22')}
-  ${measure(7,'M233 105h30','M239 100l-6 5 6 5m18-10 6 5-6 5','M263 105h39')}
- </svg>${pin(1,248,190,210)}${pin(2,248,20,210)}${pin(7,315,105,210)}</div></div>`;
+  ${measure(3,'M233 53h30','M239 48l-6 5 6 5m18-10 6 5-6 5','M248 53V22')}
+  ${measure(2,'M233 105h30','M239 100l-6 5 6 5m18-10 6 5-6 5','M263 105h39')}
+ </svg>${pin(3,248,20,210)}${pin(2,315,105,210)}${pin(1,248,190,210)}</div></div>`;
  const wheel=x=>`<g transform="translate(${x} 119)">
   <circle r="30" fill="#293e49"/><circle r="25" stroke="#57717b" stroke-width="2" fill="none"/>
   <circle r="18" fill="#dbe8ec"/><path d="M-14 0h28M0-14v28M-10-10l20 20M10-10l-20 20" stroke="#7798a1" stroke-width="5"/><circle r="6" fill="#46646c"/></g>`;
  function side(right){
-  const gap=right?2:1,axial=right?4:3,arch=right?5:6;
+  const [upper,middle,lower]=right?[3,6,7]:[1,4,5];
+  const across=(id,y,leader)=>measure(id,`M233 ${y}h30`,`M239 ${y-5}l-6 5 6 5m18-10 6 5-6 5`,leader);
   return `<div class="bed-view"><span>${right?'نمای سمت راست':'نمای سمت چپ'}</span><div class="bed-sketch">
-  <svg viewBox="0 0 480 198" aria-hidden="true"><g transform="${right?'translate(480 0) scale(-1 1)':'translate(0 0)'}">
+  <svg viewBox="0 0 480 176" aria-hidden="true"><g transform="${right?'translate(480 0) scale(-1 1)':'translate(0 0)'}">
    <ellipse cx="243" cy="147" rx="209" ry="5" fill="#d9e8e7"/>
    <path d="M42 96h396v19H42z" fill="#435b64"/>
    <g fill="#bcded5" stroke="#4d837c" stroke-width="2" stroke-linejoin="round">
@@ -375,11 +376,13 @@ function bedDiagram(prefix='bed-'){
    <path d="M30 88h15v11H30" fill="#ffd698"/><path d="M430 59h14v22h-14z" fill="#d47063"/>
    <path d="M25 107h35m95 7h76m178-5h39" stroke="#4e6871" stroke-linecap="round" stroke-width="8"/>
    ${wheel(106)}${wheel(352)}
-   <rect x="234" y="49" width="28" height="46" fill="#b9ece2" opacity=".55"/>
-   ${measure(gap,'M233 66h30','M239 61l-6 5 6 5m18-10 6 5-6 5','M248 66V21')}
-   ${measure(axial,'M263 172H352','M270 167l-7 5 7 5M345 167l7 5-7 5','M263 119v61M352 119v61')}
-   ${measure(arch,'M352 49V76','M347 55l5-6 5 6M347 70l5 6 5-6','M352 63h42')}
-  </g></svg>${pin(gap,right?232:248,22,198)}${pin(axial,right?172:308,172,198)}${pin(arch,right?78:402,63,198)}</div></div>`;
+   <rect x="234" y="49" width="28" height="62" fill="#f3fbf9"/>
+   <path d="M233 48v64m30-64v64" stroke="#487873" stroke-width="2"/>
+   <path d="M191 82h41" stroke="white" stroke-width="5"/>
+   ${across(upper,57,'M248 57V22')}
+   ${across(middle,82,'M233 82H181')}
+   ${across(lower,107,'M248 107v40')}
+  </g></svg>${pin(upper,right?232:248,22,176)}${pin(middle,right?299:181,82,176)}${pin(lower,right?232:248,146,176)}</div></div>`;
  }
  return top+side(false)+side(true);
 }
@@ -466,12 +469,14 @@ function renderBedMeasurements(){
 }
 function readBedMeasurements(config){
  if(byId('bedMeasurements').hidden)return true;
- const readings={before:{},after:{}};
+ // Retain retired wheel-arch readings without assigning them to the new cab gaps.
+ const old=config.bedReadingsMm;
+ const readings={before:{...old?.before},after:{...old?.after}};
  for(const [i,[key]] of bedMeasures.entries()){
   for(const period of ['before','after']){
    const field=byId((period==='before'?'bed-':'bed-after-')+(i+1));
    const value=bedNumber(field);
-   if(value===null)continue;
+   if(value===null){delete readings[period][key];continue}
    if(!Number.isFinite(value)){
     field.setCustomValidity(window.BAMCO_I18N?.text('فاصله را به میلی‌متر وارد کنید.')||'فاصله را به میلی‌متر وارد کنید.');
     field.reportValidity();return false;

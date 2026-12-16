@@ -43,6 +43,11 @@
 .fr-meta button[data-fr-undo]{color:#16644c;background:#ecf8f2;border:1px solid #b6dbca;padding:6px 12px;border-radius:11px;margin-inline-start:auto}
 #frReview h3{margin:6px 0 11px;font-size:1.06em;text-align:start}
 .fr-evidence{margin:0 0 12px;color:#725534;background:#fffbf2;padding:6px 12px;border-radius:10px;font-size:.91em;white-space:pre-wrap}
+.fr-note{display:flex;align-items:center;gap:12px;width:100%;margin:0;white-space:normal}
+.fr-note span{flex:none;font-weight:bold}
+#frReview .fr-note textarea{flex:1;min-width:0;margin:0;padding:7px 10px;border:1px solid #e8dfc7;background:#fff;border-radius:9px;color:#23483f;font:inherit;line-height:1.55;min-height:40px;max-height:160px;field-sizing:content;resize:vertical}
+#frReview .fr-note textarea:focus{outline:2px solid #88c2af;border-color:transparent}
+@media(max-width:600px){.fr-note{flex-direction:column;align-items:stretch;gap:4px}#frReview .fr-note textarea{font-size:16px;width:100%;flex:auto}}
 .fr-evidence img{width:62px;height:51px;object-fit:contain;border-radius:8px}
 .fr-rate .red{--tone:#b44250;--fill:#fff0f2}
 .fr-rate .orange{--tone:#ae5816;--fill:#fff1e5}
@@ -93,7 +98,7 @@
  .fr-rate{display:grid;gap:7px;grid-template-columns:1fr auto}
  .fr-rate strong{text-align:start}
  .fr-rate button[data-fr-clear]{padding:4px;font-size:.9em}
- .fr-scale{grid-row:2;grid-column:1/-1;width:100%;max-width:none;gap:3px}
+ .fr-scale{grid-row:1;grid-column:1/-1;width:100%;max-width:none;gap:3px}
  .fr-scale button{border-radius:8px}
  #frReview h3{margin:5px 0}
  .fr-dialog footer:not([hidden]){padding:7px;gap:8px}

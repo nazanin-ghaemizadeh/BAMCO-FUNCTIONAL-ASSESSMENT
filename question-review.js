@@ -2,6 +2,7 @@
 'use strict';
 const app=window.BAMCO_ASSESSMENT;
 const labels={
+ note:['نظر ارزیاب','Evaluator comment','评价意见'],addNote:['نظر خود را بنویسید…','Add a comment…','填写评价意见…'],
  title:['بررسی نهایی','Final review','最终复核'],close:['بستن','Close','关闭'],
  drive:['قابلیت رانندگی','Drivability','驾驶性能'],durability:['دوام','Durability','耐久性'],
  comprehensive:['ارزیابی جامع','Comprehensive assessment','综合评估'],supplementary:['ارزیابی استاتیک','Static assessment','静态评估'],
@@ -73,9 +74,10 @@ function openReview(){
  if(!ctx.tabs.length)return;
  context=ctx;changed=false;
  const rows=ctx.rows(),size=20;
+ const searchKey=r=>textKey([name(r),r.cat,r.sub,r.note,location(r)].join(' '));
  rows.forEach((r,index)=>{
   r.index=index;r.cat=tr(r.test.cat);r.sub=tr(r.test.sub);r.period=period(r);r.section=t(r.tab);
-  r.search=textKey([name(r),r.cat,r.sub,r.note,location(r)].join(' '));
+  r.search=searchKey(r);
  });
  const dlg=panel=modal('frReview','frTitle',`
   <header><span class="fr-icon">${window.BAMCO_REPORT_ART?.image('focus')||''}</span><h2 id="frTitle">${t('title')}</h2><span class="fr-sync" role="status"></span>
@@ -109,13 +111,35 @@ function openReview(){
   return `<article data-fr-row="${r.index}" class="${r.excluded?'fr-muted':''}">
     <div class="fr-meta"><b>${esc(location(r))}</b><span>${esc([r.cat,r.sub].filter(Boolean).join(' · '))}</span>${action}</div>
     <h3 dir="auto">${esc(name(r))}</h3>
-    ${r.note||picture?`<div class="fr-evidence">${picture?`<img loading="lazy" src="${r.photo}" alt="${t('photo')}">`:''}<span dir="auto">${esc(r.note)}</span></div>`:''}
-    <div class="fr-rate"><strong class="${colors[r.score]||''}">${r.score?`<bdi dir="ltr">${number(r.score)} / ${number(10)}</bdi>`:t('open')}</strong>
+    ${editable||r.note||picture?`<div class="fr-evidence">${picture?`<img loading="lazy" src="${r.photo}" alt="${t('photo')}">`:''}${editable?
+     `<label class="fr-note"><span>${t('note')}</span><textarea rows="1" dir="auto" data-fr-note placeholder="${t('addNote')}">${esc(r.note)}</textarea></label>`:
+     `<span dir="auto">${esc(r.note)}</span>`}</div>`:''}
+    <div class="fr-rate">${rating?'':`<strong class="${colors[r.score]||''}">${r.score?t('score')+' '+number(r.score):t('open')}</strong>`}
      ${r.blocked&&!r.excluded?`<small>${t('mileage')}</small>`:rating}
      ${rating&&r.score?`<button type="button" data-fr-clear>${t('clear')}</button>`:''}</div>
    </article>`;
  }
+ let pendingNote,timer;
+ function flushNote(){
+  clearTimeout(timer);
+  if(!pendingNote)return;
+  const {row,value}=pendingNote;
+  pendingNote=null;
+  if(row.note===value||!ctx.valid())return;
+  if(!ctx.setNote(row,value)){$('.fr-sync').textContent=t('failed');return}
+  row.search=searchKey(row);
+  changed=true;
+ }
+ list.addEventListener('input',e=>{
+  if(!e.target.matches('[data-fr-note]'))return;
+  const row=rows[e.target.closest('[data-fr-row]').dataset.frRow];
+  if(pendingNote&&pendingNote.row!==row)flushNote();
+  pendingNote={row,value:e.target.value};
+  clearTimeout(timer);timer=setTimeout(flushNote,500);
+ });
+ list.addEventListener('focusout',flushNote);
  function draw(reset=false){
+  flushNote();
   if(reset)page=0;
   const q=textKey($('input').value),filters=[...dlg.querySelectorAll('[data-fr-filter]')].filter(s=>s.value);
   const matches=rows.filter(r=>(!q||r.search.includes(q))&&filters.every(s=>r[s.dataset.frFilter]===s.value));
@@ -145,6 +169,7 @@ function openReview(){
  dlg.onclick=e=>{
   const btn=e.target.closest('button');
   if(!btn||!context?.valid())return;
+  flushNote();
   if(btn.hasAttribute('data-fr-close'))return dlg.close();
   if(btn.dataset.frStatus){status=btn.dataset.frStatus;draw(true);$('[data-fr-status="'+status+'"]').focus();return}
   if(btn.matches('[data-fr-prev],[data-fr-next]')){page+=btn.hasAttribute('data-fr-prev')?-1:1;list.scrollTop=0;draw();return}
@@ -162,6 +187,7 @@ function openReview(){
   }
  };
  dlg.onclose=()=>{
+  flushNote();
   dlg.statusObserver?.disconnect();dlg.remove();
   if(panel!==dlg)return;
   panel=context=null;

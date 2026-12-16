@@ -475,11 +475,23 @@ assert.equal(submitted.records[record2].score,9);assert.equal(submitted.records[
 click('[data-fr-status=removed]');assert.equal(d.querySelectorAll('[data-fr-row]').length,1);
 click('[data-fr-undo]');assert(!api.excluded('drive:'+day1,drive.id));assert.equal(progress().total,prev.total);
 assert.equal(R.build(submitted,{mode:'drive'}).units.find(u=>u.key==='drive:'+drive.id).avg,8.5);
-click('[data-fr-status=all]');reviewSearch('CUSTOM NOTE');click('[data-fr-score="3"]');
+click('[data-fr-status=all]');reviewSearch('KEEP USER TEXT');
+const writeNote=value=>{
+ const field=d.querySelector('[data-fr-note]');field.value=value;
+ field.dispatchEvent(new w.Event('input',{bubbles:true}));
+};
+assert.equal(d.querySelector('[data-fr-note]').value,'KEEP USER TEXT');
+assert(!d.querySelector('.fr-rate strong'));
+writeNote('Updated note');reviewSearch('Updated note');
+assert.equal(submitted.records[record1].note,'Updated note');assert.equal(submitted.records[record1].score,8);
+assert.equal(d.querySelectorAll('[data-fr-row]').length,1);
+reviewSearch('CUSTOM NOTE');writeNote('Edited extra');click('[data-fr-score="3"]');
+assert.equal(submitted.missions['drive:2'].customTests[0].note,'Edited extra');
+reviewSearch('Edited extra');
 assert.equal(submitted.missions['drive:2'].customTests[0].score,3);
 click('[data-fr-clear]');assert.equal(submitted.missions['drive:2'].customTests[0].score,null);
 click('[data-fr-close]');startReview(submitted,true);
-assert(!d.querySelector('[data-fr-score],[data-fr-remove],[data-fr-undo]'));
+assert(!d.querySelector('[data-fr-score],[data-fr-remove],[data-fr-undo],[data-fr-note]'));
 click('[data-fr-close]');api.home();
 assert.deepEqual(errors,[]);w.close();console.log('PASS reports: route totals, daily aggregation, checkpoint trends, custom scores, weights, XLSX, completed-case comparison, persistence, readonly, stale requests, AI contract, static form placement and Excel load labels.');
 })().catch(e=>{console.error(e);process.exit(1)});

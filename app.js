@@ -571,6 +571,25 @@ function reviewContext(){
   const key=row.custom?row.key:'supplementary:general',meta=state.missions[key]||{},items=meta.customTests||[];
   if(!items.some(test=>test.id===row.test.id))state.missions[key]={...meta,customTests:[...items,row.test]};
  }
+ function updateAnswer(row,fields){
+   if(!canChange(row)||excluded(row.key,row.test.id))return false;
+   const at=new Date().toISOString(),key=row.recordKey,scoring='score' in fields;
+   const patch=record=>({...record,...fields,updatedAt:at});
+   const original={records:state.records,missions:state.missions};
+   const logged=prev=>({entries:[...(prev?.entries||[]),{at,action:'scoreChange',testId:row.test.id,recordKey:key,from:row.score,to:fields.score}].slice(-2000)});
+   if(scoring)state.missions={...state.missions,'audit:general':logged(state.missions['audit:general'])};
+   else if(row.custom||row.test.id.startsWith('CUSTOM-'))state.missions={...state.missions};
+   const updateExtras=meta=>({...meta,customTests:meta.customTests.map(t=>t.id===row.test.id?patch(t):t),updatedAt:at});
+   includeDefinition(row);
+   if(row.custom)state.missions[row.key]=updateExtras(state.missions[row.key]);
+   else state.records={...state.records,[key]:patch(state.records[key])};
+   if(!save()){Object.assign(state,original);return false}
+   if(draft?.records[key])draft.records[key]=patch(draft.records[key]);
+   if(row.custom&&draft?.missions[row.key])draft.missions[row.key]=updateExtras(draft.missions[row.key]);
+   if(scoring&&draft?.missions['audit:general'])draft.missions['audit:general']=logged(draft.missions['audit:general']);
+   Object.assign(row,fields);
+   return true;
+ }
  return {tabs,readOnly,generation,valid,rows:()=>valid()?tabs.flatMap(reviewRows):[],
   setExcluded(row,value){
    if(!canChange(row))return false;
@@ -582,26 +601,13 @@ function reviewContext(){
    row.excluded=value;
    return true;
   },
+  setNote(row,note){
+   if(typeof note!=='string')return false;
+   return updateAnswer(row,{note});
+  },
   setScore(row,score){
-   if(!canChange(row)||row.blocked||excluded(row.key,row.test.id))return false;
-   if(score!==null&&(!Number.isInteger(score)||score<1||score>10))return false;
-   const at=new Date().toISOString(),key=row.recordKey;
-   const patch=record=>({...record,score,band:window.BAMCO_REVIEW_CONTRACT.band(score),updatedAt:at});
-   const original={records:state.records,missions:state.missions};
-   // Only update this score. Do not silently submit unrelated notes, photos or day drafts.
-   const audit={at,action:'scoreChange',testId:row.test.id,recordKey:key,from:row.score,to:score};
-   const logged=prev=>({entries:[...(prev?.entries||[]),audit].slice(-2000)});
-   state.missions={...state.missions,'audit:general':logged(state.missions['audit:general'])};
-   const updateExtras=meta=>({...meta,customTests:meta.customTests.map(t=>t.id===row.test.id?patch(t):t),updatedAt:at});
-   includeDefinition(row);
-   if(row.custom)state.missions[row.key]=updateExtras(state.missions[row.key]);
-   else state.records={...state.records,[key]:patch(state.records[key])};
-   if(!save()){Object.assign(state,original);return false}
-   if(draft?.records[key])draft.records[key]=patch(draft.records[key]);
-   if(row.custom&&draft?.missions[row.key])draft.missions[row.key]=updateExtras(draft.missions[row.key]);
-   if(draft?.missions['audit:general'])draft.missions['audit:general']=logged(draft.missions['audit:general']);
-   row.score=score;
-   return true;
+   if(row.blocked||score!==null&&(!Number.isInteger(score)||score<1||score>10))return false;
+   return updateAnswer(row,{score,band:window.BAMCO_REVIEW_CONTRACT.band(score)});
   }
  };
 }

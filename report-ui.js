@@ -54,7 +54,7 @@ function details(){
      n(u.avg),n(u.answered),n(u.total),button(t('records'),'data-report-trend="'+esc(u.key)+'"','report-text-button')])
    )+'</section>';
   }).join('');
-  return '<details class="report-criterion" data-criterion-id="'+row.id+'" '+(view.detail?'open':'')+'><summary><span>'+esc(tx(row.name))+'</span><b>'+n(row.avg)+' / 10</b><small>'+n(row.answered)+' / '+n(row.total)+'</small></summary>'+groups+'</details>';
+  return '<section class="report-criterion" data-criterion-id="'+row.id+'" aria-label="'+esc(tx(row.name))+'">'+groups+'</section>';
  }).join('');
  return card(t('details'),picker+body);
 }

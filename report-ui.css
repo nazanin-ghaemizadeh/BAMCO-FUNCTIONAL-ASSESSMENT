@@ -149,7 +149,6 @@ html[dir] body #assessmentDashboard .rd-specs :is(td,th,span,bdi){vertical-align
 #assessmentDashboard fieldset{margin:15px 0;border:var(--edge);min-width:0;border-radius:11px}
 .report-criterion,.rd-records{margin:12px 0;padding:10px 14px;background:#f9fbfa;border-radius:12px;border:var(--edge)}
 .report-card summary{cursor:pointer;color:#285d50;font-weight:bold}
-.report-criterion summary b,.report-criterion summary small{margin-inline-start:18px;font-size:16px}
 .report-sub{margin:20px 0}.rd-question header{margin-bottom:6px}.rd-question h2{font-size:18px}
 .rd-bands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .rd-bands section{min-width:0;border:1px solid var(--stroke);border-radius:15px;overflow:hidden;background:var(--tint)}

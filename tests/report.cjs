@@ -98,7 +98,7 @@ for(const row of detailRows.slice(0,2)){
  change('reportDetailCriterion',row.id);
  const shown=d.querySelectorAll('.report-criterion');
  assert.equal(shown.length,1);assert.equal(shown[0].dataset.criterionId,row.id);
- assert(shown[0].open);
+ assert.equal(shown[0].tagName,'SECTION');assert(!shown[0].querySelector('summary'));assert(shown[0].querySelector('.report-sub'));
 }
 change('reportDetailCriterion','');
 assert.equal(d.querySelectorAll('.report-criterion').length,detailRows.length);

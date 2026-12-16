@@ -84,10 +84,24 @@ for(const name of ['weighted-columns','quality-frequency','weighted-radar'])asse
 const bars=[...d.querySelectorAll('[data-report-chart="quality-frequency"] .rd-quality-track i')];
 assert.equal(bars.length,10);
 assert.equal(Math.max(...bars.map(e=>parseFloat(e.style.width))),100);
+const qualitySvg=w.BAMCO_DASHBOARD.exportCharts().find(c=>c.svg.includes('quality-frequency')).svg;
+const qualityDoc=new w.DOMParser().parseFromString(qualitySvg,'image/svg+xml');
+const qualityRects=[...qualityDoc.querySelectorAll('rect')];
+for(let i=0;i<qualityRects.length;i+=2)assert.equal(qualityRects[i].getAttribute('x'),qualityRects[i+1].getAttribute('x'));
 const counts=w.BAMCO_DASHBOARD.model().histogram;
 bars.forEach((bar,i)=>assert.equal(parseFloat(bar.style.width),counts[i]/Math.max(...counts)*100));
 assert(!d.querySelector('[data-report-chart="weighted-radar"]').textContent.includes(R.criteria.find(c=>c.id!==R.categoryId(drive)).name));
 click('[data-report-tab="details"]');
+const detailRows=w.BAMCO_DASHBOARD.model().rows;
+assert.equal(d.getElementById('reportDetailCriterion').options.length,detailRows.length+1);
+for(const row of detailRows.slice(0,2)){
+ change('reportDetailCriterion',row.id);
+ const shown=d.querySelectorAll('.report-criterion');
+ assert.equal(shown.length,1);assert.equal(shown[0].dataset.criterionId,row.id);
+ assert(shown[0].open);
+}
+change('reportDetailCriterion','');
+assert.equal(d.querySelectorAll('.report-criterion').length,detailRows.length);
 assert(!/سوابق تغییرات|PRIVATE CHANGE/.test(d.querySelector('.report-content').textContent));
 click('[data-report-tab="pointSummary"]');assert.equal(d.querySelectorAll('[data-point-band]').length,3);
 assert(!d.querySelector('[data-point-band]').textContent.includes('KEEP USER TEXT'));
@@ -149,12 +163,18 @@ assert(sectionRows('dailyNotes').includes('INSPECTION NOTE'));assert(!sectionRow
 assert(sectionRows('testNotes').includes('KEEP USER TEXT'));assert(!sectionRows('testNotes').includes('FORM NOTE'));
 assert(!/نظر نهایی|ARCHIVED/.test(JSON.stringify(pdf.blocks)));
 assert(pdf.blocks.some(b=>b.heads&&b.rows.length===7),'PDF includes observations outside the current filter');
-click('[data-report-tab="compare"]');await tick();assert(d.querySelector('[data-compare-id="B"]'));assert(!d.querySelector('[data-compare-id="A"]'));assert(!d.querySelector('[data-compare-id="X"]'));d.querySelector('[data-compare-id="B"]').click();click('[data-case-compare]');await tick();assert.equal(d.querySelectorAll('.report-compare-cards article').length,2);click('[data-radar-mode="separate"]');assert.equal(writes,0,'reports and comparison must not write');
+click('[data-report-tab="compare"]');await tick();
+assert.equal(d.querySelector('.rd-compare-toolbar b').textContent,w.BAMCO_DASHBOARD_TEXT.closed[0]);
+assert(d.querySelector('[data-compare-id="B"]'));assert(!d.querySelector('[data-compare-id="A"]'));assert(!d.querySelector('[data-compare-id="X"]'));d.querySelector('[data-compare-id="B"]').click();click('[data-case-compare]');await tick();assert.equal(d.querySelectorAll('.report-compare-cards article').length,2);click('[data-radar-mode="separate"]');assert.equal(writes,0,'reports and comparison must not write');
 assert(d.querySelector('[data-report-chart="comparison-criterion-columns"]'));assert.equal(d.querySelectorAll('[data-report-chart="comparison-radar-separate"]').length,2);click('[data-radar-mode="overlap"]');assert(d.querySelector('[data-report-chart="comparison-radar-overlay"]'));assert.equal(w.BAMCO_DASHBOARD.exportCharts().length,7);click('button[data-compare-detail]');assert(d.querySelector('[data-report-chart="comparison-test-columns"]'));assert(w.BAMCO_DASHBOARD.exportCharts().some(c=>c.svg.includes('comparison-test-columns')));click('[data-compare-back]');
-click('[data-report-tab="technical"]');assert(d.querySelector('a[href="https://chatgpt.com/"]'));const payload=w.BAMCO_DASHBOARD.analysisPayload();assert.equal(payload.version,4);assert(!JSON.stringify(payload).includes('ARCHIVED'));assert.equal(payload.criteria.flatMap(c=>c.subgroups.flatMap(s=>s.items)).length,7);assert(!JSON.stringify(payload).includes('data:image'));assert(!w.BAMCO_DASHBOARD.validReport({suggestions:[]}));
+click('[data-report-tab="technical"]');assert(!d.querySelector('a[href="https://chatgpt.com/"]'));
+assert.equal(d.querySelectorAll('.report-content button').length,1);
+assert.equal(d.querySelector('[data-ai-run]').textContent,'تحلیل');const payload=w.BAMCO_DASHBOARD.analysisPayload();assert.equal(payload.version,4);assert(!JSON.stringify(payload).includes('ARCHIVED'));assert.equal(payload.criteria.flatMap(c=>c.subgroups.flatMap(s=>s.items)).length,7);assert(!JSON.stringify(payload).includes('data:image'));assert(!w.BAMCO_DASHBOARD.validReport({suggestions:[]}));
 const report={suggestions:Array.from({length:5},(_,i)=>({improvementOpportunity:'Opportunity '+i,linkedResultsReasoning:'Evidence',probableCauses:['Possible'],diagnosticTest:'Diagnostic',correctiveActionIfConfirmed:'Conditional'}))};
 w.fetch=async(url,options)=>{assert(url.endsWith('/vehicle-technical-review'));assert(JSON.parse(options.body).criteria.length);assert.equal(JSON.parse(options.body).prompt,'Analyse recorded answers.');return {ok:true,json:async()=>({ok:true,report})}};
-await tick();click('[data-ai-run]');await tick();assert(saved.missions['results:general'].technicalReview);assert.equal(saved.missions['results:general'].technicalReview.prompt,'Analyse recorded answers.');assert(d.querySelector('[data-ai-export]'));
+await tick();assert(!d.querySelector('[data-ai-run]').disabled);click('[data-ai-run]');await tick();assert(saved.missions['results:general'].technicalReview);assert.equal(saved.missions['results:general'].technicalReview.prompt,'Analyse recorded answers.');assert(!d.querySelector('[data-ai-export]'));
+assert.equal(d.querySelector('.report-content .result-table tbody').rows.length,5);
+assert.equal(d.querySelectorAll('.report-content button').length,1);
 // Replace the cover without deleting prior photos or including them as extra pages.
 click('[data-report-tab="overview"]');
 const newPhoto='data:image/jpeg;base64,Qw==',upload=d.querySelector('[data-report-photo]');
@@ -174,7 +194,9 @@ assert.equal(saved.missions['results:general'].photos.cover,newPhoto);
 assert.equal(d.querySelector('.rd-preview img').src,newPhoto);
 assert.equal(w.BAMCO_DASHBOARD.pdfData().pictures[0][1],newPhoto);
 // No writes in a completed/read-only assessment; AI can be inspected without saving.
-api.open(source,()=>{throw Error('readonly write')},true);click('[data-open="results"]');assert(!d.querySelector('[data-report-photo]'));assert(d.querySelector('.rd-preview img'));click('[data-report-tab="technical"]');click('[data-ai-run]');await tick();assert(d.querySelector('[data-ai-export]'));click('[data-report-tab="feedback"]');assert(!d.querySelector('#reportDetailsForm'));assert(dailyNotes().includes('FORM NOTE'));assert(testNotes().includes('KEEP USER TEXT'));
+api.open(source,()=>{throw Error('readonly write')},true);click('[data-open="results"]');assert(!d.querySelector('[data-report-photo]'));assert(d.querySelector('.rd-preview img'));click('[data-report-tab="technical"]');click('[data-ai-run]');await tick();assert(!d.querySelector('[data-ai-export]'));
+assert.equal(d.querySelector('.report-content .result-table tbody').rows.length,5);
+assert.equal(d.querySelectorAll('.report-content button').length,1);click('[data-report-tab="feedback"]');assert(!d.querySelector('#reportDetailsForm'));assert(dailyNotes().includes('FORM NOTE'));assert(testNotes().includes('KEEP USER TEXT'));
 // Late comparison responses must not cross assessment boundaries.
 let resolve;w.BAMCO_CASES.listCompleted=()=>new Promise(r=>resolve=r);click('[data-report-tab="compare"]');click('[data-case-refresh]');await tick();current='C';api.open(source,()=>{},false);click('[data-open="results"]');resolve([{id:'LEAK',title:'OLD CASE'}]);await tick();click('[data-report-tab="compare"]');assert(!d.querySelector('[data-compare-id="LEAK"]'));resolve([]);await tick();
 // All new screens translate, while user-supplied notes remain untouched.

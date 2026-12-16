@@ -19,14 +19,14 @@ function qualityRows(counts,labels){
  return counts.map((count,i)=>({name:labels[i],count,ratio:count/max,color:gradeColors[i]}));
 }
 function quality(counts,labels,{label,n,dir='rtl'}){
- const width=940,height=420,rtl=dir==='rtl';
- const names=rtl?140:205,numbers=62,length=width-names-numbers,x=rtl?numbers:names;
+ const width=940,height=420;
+ const names=dir==='rtl'?140:205,numbers=62,length=width-names-numbers,x=names;
  const body=qualityRows(counts,labels).map(({name,count,ratio,color},i)=>{
   const y=10+i*41,w=length*ratio;
-  return textLines(name,rtl?width-names/2:names/2,y+18,{width:24,size:17,dir,color:'#294f47'})+
+  return textLines(name,names/2,y+18,{width:24,size:17,dir,color:'#294f47'})+
    `<rect x="${x}" y="${y}" width="${length}" height="23" rx="8" fill="#edf4f1"/>
-    <rect x="${rtl?x+length-w:x}" y="${y}" width="${w}" height="23" rx="8" fill="${color}"/>
-    <text x="${rtl?numbers/2:width-numbers/2}" y="${y+18}" text-anchor="middle" font-size="17" font-weight="bold" fill="#1b4941">${n(count)}</text>`;
+    <rect x="${x}" y="${y}" width="${w}" height="23" rx="8" fill="${color}"/>
+    <text x="${width-numbers/2}" y="${y+18}" text-anchor="middle" font-size="17" font-weight="bold" fill="#1b4941">${n(count)}</text>`;
  }).join('');
  return svg(body,width,height,label,'quality-frequency');
 }

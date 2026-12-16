@@ -30,7 +30,7 @@ function histogram(){
  const rows=Charts.qualityRows(model.histogram,gradeLabels());
  return `<div class="rd-quality" data-chart-container="quality-frequency" data-report-chart="quality-frequency" role="list" aria-label="${esc(t('distribution'))}">
   ${rows.map(({name,count,ratio,color})=>`<div role="listitem">
-    <span>${esc(name)}</span>
+    <span dir="auto">${esc(name)}</span>
     <div class="rd-quality-track" aria-hidden="true"><i style="width:${ratio*100}%;background:${color}"></i></div>
     <b>${n(count)}</b>
   </div>`).join('')}
@@ -41,7 +41,23 @@ function radar(rows,compare=false,titleText='',color){return chartFrame(Charts.r
 function summaryTable(m){return table([t('criterion'),t('average')+' / 10',t('weight'),t('contribution'),t('completion')],m.rows.map(r=>[button(tx(r.name),'data-report-detail="'+r.id+'"','report-text-button'),n(r.avg),n(r.weight*100,3)+pct(),n(r.contribution),'<bdi dir="ltr">'+n(r.answered)+' / '+n(r.total)+'</bdi><div class="report-mini-bar"><i style="width:'+Math.min(100,(r.total?r.answered/r.total:0)*100)+'%"></i></div>']))}
 function safeImage(src){return /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=\s]+$/.test(String(src))?src:''}
 function formatDate(value){if(!value)return '';const date=new Date(value);return Number.isNaN(date.valueOf())?value:date.toLocaleDateString(lang()==='fa'?'fa-IR':lang()==='zh'?'zh-CN':'en-US',{timeZone:'Asia/Tehran'})}
-function details(){let rows=model.rows;if(view.detail)rows=rows.filter(r=>r.id===view.detail);return card(t('details'),(view.detail?button(t('allCriteria'),'data-report-detail=""'):'')+rows.map(row=>'<details class="report-criterion" '+(view.detail?'open':'')+'><summary><span>'+esc(tx(row.name))+'</span><b>'+n(row.avg)+' / 10</b><small>'+n(row.answered)+' / '+n(row.total)+'</small></summary>'+[...new Set(row.units.map(u=>u.test.sub))].map(sub=>{const units=row.units.filter(u=>u.test.sub===sub);return '<section class="report-sub"><h3>'+esc(tx(sub))+'</h3>'+table([t('section'),t('test'),t('average'),t('scored'),t('scheduled'),t('trends')],units.map(u=>[t(u.tab),'<span class="'+(u.test.id.startsWith('CUSTOM')||u.test.id.startsWith('custom')?'report-user-text':'')+'">'+esc(testName(u.test))+'</span>',n(u.avg),n(u.answered),n(u.total),button(t('records'),'data-report-trend="'+esc(u.key)+'"','report-text-button',false)]))+'</section>'}).join('')+'</details>').join(''))}
+function details(){
+ const choices=[['',t('allCriteria')],...model.rows.map(row=>[row.id,tx(row.name)])];
+ const picker='<div class="rd-detail-filter">'+selector('reportDetailCriterion',t('criterion'),choices,view.detail)+'</div>';
+ const rows=model.rows.filter(row=>!view.detail||row.id===view.detail);
+ const body=rows.map(row=>{
+  const groups=[...new Set(row.units.map(u=>u.test.sub))].map(sub=>{
+   const units=row.units.filter(u=>u.test.sub===sub);
+   return '<section class="report-sub"><h3>'+esc(tx(sub))+'</h3>'+table(
+    [t('section'),t('test'),t('average'),t('scored'),t('scheduled'),t('trends')],
+    units.map(u=>[t(u.tab),'<span class="'+(/^(CUSTOM|custom)/.test(u.test.id)?'report-user-text':'')+'">'+esc(testName(u.test))+'</span>',
+     n(u.avg),n(u.answered),n(u.total),button(t('records'),'data-report-trend="'+esc(u.key)+'"','report-text-button')])
+   )+'</section>';
+  }).join('');
+  return '<details class="report-criterion" data-criterion-id="'+row.id+'" '+(view.detail?'open':'')+'><summary><span>'+esc(tx(row.name))+'</span><b>'+n(row.avg)+' / 10</b><small>'+n(row.answered)+' / '+n(row.total)+'</small></summary>'+groups+'</details>';
+ }).join('');
+ return card(t('details'),picker+body);
+}
 
 let view,model,caseKey,journeys,notes,sequence=0,activePromptRow,lastLanguage=lang();
 const tabs=['overview','summaryNav','details','trends','pointSummary','feedback','technical','compare','fuel','routes'];
@@ -228,7 +244,7 @@ function overview(){
 
 function evidence(){
  const list=[];
- for(const e of model.observations)if(safeImage(e.photo))list.push([e.photo,testName(e.test)+' · '+period(e)]);
+ for(const e of model.observations)if((!view.detail||R.categoryId(e.test)===view.detail)&&safeImage(e.photo))list.push([e.photo,testName(e.test)+' · '+period(e)]);
  return list.length?card(t('photos'),'<div class="rd-photos">'+list.map(([src,label])=>`<figure><button data-evidence type="button"><img loading="lazy" src="${src}" alt="${esc(label)}"></button><figcaption>${esc(label)}</figcaption></figure>`).join('')+'</div>'):'';
 }
 function pointsView(){
@@ -463,7 +479,7 @@ function exportCharts(includeComparison=true){const charts=[{name:t('performance
  cases.forEach((c,i)=>charts.push({name:t('radar')+' · '+c.title,svg:Charts.radar(R.criteria,[{title:c.title,rows:metrics[i].rows,color:Charts.seriesColors[i%Charts.seriesColors.length]}],{...chartOptions(t('radar')),compare:true})}));
  if(view.detail){const units=new Map();metrics.forEach(m=>m.units.filter(u=>u.categoryId===view.detail&&u.avg!==null).forEach(u=>units.set(u.key,u)));charts.push({name:t('testComparison'),svg:Charts.grouped([...units].map(([key,u])=>({id:key,name:t(u.tab)+' · '+testName(u.test)})),metrics.map((m,i)=>({title:cases[i].title,values:Object.fromEntries(m.units.map(u=>[u.key,u.avg]))})),{...chartOptions(t('testComparison')),detail:true})})}
  }return charts;}
-function exportAnalysis(){const report=(view.transientTechnical||settings().technicalReview)?.report;if(!report)return;download([{name:'Technical review',rows:[[t('opportunity'),t('reasoning'),t('causes'),t('diagnostic'),t('correction')],...report.suggestions.map(s=>[s.improvementOpportunity,s.linkedResultsReasoning,s.probableCauses.join(' / '),s.diagnosticTest,s.correctiveActionIfConfirmed])],widths:[40,70,50,70,70]}],'BAMCO-technical-review.xlsx')}
+
 function validReport(report){return report?.suggestions?.length===5&&report.suggestions.every(s=>['improvementOpportunity','linkedResultsReasoning','diagnosticTest','correctiveActionIfConfirmed'].every(k=>typeof s[k]==='string')&&Array.isArray(s.probableCauses)&&s.probableCauses.every(x=>typeof x==='string'))}
 function photo(file){
  if(api.isReadOnly()||!file||!/^image\/(png|jpeg|webp)$/.test(file.type))return;
@@ -542,7 +558,7 @@ function comparisonData(){
  return {cases,metrics,series,items,deltas};
 }
 function comparison(){
- let body=`<div class="report-actions"><b>${t('closed')} · ${n(view.selected.length)} / ${n(5)}</b>${button(t('refresh'),'data-case-refresh')}${button(t('runCompare'),'data-case-compare','primary',!view.selected.length)}</div><p role="status">${esc(view.compareStatus)}</p>`;
+ let body=`<div class="rd-compare-toolbar"><b>${t('closed')}</b><div class="report-actions rd-compare-actions">${button(t('refresh'),'data-case-refresh')}${button(t('runCompare'),'data-case-compare','primary',!view.selected.length)}</div></div><p role="status">${esc(view.compareStatus)}</p>`;
  if(view.caseList)body+=view.caseList.length?'<div class="report-case-picker">'+view.caseList.map(c=>{
   const checked=view.selected.includes(c.id);
   return `<label><input type="checkbox" data-compare-id="${esc(c.id)}" ${checked?'checked':view.selected.length>=5?'disabled':''}>${user(c.title)}<small>${esc(formatDate(c.updated_at))}</small></label>`;
@@ -554,9 +570,9 @@ function comparison(){
   const units=new Map();for(const m of metrics)for(const u of m.units)if(u.categoryId===view.detail&&u.avg!=null)units.set(u.key,u);
   const tests=[...units.values()].map(u=>({id:u.key,name:testName(u.test)}));
   const scores=metrics.map((m,i)=>({title:cases[i].title,values:Object.fromEntries(m.units.map(u=>[u.key,u.avg]))}));
-  return card(t('testComparison'),button(t('backCompare'),'data-compare-back')+legend+chartFrame(Charts.grouped(tests,scores,{...chartOptions(t('testComparison')),detail:true}),'comparison-test-columns')+table([t('test'),...cases.map(c=>c.title)],tests.map(q=>[esc(q.name),...scores.map(s=>n(s.values[q.id]))])));
+  return card(t('testComparison'),'<div class="report-actions rd-compare-actions">'+button(t('backCompare'),'data-compare-back')+'</div>'+legend+chartFrame(Charts.grouped(tests,scores,{...chartOptions(t('testComparison')),detail:true}),'comparison-test-columns')+table([t('test'),...cases.map(c=>c.title)],tests.map(q=>[esc(q.name),...scores.map(s=>n(s.values[q.id]))])));
  }
- const toggles='<div class="report-actions">'+['overlap','separate'].map(k=>button(t(k),'data-radar-mode="'+k+'"',k===view.radarMode?'primary':'secondary')).join('')+'</div>';
+ const toggles='<div class="report-actions rd-compare-actions">'+['overlap','separate'].map(k=>button(t(k),'data-radar-mode="'+k+'"',k===view.radarMode?'primary':'secondary')).join('')+'</div>';
  const charts=view.radarMode==='overlap'?legend+chartFrame(Charts.radar(R.criteria,series,{...chartOptions(t('overlap')),compare:true}),'comparison-radar-overlay'):'<div class="rd-radars">'+series.map((s,i)=>'<article>'+user(s.title)+radar(s.rows,true,s.title,Charts.seriesColors[i])+'</article>').join('')+'</div>';
  const differences=table([t('criterion'),...cases.map(c=>c.title)],items.map(c=>[button(c.name,'data-compare-detail="'+c.id+'"','report-text-button'),...series.map((s,i)=>{
   const base=series[0].values[c.id],val=s.values[c.id],diff=base-val;
@@ -574,8 +590,8 @@ function suggestions(){
 function technical(){
  const saved=review(),{heads,rows}=suggestions();
  const field=`<label class="field">${t('prompt')}<textarea id="rdPrompt" dir="auto" maxlength="12000" rows="8" ${view.running?'readonly':''}>${esc(getPrompt())}</textarea></label>`;
- const controls=`<div class="report-actions">${button(t('send'),'data-ai-run','primary',view.running||!model.entries.length||!getPrompt().trim())}${button(t('bank'),'data-ai-bank','secondary',!activePromptRow||view.running)}${button(t('copyPrompt'),'data-ai-copy')}<a href="https://chatgpt.com/" target="_blank" rel="noopener">${t('chatgpt')}</a></div>`;
- const results=rows.length?(saved.fingerprint!==fingerprint()?'<p>'+t('analysisStale')+'</p>':'')+`<p>${t('lastAnalysis')} · ${esc(formatDate(saved.at))}</p>`+(saved.prompt&&saved.prompt!==getPrompt()?'<details><summary>'+t('analysisSaved')+'</summary>'+user(saved.prompt)+'</details>':'')+table(heads,rows.map(r=>r.map(user)))+button(t('exportAI'),'data-ai-export'):'';
+ const controls=`<div class="report-actions">${button(t('send'),'data-ai-run','primary',view.running||!model.entries.length||!getPrompt().trim())}</div>`;
+ const results=rows.length?(saved.fingerprint!==fingerprint()?'<p>'+t('analysisStale')+'</p>':'')+`<p>${t('lastAnalysis')} · ${esc(formatDate(saved.at))}</p>`+(saved.prompt&&saved.prompt!==getPrompt()?'<details><summary>'+t('analysisSaved')+'</summary>'+user(saved.prompt)+'</details>':'')+table(heads,rows.map(r=>r.map(user))):'';
  return card(t('technical'),field+controls+'<p role="status">'+esc(view.aiStatus||(!model.entries.length?t('empty'):''))+'</p>'+results);
 }
 async function loadPrompt(){
@@ -586,7 +602,6 @@ async function loadPrompt(){
   if(!current(v)||v.tab!=='technical')return;
   const field=$('rdPrompt');
   if(field&&v.prompt===null&&!field.value)field.value=getPrompt();
-  document.querySelector('[data-ai-bank]').disabled=!!v.running;
   document.querySelector('[data-ai-run]').disabled=!!v.running||!model.entries.length||!getPrompt().trim();
  }catch{/* A manually supplied prompt works without a bank entry. */}
 }
@@ -717,12 +732,14 @@ document.addEventListener('click',async event=>{
  if(d.page){view.filters.page+=Number(d.page);render();$('assessmentDashboard').scrollIntoView({block:'start'})}
  if('retrySave' in d)return persist();
  if('aiRun' in d)return runAI();
- if('aiExport' in d)return exportAnalysis();
- if('aiBank' in d){view.prompt=activePromptRow?.definition.content;render()}
- if('aiCopy' in d){const v=view;try{await navigator.clipboard.writeText(getPrompt()+'\n\n'+JSON.stringify(analysisPayload(),null,2));v.aiStatus=t('copied')}catch{v.aiStatus=t('copyError')}if(current(v))render()}
 });
 document.addEventListener('change',event=>{
  const el=event.target;if(!el.closest('#assessmentDashboard'))return;
+ if(el.id==='reportDetailCriterion'){
+  view.detail=el.value;render();
+  $('reportDetailCriterion')?.closest('.vehicle-dropdown')?.querySelector('.vehicle-dropdown-trigger')?.focus({preventScroll:true});
+  return;
+ }
  const field={reportTrendTest:'test',reportTrendRoute:'road',reportCategory:'category',reportDay:'day'}[el.id];
  if(field){view.filters[field]=el.value;view.filters.page=0;if(field!=='test')view.filters.test='';render()}
  if(el.dataset.reportPhoto==='cover')photo(el.files?.[0]);

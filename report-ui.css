@@ -133,6 +133,31 @@ html[dir] body #assessmentDashboard .rd-specs :is(td,th,span,bdi){vertical-align
 .report-metrics,.report-compare-cards,.report-case-picker{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:12px;margin:15px 0}
 .report-metrics article,.report-compare-cards article,.report-case-picker label{border:var(--edge);border-radius:13px;text-align:center;padding:12px;background:#f8fbf9;overflow-wrap:anywhere}
 .report-metrics strong,.report-compare-cards strong{display:block;color:#14654d;font-size:24px}
+.rd-fuel{container-type:inline-size}
+.rd-fuel .report-metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:20px}
+.rd-fuel .report-metric{display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:6px;line-height:1.5}
+.rd-fuel .report-metric:first-child{background:#edf5fa;border-color:#dbe9f0;color:#315b72}
+.rd-fuel .report-metric:first-child strong{color:#235570}
+.rd-fuel .report-metric:last-child{background:#e8f5ee;border-color:#d2e8de}
+#assessmentDashboard .rd-fuel-phases td:is(:first-child,:last-child){font-weight:bold;color:#1c624f;font-size:18px}
+#assessmentDashboard .rd-fuel-phases td:last-child{color:#155a58;font-size:20px}
+#assessmentDashboard .rd-fuel-phases tr:last-child td{background:#edf5f1;color:#215344;font-weight:bold}
+#assessmentDashboard .rd-fuel-log{min-width:860px}
+#assessmentDashboard .rd-fuel-log :is(th,td):first-child{min-width:44px}
+#assessmentDashboard .rd-fuel-log :is(th,td):nth-child(2){min-width:96px}
+@container(max-width:740px){
+ .rd-fuel .report-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .rd-fuel .report-metrics article{font-size:15px;padding:10px 6px}
+ #assessmentDashboard .rd-fuel-phases{display:block;min-width:0;border:none;border-radius:0}
+ .rd-fuel-phases thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .rd-fuel-phases tbody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:10px}
+ .rd-fuel-phases tr{display:block;border:var(--edge);border-radius:12px;overflow:hidden}
+ #assessmentDashboard .rd-fuel-phases tbody tr td{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;font-size:16px;background:#fff;line-height:1.45;border-bottom:1px solid #e6eee9}
+ #assessmentDashboard .rd-fuel-phases tbody tr td:first-child{background:#eaf4ef;font-size:17px}
+ #assessmentDashboard .rd-fuel-phases tbody tr td:last-child{font-size:19px;border-bottom:none;background:#f8fbf9}
+ #assessmentDashboard .rd-fuel-phases tbody tr:last-child td:first-child{background:#226c54;color:white}
+ .rd-fuel-phases td:not(:first-child)::before{content:attr(data-label);font-size:14px;color:#49675d;text-align:start;font-weight:normal}
+}
 .report-compare-cards article{border-top:3px solid var(--series)}
 .report-case-picker{max-height:270px;overflow:auto}
 .report-case-picker label{display:flex;align-items:center;gap:8px;cursor:pointer;flex-wrap:wrap}

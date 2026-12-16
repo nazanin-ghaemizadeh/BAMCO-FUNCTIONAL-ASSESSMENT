@@ -19,9 +19,46 @@ source.missions['drive:'+day1]={...source.missions['drive:'+day1],otherNotes:'FO
 const mix=[{day:1,legs:[{route:'A',roadId:'A',routeId:'urban',km:30},{route:'B',roadId:'B',routeId:'rural',km:70}]},{day:2,route:'C',km:200,routeId:'mountain'}];
 const daily={mileage:{drive:{1:100,2:200}},missions:{'drive:1':{fuelOdometer:'۱۰۰۰',fuelLiters:30},'drive:2':{fuelOdometer:1300,fuelLiters:'۲۴'}}};
 let trip=R.journey(daily,'drive',mix);assert.equal(trip.sum.unassigned,100);assert.equal(trip.sum.actual,300);assert.equal(trip.tank.rate,8);assert.equal(trip.fuel[0].rate,null);assert.equal(trip.fuel[1].rate,8);
+assert.equal(trip.tank.phases.unassigned.actual,100);
+assert.equal(trip.tank.phases.unassigned.km,300,'No planned percentage is used for actual mileage');
 daily.missions['drive:1'].legMileage=[{key:'A',km:40},{key:'B',km:60}];
 trip=R.journey(daily,'drive',mix);assert.equal(trip.sum.unassigned,0);assert.deepEqual(Array.from(trip.routes,r=>r.actual),[40,60,200]);
+assert.deepEqual([trip.tank.phases.urban.actual,trip.tank.phases.nonUrban.actual],[40,260]);
+assert.equal(trip.tank.phases.mixed.rate,8);
+assert.equal(trip.tank.phases.urban.rate,null);assert.equal(trip.tank.phases.nonUrban.rate,null);
 daily.missions['drive:2'].fuelOdometer=900;assert.equal(R.journey(daily,'drive',mix).tank.rate,null);
+// A fill at a phase boundary ends the previous interval. A later fill
+// midway through a mixed day uses only the distance up to that odometer.
+const tankPlan=['urban','urban','urban','rural','hot','mountain','offroad','urban'].map((routeId,i)=>({day:i+1,routeId,km:999}));
+const tankSource={missions:{}};
+for(let day=1;day<=8;day++)tankSource.missions['drive:'+day]={startKm:1000+100*(day-1),endKm:1000+100*day};
+for(const [day,fuelOdometer,fuelLiters] of [[1,'۱٬۰۵۰',40],[2,1100,6],[3,1300,18],[5,1500,12],[7,1650,12],[8,1750,9]]){
+ Object.assign(tankSource.missions['drive:'+day],{fuelOdometer,fuelLiters});
+}
+const sampleJourney=R.journey(tankSource,'drive',tankPlan);
+const {tank}=sampleJourney;
+assert.equal(tank.actual,800);assert.equal(tank.km,700);assert.equal(tank.liters,97);assert.equal(tank.used,57);
+assert.equal(tank.rate,100*57/700);
+assert.deepEqual(Array.from(sampleJourney.fuel,f=>f.phase),[null,'urban','urban','nonUrban','nonUrban','mixed']);
+assert.equal(tank.phases.urban.actual,400);assert.equal(tank.phases.urban.km,250);
+assert.equal(tank.phases.urban.rate,9.6,'Weight by distance, not by number of intervals');
+assert.equal(tank.phases.nonUrban.actual,400);assert.equal(tank.phases.nonUrban.rate,100*24/350);
+assert.equal(tank.phases.mixed.rate,9);
+const partialDay={missions:{'durability:1':{startKm:0,endKm:100,fuelOdometer:25,fuelLiters:30,legMileage:[{key:'A',km:25},{key:'B',km:75}]},'durability:2':{startKm:100,endKm:300,fuelOdometer:225,fuelLiters:16}}};
+const partialTrip=R.journey(partialDay,'durability',mix);
+assert.equal(partialTrip.tank.phases.nonUrban.rate,8);
+assert.equal(partialTrip.tank.phases.urban.rate,null);
+const aggregateTank=R.fuelSummary([sampleJourney,partialTrip]);
+assert.equal(aggregateTank.actual,1100);assert.equal(aggregateTank.km,900);
+assert.equal(aggregateTank.phases.nonUrban.rate,100*40/550,'Never bridge fill-ups across assessments');
+const comprehensive=R.journey({missions:{'comprehensive:day-1':{startKm:100,endKm:150,roadType:'urban',fuelOdometer:125},'comprehensive:day-2':{startKm:150,endKm:200,roadType:'urban',fuelOdometer:200,fuelLiters:6}}},'comprehensive');
+assert.equal(comprehensive.tank.phases.urban.rate,8);assert.equal(comprehensive.tank.actual,100);
+const unknownRoad=R.journey({missions:{'drive:1':{startKm:0,endKm:90,fuelOdometer:0},'drive:2':{startKm:100,endKm:200,fuelOdometer:200,fuelLiters:16}}},'drive',tankPlan);
+assert.equal(unknownRoad.tank.phases.unassigned.km,200,'Unrecorded travel does not count towards urban consumption');
+assert.equal(unknownRoad.tank.phases.urban.rate,null);
+const noFills=R.journey({mileage:{drive:{1:85,2:47}}},'drive',[{day:1,legs:[{routeId:'offroad'},{routeId:'hot'}]},{day:2,type:'غیرشهری'}]);
+assert.equal(noFills.tank.phases.nonUrban.actual,132,'Non-urban roads can be grouped even without a per-leg split');
+assert.equal(noFills.tank.phases.nonUrban.rate,null,'Distance alone does not establish a fuel rate');
 const otherDay=api.drivePlan().find(p=>p.day!==day1&&p.day!==2&&R.routeKind(p)!==R.routeKind(api.drivePlan().find(d=>d.day===day1)));
 source.missions['drive:'+otherDay.day]={otherNotes:'OTHER ROAD'};
 let model=R.build(source),unit=model.units.find(u=>u.key==='drive:'+drive.id),trend=R.trends(model,unit.key);assert.equal(unit.avg,6);assert.equal(trend.days.length,2);assert.equal(trend.delta,-4);assert.equal(trend.entries[1].cumulative,300);assert.equal(model.entries.length,7);assert(model.provisional);assert(model.final>0&&model.final<=100);assert(model.completion<=1);
@@ -69,6 +106,8 @@ Object.assign(source.missions['results:general'],{managerComment:'ARCHIVED MANAG
 const oldPhoto='data:image/jpeg;base64,QQ==';
 source.missions['results:general'].photos={rear:oldPhoto,left:'data:image/jpeg;base64,Qg=='};
 source.missions['results:general'].history=[{at:'2026-03-16',action:'PRIVATE CHANGE'}];
+Object.assign(source.missions['drive:'+day1],{fuelOdometer:1000,fuelLiters:30});
+source.missions['drive:'+day2]={...source.missions['drive:'+day2],fuelOdometer:1300,fuelLiters:24};
 const comparison=structuredClone(source);comparison.records[`drive:${day1}:${drive.id}`].score=10;comparison.records[`drive:${day2}:${drive.id}`].score=8;
 api.open(source,v=>{saved=structuredClone(v);writes++},false);click('[data-open="results"]');await tick();assert(d.querySelector('.reference-score'));assert(d.querySelectorAll('.report-tabs [data-report-tab]').length===10);
 assert.equal(d.querySelectorAll('#assessmentTabActions button').length,1);assert.equal(d.querySelector('[data-dashboard-pdf]').textContent.trim(),'گزارش ارزیابی');
@@ -149,6 +188,15 @@ assert(testNotes().includes('KEEP USER TEXT'));assert(dailyNotes().includes('INS
 if(day1!==2)assert(!testNotes().includes('CUSTOM NOTE'));
 change('reportDay','');change('reportTrendRoute',R.routeKind(otherDay));assert(dailyNotes().includes('OTHER ROAD'));
 assert(!testNotes().includes('KEEP USER TEXT'));assert(!dailyNotes().includes('FORM NOTE'));
+click('[data-report-tab="fuel"]');
+const displayedFuel=[...d.querySelectorAll('.rd-fuel-phases tbody tr')].map(tr=>[...tr.cells].map(td=>td.textContent));
+assert.deepEqual(displayedFuel.slice(0,2).map(row=>row[0]),['شهری','غیرشهری']);
+assert.deepEqual(displayedFuel.at(-1),['جمع کل','۳۰۰','۳۰۰','۲۴','۸']);
+assert.equal(d.querySelector('.rd-fuel .report-metric strong').textContent,'۳۰۰');
+assert.equal(d.querySelectorAll('.rd-fuel-log tbody tr').length,2);
+const fuelPdf=w.BAMCO_DASHBOARD.pdfData().blocks;
+assert.deepEqual(JSON.parse(JSON.stringify(fuelPdf.find(b=>b.heads?.[0]==='فاز پیمایش').rows)),displayedFuel);
+assert.equal(fuelPdf.find(b=>b.heads?.includes('فاز بازه')).rows.length,2);
 click('[data-report-tab="routes"]');
 const routeRows=[...d.querySelector('.route-progress-table tbody').rows].map(r=>[r.cells[0].textContent,...[...r.cells].slice(1).map(c=>R.num(c.textContent))]);assert.equal(routeRows.find(r=>r[0]==='شهری')[2],1800);assert.equal(routeRows.find(r=>r[0]==='جاده برون‌شهری')[2],445);
 const exported=w.BAMCO_DASHBOARD.reportSheets();assert(exported.some(s=>s.name==='Drive routes'));assert(exported.find(s=>s.name==='Test records').rows.length===8);assert(api.buildExcelReport(exported).size>10000);

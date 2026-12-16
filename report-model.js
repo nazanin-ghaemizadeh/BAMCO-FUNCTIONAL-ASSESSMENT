@@ -147,13 +147,70 @@ function routeIds(day){
  const ids=[...new Set((day?.legs?.length?day.legs:[day]).map(routeKind))];
  return ids.length>1?['mixed',...ids]:ids;
 }
+function fuelSegments(legs,actual,allocation){
+ const phases=legs.map(leg=>{
+  const kind=routeKind(leg);
+  if(!leg.routeId&&/غیر[\s‌]*شهری/.test(canonical(leg.type||leg.route)))return 'nonUrban';
+  return kind==='urban'?'urban':['rural','hot','mountain','offroad','nonUrban'].includes(kind)?'nonUrban':'unassigned';
+ });
+ if(allocation)return phases.map((phase,i)=>({phase,km:num(allocation[i].km)}));
+ // Multiple roads can belong to one phase even without individual distances.
+ return [{phase:new Set(phases).size===1?phases[0]:'unassigned',km:actual}];
+}
+function intervalPhase(days,from,to){
+ // Locate both fill-ups on the recorded itinerary, including partial first
+ // and last days. Never substitute planned distances for missing mileage.
+ const eps=.01,span=to-from,segments=[];
+ let distance=0,offset=null;
+ for(const d of days){
+  if(d.actual===null)return 'unassigned';
+  const start=num(d.m.startKm),end=num(d.m.endKm);
+  for(const anchor of [start,end-d.actual]){
+   if(!Number.isFinite(anchor))continue;
+   const next=from-anchor+distance;
+   if(offset!==null&&Math.abs(next-offset)>eps)return 'unassigned';
+   offset=next;
+  }
+  let position=distance;
+  for(const s of d.fuelSegments){
+   if(s.km>0)segments.push({phase:s.phase,start:position,end:position+s.km});
+   position+=s.km;
+  }
+  distance+=d.actual;
+ }
+ // Older forms sometimes have only daily totals. Use them only when every
+ // feasible position of the fill-ups yields the same phase.
+ let lo=Math.max(0,distance-days.at(-1).actual-span),hi=Math.min(days[0].actual,distance-span);
+ if(offset!==null){lo=Math.max(lo,offset);hi=Math.min(hi,offset)}
+ if(lo>hi+eps)return 'unassigned';
+ const phases=new Set(segments.filter(s=>s.end>lo+1e-7&&s.start<hi+span-1e-7).map(s=>s.phase));
+ if(phases.size===1)return [...phases][0];
+ return phases.size>1&&!phases.has('unassigned')&&hi-lo<=eps?'mixed':'unassigned';
+}
+function fuelSummary(journeys){
+ const bucket=()=>({actual:0,km:0,used:0,rate:null});
+ const phases={urban:bucket(),nonUrban:bucket(),mixed:bucket(),unassigned:bucket()};
+ const tank={...bucket(),liters:0,fills:0,phases};
+ for(const {days,fuel} of journeys){
+  for(const d of days)if(d.actual!==null){
+   tank.actual+=d.actual;
+   for(const s of d.fuelSegments)phases[s.phase].actual+=s.km;
+  }
+  for(const f of fuel){
+   tank.fills++;
+   if(Number.isFinite(f.liters)&&f.liters>0)tank.liters+=f.liters;
+   if(f.span)for(const b of [tank,phases[f.phase]]){b.km+=f.span;b.used+=f.liters}
+  }
+ }
+ for(const b of [tank,...Object.values(phases)])if(b.km)b.rate=100*b.used/b.km;
+ return tank;
+}
 function journey(snapshot,tab,plan=[]){
  const mileage=snapshot.mileage?.[tab]||{},missions=snapshot.missions||{};
  const prefix=tab==='comprehensive'?'comprehensive:day-':tab+':';
  const dailyKeys=Object.keys(missions).filter(k=>k.startsWith(prefix)).map(k=>Number(k.slice(prefix.length)));
  const dates=[...new Set([...plan.map(p=>Number(p.day)),...Object.keys(mileage).map(Number),...dailyKeys])].filter(d=>Number.isInteger(d)&&d>0).sort((a,b)=>a-b);
  const routes=new Map(),types=new Map(),days=[],fuel=[],sum={km:0,actual:0,count:0,unassigned:0};
- const tank={liters:0,km:0,used:0,rate:null};
  function add(map,key,kind,label,day,km,actual,unknown=false){
   if(!map.has(key))map.set(key,{kind,label,days:new Set(),km:0,actual:0,recorded:0,unknown:false});
   const r=map.get(key);if(day)r.days.add(day);r.km+=km;
@@ -179,17 +236,16 @@ function journey(snapshot,tab,plan=[]){
   const split=legs.length>1&&a!==null&&!valid;
   if(a!==null){sum.actual+=a;sum.count++;if(split)sum.unassigned+=a}
   for(const [i,l] of legs.entries())tally(l,day,num(l.km)||0,split?null:valid?num(manual[i].km):a,split);
-  const d={tab,day,km,actual:a,split,m,legs,kinds:routeIds(p),label:legs.map(l=>l.route||[l.origin,l.destination].filter(Boolean).join(' — ')||l.type||'—').join(' / ')};
+  const d={tab,day,km,actual:a,split,m,legs,kinds:routeIds(p),fuelSegments:fuelSegments(legs,a,valid?manual:null),label:legs.map(l=>l.route||[l.origin,l.destination].filter(Boolean).join(' — ')||l.type||'—').join(' / ')};
   days.push(d);
-  if(!(m.refueled||m.fuelType||m.fuel||m.fuelStation||m.station||m.fuelLiters||m.liters||m.fuelOdometer))continue;
   const liters=num(m.fuelLiters??m.liters),odo=num(m.fuelOdometer);
-  const span=prior!==null&&odo>prior&&liters>0?odo-prior:null;
-  if(liters>0)tank.liters+=liters;
-  if(span){tank.km+=span;tank.used+=liters}
-  fuel.push({...d,liters,odo,span,rate:span?100*liters/span:null});
-  prior=Number.isFinite(odo)&&odo>=0?odo:null;
+  if(!(m.refueled||m.fuelType||m.fuel||m.fuelStation||m.station||liters>0||Number.isFinite(odo)&&odo>=0))continue;
+  const span=prior&&Number.isFinite(odo)&&odo>prior.odo&&Number.isFinite(liters)&&liters>0?odo-prior.odo:null;
+  const phase=span?intervalPhase(days.slice(prior.index),prior.odo,odo):null;
+  fuel.push({...d,liters,odo,span,phase,rate:span?100*liters/span:null});
+  prior=Number.isFinite(odo)&&odo>=0?{odo,index:days.length-1}:null;
  }
- if(tank.km)tank.rate=100*tank.used/tank.km;
+ const tank=fuelSummary([{days,fuel}]);
  return {tab,days,fuel,tank,sum,routes:[...routes.values()],types:[...types.values()]};
 }
 
@@ -206,5 +262,5 @@ function parseWeightRows(data,aliases={}){
  for(const values of data){let found=false;for(let i=0;i<values.length;i++){const id=names.get(norm(values[i]));if(!id)continue;const candidates=values.slice(i+1).filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='');const weight=candidates.find(x=>Number.isFinite(num(x)));rows.push({id,weight:weight??NaN});found=true;break}if(!found&&values.some(x=>/^C\d+$/i.test(String(x).trim())))rows.push({id:String(values.find(x=>/^C\d+$/i.test(String(x).trim()))),weight:NaN});}
  return validateWeights(rows);
 }
-window.BAMCO_REPORT={build,journey,pointSummary,pointDetails,qualityEntries,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,routeKind,validateWeights,parseWeightRows,num,mean,valid};
+window.BAMCO_REPORT={build,journey,fuelSummary,pointSummary,pointDetails,qualityEntries,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,routeKind,validateWeights,parseWeightRows,num,mean,valid};
 })();

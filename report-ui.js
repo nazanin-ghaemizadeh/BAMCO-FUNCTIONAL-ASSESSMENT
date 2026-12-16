@@ -14,7 +14,7 @@ const button=(label,attr,cls='secondary',disabled=false)=>'<button type="button"
 const option=(value,label,current)=>'<option value="'+esc(value)+'"'+(String(value)===String(current)?' selected':'')+'>'+esc(label)+'</option>';
 function selector(id,label,items,value){return '<div class="field"><label for="'+id+'">'+esc(label)+'</label><select id="'+id+'">'+items.map(([v,l])=>option(v,l,value)).join('')+'</select></div>'}
 const metric=(label,value,detail='')=>'<article class="report-metric"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</article>';
-const table=(headers,rows,cls='')=>'<div class="report-table-scroll"><table class="result-table '+cls+'"><thead><tr>'+headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+const table=(headers,rows,cls='',stack=false)=>'<div class="report-table-scroll"><table class="result-table '+cls+'"><thead><tr>'+headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map((cell,i)=>'<td'+(stack?' data-label="'+esc(headers[i])+'"':'')+'>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 function title(){return window.BAMCO_CASES?.current()?.title||$('assessmentName')?.textContent||t('current')}
 function settings(){return api.mission('results:general')}
 function saveSettings(patch,action='reportChange'){
@@ -468,8 +468,27 @@ function feedbackView(){
   return card(t(id)+' · '+n(items.length),controls+body,'','rd-notes '+id,id);
  }).join('');
 }
+function roadReports(fuel){
+ if(!fuel||journeys.length<2)return journeys;
+ const active=journeys.filter(j=>j.sum.count||j.fuel.length);
+ if(active.length<2)return active.length?active:journeys;
+ return [{tab:'all',tank:R.fuelSummary(active),summaryOnly:true},...active];
+}
+const fuelPhaseName=phase=>phase?t(phase==='mixed'?'mixedInterval':phase):'—';
+function fuelTables(j){
+ const {tank}=j;
+ const row=(phase,b)=>[fuelPhaseName(phase),phase==='mixed'||phase==='unassigned'&&!b.actual?'—':n(b.actual,2),b.km?n(b.km,2):'—',b.km?n(b.used,2):'—',n(b.rate,2)];
+ const rows=Object.entries(tank.phases).filter(([k,b])=>['urban','nonUrban'].includes(k)||b.km||b.actual).map(([k,b])=>row(k,b));
+ rows.push(row('total',tank));
+ const summary={name:t('fuel')+' · '+t(j.tab),heads:['fuelPhase','totalDistance','fuelDistance','fuelUsed','consumption'].map(t),rows,widths:[19,17,21,19,24],cls:'rd-fuel-phases'};
+ if(j.summaryOnly)return [summary];
+ const log={name:t('fuelLog')+' · '+t(j.tab),heads:['day','date','fuelType','station','fuelVolume','fuelReading','fuelSpan','intervalPhase','consumption'].map(t),
+  rows:j.fuel.map(d=>[n(d.day),d.m.date||'—',tx(d.m.fuelType||d.m.fuel||'—'),d.m.fuelStation||d.m.station||'—',n(d.liters,2),n(d.odo,2),n(d.span,2),d.phase?t(d.phase==='unassigned'?'unknownPhase':d.phase):'—',n(d.rate,2)]),
+  widths:[6,12,9,13,9,11,11,12,17],cls:'rd-fuel-log'};
+ return [summary,log];
+}
 function roadTables(j,fuel){
- if(fuel)return [{name:t('fuel')+' · '+t(j.tab),heads:['day','date','fuelType','station','fuelTotal','odo','interval','consumption'].map(t),rows:j.fuel.map(d=>[n(d.day),d.m.date||'—',tx(d.m.fuelType||d.m.fuel||'—'),d.m.fuelStation||d.m.station||'—',n(d.liters,2),n(d.odo),n(d.span),n(d.rate,2)])}];
+ if(fuel)return fuelTables(j);
  const heads=[t('day'),t('plan'),t('actual'),t('remain'),t('coveragePct')];
  const summary=r=>[n(r.days.size),n(r.km),r.unknown?t('unassigned'):r.recorded?n(r.actual):'—',r.unknown?'—':n(Math.max(0,r.km-r.actual)),r.unknown||!r.km?'—':n(100*r.actual/r.km)+pct()];
  return [
@@ -478,13 +497,13 @@ function roadTables(j,fuel){
   {name:t('byDay'),heads:[t('day'),t('date'),t('routeName'),t('route'),t('plan'),t('actual')],rows:j.days.map(d=>[n(d.day),d.m.date||'—',tx(d.label),roadNames(d),n(d.km),n(d.actual)])}
  ];
 }
-function roadMetrics({sum:s,tank,fuel},fuelView){
- return fuelView?[[t('fills'),n(fuel.length)],[t('fuelTotal'),n(tank.liters,2)],[t('consumption'),n(tank.rate,2)]]:[[t('plan'),n(s.km)],[t('actual'),n(s.actual)],[t('remain'),n(Math.max(0,s.km-s.actual))],[t('coveragePct'),s.km?n(100*s.actual/s.km)+pct():'—'],...(s.unassigned?[[t('unassigned'),n(s.unassigned)]]:[])];
+function roadMetrics({sum:s,tank},fuelView){
+ return fuelView?[[t('totalDistance'),n(tank.actual,2)],[t('fills'),n(tank.fills)],[t('fuelTotal'),n(tank.liters,2)],[t('consumption'),n(tank.rate,2)]]:[[t('plan'),n(s.km)],[t('actual'),n(s.actual)],[t('remain'),n(Math.max(0,s.km-s.actual))],[t('coveragePct'),s.km?n(100*s.actual/s.km)+pct():'—'],...(s.unassigned?[[t('unassigned'),n(s.unassigned)]]:[])];
 }
 function roadView(fuel){
- return journeys.map(j=>{
+ return roadReports(fuel).map(j=>{
   const metrics='<div class="report-metrics">'+roadMetrics(j,fuel).map(([k,v])=>metric(k,v)).join('')+'</div>';
-  return roadTables(j,fuel).map(({name,heads,rows},i)=>card(name+(fuel?'':' · '+t('km')),(!i?metrics:'')+(rows.length?table(heads,rows.map(row=>row.map(esc)),!i&&!fuel?'route-progress-table':''):empty(fuel?'noFuel':'noData')))).join('');
+  return roadTables(j,fuel).map(({name,heads,rows,cls},i)=>card(name+(fuel?'':' · '+t('km')),(!i?metrics:'')+(rows.length?table(heads,rows.map(row=>row.map(esc)),cls||(!i?'route-progress-table':''),fuel&&!i):empty(fuel?'noFuel':'noData')),'',fuel?'rd-fuel':'')).join('');
  }).join('')||card(t(fuel?'fuel':'routes'),empty('noData'));
 }
 
@@ -747,10 +766,10 @@ function pdfData(){
  for(const fuel of [true,false]){
   section(fuel?'fuel':'routes',t(fuel?'fuel':'routes'));
   if(!journeys.length){heading(t(fuel?'fuel':'routes'));grid([t(fuel?'fuel':'routes')],[])}
-  for(const j of journeys){
+  for(const j of roadReports(fuel)){
    heading(t(fuel?'fuel':'routes')+' · '+t(j.tab)+(fuel?'':' · '+t('km')));
    const top=roadMetrics(j,fuel);grid(top.map(x=>x[0]),[top.map(x=>x[1])]);
-   for(const a of roadTables(j,fuel)){if(!fuel)heading(a.name);grid(a.heads,a.rows)}
+   for(const [i,a] of roadTables(j,fuel).entries()){if(!fuel||i)heading(a.name);grid(a.heads,a.rows,a.widths)}
   }
  }
  section('details',t('details')+' · '+t('trends'));

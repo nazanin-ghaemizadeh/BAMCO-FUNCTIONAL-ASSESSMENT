@@ -43,11 +43,11 @@ function remember(value,revision){
     else sessionStorage.removeItem(selectionKey());
   }catch{}
 }
-function selection(policy){
+function selection(policy,eligible=()=>true){
   if(window.BAMCO_PORTAL?.user?.id)try{
     const preview=JSON.parse(sessionStorage.getItem(selectionKey()));
     if(preview && preview.revision===policy?.revision && ['single','group'].includes(preview.mode) &&
-      Number.isInteger(preview.group) && Array.isArray(preview.ids))return preview;
+      Number.isInteger(preview.group) && Array.isArray(preview.ids) && preview.ids.length && preview.ids.every(eligible))return preview;
   }catch{}
   const saved=policy?.definition;
   if(saved?.method==='bayesian-bwm' && saved.mode!=='equal' && saved.ids?.length){
@@ -84,7 +84,7 @@ function mount(host,{language,requestRpc,credentials,groupTitle,items,weightChar
     try{
       const data=await request(requestRpc,{operation:'editor',definition:credentials});
       if(!host.isConnected)return;
-      if(!data.canEdit)return error(t('اجازهٔ تغییر تنظیمات را ندارید.','You cannot edit these settings.','您无权更改此设置。'));
+      if(!data.canEdit)return error(t('اجازه تغییر تنظیمات را ندارید.','You cannot edit these settings.','您无权更改此设置。'));
       editor(data);
     }catch{error(t('دریافت تنظیمات انجام نشد.','Could not load settings.','无法加载设置。'),load)}
   }
@@ -94,14 +94,14 @@ function mount(host,{language,requestRpc,credentials,groupTitle,items,weightChar
       ['expert',t('وزن‌دهی انفرادی','Individual','个人赋权'),'person'],
       ['aggregate',t('وزن‌دهی گروهی','Group','群组赋权'),'layers']
     ];
-    const people=(state.experts||[]).filter(r=>groups.some((g,i)=>api.complete(r.forms?.[i],g.names.length)));
-    const fromResults=selection(state);
+    const people=(state.experts||[]).filter(r=>groups.every((g,i)=>api.complete(r.forms?.[i],g.names.length)));
+    const fromResults=selection(state,id=>people.some(r=>r.id===id));
     const valid=fromResults?.ids.length && fromResults.ids.every(id=>people.some(r=>r.id===id));
     const picks={expert:new Set(),aggregate:new Set()};
     let mode=valid?(fromResults.mode==='single'?'expert':'aggregate'):'equal';
     if(valid)picks[mode]=new Set(fromResults.ids);
     let group=valid?fromResults.group:state.definition.group;
-    if(!groups[group])group=Math.max(0,groups.findIndex((g,i)=>people.some(r=>api.complete(r.forms[i],g.names.length))));
+    if(!groups[group])group=0;
     const row=el('div',null,'bw-bayes-row bw-policy-head');
     const active=el('span',null,'bw-policy-saved');
     function showSaved(){
@@ -109,7 +109,7 @@ function mount(host,{language,requestRpc,credentials,groupTitle,items,weightChar
       active.textContent=t('روش ذخیره‌شده · ','Saved mode · ','已保存 · ')+(saved||choices[0])[1];
     }
     showSaved();
-    const jump=button(t('مشاهدهٔ نمودار','View chart','查看图表'),'bw-bayes-jump');
+    const jump=button(t('مشاهده نمودار','View chart','查看图表'),'bw-bayes-jump');
     jump.onclick=()=>output.querySelector('.bw-results-chart')?.scrollIntoView({block:'start'});
     row.append(el('h2',t('روش وزن‌دهی','Weighting method','赋权方式')),active,jump);
     const modes=el('div',null,'bw-policy-modes');
@@ -125,17 +125,9 @@ function mount(host,{language,requestRpc,credentials,groupTitle,items,weightChar
       radio.onchange=()=>{
         mode=key;
         if(mode!=='equal' && !picks[mode].size){
-          const n=mode==='expert'?1:2;
-          const eligible=g=>people.filter(r=>api.complete(r.forms[g],groups[g].names.length));
-          if(eligible(group).length<n){
-            const next=groups.findIndex((_,g)=>eligible(g).length>=n);
-            if(next>=0)group=next;
-          }
-          const available=eligible(group);
-          const initial=available.length>=n?available:people;
-          for(const person of mode==='expert'?initial.slice(0,1):initial)picks[mode].add(person.id);
+          for(const person of mode==='expert'?people.slice(0,1):people)picks[mode].add(person.id);
         }
-        renderPeople();preview(true);
+        renderPeople();preview();
       };
     }
     const picker=el('div',null,'bw-policy-people');
@@ -146,13 +138,13 @@ function mount(host,{language,requestRpc,credentials,groupTitle,items,weightChar
     const foot=el('div',null,'bw-policy-foot'),field=el('label',t('سطح و شاخص','Criterion level','指标层级'),'bw-bayes-field');
     const select=el('select');select.name='bw-group';field.append(select);
     groups.forEach((g,i)=>select.append(new Option(g.title,String(i))));
-    select.onchange=()=>{group=Number(select.value);preview(false)};
+    select.onchange=()=>{group=Number(select.value);preview()};
     foot.append(field,status);panel.replaceChildren(row,modes,picker,foot);
     const cohort=()=>people.filter(r=>picks[mode]?.has(r.id));
-    const covered=rows=>groups.map((_,g)=>g).filter(g=>rows.length&&rows.every(r=>api.complete(r.forms[g],groups[g].names.length)));
+    const sections=groups.map((_,g)=>g);
     toggle.onclick=()=>{
       picks.aggregate=cohort().length===people.length?new Set():new Set(people.map(r=>r.id));
-      renderPeople();preview(true);
+      renderPeople();preview();
     };
     function renderPeople(){
       picker.hidden=mode==='equal'||!people.length;
@@ -166,7 +158,7 @@ function mount(host,{language,requestRpc,credentials,groupTitle,items,weightChar
         box.onchange=()=>{
           if(mode==='expert')picks.expert.clear();
           if(box.checked)picks[mode].add(person.id);else picks[mode].delete(person.id);
-          preview(true);
+          preview();
         };
         label.append(box,el('bdi',person.name));experts.append(label);
       }
@@ -201,50 +193,40 @@ function mount(host,{language,requestRpc,credentials,groupTitle,items,weightChar
         worker.postMessage({id:g,judgments});
       });
     }
-    async function preview(move){
+    async function preview(){
       const current=++seq;
       cancel();stopChart?.();stopChart=null;output.replaceChildren();
       status.classList.remove('is-error');save.disabled=true;jump.disabled=true;
-      const rows=cohort(),shared=covered(rows);
+      const rows=cohort();
       toggle.textContent=rows.length===people.length?t('لغو انتخاب همه','Clear all','取消全选'):t('انتخاب همه','Select all','全选');
-      if(move && shared.length && !shared.includes(group))group=shared[0];
       select.value=String(group);select._refreshDropdown?.();
       if(mode!=='equal' && (!rows.length||mode==='aggregate'&&rows.length<2)){
-        status.textContent=!people.length?t('هنوز پاسخ کاملی ثبت نشده است.','No complete sections yet.','暂无完整答卷。'):
+        status.textContent=!people.length?t('پرسش‌نامه کامل موجود نیست.','No completed questionnaires.','暂无完整答卷。'):
           mode==='aggregate'?t('حداقل دو خبره را انتخاب کنید.','Select at least two experts.','请至少选择两位专家。'):t('یک خبره را انتخاب کنید.','Select an expert.','请选择一位专家。');
         return;
       }
-      if(mode!=='equal'&&!shared.length){
-        status.textContent=t('این افراد بخش مشترکی را کامل نکرده‌اند. انتخاب خبرگان را تغییر دهید.','No section was completed by all selected experts. Adjust your selection.','所选专家没有共同完成的部分，请调整选择。');
-        return;
-      }
       const {title,names}=groups[group];
-      const equal=mode==='equal'||!shared.includes(group);
-      status.textContent=t('در حال محاسبهٔ وزن‌ها…','Calculating weights…','正在计算权重…');
+      const equal=mode==='equal';
+      status.textContent=t('در حال محاسبه وزن‌ها…','Calculating weights…','正在计算权重…');
       try{
         const result=equal?{weights:names.map(()=>1/names.length)}:await fit(rows,group);
         if(seq!==current||!host.isConnected)return;
         stopChart=api.renderReport(output,{li,group,title,names,weightChart,result});
-        status.textContent=mode==='equal'?t('در هر بخش، همهٔ گزینه‌ها وزن یکسان دارند.','All items within each section have equal weight.','各部分内的指标权重相同。'):
-          equal?t('این بخش را همهٔ افراد منتخب تکمیل نکرده‌اند. وزن برابر اعمال می‌شود.','This section is incomplete for the selected panel. Equal weights apply.','所选人员未全部完成本部分，使用等权重。'):
-          shared.length===groups.length?t('وزن بیزی برای تمام بخش‌ها محاسبه می‌شود.','Bayesian weights apply to every section.','所有部分均采用贝叶斯权重。'):
-          t('وزن بیزی برای '+fmt(shared.length)+' بخش از '+fmt(groups.length)+' بخش محاسبه می‌شود. سایر بخش‌ها وزن برابر دارند.',
-            'Bayesian weights apply to '+fmt(shared.length)+' of '+fmt(groups.length)+' sections. Other sections use equal weights.',
-            '共 '+fmt(groups.length)+' 部分，'+fmt(shared.length)+' 部分采用贝叶斯权重，其余采用等权重。');
+        status.textContent='';
         save.disabled=false;jump.disabled=false;
-      }catch{if(seq===current)error(t('محاسبه انجام نشد.','Could not calculate weights.','计算失败。'),()=>preview(false))}
+      }catch{if(seq===current)error(t('محاسبه انجام نشد.','Could not calculate weights.','计算失败。'),()=>preview())}
     }
     save.onclick=async()=>{
       if(saving||save.disabled)return;
       saving=true;save.disabled=true;panel.inert=true;
-      const rows=cohort(),shared=covered(rows);
+      const rows=cohort(),shared=mode==='equal'?[]:sections;
       const weights={};
       const draft={method:'bayesian-bwm',mode,group,ids:rows.map(r=>r.id),versions:Object.fromEntries(rows.map(r=>[r.id,r.version])),weights};
       const current=seq;
       let conflict=false;
       try{
         for(const [i,g] of shared.entries()){
-          status.textContent=t('محاسبهٔ بخش '+fmt(i+1)+' از '+fmt(shared.length),'Calculating section '+fmt(i+1)+' of '+fmt(shared.length),'正在计算第 '+fmt(i+1)+' / '+fmt(shared.length)+' 个部分');
+          status.textContent=t('محاسبه بخش '+fmt(i+1)+' از '+fmt(shared.length),'Calculating section '+fmt(i+1)+' of '+fmt(shared.length),'正在计算第 '+fmt(i+1)+' / '+fmt(shared.length)+' 个部分');
           const result=await fit(rows,g);
           if(current!==seq||!host.isConnected)return;
           weights[g]=result.weights;
@@ -262,7 +244,7 @@ function mount(host,{language,requestRpc,credentials,groupTitle,items,weightChar
         else error(t('ذخیره انجام نشد. دوباره تلاش کنید.','Could not save. Please retry.','保存失败，请重试。'));
       }finally{saving=false;panel.inert=false;save.disabled=conflict}
     };
-    renderPeople();preview(true);
+    renderPeople();preview();
     window.BAMCO_DROPDOWNS?.(panel);
   }
   load();

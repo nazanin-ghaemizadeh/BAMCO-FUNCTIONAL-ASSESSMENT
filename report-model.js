@@ -22,8 +22,22 @@ function mainWeightDefaults(targets=criteria){
  if(!targets.every(c=>byTitle.has(canonical(c.name))))return null;
  return Object.fromEntries(targets.map(c=>[c.id,byTitle.get(canonical(c.name))]));
 }
+// A question can recur at several checkpoints on one day and in several
+// modules. Each scored occurrence counts once in that question's mean.
+// Use the current phase records in preference to superseded daily scores.
+function questionValues(entries){
+ const current=entries.filter(e=>!e.legacy);
+ return (current.length?current:entries).map(e=>e.score);
+}
 function criterionAverage(rated,id){
- return window.BAMCO_WEIGHTING_POLICY?.score(rated.map(u=>({sub:u.test.sub||u.test.id,value:u.avg})),Number(id.slice(1)))||{avg:mean(rated.map(u=>u.avg)),fallback:false};
+ const questions=new Map();
+ for(const unit of rated){
+  const key=unit.test.id;
+  if(!questions.has(key))questions.set(key,{sub:unit.test.sub||key,values:[]});
+  questions.get(key).values.push(...questionValues(unit.entries));
+ }
+ const means=Array.from(questions.values(),q=>({sub:q.sub,value:mean(q.values)}));
+ return window.BAMCO_WEIGHTING_POLICY?.score(means,Number(id.slice(1)))||{avg:mean(means.map(q=>q.value)),fallback:false};
 }
 function build(snapshot={},filter={}){
  const phaseMode=Boolean(snapshot.config?.durabilityPhaseVersion),phaseCount=window.BAMCO_DURABILITY_PLANNER.phaseCount(snapshot.config);
@@ -62,7 +76,12 @@ function build(snapshot={},filter={}){
  let allUnits=[...units.values()].filter(u=>u.expected.size||u.entries.length);
  if(filter.category)allUnits=allUnits.filter(u=>u.categoryId===filter.category);
  const selectedKeys=new Set(allUnits.map(u=>u.key)),selectedEntries=entries.filter(e=>selectedKeys.has(e.unitKey));
- for(const unit of allUnits){const days=new Map();const current=unit.entries.filter(e=>!e.legacy);for(const entry of current.length?current:unit.entries){const key=entry.phase?'phase-'+entry.phase:entry.day??'general';if(!days.has(key))days.set(key,[]);days.get(key).push(entry.score)}unit.avg=mean([...days.values()].map(mean));unit.answered=new Set(unit.entries.filter(e=>unit.expected.has(e.key)).map(e=>e.key)).size;unit.total=unit.expected.size;unit.entries.sort((a,b)=>(a.day??0)-(b.day??0)||(a.quarter??0)-(b.quarter??0));}
+ for(const unit of allUnits){
+  unit.avg=mean(questionValues(unit.entries));
+  unit.answered=new Set(unit.entries.filter(e=>unit.expected.has(e.key)).map(e=>e.key)).size;
+  unit.total=unit.expected.size;
+  unit.entries.sort((a,b)=>(a.phase??a.day??0)-(b.phase??b.day??0)||(a.quarter??0)-(b.quarter??0));
+ }
  const settings=snapshot.missions?.['results:general']||{},defaults=mainWeightDefaults();
  const weights=window.BAMCO_WEIGHTING_POLICY?.active?(defaults||{}):(settings.weights||{});
  const rows=criteria.map(c=>{const group=allUnits.filter(u=>u.categoryId===c.id),rated=group.filter(u=>u.avg!==null),raw=Object.hasOwn(weights,c.id)?num(weights[c.id]):1;const score=criterionAverage(rated,c.id);return {...c,units:group,avg:score.avg,weightFallback:score.fallback,rated: rated.length,tests:group.length,answered:group.reduce((s,u)=>s+u.answered,0),total:group.reduce((s,u)=>s+u.total,0),rawWeight:Number.isFinite(raw)&&raw>=0?raw:0}}).filter(r=>r.tests>0);

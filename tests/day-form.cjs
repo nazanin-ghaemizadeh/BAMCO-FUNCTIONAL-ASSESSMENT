@@ -7,7 +7,7 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   const w=new JSDOM(fs.readFileSync('case.html','utf8'),{url:'https://example.test',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:console}).window;
   const d=w.document;
   w.structuredClone=structuredClone;w.ExcelJS=Excel;w.scrollTo=()=>{};
-  for(const f of ['translations-en.js','translations-zh.js','pre-drive-checklist.js','i18n.js','data.js','durability-planner.js','legacy-planner.js','route-map.js','review-contract.js','app.js','dropdowns.js','polish.js','day-workflow.js','day-scores.js']) w.eval(fs.readFileSync(f,'utf8'));
+  for(const f of ['translations-en.js','translations-zh.js','pre-drive-checklist.js','i18n.js','data.js','durability-planner.js','legacy-planner.js','route-map.js','review-contract.js','app.js','dropdowns.js','polish.js','day-workflow.js','case-progress.js','day-scores.js']) w.eval(fs.readFileSync(f,'utf8'));
   const app=w.BAMCO_ASSESSMENT, find=s=>{const el=d.querySelector(s);assert(el,s);return el};
   const click=s=>{require('./navigation.cjs')(d,s);find(s).click()};
   const enter=(tab='drive',day=1)=>{click('[data-open="'+tab+'"]');click('[data-day="'+day+'"]');click('[data-daysection="form"]')};
@@ -26,7 +26,19 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
     field.dispatchEvent(new w.Event('input',{bubbles:true}));
     return field.value;
   };
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+  w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
+  function inspect(state,checks){
+    const before=writes;
+    click('#caseProgress');
+    const row=find('[data-progress-tab=drive] tr[data-day-progress="1"]');
+    assert.equal(row.querySelector('.cp-badge').dataset.state,state);
+    assert.equal(row.querySelector('progress').value,checks);
+    assert.equal(row.querySelector('progress').max,d.querySelectorAll('[data-inspection]').length);
+    click('#caseProgressDialog header button');assert.equal(writes,before);
+  }
   km('startKm','7788');click('[data-inspection="engine-oil-level"]');
+  inspect('unsaved',1);
   click('#assessmentTabActions button');click('[data-daysection="form"]');
   assert.equal(writes,0);assert.equal(form().elements.startKm.value,'');
   assert.equal(find('[data-inspection="engine-oil-level"]').checked,false);
@@ -75,6 +87,7 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   assert.equal(controls.previousElementSibling.id,'assessmentStop');assert.equal(controls.nextElementSibling.id,'dayFormExcel');
   form().elements.startTime.value='۰۸:۳۰';km('startKm','۱۲۰٫۵');
   await save();assert(stored);assert.match(id('bamco-live-state').textContent,/پیش‌نویس/);
+  inspect('draft',1);
   assert.equal(stored.missions['drive:1'].preDrive.reviewed['engine-oil-level'],true);
   assert.equal(stored.mileage.drive[1],undefined);assert.equal(stored.missions['drive:1'].dailyInfoSavedAt,undefined);
   app.open(stored,()=>{},false);enter();assert(find('[data-inspection="engine-oil-level"]').checked);
@@ -115,6 +128,7 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   assert(!Object.hasOwn(values,'توضیحات کلی چک‌لیست'));assert.equal(values['کیلومتر طی‌شده'],10);assert.equal(values['دمای هوا (درجه سانتی‌گراد)'],0);
   confirmed=false;await save();assert.match(id('bamco-live-state').textContent,/تأیید نشد/);
   confirmed=true;await save();assert.equal(stored.missions['drive:1'].dailyFormDraft,undefined);assert.equal(stored.mileage.drive[1],10);assert.equal(stored.missions['drive:1'].driver,'Driver A');
+  inspect('complete',1);
   click('[data-inspection="engine-oil-level"]');find('[data-inspection-comment="engine"]').value='';await save();
   assert.equal(stored.missions['drive:1'].preDrive.reviewed['engine-oil-level'],undefined);
   assert.equal(stored.missions['drive:1'].preDrive.comments.engine,undefined);
@@ -122,6 +136,22 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   app.open(stored,()=>{},true);enter('durability');assert(controls.hidden);assert(find('[data-inspection]').disabled);assert(!id('dayFormExcel').hidden);
   assert.equal((await exportBook()).name,'Case A-durability-day-1-daily-form.xlsx');
   click('#assessmentTabActions button');assert(id('dayFormExcel').hidden);assert(controls.hidden);
+  const items=app.eligibleTests('drive').filter(t=>t.days.includes(1));
+  assert(items.length);
+  const records=Object.fromEntries(items.map(t=>['drive:1:'+t.id,{score:'۸'}]));
+  const reviewed=Object.fromEntries(w.BAMCO_PRE_DRIVE.flatMap(g=>g.items.map(i=>[i.key,true])));
+  const data={setupComplete:true,records,missions:{'drive:1':{dailyInfoSavedAt:'saved',preDrive:{reviewed},customTests:[{id:'custom',score:4}]}}};
+  app.open(data,()=>{},true,()=>true,'drive');
+  click('#caseProgress');
+  const first=find('tr[data-day-progress="1"]');
+  assert.equal(first.dataset.done,'true');
+  assert.equal(first.querySelector('td:last-child progress').value,items.length+1);
+  click('#cpRemaining');assert(first.hidden);assert(!find('tr[data-day-progress="2"]').hidden);
+  click('#caseProgressDialog header button');
+  delete data.records['drive:1:'+items[0].id];
+  app.open(data,()=>{},true,()=>true,'drive');
+  click('#caseProgress');assert.equal(find('tr[data-day-progress="1"] td:last-child progress').value,items.length);
+  app.home();assert(!id('caseProgressDialog'));
   assert.deepEqual(errors,[]);w.close();
   process.stdout.write('PASS daily form: 71 items, draft/full saves, comments, reopen, read-only, isolation, toolbar and styled Excel.\n');
 })().catch(error=>{console.error(error);process.exit(1)});

@@ -123,3 +123,9 @@ html[lang=fa] #portalGate :is(button,input,label),html[lang=fa] :is(#portalDialo
 .portal-fields > label > span {display:block;margin-block-end:4px}
 #portalGate .portal-trust {display:flex;align-items:center;gap:8px;font-size:15px}
 .portal-trust input {accent-color:#226c54;width:16px;height:16px}
+
+#portalExpiry {
+ position:fixed;inset:auto 0 16px;z-index:10001;margin:auto;width:fit-content;
+ max-width:min(90vw,600px);padding:10px 20px;text-align:center;border-radius:14px;
+ font:inherit;background:#fff3dd;border:1px solid #e4c78c;color:#794610;box-shadow:0 6px 24px #58370922;
+}

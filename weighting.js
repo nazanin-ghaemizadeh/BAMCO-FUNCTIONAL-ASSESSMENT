@@ -385,7 +385,7 @@ async function listForms(v) {
     },'assessment-action assessment-delete-action');
     actions.append(open);if(!row.readOnly)actions.append(edit,remove);
     item.append(title);
-    if(row.invited)item.append(el('span',text('ثبت از طریق لینک خبرگان','Via expert link','专家链接提交')+' · '+num(row.respondent),'bw-invite-origin'));
+    if(row.invited)item.append(el('span',text('ثبت از طریق لینک خبرگان','Via expert link','专家链接提交'),'bw-invite-origin'));
     item.append(groupProgress(row.completed),actions);grid.append(item);
   }
   list.append(listHeading,grid);host.append(list);

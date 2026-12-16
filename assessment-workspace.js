@@ -1070,7 +1070,15 @@ for (const control of languageButtons) control.onclick = async () => {
   try {localStorage.setItem('bamco-assessment-language',language)} catch {}
   render();
 };
+let sessionEnded=false;
+document.addEventListener('bamco:session-expired',()=>{
+  sessionEnded=true;
+  ++gpsGeneration;clearInterval(heartbeat);
+  if(watch!==null)navigator.geolocation?.clearWatch(watch);
+  watch=null;closeLocationView();
+});
 window.addEventListener('beforeunload',event => {
+  if(sessionEnded)return;
   if (pending || saving || watch !== null) {event.preventDefault();event.returnValue = ''}
 });
 

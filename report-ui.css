@@ -5,7 +5,7 @@
 #assessmentDashboard select.vehicle-native-hidden{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;min-height:0!important;overflow:hidden!important}
 #assessmentDashboard .vehicle-dropdown-trigger,#assessmentDashboard .vehicle-dropdown-option{font:inherit;font-weight:400}
 
-body[data-view=results] #assessmentPageActions>:not(#backModulesBtn,#assessmentTabActions),
+body[data-view=results] #assessmentPageActions>:not(#backModulesBtn,#assessmentTabActions,#caseProgress),
 body[data-view=results] #assessmentTabActions>:not([data-dashboard-pdf]){display:none!important}
 #assessmentPageActions [data-dashboard-pdf]{display:inline-flex;align-items:center;gap:8px}
 #resultsPanel{padding:0;background:transparent;box-shadow:none;border:0;overflow:visible}

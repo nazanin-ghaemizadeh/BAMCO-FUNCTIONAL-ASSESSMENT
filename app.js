@@ -529,6 +529,74 @@ for(let i=1;i<=10;i++){let c=colors[i];html+='<button class="score '+(num(rec.sc
 html+='</div><details class="assessment-attachment" '+(rec.note||rec.photo?'open':'')+'><summary><span class="attachment-plus" aria-hidden="true">+</span>افزودن یادداشت یا تصویر</summary><div class="note-wrap"><div class="note-actions"><label class="label-block" for="note-'+esc(t.id)+'">یادداشت ارزیاب</label><span class="tiny">در صورت نیاز تصویر هم پیوست کنید.</span></div><textarea id="note-'+esc(t.id)+'" data-note="'+esc(t.id)+'" placeholder="مشاهده، ایراد یا نکته قابل پیگیری را ثبت کنید...">'+esc(rec.note||'')+'</textarea><div class="note-actions"><label class="photo-picker"><input class="photo-input" type="file" accept="image/*" data-photo="'+esc(t.id)+'" aria-label="انتخاب تصویر آزمون"><span class="photo-picker-button">انتخاب تصویر</span><span class="photo-file-name">'+(rec.photo?'تصویر ثبت شده است':'تصویری انتخاب نشده است')+'</span></label>'+(rec.photo?'<img src="'+rec.photo+'" alt="تصویر ثبت‌شده برای آزمون">':'')+'</div></div></details>'
 return compact?html:html+'</article>';
 }
+// Use the same eligibility, calendar and record keys as each scoring screen.
+// This read must not change the selected day, filters or the active edit session.
+function progressSections(){
+ const groups=[];
+ const data=workingSnapshot(),records=data.records;
+ const valid=value=>num(value)>=1&&num(value)<=10;
+ const count=(key,items,extra=[])=>({
+  total:items.length+extra.length,
+  answered:items.filter(t=>valid(records[key+':'+t.id]?.score)).length+extra.filter(t=>valid(t.score)).length,
+  draft:draft?.key===key&&Boolean(Object.keys(draft.records).length||Object.keys(draft.missions).length||draft.pictures.size)
+ });
+ const input=byId('bamco-day-form'),editing=dayContext();
+ const checks=(window.BAMCO_PRE_DRIVE||[]).flatMap(g=>g.items.map(i=>i.key));
+ function formStatus(key,hasChecklist){
+  const saved=mission(key),m={...saved.dailyInfo,...saved,...saved.dailyFormDraft};
+  const fields=['date','startTime','endTime','startKm','endKm','driver','temperature','weather'];
+  if(!hasChecklist)fields.push('origin','destination','roadType');
+  if(m.breakdown)fields.push('breakdownTime','breakdownCause','correctiveAction');
+  const filled=v=>v!=null&&String(v).trim()!=='';
+  let reviewed=m.preDrive?.reviewed||{},live=editing?.key===key&&editing.section==='form'&&input?.dataset.progressChanged==='1';
+  if(live){
+   for(const name of fields)if(input.elements[name])m[name]=input.elements[name].value;
+   reviewed=Object.fromEntries([...input.querySelectorAll('[data-inspection]:checked')].map(e=>[e.dataset.inspection,true]));
+  }
+  const done=fields.filter(k=>filled(m[k])).length;
+  const report=live?'unsaved':saved.dailyFormDraft?'draft':saved.dailyInfoSavedAt||done===fields.length?'complete':done?'draft':'empty';
+  return {date:m.date,report,check:hasChecklist?{answered:checks.filter(k=>reviewed[k]===true).length,total:checks.length}:null};
+ }
+ const types=caseType?[caseMode()]:Object.keys(modes);
+ for(const tab of types){
+  if(!hasPermission('results')&&!hasPermission(tab==='supplementary'?'static':tab))continue;
+  const items=candidates(tab),group={tab,days:[],scores:[]};
+  if(tab==='comprehensive'||tab==='supplementary'){
+   group.scores.push(count(tab+':general',items));
+   if(tab==='comprehensive')for(const day of comprehensiveDays())group.days.push({day,...formStatus('comprehensive:day-'+day,false)});
+  }else{
+   const drive=tab==='drive',plan=drive?driveProgram():dayCategoryPlan();
+   const protectedDay=!drive&&phases?phases.protectedDay(snapshot()):0;
+   const byDay=new Map();
+   if(drive)for(const test of items)for(const day of new Set(test.days||[])){
+    if(!byDay.has(day))byDay.set(day,[]);
+    byDay.get(day).push(test);
+   }
+   for(const p of plan){
+    const day=p.day,key=tab+':'+day;
+    if(!drive&&phases&&!phases.dayLegs(p).length&&day>protectedDay&&!data.missions[key])continue;
+    const tests=drive?byDay.get(day)||[]:durabilityTestsForDay(day,plan);
+    const extra=mission(key).customTests||[];
+    const scores=drive||tests.length||extra.length?count(key,tests,extra):null;
+    group.days.push({day,phase:p.phase,route:p.route,...formStatus(key,true),scores});
+   }
+   if(!drive&&phases)for(let phase=1;phase<=phaseCount();phase++)
+    group.scores.push({phase,...count('durability:phase-'+phase,items)});
+  }
+  groups.push(group);
+ }
+ return groups;
+}
+function questionPager(page,pages){
+ const lang=window.BAMCO_I18N?.language||'fa';
+ const label=i=>lang==='en'?'Page '+number(i+1)+' of '+number(pages):lang==='zh'?'第 '+number(i+1)+' / '+number(pages)+' 页':'صفحه '+number(i+1)+' از '+number(pages);
+ if(state.tab!=='comprehensive'||pages<2)return '<span class="tiny">'+label(page)+'</span>';
+ return '<span class="case-page-picker"><select id="questionPage" aria-label="'+label(page)+'">'+
+  Array.from({length:pages},(_,i)=>'<option value="'+i+'"'+(i===page?' selected':'')+'>'+label(i)+'</option>').join('')+'</select></span>';
+}
+function jumpToQuestions(page){
+ state.page=page;renderQuestions();byId('questionsPanel').scrollIntoView({behavior:'smooth',block:'start'});
+}
 function renderQuestions(){
 const all=dayItems();
 if(state.category!=='همه'&&!all.some(t=>t.cat===state.category))state.category='همه';
@@ -548,7 +616,7 @@ if(state.tab==='comprehensive'&&bank){
 if(state.tab==='durability'&&dayScreen!=='phaseScores'&&!Object.hasOwn(state.mileage.durability,state.durDay))html+='<p class="notice">پیش‌نمایش آزمون‌ها بر اساس برنامه است؛ برای ثبت نمره ابتدا پیمایش واقعی روز را ذخیره کنید.</p>';
 if(!select.length)html+='<div class="empty">آزمونی مطابق فیلتر یا روز انتخاب‌شده پیدا نشد.</div>';
 for(const t of select)html+=questionCard(t);
-html+='<div class="toolbar"><button class="secondary" data-pagejump="'+(page-1)+'" '+(page===0?'disabled':'')+'>صفحه قبل</button><span class="tiny">صفحه '+number(page+1)+' از '+number(pages)+'</span><button class="secondary" data-pagejump="'+(page+1)+'" '+(page>=pages-1?'disabled':'')+'>صفحه بعد</button></div>';
+html+='<div class="toolbar"><button class="secondary" data-pagejump="'+(page-1)+'" '+(page===0?'disabled':'')+'>صفحه قبل</button>'+questionPager(page,pages)+'<button class="secondary" data-pagejump="'+(page+1)+'" '+(page>=pages-1?'disabled':'')+'>صفحه بعد</button></div>';
 byId('questionsPanel').innerHTML=html+(state.tab==='supplementary'?staticTestForm():'');
 window.BAMCO_DROPDOWNS?.(byId('questionsPanel'))
 }
@@ -745,6 +813,7 @@ if(daily&&daily.tab!=='comprehensive'&&dayScreen!=='days'){
  back.addEventListener('click',()=>navigateDay(dayScreen==='menu'?'days':'menu'));
  actions.prepend(back);
 }
+if(state.tab!=='results'&&actions.firstElementChild?.classList.contains('secondary'))actions.firstElementChild.classList.add('case-inner-back');
 const routing=state.tab==='comprehensive'&&dayScreen==='routing',routingHost=byId('comprehensiveRoutingPanel');
 if(routingHost){routingHost.classList.toggle('hidden',!routing);if(routing)window.BAMCO_COMPREHENSIVE_ROUTING?.mount(routingHost,actions);else window.BAMCO_COMPREHENSIVE_ROUTING?.unmount();}
 if(state.tab==='durability'&&dayScreen==='phase')window.BAMCO_PHASE_UI?.actions(actions);else window.BAMCO_PHASE_UI?.unmount();
@@ -933,7 +1002,7 @@ if(el.dataset.day){
 }
 if(el.dataset.category){state.category=el.dataset.category;state.page=0;render();return}
 if(el.dataset.score){if(!readOnly)updateRating(el);return}
-if(el.dataset.pagejump){state.page=num(el.dataset.pagejump);renderQuestions();byId('questionsPanel').scrollIntoView({behavior:'smooth',block:'start'});return}
+if(el.dataset.pagejump){jumpToQuestions(num(el.dataset.pagejump));return}
 if(el.dataset.exportcsv){exportCSV();return}
 if(el.dataset.import){if(readOnly)return;byId('importBackup').click();return}
 if(el.dataset.clear){if(readOnly)return;if(confirm('تمام نمره‌ها و یادداشت‌های ثبت‌شده پاک شوند؟')){state.records={};save();render();toast('نتایج پاک شدند.')}return}
@@ -941,6 +1010,7 @@ if(el.dataset.clear){if(readOnly)return;if(confirm('تمام نمره‌ها و 
 document.addEventListener('input',e=>{const el=e.target;if(readOnly||scoreContext()?.section!=='scores'||!el.dataset.note)return;const t=testById.get(el.dataset.note);if(!t)return;if(record(t).note!==el.value)edit('records',ratedKey(t),{...record(t),note:el.value,updatedAt:new Date().toISOString()})});
 document.addEventListener('change',e=>{const el=e.target;if(readOnly||scoreContext()?.section!=='scores')return;if(el.dataset.note){const t=testById.get(el.dataset.note);if(!t)return;if(record(t).note!==el.value)edit('records',ratedKey(t),{...record(t),note:el.value,updatedAt:new Date().toISOString()});return}if(el.dataset.photo){uploadPicture(el.files?.[0],el.dataset.photo);return}});
 document.addEventListener('change',e=>{
+ if(e.target.id==='questionPage'){jumpToQuestions(e.target.selectedIndex);return}
  const key={comprehensiveLoad:'loadFilter',comprehensiveRoad:'roadFilter'}[e.target.id];
  if(key){state[key]=e.target.value;state.page=0;renderQuestions()}
 });
@@ -1018,7 +1088,7 @@ window.BAMCO_ASSESSMENT={
     return Boolean(ok&&generation===caseGeneration);
   },
   criterionNames(){return categories.slice()},
-  snapshot:workingSnapshot,sourceFields,buildExcelReport,exportFile,reportContext(){return {snapshot:snapshot(),drivePlan:driveProgram(),durabilityPlan:dayCategoryPlan(),categories}},eligibleTests:candidates,currentTests:dayItems,dayQuestionCards(){return scoreContext()?.section==='scores'?dayItems().map(t=>({id:t.id,html:questionCard(t)})):[]},drivePlan:driveProgram,refresh:render,
+  progressSections,snapshot:workingSnapshot,sourceFields,buildExcelReport,exportFile,reportContext(){return {snapshot:snapshot(),drivePlan:driveProgram(),durabilityPlan:dayCategoryPlan(),categories}},eligibleTests:candidates,currentTests:dayItems,dayQuestionCards(){return scoreContext()?.section==='scores'?dayItems().map(t=>({id:t.id,html:questionCard(t)})):[]},drivePlan:driveProgram,refresh:render,
   durabilityPlan(){return dayCategoryPlan()},
   phaseState(){return {settingsNotice:phaseSettingsNotice,origins:originOptions(),destinations:destinationOptions(),phaseCount:phaseCount(),active:state.tab==='durability'&&dayScreen==='phase',generation:caseGeneration,snapshot:workingSnapshot(),plan:dayCategoryPlan(),rows:targetRows(),phase:state.durPhase,tests:candidates('durability'),catalog:DB.roadCatalog,readOnly:readOnly||!hasPermission('durability')}},
   openPhase(phase,section='phase'){if(!phases||!Number.isInteger(phase)||phase<1||phase>phaseCount())return;state.durPhase=phase;dayScreen=section;state.category='همه';state.query='';state.page=0;finishNavigation()},

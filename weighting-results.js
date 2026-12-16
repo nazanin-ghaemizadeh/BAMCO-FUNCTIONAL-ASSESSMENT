@@ -210,14 +210,16 @@ function renderReport(output,{li,group,title,names,weightChart,result}){
   },'bw-bayes-jump'));
   const donut=weightChart(group,weights);
   const ranked=weights.map((_,i)=>i).sort((a,b)=>weights[b]-weights[a]);
-  if(intervals) donut.querySelectorAll('.bw-slice-key').forEach((key,position)=>{
-    const [lo,hi]=intervals[ranked[position]];
-    const interval=el('small','bw-bayes-interval',pct(lo)+t(' تا ',' – ',' 至 ')+pct(hi));
-    interval.title=t('بازهٔ معتبر ۹۵٪','95% credible interval','95% 可信区间');
-    const arrow=el('span','bw-bayes-arrow',li===0?'←':'→');
-    arrow.setAttribute('aria-hidden','true');
+  donut.querySelectorAll('.bw-slice-key').forEach((key,position)=>{
     const value=el('span','bw-bayes-value');
-    value.append(key.lastElementChild,arrow,interval);
+    value.append(key.lastElementChild);
+    if(intervals){
+      const [lo,hi]=intervals[ranked[position]];
+      const interval=el('small','bw-bayes-interval',pct(lo)+t(' تا ',' – ',' 至 ')+pct(hi));
+      interval.title=t('بازه معتبر ۹۵٪','95% credible interval','95% 可信区间');
+      interval.setAttribute('aria-label',interval.title+' '+interval.textContent);
+      value.append(interval);
+    }
     key.append(value);
   });
   card.append(head,donut);output.append(card);

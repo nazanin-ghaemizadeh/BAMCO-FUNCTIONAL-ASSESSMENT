@@ -189,7 +189,7 @@ function mountRoute(host,d,{editable=false,onPoints=()=>{},language='fa',showDet
  function render(){
   if(disposed||!map)return;const current=++revision;clearTimeout(routeTimer);routeController?.abort();pathLayer.clearLayers();roadLine=null;paintMarkers();updateControls();
   const coordinates=points.map(p=>[...p.point]);onPoints(coordinates,names());
-  if(points.length<2){status.textContent=editable?'':(fa?'نقشهٔ این مسیر هنوز رسم نشده است.':'This route has not been drawn yet.');return}
+  if(points.length<2){status.textContent=editable?'':(fa?'نقشه این مسیر هنوز رسم نشده است.':'This route has not been drawn yet.');return}
   const colour=palette[d.routeId]?.color||'#28765d';
   const outline=root.L.polyline(coordinates.map(p=>[p[1],p[0]]),{color:colour,weight:4,dashArray:d.routeId==='offroad'?null:'8 7'}).addTo(pathLayer);roadLine=outline;
   if(d.routeId==='offroad'){status.textContent=fa?'نمای تقریبی مسیر بر اساس نقاط انتخاب‌شده.':'Approximate route connecting the selected points.';return}

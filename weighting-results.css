@@ -58,17 +58,21 @@
 .bw-bayes-warning {background:#fff6e8;border-color:#f1d8b8}
 .bw-bayes-overlap {scroll-margin-top:16px}
 .bw-bayes-summary .bw-bayes-row {margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid #e2ece6}
-.bw-bayes-value {display:inline-flex;align-items:center;gap:9px;white-space:nowrap;line-height:1.35}
-.bw-bayes-arrow {color:#689788;font:18px/1 Arial,sans-serif}
-.bw-bayes-interval {font:inherit;font-size:16px;color:#436958;font-variant-numeric:tabular-nums;white-space:nowrap}
-.bw-bayes-summary .bw-pie-legend {container-type:inline-size}
-@container(max-width:425px) {
-  #assessmentHub .bw-bayes-summary .bw-slice-key:has(.bw-bayes-value) {
-    grid-template-columns:auto minmax(0,1fr);row-gap:2px;column-gap:9px;padding-inline:8px;
-  }
-  #assessmentHub .bw-slice-key .bw-bayes-value {grid-column:2;gap:6px;max-width:100%;flex-wrap:wrap}
+#assessmentHub .bw-bayes-summary .bw-slice-key {
+  padding:9px 11px;gap:8px;grid-template-columns:auto minmax(0,1fr) auto;
 }
-#assessmentHub .bw-bayes-summary .bw-slice-key {padding-block:8px}
+#assessmentHub .bw-slice-key .bw-bayes-value {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;justify-self:end;
+  gap:2px;white-space:nowrap;line-height:1.15;font-variant-numeric:tabular-nums;
+}
+#assessmentHub .bw-bayes-value bdi {font-size:21px;line-height:1.2;color:#176044;font-weight:700}
+#assessmentHub .bw-bayes-value .bw-bayes-interval {font:inherit;font-size:12px;color:#516d61;line-height:1.35}
+.bw-bayes-summary .bw-pie-legend {container-type:inline-size}
+@container(max-width:325px) {
+  #assessmentHub .bw-bayes-summary .bw-slice-key {gap:5px;padding-inline:7px}
+  #assessmentHub .bw-bayes-value bdi {font-size:18px}
+  #assessmentHub .bw-bayes-value .bw-bayes-interval {font-size:11px}
+}
 .bw-bayes-others {
   display:flex;align-items:center;gap:8px;cursor:pointer;color:#436457;
   font-size:17px;padding:5px 12px;border-radius:20px;background:#f6faf8;border:1px solid #e0ede7;

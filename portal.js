@@ -87,8 +87,51 @@ const can=id=>Boolean(profile&&(profile.admin||profile.grants.includes(id)));
 function element(tag,text,cls){const el=document.createElement(tag);if(text)el.textContent=text;if(cls)el.className=cls;return el}
 function button(label,fn,cls='portal-secondary'){const b=element('button',t(label),cls);b.type='button';b.onclick=fn;return b}
 function notice(id=''){ $('portalNotice').textContent=id?t(id):''; }
-function remember(s){session=s?{access_token:s.access_token,refresh_token:s.refresh_token,until:Date.now()+1000*(s.expires_in||3600)}:null;
- try{if(session)sessionStorage.setItem(key,JSON.stringify(session));else sessionStorage.removeItem(key)}catch{}}
+const maxSessionMs=3*60*60*1000,warningMs=5*60*1000;
+let expiryTimer,noticeTimer;
+function storeSession(){
+ try{if(session)sessionStorage.setItem(key,JSON.stringify(session));else sessionStorage.removeItem(key)}catch{}
+}
+function warnExpiry(){
+ if(!session||!profile||expired())return;
+ let banner=$('portalExpiry');
+ if(!banner){
+  banner=element('div');banner.id='portalExpiry';banner.setAttribute('role','status');
+  document.body.append(banner);
+ }
+ banner.textContent=lang==='fa'?'کمتر از ۵ دقیقه تا خروج خودکار مانده است. تغییرات را ذخیره کنید.':lang==='zh'?'距离自动退出不足 5 分钟，请保存更改。':'Automatic sign-out in under 5 minutes. Save your changes.';
+}
+function schedule(){
+ clearTimeout(expiryTimer);clearTimeout(noticeTimer);
+ if(!session){$('portalExpiry')?.remove();return}
+ const left=session.deadline-Date.now();
+ expiryTimer=setTimeout(()=>{if(!expired())schedule()},Math.max(0,left));
+ if(profile)noticeTimer=setTimeout(warnExpiry,Math.max(0,left-warningMs));
+}
+function remember(s,deadline=Date.now()+maxSessionMs){
+ session=s?{access_token:s.access_token,refresh_token:s.refresh_token,until:Date.now()+1000*(s.expires_in||3600),deadline}:null;
+ storeSession();schedule();
+}
+function expired(){
+ if(!session||Date.now()<session.deadline)return false;
+ const access=session.access_token;
+ lock();
+ // Remove access immediately, even when the network is down or a refresh races expiry.
+ document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
+ document.dispatchEvent(new Event('bamco:session-expired'));
+ fetch(root+'/auth/v1/logout?scope=local',{method:'POST',keepalive:true,headers:{apikey:apiKey,Authorization:'Bearer '+access}}).catch(()=>{});
+ location.replace('./');
+ return true;
+}
+function applyLimit(p,since){
+ if(!session)return false;
+ if(Number.isFinite(p?.sessionRemainingMs)){
+  session.deadline=Math.min(session.deadline,since+p.sessionRemainingMs);
+  storeSession();
+ }
+ if(expired())return false;
+ schedule();return true;
+}
 async function request(path,body,token,method='POST',signal){
  const response=await fetch(root+path,{method,signal,cache:'no-store',headers:{apikey:apiKey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
  const data=await response.json().catch(()=>null);
@@ -97,9 +140,9 @@ async function request(path,body,token,method='POST',signal){
 }
 function lock(){remember(null);profile=null;$('portalSessionState').hidden=true;$('workspaceMain').hidden=true;$('portalGate').hidden=false;$('portalTools').hidden=true;if($('portalDialog').open)$('portalDialog').close()}
 async function token(){
- if(!session)throw Error('No session');
+ if(!session||expired())throw Error('No session');
  if(Date.now()+60000<session.until)return session.access_token;
- if(!refreshing){const old=session;refreshing=request('/auth/v1/token?grant_type=refresh_token',{refresh_token:old.refresh_token}).then(s=>{if(session!==old)throw Error('Session changed');remember(s);return session.access_token}).catch(e=>{if(session===old&&[400,401,403].includes(e.status)){lock();location.reload()}throw e}).finally(()=>refreshing=null)}
+ if(!refreshing){const old=session;refreshing=request('/auth/v1/token?grant_type=refresh_token',{refresh_token:old.refresh_token}).then(s=>{if(session!==old||expired())throw Error('Session changed');remember(s,old.deadline);return session.access_token}).catch(e=>{if(session===old&&[400,401,403].includes(e.status)){lock();location.reload()}throw e}).finally(()=>refreshing=null)}
  return refreshing;
 }
 async function rpc(name,args={}){try{return {data:await request('/rest/v1/rpc/'+name,args,await token()),error:null}}catch(error){return {data:null,error}}}
@@ -107,6 +150,7 @@ function applyLanguage(value){
  lang=value;for(const el of document.querySelectorAll('[data-pt]'))el.textContent=t(el.dataset.pt);
  $('portalClose').setAttribute('aria-label',t('close'));$('portalCar').alt=t('car');$('portalReveal').setAttribute('aria-label',t($('portalPassword').type==='text'?'hide':'show'));
  if(profile)toolsBar();
+ if($('portalExpiry'))warnExpiry();
 }
 let lastVisit='';
 async function activity(action,section='',assessmentId){
@@ -123,18 +167,23 @@ function visit(section,assessmentId){
  activity('visit',section,assessmentId).then(saved=>{if(!saved&&lastVisit===key)lastVisit=''});
 }
 async function authenticate(interactive=false){
- const p=await request('/rest/v1/rpc/bamco_access_profile',{},await token());
+ const access=await token(),since=Date.now();
+ const p=await request('/rest/v1/rpc/bamco_access_profile',{},access);
+ if(!applyLimit(p,since))throw Error('Session ended');
  if(!p||!Array.isArray(p.grants)){lock();throw Object.assign(Error('No portal access'),{accessDenied:true})}
- profile=p;if(interactive)await activity('login');
+ profile=p;schedule();if(interactive)await activity('login');
+ if(profile!==p||expired())return;
  $('portalSessionState').hidden=true;$('portalGate').hidden=true;$('workspaceMain').hidden=false;toolsBar();startWorkspace();
 }
 function messageFor(e,fallback){if(e.status===429)return 'limited';if(e.accessDenied)return 'forbidden';if(!e.status)return 'network';return fallback}
 let checking=false;
 async function recheck(){
- if(!profile||checking||document.visibilityState==='hidden')return;
+ if(expired()||!profile||checking||document.visibilityState==='hidden')return;
  checking=true;
  try{
-  const current=await request('/rest/v1/rpc/bamco_access_profile',{},await token());
+  const access=await token(),since=Date.now();
+  const current=await request('/rest/v1/rpc/bamco_access_profile',{},access);
+  if(!profile||!applyLimit(current,since))return;
   if(!current){lock();location.reload();return}
   if(current.admin!==profile.admin||JSON.stringify(current.grants)!==JSON.stringify(profile.grants)){
     $('workspaceMain').hidden=true;location.reload();
@@ -343,6 +392,10 @@ let started=false;
 async function start(onReady,initialLanguage){
  startWorkspace=onReady;applyLanguage(initialLanguage);
  if(started)return;started=true;
+ window.addEventListener('pageshow',e=>{if(e.persisted)recheck()});
+ for(const type of ['pointerdown','keydown','click','submit'])document.addEventListener(type,e=>{
+  if(expired()){e.preventDefault();e.stopImmediatePropagation()}
+ },true);
  document.addEventListener('visibilitychange',recheck);window.addEventListener('focus',recheck);setInterval(recheck,300000);
  $('portalDialog').addEventListener('close',()=>{$('portalDialogBody').replaceChildren()});
  $('portalClose').onclick=()=>$('portalDialog').close();
@@ -357,6 +410,10 @@ async function start(onReady,initialLanguage){
  if(recoveryLanding()){$('portalGate').hidden=false;return}
  try{session=JSON.parse(sessionStorage.getItem(key)||'null')}catch{}
  if(!session?.access_token||!session?.refresh_token){lock();return}
+ // Pre-upgrade tabs receive the original remaining duration from the profile RPC.
+ session.deadline=Math.min(Number.isFinite(session.deadline)?session.deadline:Infinity,Date.now()+maxSessionMs);
+ if(expired())return;
+ schedule();
  const state=$('portalSessionState'),status=state.querySelector('[role=status]'),retry=$('portalSessionRetry');
  async function resume(){
   retry.hidden=true;

@@ -18,13 +18,31 @@ let report=R.build(snapshot,{mode:'supplementary'});assert.equal(report.rows.fin
 P.active={mode:'equal',weights:{}};report=R.build(snapshot,{mode:'supplementary'});assert.equal(report.rows.find(c=>c.id==='C11').avg,6);
 P.active={mode:'expert',weights:{11:[0,1]}};assert.equal(R.build(snapshot,{mode:'supplementary'}).rows.find(c=>c.id==='C11').avg,10);
 P.active={mode:'expert',weights:{}};report=R.build(snapshot,{mode:'supplementary'});assert.equal(report.rows.find(c=>c.id==='C11').avg,6);assert(report.rows.find(c=>c.id==='C11').weightFallback);
+// Two questions share a subcriterion. Repeat A across days, checkpoints and
+// scopes. Aggregating daily means, or counting A twice, changes this result.
+const first={...custom[0],scope:['drive','durability'],days:[1,2],routeIds:['urban']};
+const bank=w.BAMCO_DATA.tests;
+bank.push(first);
+const repeated={...snapshot,missions:{'supplementary:general':{customTests:custom.slice(1)}},records:{
+ 'drive:1:custom-a':{score:2},'drive:2:custom-a':{score:4},
+ 'durability:1:custom-a@urban-1':{score:8},'durability:1:custom-a@urban-2':{score:8},'durability:2:custom-a@urban-3':{score:8},
+ 'supplementary:general:custom-b':{score:2},'supplementary:general:custom-c':{score:10}
+}};
+P.active={mode:'aggregate',weights:{11:[.75,.25]}};
+const mixed=R.build(repeated);
+assert.equal(mixed.rows.find(c=>c.id==='C11').avg,5.5); // ((6+2)/2)*.75 + 10*.25
+assert.equal(mixed.final,55);
+bank.pop();
 for(const file of ['weighting-results.js','weighting-content.js','weighting.js'])w.eval(fs.readFileSync(file,'utf8'));
 const d=w.document,get=s=>d.querySelector(s),tick=()=>new Promise(r=>setTimeout(r,0));
 w.BAMCO_PORTAL={user:{id:'qa',admin:true}};
 const response=(n,k)=>({best:0,worst:n-1,bo:[1,...Array(n-2).fill(2),k],ow:[k,...Array(n-2).fill(2),1]});
+const forms=k=>Object.fromEntries([15,...w.BAMCO_WEIGHTING_CATALOG.map(g=>g.items.length)].map((n,g)=>[g,response(n,k)]));
 const completed=[
-  {id:'a',name:'A',version:'a1',forms:{1:response(8,3),0:response(15,4)}},
-  {id:'b',name:'B',version:'b1',forms:{1:response(8,5)}}
+  {id:'a',name:'A',version:'a1',forms:forms(3)},
+  {id:'b',name:'B',version:'b1',forms:forms(5)},
+  {id:'partial',name:'Partial',forms:{1:response(8,3)}},
+  {id:'invalid',name:'Invalid',forms:{...forms(5),15:{}}}
 ];
 let state={definition:{mode:'equal'},revision:4,canEdit:true,experts:completed},calls=0,stale=false;
 const rpc=async(name,args)=>{
@@ -60,7 +78,13 @@ assert.equal(get('[name=weight-mode]:checked').value,'equal');
 assert.equal(d.querySelectorAll('.bw-slice-key').length,15);
 assert.equal(get('.bw-bayes-interval'),null);
 assert.equal(jobs.length,0);
-await choose('expert');await choose('aggregate');
+await choose('expert');assert.equal(d.querySelectorAll('[name=weight-expert]').length,2);
+assert(!get('[value=partial]')&&!get('[value=invalid]'));
+assert(!/[ةۀٔ]/.test(get('main').textContent));
+assert(get('.bw-bayes-value bdi + small'));
+await choose('aggregate');
+assert(!get('[value=partial]')&&!get('[value=invalid]'));
+const field=get('[name=bw-group]');field.value='1';field.dispatchEvent(new w.Event('change'));await tick();
 assert.equal(get('[name=bw-group]').value,'1');
 assert.equal(d.querySelectorAll('input[name=weight-expert]:checked').length,2);
 assert.equal(jobs.at(-1).judgments.length,2);
@@ -69,12 +93,12 @@ assert.equal(calls,0,'preview must not save');
 await choose('a');assert(get('.bw-policy-save').disabled);assert(!get('.bw-slice-key'));
 await choose('a');await save();
 assert.equal(calls,1);assert.equal(P.active.mode,'aggregate');
-assert.deepEqual(Object.keys(P.active.weights),['1']);
+assert.deepEqual(Object.keys(P.active.weights),Object.keys(forms(3)));
 assert.equal(P.active.weights[1][0],.6);assert.deepEqual(Array.from(state.definition.ids),['a','b']);
 assert.equal(P.selection(state).mode,'group');
 await open();assert.equal(get('[name=weight-mode]:checked').value,'aggregate');
 await choose('expert');await choose('a');await save();
-assert.deepEqual(Object.keys(P.active.weights),['0','1']);
+assert.deepEqual(Object.keys(P.active.weights),Object.keys(forms(3)));
 assert.equal(P.active.weights[0][0],.4);assert.equal(P.active.weights[1][0],.4);
 assert.equal(P.selection(state).mode,'single');
 P.remember({group:1,mode:'group',ids:['a','b']},state.revision);

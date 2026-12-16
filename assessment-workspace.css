@@ -629,3 +629,73 @@ html[dir] body .drive-day-number {margin:0;display:grid;place-items:center;gap:2
  #assessmentHub .functional-settings .assessment-page-toolbar:has(.drive-settings-excel) :is(.primary,.assessment-action) {min-width:0;width:auto;padding-inline:12px;white-space:nowrap}
 }
 @media(max-width:600px){.drive-leg-editor > .field:nth-of-type(2) {font-size:14px;white-space:nowrap}}
+
+/* Vehicle file progress and question navigation */
+#assessmentPageActions .case-inner-back {order:-1}
+#assessmentPageActions #caseProgress {
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ border:1px solid #bfdccc;color:#1b604a;background:#edf7f1;
+}
+#caseProgress svg{width:20px;height:20px;flex-shrink:0}
+#assessmentPageActions #caseProgress:hover{border-color:#6fa990;background:#e1f3ea}
+#questionsPanel .case-page-picker {display:inline-block;width:clamp(146px,16vw,190px);min-width:0}
+#questionsPanel .case-page-picker .vehicle-dropdown-trigger {padding:8px 14px;min-height:44px;background:#f4faf6}
+#questionsPanel .case-page-picker .vehicle-dropdown-option {min-height:36px;margin:0;padding:6px 12px;width:100%}
+#caseProgressDialog {padding:0;border:0;border-radius:20px;width:min(960px,94vw);max-width:96vw;
+ max-height:88dvh;box-shadow:0 24px 96px #102f3947;background:#f6faf8;color:#21463e;font:inherit;overflow:hidden}
+#caseProgressDialog::backdrop {background:#0c312b70;backdrop-filter:blur(4px)}
+#caseProgressDialog[open]{display:flex;flex-direction:column}
+#caseProgressDialog [hidden]{display:none!important}
+#caseProgressDialog header{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:16px 24px;
+ color:white;background:linear-gradient(112deg,#123544,#155449 72%,#216d56)}
+#caseProgressDialog h2,#caseProgressDialog h3 {margin:0;padding:0;border:0;background:none;color:inherit;text-align:start}
+#caseProgressDialog h2 {margin-inline-end:auto;font-size:23px}
+#caseProgressDialog h3 {font-size:20px;margin-inline-end:auto}
+#caseProgressDialog header button {font:24px/1 Arial;width:34px;height:34px;min-height:0;padding:0;color:white;
+ border-radius:11px;background:#ffffff1a;border:1px solid #ffffff50;cursor:pointer}
+#caseProgressDialog header label {display:flex;align-items:center;gap:6px;font-size:16px;color:#fff;cursor:pointer}
+#caseProgressDialog input{appearance:auto;width:17px;height:17px;min-height:0;accent-color:#248569}
+#caseProgressDialog .cp-body {overflow:auto;overscroll-behavior:contain;padding:0 22px 22px;scrollbar-width:thin}
+#caseProgressDialog .cp-summary {display:flex;gap:10px 24px;flex-wrap:wrap;align-items:center;padding:20px 2px 14px}
+#caseProgressDialog .cp-summary span{font-size:16px;color:#4e6d63}
+.cp-summary bdi{margin-inline:5px;font-weight:bold;color:#155d4b}
+#caseProgressDialog table {width:100%;margin:0;table-layout:fixed;border-spacing:0;border-collapse:separate;
+ background:#fff;border:1px solid #dfece4;border-radius:15px;font-size:17px;line-height:1.45}
+#caseProgressDialog :is(td,th) {text-align:center;vertical-align:middle;border:0;padding:13px 15px;overflow-wrap:anywhere}
+#caseProgressDialog thead th {position:sticky;top:0;z-index:1;background:#e2f1e9;color:#235d48}
+#caseProgressDialog thead th:first-child {border-start-start-radius:14px}
+#caseProgressDialog thead th:last-child {border-start-end-radius:14px}
+#caseProgressDialog tbody tr+tr :is(td,th){border-top:1px solid #e6eee9}
+#caseProgressDialog tbody tr:hover{background:#f7fbf9}
+#caseProgressDialog tbody th{text-align:start}
+#caseProgressDialog small{display:block;color:#56746a;font-size:14px;font-weight:400}
+.cp-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px;margin-bottom:12px}
+.cp-groups article{border:1px solid #d9e8df;border-radius:13px;padding:13px 16px;background:white}
+.cp-groups .cp-meter{margin-top:7px}
+#caseProgressDialog [data-state]{--fg:#617069;--bg:#edf1ef;--bar:#9caca4}
+#caseProgressDialog [data-state=complete]{--fg:#176249;--bg:#def4e7;--bar:#299e76}
+#caseProgressDialog :is([data-state=draft],[data-state=unsaved]){--fg:#875009;--bg:#fff2db;--bar:#d69939}
+.cp-badge{display:inline-flex;align-items:center;gap:7px;border-radius:24px;font-size:15px;font-weight:bold;background:var(--bg);color:var(--fg);padding:4px 13px}
+.cp-badge:before{content:'';border-radius:100%;width:7px;height:7px;background:var(--bar)}
+.cp-meter>span{display:flex;justify-content:space-between;align-items:center;color:#47675e;font-size:16px;gap:9px}
+.cp-meter b{color:var(--fg)}
+.cp-meter progress{display:block;appearance:none;width:100%;height:7px;margin:5px 0 0;border-radius:8px;background:#eaf1ed;border:0;overflow:hidden;accent-color:var(--bar)}
+.cp-meter progress::-webkit-progress-bar{background:#eaf1ed}
+.cp-meter progress::-webkit-progress-value{background:var(--bar);border-radius:8px}
+.cp-meter progress::-moz-progress-bar{background:var(--bar);border-radius:8px}
+@media(max-width:680px){
+ #caseProgressDialog .cp-body {padding:0 12px 12px}
+ #caseProgressDialog header{padding:12px 15px;gap:8px}
+ #caseProgressDialog h2 {font-size:19px}
+ #caseProgressDialog header label {font-size:14px}
+ #caseProgressDialog .cp-summary {gap:6px 12px}
+ #caseProgressDialog h3 {width:100%}
+ #caseProgressDialog table,#caseProgressDialog tbody {display:block;border:0;background:none}
+ #caseProgressDialog thead {display:none}
+ #caseProgressDialog tbody tr {display:block;margin-bottom:10px;background:white;border-radius:12px;border:1px solid #dceae2;padding:10px 14px}
+ #caseProgressDialog tbody th {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:3px 0 9px}
+ #caseProgressDialog tbody td {display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:9px;padding:8px 0}
+ #caseProgressDialog td:before {content:attr(data-label);font-size:15px;text-align:start}
+ #caseProgressDialog tbody tr+tr :is(td,th) {border-top:none}
+ #caseProgressDialog .cp-badge {justify-self:center}
+}

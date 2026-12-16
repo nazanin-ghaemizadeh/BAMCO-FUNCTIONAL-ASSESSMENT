@@ -61,6 +61,8 @@ async function visit(admin,staffLink=false){
  assert(d.querySelector('#portalGate').hidden);assert.equal(d.querySelector('#portalPassword').value,'');
  if(staffLink)assert.equal(w.localStorage.getItem('bamco-functional.device.'+staffName),deviceKey);
  assert(activity.some(event=>event.action==='login'));
+ const deadline=JSON.parse(w.sessionStorage.getItem('bamco-functional.auth.v1')).deadline;
+ assert(deadline>Date.now()+10790000&&deadline<=Date.now()+10800000);
  assert(activity.some(event=>event.action==='visit'&&event.section==='home'));
  assert.equal(d.querySelectorAll('#portalTools button').length,1);
  if(admin){
@@ -145,4 +147,53 @@ async function testRestore(page,kind){
  }
  w.close();
 }
-(async()=>{for(const page of ['index.html','case.html'])for(const kind of ['valid','retry','rejected'])await testRestore(page,kind);await visit(false);await visit(true);await visit(false,true);console.log('PASS production login, invalid credentials, scoped home, one-click staff editing, explicit saving and credential retry.')})().catch(e=>{console.error(e);process.exit(1)});
+async function testLimit(page,scenario){
+ const w=new JSDOM(fs.readFileSync(page,'utf8'),{url:'https://example.test/'+page,runScripts:'outside-only',virtualConsole:new VirtualConsole()}).window;
+ const d=w.document,key='bamco-functional.auth.v1',hour=3600000,base=Date.now();
+ let now=base,opened=0,refreshes=0,logout=0,finishRefresh;
+ const timers=new Map();let seq=0;
+ w.Date.now=()=>now;
+ w.setTimeout=(callback,delay)=>{timers.set(++seq,{at:now+delay,callback});return seq};
+ w.clearTimeout=id=>timers.delete(id);
+ function fire(){for(const [id,t] of [...timers])if(t.at<=now&&timers.delete(id))t.callback()}
+ const read=()=>JSON.parse(w.sessionStorage.getItem(key));
+ w.sessionStorage.setItem(key,JSON.stringify({access_token:'fixture',refresh_token:'fixture-refresh',until:now+hour,
+  ...(scenario==='server'?{}:{deadline:scenario==='past'?base-1:base+3*hour})}));
+ w.fetch=async url=>{
+  const response=value=>({ok:true,status:200,json:async()=>value});
+  if(url.includes('bamco_access_profile'))return response({id:'test',grants:['drive'],sessionRemainingMs:scenario==='server'?120000:3*hour});
+  if(url.includes('grant_type=refresh_token')){
+   refreshes++;
+   if(scenario==='race')await new Promise(r=>finishRefresh=r);
+   return response({access_token:'refreshed',refresh_token:'next',expires_in:14400});
+  }
+  if(url.includes('logout?scope=local')){logout++;return response({})}
+  throw Error('Unexpected request');
+ };
+ w.eval(d.getElementById('portal-runtime').textContent);
+ const api=w.BAMCO_PORTAL;await api.start(()=>opened++,'fa');
+ if(scenario==='server'){
+  assert.equal(read().deadline,base+120000);fire();assert(d.getElementById('portalExpiry'));
+  now=base+120000;w.dispatchEvent(new w.Event('focus'));
+ }else if(scenario!=='past'){
+  assert.equal(opened,1);
+  now=base+hour;
+  const refresh=api.token();
+  if(scenario==='race'){
+   await until(()=>!!finishRefresh);
+   now=base+3*hour;
+   finishRefresh();await assert.rejects(refresh);
+  }else{
+   assert.equal(await refresh,'refreshed');assert.equal(refreshes,1);
+   assert.equal(read().deadline,base+3*hour,'refresh cannot extend a session');
+   now=base+3*hour-300000;fire();assert(d.getElementById('portalExpiry'));
+   now=base+3*hour-1;assert.equal(await api.token(),'refreshed');
+   now++;fire();
+  }
+ }else assert.equal(opened,0);
+ assert.equal(logout,1);
+ assert.equal(read(),null);assert.equal(api.user,null);
+ assert(d.getElementById('workspaceMain').hidden);assert(!d.getElementById('portalGate').hidden);
+ await assert.rejects(api.token());w.close();
+}
+(async()=>{for(const page of ['index.html','case.html'])for(const kind of ['valid','retry','rejected'])await testRestore(page,kind);for(const kind of ['past','server','timer','race'])await testLimit('case.html',kind);await visit(false);await visit(true);await visit(false,true);console.log('PASS production login, invalid credentials, scoped home, one-click staff editing, explicit saving and credential retry.')})().catch(e=>{console.error(e);process.exit(1)});

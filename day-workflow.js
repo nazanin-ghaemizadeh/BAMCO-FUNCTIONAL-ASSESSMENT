@@ -248,6 +248,9 @@ function paint(){
   section.innerHTML=formMarkup(c,meta);
   host.insertAdjacentElement('afterbegin',section);
   const form=$('bamco-day-form');
+  const changed=()=>{form.dataset.progressChanged='1'};
+  form.addEventListener('input',changed);
+  form.addEventListener('change',changed);
   setConditional(form,'breakdown',meta.breakdown);
   updateDistance(form);
   $('bamco-live-state').textContent='';
@@ -325,6 +328,7 @@ async function begin(c,form){
   try {
     const ok = await app.saveDailyForm(c,mission,complete ? values.distanceKm : null);
     if (!ok) throw Error('Unconfirmed save');
+    if (!form.dataset.changedDuringSave)delete form.dataset.progressChanged;
     if (form.isConnected && !form.dataset.changedDuringSave) status.textContent = complete ? 'فرم روزانه ذخیره شد.' : 'پیش‌نویس فرم روزانه ذخیره شد.';
   } catch {
     if (form.isConnected) status.textContent = 'ذخیره تأیید نشد. دوباره ذخیره را بزنید.';

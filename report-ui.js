@@ -43,12 +43,24 @@ function summaryTable(m){return table([t('criterion'),t('average')+' / 10',t('we
 function commentsView(){const s=settings(),disabled=api.isReadOnly()?' disabled':'';return card(t('comments'),'<details class="report-editor"><summary>'+t('reportInfo')+'</summary><form id="reportDetailsForm"><fieldset'+disabled+'><div class="report-filters"><label>'+t('evaluator')+'<input name="evaluatorName" value="'+esc(s.evaluatorName||'')+'" maxlength="120"></label><label>'+t('expert')+'<input name="expertName" value="'+esc(s.expertName||'')+'" maxlength="120"></label><label>'+t('date')+'<input name="date" value="'+esc(s.date||'')+'" maxlength="30"></label></div>'+['evaluator','expert','manager'].map(role=>'<label>'+t(role+'Comment')+'<textarea name="'+role+'Comment" maxlength="5000">'+esc(s[role+'Comment']||'')+'</textarea></label>').join('')+'<button class="primary" type="submit">'+t('save')+'</button></fieldset></form></details><div class="report-comments">'+['evaluator','expert','manager'].map(role=>'<article><h3>'+t(role+'Comment')+'</h3><p class="report-user-text">'+esc(s[role+'Comment']||'—')+'</p></article>').join('')+'</div>')}
 function safeImage(src){return /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=\s]+$/.test(String(src))?src:''}
 function formatDate(value){if(!value)return '';const date=new Date(value);return Number.isNaN(date.valueOf())?value:date.toLocaleDateString(lang()==='fa'?'fa-IR':lang()==='zh'?'zh-CN':'en-US',{timeZone:'Asia/Tehran'})}
-function historyView(){const changes=[...(settings().history||[]),...(api.mission('audit:general').entries||[])].sort((a,b)=>String(b.at).localeCompare(String(a.at)));return card(t('history'),changes.length?table([t('time'),t('action'),t('test'),t('change')],changes.map(c=>[esc(formatDate(c.at)+' '+new Date(c.at).toLocaleTimeString(lang()==='fa'?'fa-IR':'en-GB',{timeZone:'Asia/Tehran',hour:'2-digit',minute:'2-digit'})),esc(t(c.action)),esc(c.testId||'—'),c.from!==undefined?n(c.from)+' → '+n(c.to):'—'])):empty('historyEmpty'))}
 function details(){let rows=model.rows;if(view.detail)rows=rows.filter(r=>r.id===view.detail);return card(t('details'),(view.detail?button(t('allCriteria'),'data-report-detail=""'):'')+rows.map(row=>'<details class="report-criterion" '+(view.detail?'open':'')+'><summary><span>'+esc(tx(row.name))+'</span><b>'+n(row.avg)+' / 10</b><small>'+n(row.answered)+' / '+n(row.total)+'</small></summary>'+[...new Set(row.units.map(u=>u.test.sub))].map(sub=>{const units=row.units.filter(u=>u.test.sub===sub);return '<section class="report-sub"><h3>'+esc(tx(sub))+'</h3>'+table([t('section'),t('test'),t('average'),t('scored'),t('scheduled'),t('trends')],units.map(u=>[t(u.tab),'<span class="'+(u.test.id.startsWith('CUSTOM')||u.test.id.startsWith('custom')?'report-user-text':'')+'">'+esc(testName(u.test))+'</span>',n(u.avg),n(u.answered),n(u.total),button(t('records'),'data-report-trend="'+esc(u.key)+'"','report-text-button',false)]))+'</section>'}).join('')+'</details>').join(''))}
 
 let view,model,caseKey,journeys,notes,sequence=0,activePromptRow,lastLanguage=lang();
 const tabs=['overview','summaryNav','details','trends','pointSummary','feedback','technical','compare','fuel','routes'];
 const icons={
+ info:'M12 2a10 10 0 1 1-.01 0M12 11v6M12 7v.5',
+ pass:'M12 2a10 10 0 1 1-.01 0M7 12l3.5 3.5L17 9',
+ conditional:'M12 2a10 10 0 1 1-.01 0M12 7v5l3 2',
+ revise:'M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4',
+ reject:'M12 2a10 10 0 1 1-.01 0M8.5 8.5l7 7M15.5 8.5l-7 7',
+ unrated:'M12 2a10 10 0 1 1-.01 0M8 12h8',
+ balance:'M12 3v17M6 21h12M3 7l18-2M6 7l-4 8h8L6 7M18 6l-4 8h8l-4-8',
+ category:'M12 3l10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
+ engine:'M6 5h8M10 5v3M5 8h11v3h3l2-2h1v9h-3l-2-2v3H9l-3-3H4V9M2 11v4',
+ gearbox:'M6 5v13M12 5v13M18 5v7H6M4 4h4M10 4h4M16 4h4M4 19h4M10 19h4',
+ axle:'M5 6h14M5 18h14M12 6v12M2 3h4v6H2zM18 3h4v6h-4zM2 15h4v6H2zM18 15h4v6h-4z',
+ diff:'M2 12h5m10 0h5M3 7v10M21 7v10M12 7a5 5 0 1 1-.01 0M12 2v5m0 10v5',
+ down:'M6 9l6 6 6-6',search:'M10 3a7 7 0 1 1-.01 0M15 15l6 6',
  overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
  summaryNav:'M4 3h16v18H4z M4 9h16 M4 15h16 M11 9v12',
  details:'M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l4 2',
@@ -121,10 +133,12 @@ function render(){
  if(pdf){pdf.innerHTML=icon('pdf')+t(view.pdf?'pdfWait':'pdf');pdf.disabled=!!view.pdf}
  const previousScroll=host.querySelector('.report-tabs')?.scrollLeft||0;
  const nav=tabs.map(k=>`<button type="button" class="rd-nav-${k}" data-report-tab="${k}" aria-current="${view.tab===k?'page':'false'}">${icon(k)}<span>${t(k)}</span></button>`).join('');
- const pages={overview,summaryNav:()=>card(t('summary'),summaryTable(model)),details:()=>details()+historyView()+evidence(),trends:trendView,pointSummary:pointsView,feedback:feedbackView,technical,compare:comparison,fuel:()=>roadView(true),routes:()=>roadView(false)};
+ const pages={overview,summaryNav:()=>card(t('summary'),summaryTable(model)),details:()=>details()+evidence(),trends:trendView,pointSummary:pointsView,feedback:feedbackView,technical,compare:comparison,fuel:()=>roadView(true),routes:()=>roadView(false)};
  host.innerHTML=`<div class="rd-layout"><nav class="report-tabs" aria-label="${t('title')}">${nav}</nav><div class="report-content"><div class="rd-status" role="status">${esc(view.saveStatus||view.error||'')}${view.retry?button(t('retry'),'data-retry-save'):''}</div>${pages[view.tab]()}</div></div>`;
  host.querySelector('.report-tabs').scrollLeft=previousScroll;
  window.BAMCO_DROPDOWNS?.(host);
+ if(view.tab==='trends')mountPicker(host.querySelector('.rd-picker'),view.pickerChoices);
+ else view.pickerChoices=null;
 }
 function weightTitle(){
  const mode=model.weighting?.mode;
@@ -134,33 +148,83 @@ function specs(){
  const config=model.snapshot.config||{};
  return ['body','vclass','power','gear','driveType','twoDiff'].map(k=>[t(k),k==='twoDiff'&&config[k]?t(config[k]):tx((lang()==='fa'?({Manual:'دستی',Automatic:'خودکار',Sedan:'سدان',Pickup:'پیکاپ',Crossover:'کراس‌اور','Station Wagon':'استیشن',Hatchback:'هاچ‌بک','Off-road':'آفرود'})[config[k]]:null)||config[k]||'—')]);
 }
-const slots=['front','rear','right','left'];
-function photosView(){
- return '<div class="rd-photos">'+slots.map(k=>{
-  const src=safeImage(settings().photos?.[k]);
-  const art=src?`<button type="button" data-enlarge="${k}"><img src="${src}" alt="${t(k)}"></button>`:`<span class="rd-placeholder">${icon('camera')}</span>`;
-  const control=api.isReadOnly()?'':`<label class="rd-upload" title="${t(src?'changePhoto':'choosePhoto')}">${src?icon('camera'):'+'}<input type="file" data-report-photo="${k}" accept="image/jpeg,image/png,image/webp" aria-label="${t(k)}"></label>`;
-  return `<figure class="${src?'has-image':''}">${art}<figcaption>${t(k)}</figcaption>${control}</figure>`;
- }).join('')+'</div>';
+// Older files retain their original photos. A new cover always takes precedence.
+function coverPhoto(photos={}){
+ for(const key of ['cover','front','rear','right','left','side','cabin']){
+  const src=safeImage(photos?.[key]);if(src)return src;
+ }
+ return '';
 }
-const bands=[['۸۵ – ۱۰۰','pass'],['۷۵ ≤ x < ۸۵','conditional'],['۶۵ ≤ x < ۷۵','revise'],['x < ۶۵','reject']];
+function vehiclePhoto(){
+ const src=coverPhoto(settings().photos),editable=!api.isReadOnly();
+ const photo=src?`<button type="button" class="rd-preview" data-enlarge="cover" aria-label="${t('vehiclePhoto')}"><img src="${src}" alt="${t('vehiclePhoto')}"></button>`:'';
+ if(!editable&&!photo)return '';
+ const input=editable?`<label class="rd-upload">${icon('camera')}<span>${t(src?'changePhoto':'addPhoto')}</span>
+  <input type="file" data-report-photo="cover" accept="image/jpeg,image/png,image/webp" aria-label="${t(src?'changePhoto':'addPhoto')}"></label>`:'';
+ const outline=`<svg class="rd-outline" aria-hidden="true" viewBox="0 0 220 92" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M25 67h170M17 76h22m8 0h126m8 0h22" opacity=".24"/>
+  <path d="M43 40 56 16Q59 9 69 8Q110 4 151 8Q161 9 164 16L177 40M50 37Q110 29 170 37M36 42L24 36Q21 27 31 27H41l5 8M184 42l12-6q3-9-7-9h-10l-5 8"/>
+  <path d="M41 39Q32 44 32 52V70Q32 74 37 74H49Q54 74 54 68H166Q166 74 171 74H183Q188 74 188 70V52Q188 44 179 39M41 48l26 4 5 6-25-3zM179 48l-26 4-5 6 25-3zM84 55h52l-4 6H88zM61 40l17 6h64l17-6"/>
+ </svg>`;
+ return `<figure class="rd-vehicle-photo ${src?'has-image':'is-empty'}">${photo||outline}${input}</figure>`;
+}
+const bands=[['rangePass','pass'],['rangeConditional','conditional'],['rangeRevise','revise'],['rangeReject','reject']];
 const ratio=(a,b)=>'\u2066'+n(a)+' / '+n(b)+'\u2069';
-const range=s=>window.BAMCO_I18N?.formatDigits(s,lang())||s;
-function overview(){
- const score=n(model.final,2),percent=n(model.completion*100,2)+pct();
- const hero=`<section class="rd-hero ${model.decision}">
-  <div class="reference-score" style="--score:${model.final||0}%"><div><strong>${score}</strong><small>${t('out100')}</small></div></div>
-  <div class="rd-verdict"><span>${t('final')}</span><h2>${t(model.decision)}</h2>${model.provisional&&model.final!==null?'<small>'+t('provisional')+'</small>':''}</div>
-  <div class="rd-identity">${user(title())}<small>${esc(weightTitle())}</small></div>
-  <details class="rd-guide"><summary>${t('classification')}</summary><div>${bands.map(([s,k])=>`<p class="${k}"><bdi dir="ltr">${esc(range(s))}</bdi>${t(k)}</p>`).join('')}</div></details>
- </section>`;
- const completion=`<section class="rd-progress"><div><strong>${t('completion')}</strong><bdi dir="ltr">${n(model.answered)} / ${n(model.total)}</bdi><b>${percent}</b></div><div role="progressbar" aria-label="${t('completion')}" aria-valuenow="${model.completion*100}" class="rd-track"><i style="width:${model.completion*100}%"></i></div></section>`;
- const info=`<dl class="rd-specs">${specs().map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
- return hero+photosView()+completion+info+card(t('performance'),bars(model.rows),'','','performance')+card(t('distribution'),histogram(),'','','distribution')+card(t('radar'),model.rows.some(r=>r.visual>0)?radar(model.rows):empty(),'','','radar');
+function classification(){
+ const rows=bands.map(([range,k])=>`<li class="${k}" ${model.decision===k?'aria-current="true"':''}>
+  <span class="rd-grade-icon">${icon(k)}</span>
+  <strong>${t(k)}</strong>
+  ${model.decision===k?`<small>${t('currentScore')} · ${n(model.final,2)}</small>`:''}
+  <b>${t(range)}</b></li>`).join('');
+ popup(t('classification'),'<ul class="rd-grades">'+rows+'</ul>','rd-guide-dialog');
 }
+function scoreGauge(){
+ const score=Math.min(100,Math.max(0,model.final||0));
+ const theta=(135+score*2.7)*Math.PI/180;
+ const arc='M 30.503 139.497 A 70 70 0 1 1 129.497 139.497';
+ const ticks=Array.from({length:21},(_,i)=>`<path transform="rotate(${i*13.5-135} 80 90)" d="M80 31v${i%5?3:6}"/>`).join('');
+ return `<div class="reference-score">
+  <svg viewBox="0 0 160 160" aria-hidden="true" direction="ltr">
+   <path d="${arc}" fill="none" stroke="#e4efea" stroke-width="9" stroke-linecap="round"/>
+   <g stroke="#97b1a7" stroke-width="1.5" stroke-linecap="round">${ticks}</g>
+   ${score?`<path d="${arc}" pathLength="100" fill="none" stroke="var(--grade)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${score} 100"/>
+    <circle cx="${80+70*Math.cos(theta)}" cy="${90+70*Math.sin(theta)}" r="5.6" stroke="white" stroke-width="2.5" fill="var(--grade)"/>`:''}
+  </svg>
+  <div><strong>${n(model.final,2)}</strong><small>${t('out100')}</small></div>
+  <span>${t('final')}</span></div>`;
+}
+function vehicleSpecs(){
+ const values=specs(),keys=['car','category','engine','gearbox','axle','diff'];
+ return `<section class="rd-spec-card">
+  <h2 id="rdSpecTitle">${t('specs')}</h2>
+  <table class="rd-specs" aria-labelledby="rdSpecTitle"><thead><tr>
+   ${values.map(([k],i)=>`<th id="rdSpec${i}" scope="col"><span>${icon(keys[i])}${esc(k)}</span></th>`).join('')}
+  </tr></thead><tbody><tr>
+   ${values.map(([k,v],i)=>`<td headers="rdSpec${i}"><span aria-hidden="true">${icon(keys[i])}${esc(k)}</span><bdi>${esc(v)}</bdi></td>`).join('')}
+  </tr></tbody></table></section>`;
+}
+function overview(){
+ const photo=vehiclePhoto(),percent=n(model.completion*100,2)+pct();
+ const hero=`<section class="rd-hero ${model.decision}">
+  <div class="rd-result ${photo?'':'without-photo'}">
+   ${scoreGauge()}
+   <div class="rd-verdict">
+    <h2>${user(title())}</h2>
+    <div class="rd-result-line"><strong>${icon(model.decision)}${t(model.decision)}</strong>
+    ${model.provisional&&model.final!==null?'<small>'+t('provisional')+'</small>':''}</div>
+    <span class="rd-weight">${icon('balance')}${esc(weightTitle())}</span>
+    <button class="rd-guide" data-classification type="button" aria-haspopup="dialog">${icon('info')}${t('classification')}</button>
+   </div>
+   ${photo}
+  </div>
+  <div class="rd-progress"><div><strong>${t('completion')}</strong><bdi dir="ltr">${n(model.answered)} / ${n(model.total)}</bdi><b>${percent}</b></div>
+   <div role="progressbar" aria-label="${t('completion')}" aria-valuenow="${model.completion*100}" class="rd-track"><i style="width:${model.completion*100}%"></i></div></div>
+ </section>`;
+ return hero+vehicleSpecs()+card(t('performance'),bars(model.rows),'','','performance')+card(t('distribution'),histogram(),'','','distribution')+card(t('radar'),model.rows.some(r=>r.visual>0)?radar(model.rows):empty(),'','','radar');
+}
+
 function evidence(){
- const old=settings().photos||{};
- const list=['side','cabin'].filter(k=>safeImage(old[k])).map(k=>[old[k],t(k)]);
+ const list=[];
  for(const e of model.observations)if(safeImage(e.photo))list.push([e.photo,testName(e.test)+' · '+period(e)]);
  return list.length?card(t('photos'),'<div class="rd-photos">'+list.map(([src,label])=>`<figure><button data-evidence type="button"><img loading="lazy" src="${src}" alt="${esc(label)}"></button><figcaption>${esc(label)}</figcaption></figure>`).join('')+'</div>'):'';
 }
@@ -182,9 +246,10 @@ function filters(items,feedback=false){
  }
  return '<div class="report-filters">'+selector('reportCategory',t('criterion'),[['',t('allCriteria')],...main],f.category)+selector('reportTrendRoute',t('route'),[['',t('allRoutes')],...[...roads].map(k=>[k,t(k)])],f.road)+selector('reportDay',t('day'),[['',t('allDays')],...days],f.day)+'</div>';
 }
-const searchKey=s=>String(s||'').toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').trim();
+const searchKey=s=>String(s||'').toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/[\s\u200c]+/g,' ').trim();
+const unitSearch=u=>searchKey([testName(u.test),tx(u.test.sub),u.test.id,t(u.tab)].join(' '));
 function trendUnits(f=resetFilters()){
- return model.units.filter(u=>(!f.category||u.categoryId===f.category)&&(!f.test||u.key===f.test)&&(!f.search||searchKey(testName(u.test)+' '+u.test.sub+' '+u.test.id).includes(searchKey(f.search)))).map(u=>{
+ return model.units.filter(u=>(!f.category||u.categoryId===f.category)&&(!f.test||u.key===f.test)&&(!f.search||unitSearch(u).includes(searchKey(f.search)))).map(u=>{
   const entries=u.entries.filter(e=>matches(e,f)).sort(order);
   const planned=[...u.expected].some(key=>{
    const [,day]=key.split(':');
@@ -206,10 +271,84 @@ function lineSvg(entries,offset=0){
  });
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} 218" style="min-width:${W}px;direction:ltr" font-size="13" fill="#355b52" text-anchor="middle" data-report-chart="trend">${svg}</svg>`;
 }
+// Keep long test titles and the search field in a single, bounded menu.
+function testPicker(choices){
+ const f=view.filters;
+ const active=choices.find(({u})=>u.key===f.test);
+ const label=active?testName(active.u.test):f.search||t('allTests');
+ return `<div class="field rd-picker">
+  <label for="reportTrendTest">${t('test')}</label>
+  <button type="button" class="rd-trigger" id="reportTrendTest" aria-expanded="false" aria-haspopup="listbox" aria-controls="rdTestList" value="${esc(f.test)}">
+   <span>${esc(label)}</span>${icon('down')}</button>
+  <div class="rd-menu" hidden>
+   <div class="rd-find">${icon('search')}<input type="search" autocomplete="off" id="reportTrendSearch" placeholder="${t('search')}" aria-label="${t('search')}" role="combobox" aria-controls="rdTestList" aria-autocomplete="list" aria-expanded="false"></div>
+   <div id="rdTestList" role="listbox" aria-label="${t('test')}"></div>
+  </div></div>`;
+}
+function mountPicker(host,choices){
+ const trigger=host.querySelector('#reportTrendTest'),menu=host.querySelector('.rd-menu');
+ const input=host.querySelector('#reportTrendSearch'),list=host.querySelector('#rdTestList');
+ let cursor=-1;
+ const f=view.filters,items=choices.map(({u})=>({key:u.key,label:testName(u.test),scope:t(u.tab),search:unitSearch(u)}));
+ function focusItem(i){
+  list.children[cursor]?.classList.remove('rd-highlight');
+  cursor=i;
+  const item=list.children[cursor];
+  if(!item){input.removeAttribute('aria-activedescendant');return}
+  item.classList.add('rd-highlight');input.setAttribute('aria-activedescendant',item.id);
+  if(item.offsetTop<list.scrollTop)list.scrollTop=item.offsetTop;
+  else if(item.offsetTop+item.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=item.offsetTop+item.offsetHeight-list.clientHeight;
+ }
+ function fill(){
+  const q=searchKey(input.value);
+  const hits=q?items.filter(item=>item.search.includes(q)):items;
+  const options=q?[{key:'',label:t('matchesLabel')+' · '+n(hits.length)},...hits]:[{key:'',label:t('allTests')},...hits];
+  list.innerHTML=options.map(({key,label,scope},i)=>`<div role="option" aria-selected="${key===f.test&&(!q||!!key)}" id="rdOpt${i}" data-key="${esc(key)}">
+    <span>${esc(label)}</span>${scope?'<small>'+esc(scope)+'</small>':''}</div>`).join('');
+  cursor=-1;list.scrollTop=0;focusItem(q?-1:options.findIndex(o=>o.key===f.test));
+ }
+ function toggle(open,focus=false){
+  trigger.setAttribute('aria-expanded',String(open));input.setAttribute('aria-expanded',String(open));
+  menu.hidden=!open;
+  if(!open){if(focus)trigger.focus({preventScroll:true});return}
+  const rect=trigger.getBoundingClientRect(),below=window.innerHeight-rect.bottom-12,above=rect.top-12;
+  const up=below<290&&above>below;
+  menu.classList.toggle('above',up);
+  menu.style.setProperty('--label-height',trigger.offsetTop+'px');
+  menu.style.maxHeight=Math.min(354,Math.max(145,up?above:below))+'px';
+  input.value=f.search;fill();input.focus({preventScroll:true});input.select();
+ }
+ function choose(key){
+  f.test=key;f.search=key?'':input.value.trim();f.page=0;
+  render();$('reportTrendTest')?.focus({preventScroll:true});
+ }
+ trigger.onclick=()=>toggle(menu.hidden);
+ trigger.onkeydown=e=>{
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();toggle(true)}
+  if(e.key==='Escape')toggle(false,true);
+ };
+ input.oninput=fill;
+ input.onkeydown=e=>{
+  if(e.isComposing)return;
+  if(e.key==='Escape'){e.preventDefault();toggle(false,true)}
+  if(e.key==='Enter'){e.preventDefault();choose(list.children[cursor]?.dataset.key||'')}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault();
+   const length=list.childElementCount;
+   focusItem(e.key==='ArrowDown'?(cursor+1)%length:cursor<=0?length-1:cursor-1);
+  }
+ };
+ list.onmousedown=e=>e.preventDefault();
+ list.onclick=e=>{const option=e.target.closest('[role=option]');if(option)choose(option.dataset.key)};
+ host.onfocusout=e=>{if(!host.contains(e.relatedTarget)&&!menu.hidden)toggle(false)};
+}
 function trendView(){
- const f=view.filters,choices=trendUnits({...f,test:''}),set=f.test?choices.filter(o=>o.u.key===f.test):choices;
+ const f=view.filters,choices=trendUnits({...f,test:'',search:''});
+ const set=f.test?choices.filter(o=>o.u.key===f.test):f.search?choices.filter(o=>unitSearch(o.u).includes(searchKey(f.search))):choices;
  const size=8,start=f.page*size;
- const controls=filters([...model.observations,...journeys.flatMap(j=>j.days)])+'<div class="report-filters rd-search">'+selector('reportTrendTest',t('test'),[['',t('allTests')],...choices.map(({u})=>[u.key,t(u.tab)+' · '+testName(u.test)])],f.test)+`<label class="field">${t('search')}<input type="search" id="reportTrendSearch" value="${esc(f.search)}"></label></div>`;
+ view.pickerChoices=choices;
+ const controls=filters([...model.observations,...journeys.flatMap(j=>j.days)])+testPicker(choices);
+
  const pages=set.length>size?'<div class="report-actions">'+button(t('prev'),'data-page="-1"','secondary',!start)+'<bdi dir="ltr">'+n(f.page+1)+' / '+n(Math.ceil(set.length/size))+'</bdi>'+button(t('next'),'data-page="1"','secondary',start+size>=set.length)+'</div>':'';
  view.dots=[];
  const charts=set.slice(start,start+size).map(({u,entries})=>{
@@ -219,8 +358,8 @@ function trendView(){
  }).join('');
  return card(t('trends')+' · '+n(set.length),controls+pages)+(charts||empty('noData'))+pages;
 }
-function popup(label,body){
- const dialog=document.createElement('dialog');dialog.className='rd-dialog';dialog.setAttribute('aria-label',label);
+function popup(label,body,extra=''){
+ const dialog=document.createElement('dialog');dialog.className=('rd-dialog '+extra).trim();dialog.setAttribute('aria-label',label);
  dialog.innerHTML=`<header><h2>${esc(label)}</h2><button class="secondary" aria-label="${t('close')}">×</button></header>${body}`;
  document.body.append(dialog);dialog.querySelector('button').onclick=()=>dialog.close();
  dialog.onclose=()=>dialog.remove();dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
@@ -272,7 +411,6 @@ function reportSheets(){const m=model;let sheets=[{name:'Dashboard',rows:[[t('cr
  if(view.comparisons.length){const cases=[{title:title(),snapshot:api.snapshot()},...view.comparisons],metrics=cases.map(c=>R.build(c.snapshot,{mode:view.mode,category:view.category}));sheets.push({name:'Comparison',rows:[[t('criterion'),...cases.map(c=>c.title)],...R.criteria.map(c=>[tx(c.name),...metrics.map(m=>m.rows.find(r=>r.id===c.id)?.avg??'')])],widths:[40,...cases.map(()=>28)]})}
 
  sheets.push({name:'Point groups',rows:[[t('pointSummary'),t('section'),t('criterion'),t('test'),t('day'),t('route'),t('checkpoint'),t('average'),t('note')],...Object.entries(m.pointBands).flatMap(([band,entries])=>entries.map(e=>[t(band+'Band'),t(e.tab),tx(e.test.cat),testName(e.test),e.day??'',t(e.routeId),e.quarter?e.quarter*25+'%':'',e.score,e.note]))],widths:[35,25,35,70,12,25,18,16,70]});
- const changes=[...(settings().history||[]),...(api.mission('audit:general').entries||[])];sheets.push({name:'Change log',rows:[[t('time'),t('action'),t('test'),t('from'),t('to')],...changes.map(c=>[c.at,t(c.action),c.testId||'',c.from??'',c.to??''])],widths:[30,30,28,18,18]});
  if(view.comparisons.length){const cases=[{title:title(),snapshot:api.snapshot()},...view.comparisons],metrics=cases.map(c=>R.build(c.snapshot,{mode:view.mode,category:view.category})),units=new Map();metrics.forEach(m=>m.units.forEach(u=>units.set(u.key,u)));sheets.push({name:'Test comparison',rows:[[t('section'),t('criterion'),t('test'),...cases.map(c=>c.title)],...[...units].map(([key,u])=>[t(u.tab),tx(u.test.cat),testName(u.test),...metrics.map(m=>m.units.find(v=>v.key===key)?.avg??'')])],widths:[25,40,70,...cases.map(()=>28)]})}
  return sheets;}
 function exportCharts(includeComparison=true){const charts=[{name:t('performance'),svg:Charts.columns(model.rows,chartOptions(t('performance')))},{name:t('distribution'),svg:Charts.quality(model.histogram,gradeLabels(),chartOptions(t('distribution')))},{name:t('radar'),svg:Charts.radar(R.criteria,[{title:title(),rows:model.rows}],chartOptions(t('radar')))}];if(includeComparison&&view.comparisons.length){const cases=[{title:title(),snapshot:api.snapshot()},...view.comparisons],metrics=cases.map(c=>R.build(c.snapshot,{mode:view.mode,category:view.category}));charts.push({name:t('overlap'),svg:Charts.radar(R.criteria,metrics.map((m,i)=>({title:cases[i].title,rows:m.rows})),{...chartOptions(t('overlap')),compare:true})});charts.push({name:t('criterionComparison'),svg:Charts.grouped(R.criteria.map(c=>({id:c.id,name:tx(c.name)})),metrics.map((m,i)=>({title:cases[i].title,values:Object.fromEntries(m.rows.map(r=>[r.id,r.avg]))})),chartOptions(t('criterionComparison')))});
@@ -281,7 +419,7 @@ function exportCharts(includeComparison=true){const charts=[{name:t('performance
  }return charts;}
 function exportAnalysis(){const report=(view.transientTechnical||settings().technicalReview)?.report;if(!report)return;download([{name:'Technical review',rows:[[t('opportunity'),t('reasoning'),t('causes'),t('diagnostic'),t('correction')],...report.suggestions.map(s=>[s.improvementOpportunity,s.linkedResultsReasoning,s.probableCauses.join(' / '),s.diagnosticTest,s.correctiveActionIfConfirmed])],widths:[40,70,50,70,70]}],'BAMCO-technical-review.xlsx')}
 function validReport(report){return report?.suggestions?.length===5&&report.suggestions.every(s=>['improvementOpportunity','linkedResultsReasoning','diagnosticTest','correctiveActionIfConfirmed'].every(k=>typeof s[k]==='string')&&Array.isArray(s.probableCauses)&&s.probableCauses.every(x=>typeof x==='string'))}
-function photo(file,slot){
+function photo(file){
  if(api.isReadOnly()||!file||!/^image\/(png|jpeg|webp)$/.test(file.type))return;
  const session=api.editSession();
  const task=new Promise((resolve,reject)=>{
@@ -293,8 +431,10 @@ function photo(file,slot){
      if(session===api.editSession()&&current(view)){
       const scale=Math.min(1,1000/Math.max(image.width,image.height)),canvas=document.createElement('canvas');
       canvas.width=Math.round(image.width*scale);canvas.height=Math.round(image.height*scale);
-      canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
-      saveSettings({photos:{...settings().photos,[slot]:canvas.toDataURL('image/jpeg',.82)}});
+      const context=canvas.getContext('2d');
+      context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
+      context.drawImage(image,0,0,canvas.width,canvas.height);
+      saveSettings({photos:{...settings().photos,cover:canvas.toDataURL('image/jpeg',.82)}});
       render();
      }
      resolve();
@@ -445,7 +585,7 @@ function pdfData(){
  const heading=label=>blocks.push({label});
  const grid=(heads,rows,widths)=>blocks.push({heads,rows:rows.length?rows:[[t('noData')]],widths});
  const chart=(label,svg,height)=>blocks.push({label,svg,height});
- const pictures=slots.map(k=>[t(k),safeImage(s.photos?.[k])]);
+ const pictures=[[t('vehiclePhoto'),coverPhoto(s.photos)]];
  const initial=exportCharts(false);
  chart(initial[0].name,initial[0].svg,473);
  chart(initial[1].name,initial[1].svg,385);
@@ -491,12 +631,9 @@ function pdfData(){
  }
  heading(t('records'));
  grid([t('section'),t('day'),t('date'),t('route'),t('test'),t('score'),t('distance'),t('note')],model.observations.slice().sort(order).map(e=>[t(e.tab),period(e)||'—',e.date||'—',[roadNames(e),e.quarter?n(e.quarter*25)+pct():''].filter(Boolean).join(' · '),testName(e.test),n(e.score),n(e.distance),e.note||'—']),[11,7,11,12,24,7,10,18]);
- heading(t('history'));
- grid([t('time'),t('action'),t('test'),t('change')],[...(s.history||[]),...(api.mission('audit:general').entries||[])].sort((a,b)=>String(b.at).localeCompare(String(a.at))).map(c=>[formatDate(c.at)+' '+new Date(c.at).toLocaleTimeString(lang()==='fa'?'fa-IR':'en-GB',{timeZone:'Asia/Tehran'}),t(c.action),c.testId||'—',c.from!==undefined?n(c.from)+' → '+n(c.to):'—']));
  const evidence=model.observations.filter(e=>safeImage(e.photo)).map(e=>[testName(e.test)+' · '+period(e),e.photo]);
- for(const k of ['side','cabin'])if(safeImage(s.photos?.[k]))evidence.push([t(k),s.photos[k]]);
  if(evidence.length)blocks.push({label:t('photos'),pictures:evidence});
- return {lang:lang(),title:title(),font:getComputedStyle(document.body).fontFamily,rtl:lang()==='fa',brand:$('brandName')?.textContent||'BAMCO',subtitle:t('title'),date:s.date||formatDate(new Date()),score:n(model.final,2),result:t(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:n(model.completion*100,2)+pct(),specs:specs(),bands:bands.map(([s,k])=>[range(s),t(k)]),pictures,blocks};
+ return {lang:lang(),title:title(),font:getComputedStyle(document.body).fontFamily,rtl:lang()==='fa',brand:$('brandName')?.textContent||'BAMCO',subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:s.date||formatDate(new Date()),score:n(model.final,2),result:t(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:n(model.completion*100,2)+pct(),specs:specs(),bands:bands.map(([range,k])=>[t(range),t(k),k]),pictures,blocks};
 }
 async function pdf(){
  const v=view;if(v.pdf)return;
@@ -505,7 +642,7 @@ async function pdf(){
   await api.waitForImages();if(!current(v))return;
   data();const source=pdfData();
   const blob=await window.BAMCO_REPORT_PDF.create(source,()=>current(v));
-  if(current(v))api.exportFile(blob,'BAMCO-'+source.title.replace(/[\\/:*?"<>|]/g,'-').slice(0,60)+'.pdf','application/pdf');
+  if(current(v))api.exportFile(blob,source.subtitle+' - '+source.title.replace(/[\\/:*?"<>|]/g,'-').slice(0,60)+'.pdf','application/pdf');
  }catch(error){if(current(v)){console.error(error);v.error=t('pdfError')}}
  finally{v.pdf=false;if(current(v))render()}
 }
@@ -524,6 +661,7 @@ document.addEventListener('click',async event=>{
  const d=b.dataset;
  if(d.dashboardPdf!==undefined)return pdf();
  if(!b.closest('#assessmentDashboard'))return;
+ if('classification' in d)return classification();
  if(d.reportTab)return changeTab(d.reportTab);
  if('reportDetail' in d)return changeTab('details',{detail:d.reportDetail});
  if(d.reportTrend)return changeTab('trends',{filters:{...resetFilters(),test:d.reportTrend}});
@@ -542,9 +680,9 @@ document.addEventListener('click',async event=>{
 });
 document.addEventListener('change',event=>{
  const el=event.target;if(!el.closest('#assessmentDashboard'))return;
- const field={reportTrendTest:'test',reportTrendRoute:'road',reportCategory:'category',reportDay:'day',reportTrendSearch:'search'}[el.id];
+ const field={reportTrendTest:'test',reportTrendRoute:'road',reportCategory:'category',reportDay:'day'}[el.id];
  if(field){view.filters[field]=el.value;view.filters.page=0;if(field!=='test')view.filters.test='';render()}
- if(el.dataset.reportPhoto)photo(el.files?.[0],el.dataset.reportPhoto);
+ if(el.dataset.reportPhoto==='cover')photo(el.files?.[0]);
  if(el.dataset.compareId){
   sequence++;view.compareStatus='';const id=el.dataset.compareId;
   if(el.checked&&view.selected.length<5)view.selected.push(id);

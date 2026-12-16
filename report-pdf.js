@@ -101,25 +101,72 @@ async function create(d,valid=()=>true){
   }
  }
  async function cover(){
-  rect(M,y,A,140,gradient(),18);
-  const cx=pos(78),cy=y+70;
-  ctx.lineWidth=7;ctx.strokeStyle='#7fa5a2';ctx.beginPath();ctx.arc(cx,cy,48,0,Math.PI*2);ctx.stroke();
-  text(d.score,cx,cy-7,29,'#c3f4db','center',true,84);text(d.out,cx,cy+21,14,'white');
-  text(d.final,pos(155),y+31,18,'#d7e9e3',start);
-  text(d.result,pos(155),y+70,27,'#c3f4db',start,true,314);
-  text([d.weight,d.provisional].filter(Boolean).join(' · '),pos(155),y+109,15,'#fff',start,false,314);
-  d.bands.forEach(([range,label],i)=>{
-   const top=y+25+i*30;
-   text(label,pos(502),top,14,'#fff',start,false,178);
-   ctx.save();ctx.direction='ltr';ctx.textAlign='center';ctx.textBaseline='middle';font(14,false);ctx.fillStyle='#d5ede5';ctx.fillText(range,pos(742),top,112);ctx.restore();
+  const colors={
+   pass:['#138662','#105e44','#e4f6ed'],conditional:['#bf8b19','#80590e','#fff6d8'],
+   revise:['#da7029','#984015','#ffeddf'],reject:['#cb485e','#9b3045','#ffeaef'],
+   unrated:['#6f8985','#3b5f5a','#edf4f2']
+  };
+  const [accent,label,tint]=colors[d.decision]||colors.unrated;
+  const photo=d.pictures[0]?.[1],photoWidth=photo?300:0,mid=pos(185+(A-photoWidth-185)/2);
+  rect(M,y,A,186,line,17);rect(M+1,y+1,A-2,184,'#f9fcfa',16);
+  const cx=pos(96),cy=y+94,r=68,arc=Math.PI*1.5,zero=Math.PI*.75;
+  const progress=Math.min(100,Math.max(0,d.rawScore||0))/100;
+  ctx.save();ctx.translate(cx,cy);ctx.lineCap='round';
+  function gauge(f,color){
+   ctx.strokeStyle=color;ctx.lineWidth=9;ctx.beginPath();
+   ctx.arc(0,0,r,zero,zero+f*arc);ctx.stroke();
+  }
+  gauge(1,'#e1ede7');
+  if(progress){
+   gauge(progress,accent);
+   const angle=zero+progress*arc;
+   ctx.beginPath();ctx.arc(r*Math.cos(angle),r*Math.sin(angle),5.5,0,Math.PI*2);
+   ctx.fillStyle=accent;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+  }
+  ctx.lineWidth=1.5;ctx.strokeStyle='#91aba2';
+  for(let i=0;i<=20;i++){
+   const a=zero+arc*i/20,x=Math.cos(a),z=Math.sin(a),s=i%5?54:51;
+   ctx.beginPath();ctx.moveTo(s*x,s*z);ctx.lineTo(57*x,57*z);ctx.stroke();
+  }
+  ctx.restore();
+  text(d.score,cx,cy-7,30,label,'center',true,90);text(d.out,cx,cy+21,14,muted,'center',false,80);
+  text(d.final,cx,y+158,16,navy,'center',true,171);
+  rect(pos(185),y+33,1,120,line);
+  const span=A-photoWidth-222,verdictW=Math.min(282,span);
+  rect(mid-verdictW/2,y+(d.provisional?37:49),verdictW,53,tint,15);
+  text(d.result,mid,y+(d.provisional?64:76),23,label,'center',true,verdictW-20);
+  if(d.provisional)text(d.provisional,mid,y+109,15,muted);
+  text(d.weight,mid,y+(d.provisional?141:130),17,navy,'center',true,span);
+  if(photo){
+   const x=pos(A-photoWidth,photoWidth-12);
+   rect(x,y+12,photoWidth-12,162,pale,11);
+   await image(photo,x+4,y+16,photoWidth-20,154);
+  }
+  y+=198;
+  const tw=(A-30)/4;
+  d.bands.forEach(([range,name,key],i)=>{
+   const [outline,ink,bg]=colors[key],x=pos(i*(tw+10),tw);
+   const active=d.decision===key;
+   if(active)rect(x,y,tw,70,outline,11);
+   const inset=active?2:0;
+   rect(x+inset,y+inset,tw-inset*2,70-inset*2,bg,11-inset);
+   text(name,x+tw/2,y+22,16,ink,'center',true,tw-12);
+   text(range,x+tw/2,y+48,15,ink,'center',false,tw-16);
   });
-  y+=156;await pictures(d.pictures,4,110);
+  y+=86;
   text(d.answered,pos(0),y+14,17,navy,start,true);text(d.pct,pos(A),y+14,18,teal,end,true);
-  rect(M,y+34,A,10,pale,5);if(d.progress)rect(pos(0,A*d.progress),y+34,A*d.progress,10,teal,5);y+=62;
-  rect(M,y,A,75,'#f3f8f6',11);
+  rect(M,y+34,A,9,pale,5);if(d.progress)rect(pos(0,A*d.progress),y+34,A*d.progress,9,teal,5);y+=60;
+  text(d.specTitle,W/2,y+17,19,navy,'center',true);
+  rect(W/2-145,y+16,55,2,line);rect(W/2+90,y+16,55,2,line);
+  y+=39;
   const w=A/d.specs.length;
-  d.specs.forEach(([key,value],i)=>{const x=pos(w*(i+.5));text(key,x,y+21,14,muted,'center',false,w-9);text(value,x,y+50,17,navy,'center',true,w-10)});
-  y+=96;
+  rect(M,y,A,82,line,12);rect(M+1,y+1,A-2,80,'#fff',11);rect(M+1,y+1,A-2,37,pale,11);rect(M+1,y+21,A-2,17,pale);
+  d.specs.forEach(([key,value],i)=>{
+   const x=pos(w*(i+.5));if(i)rect(pos(w*i),y,1,82,line);
+   text(key,x,y+20,15,teal,'center',true,w-8);
+   text(value,x,y+60,17,navy,'center',true,w-10);
+  });
+  y+=102;
  }
  function spark(values,x,top,w,h){
   if(!values.length){text('—',x+w/2,top+h/2,13,muted);return}

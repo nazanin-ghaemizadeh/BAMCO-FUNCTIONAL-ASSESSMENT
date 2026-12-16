@@ -428,6 +428,7 @@ function visit(path,url,reply,options={}){
     assert(d.querySelector('[data-open="'+mode+'"]'));
     click('[data-module-dashboard="'+mode+'"]');
     assert.equal(w.location.hash,'#types/'+mode+'/dashboard');
+    assert(d.getElementById('caseProgress').hidden,mode);
     if(mode==='comprehensive'){
       assert(!d.getElementById('resultsPanel').classList.contains('hidden'));
       assert.equal(w.BAMCO_ASSESSMENT.reportMode(),'comprehensive');
@@ -437,6 +438,7 @@ function visit(path,url,reply,options={}){
     }
     w.history.back();await until(()=>w.location.hash==='#types/'+mode&&choices().length===2);
     assert(d.getElementById('comprehensiveDashboard').hidden);
+    assert(!d.getElementById('caseProgress').hidden,mode);
     click('#backModulesBtn');await until(()=>w.location.hash==='#types');
   }
   click('[data-open="comprehensiveMenu"]');

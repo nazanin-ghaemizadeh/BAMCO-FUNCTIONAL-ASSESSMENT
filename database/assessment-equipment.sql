@@ -1,4 +1,4 @@
--- Run as a single migration on the existing assessment schema.
+-- Run as a single migration after assessment-equipment-bank.sql.
 -- CREATE OR REPLACE preserves the existing private and public function ACLs.
 CREATE OR REPLACE FUNCTION private.bamco_view_snapshot(source jsonb, g jsonb)
  RETURNS jsonb
@@ -65,7 +65,10 @@ begin
     if jsonb_typeof(changed) is distinct from 'object' then raise invalid_parameter_value; end if;
     if exists (
       select 1 from jsonb_each(changed) as e
-      where e.key !~ '^[FA][0-9]{3}$'
+      where e.key !~ '^[FA][0-9]{3,10}$'
+         -- Keep existing decisions, but do not add a deleted or unknown item.
+         or (e.value is distinct from original->'missions'->'equipment:general'->e.key and
+             not exists (select 1 from private.bamco_equipment_bank b where b.id=e.key and not b.deleted))
          or e.value not in ('"present"'::jsonb,'"required"'::jsonb,'"optional"'::jsonb)
     ) then raise invalid_parameter_value; end if;
     out_doc:=jsonb_set(out_doc,'{missions}',coalesce(original->'missions','{}') || jsonb_build_object('equipment:general',changed));

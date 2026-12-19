@@ -446,11 +446,17 @@ for(const type of ['drive','durability','static','comprehensive',null]){
  assert.deepEqual(Array.from(report.blocks.filter(b=>b.equipmentState),b=>b.rows.length),[1,2]);
  assert(!JSON.stringify(report.blocks.filter(b=>b.equipmentState)).includes(inventory[2][1]));
 }
-api.open({setupComplete:true},()=>assert.fail('Results-only permission wrote a choice'),false,k=>k==='results','drive');
+// Existing results users retain the case grant until it is explicitly disabled.
+api.open({setupComplete:true},()=>{},false,k=>k==='results','drive');
 click('[data-open="equipment"]');
-assert(selectItem('F001','present').disabled);
+assert(!selectItem('F001','present').disabled);
 assert(!selectItem('F001','present').checked);
 assert.equal(w.BAMCO_EQUIPMENT.report().length,0);
+api.open({setupComplete:true},()=>assert.fail('Archived results edited'),true,k=>k==='results','drive');
+click('[data-open="equipment"]');
+assert(selectItem('F001','present').disabled);
+api.open({setupComplete:true},()=>assert.fail('Explicit denial edited'),false,k=>['results','equipment-custom'].includes(k),'drive');
+assert(!d.querySelector('[data-open="equipment"]'));
 // Decision thresholds use the exact weighted score, including 60 in E.
 for(const [score,id] of [[null,'unrated'],[0,'reject'],[60,'reject'],[60.0001,'revise'],[69.999,'revise'],[70,'conditional'],[79.99,'conditional'],[80,'pass'],[89.99,'pass'],[90,'approval'],[100,'approval']])assert.equal(R.decision(score),id);
 w.HTMLDialogElement.prototype.showModal=function(){this.open=true};

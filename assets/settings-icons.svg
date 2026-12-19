@@ -94,6 +94,27 @@
     </g>
   </symbol>
 
+  <symbol id="equipment" viewBox="0 0 160 128">
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <ellipse cx="70" cy="115" rx="51" ry="6" fill="#d7e9e1" opacity=".55"/>
+      <rect x="88" y="13" width="51" height="49" rx="12" fill="url(#lavender)" stroke="#aa8cbd" stroke-width="2.3"/>
+      <rect x="97" y="21" width="33" height="13" rx="6.5" fill="#85bba5" stroke="#719e8d" stroke-width="1.7"/>
+      <circle cx="123" cy="27.5" r="4.6" fill="#f8fffb"/>
+      <rect x="97" y="41" width="33" height="13" rx="6.5" fill="#faf7fc" stroke="#ad92be" stroke-width="1.7"/>
+      <circle cx="104" cy="47.5" r="4.6" fill="#b397c7"/>
+      <path d="M32 89v17q0 5 5 5h6q5 0 5-5V89m36 0v17q0 5 5 5h6q5 0 5-5V89" fill="#88a99e" stroke="#638c80" stroke-width="2"/>
+      <path d="M35 69h-8a5 5 0 0 1 0-10h3q5 0 7 6m60 4h8a5 5 0 0 0 0-10h-3q-5 0-7 6" fill="url(#mint)" stroke="#78a894" stroke-width="2"/>
+      <path d="M26 80q0-7 8-14l7-19q2-7 10-7h30q8 0 10 7l7 19q8 7 8 14v12q0 10-10 10H36q-10 0-10-10Z" fill="url(#mint)" stroke="#719f8d" stroke-width="2.4"/>
+      <path d="m41 65 6-15q1-4 6-4h26q5 0 6 4l6 15q-25-3-50 0Z" fill="url(#blue)" stroke="#86aeb9" stroke-width="1.9"/>
+      <path d="m54 57 6-7m1 7 3-3" stroke="#fff" stroke-width="2.6"/>
+      <path d="M33 76q13 0 17 7H39q-6 0-6-7Zm66 0q-13 0-17 7h11q6 0 6-7Z" fill="url(#gold)" stroke="#c3a36a" stroke-width="1.8"/>
+      <path d="M56 80h20m-16 5h12" stroke="#76a392" stroke-width="2.6"/>
+      <path d="M43 96l4-5h38l4 5" fill="#9dc6b5" stroke="#80ab99" stroke-width="2"/>
+      <path d="M30 22v10m-5-5h10" stroke="#b99ecb" stroke-width="2"/>
+      <path d="m128 77 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="url(#gold)" stroke="#c6a567" stroke-width="1.9"/>
+    </g>
+  </symbol>
+
   <symbol id="users" viewBox="0 0 160 128">
     <g fill="none" stroke-linecap="round" stroke-linejoin="round">
       <ellipse cx="80" cy="115" rx="49" ry="6" fill="#d7e9e1" opacity=".55"/>

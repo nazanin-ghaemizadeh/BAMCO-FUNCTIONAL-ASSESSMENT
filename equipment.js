@@ -1,9 +1,9 @@
 // An absent List ID has no decision. Only explicit choices belong in the report.
 (()=>{
 'use strict';
-const catalog=window.BAMCO_EQUIPMENT_CATALOG,art=window.BAMCO_REPORT_ART;
+const art=window.BAMCO_REPORT_ART;
 const language=()=>window.BAMCO_I18N?.language||'fa';
-const pick=values=>values[{fa:0,en:1,zh:2}[language()]];
+const pick=values=>values[{fa:0,en:1,zh:2}[language()]]?.trim()||values[0];
 const n=value=>value.toLocaleString(language()==='fa'?'fa-IR':language());
 const safe=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const labels={
@@ -24,6 +24,7 @@ const labels={
  noMatch:['موردی پیدا نشد.','No matches.','无匹配项目。'],
  choice:['وضعیت','Status','状态'],
  reset:['پاک کردن فیلترها','Clear filters','清除筛选'],
+ archived:['بایگانی‌شده','Archived','已归档'],
 };
 const t=key=>pick(labels[key]);
 function normalize(value){
@@ -31,14 +32,28 @@ function normalize(value){
   .replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d))
   .replace(/[\s\u064b-\u065f\u200c\u200d\-_./()]+/g,'');
 }
-const groups=catalog.map(({title,art,items})=>({
- id:items[0][0],kind:items[0][0][0],title,art,
- items:items.map(([id,...name])=>({id,name,search:normalize([id,...name,...title].join('|'))}))
-}));
 const states=['present','required','optional'];
 const choices=()=>window.BAMCO_ASSESSMENT.mission('equipment:general');
+// Read the current catalog at use time. The shared store can load after this script.
+function caseGroups(values){
+ const store=window.BAMCO_EQUIPMENT_STORE;
+ if(!store)return window.BAMCO_EQUIPMENT_CATALOG.map(({title,art,items})=>({
+  id:items[0][0],kind:items[0][0][0],title,art,items:items.map(([id,...name])=>({id,name}))
+ }));
+ const validId=/^[FA]\d{3,10}$/;
+ const groups=new Map();
+ for(const category of store.categories()){
+  if(validId.test(category.id)&&['F','A'].includes(category.kind))groups.set(category.id,{...category,items:[]});
+ }
+ for(const {id,groupId,name,deleted} of store.items()){
+  const group=groups.get(groupId);
+  if(!group||!validId.test(id)||(deleted&&!states.includes(values[id])))continue;
+  group.items.push({id,name,deleted});
+ }
+ return [...groups.values()].filter(g=>g.items.length);
+}
 function selected(){
- const source=choices();
+ const source=choices(),groups=caseGroups(source);
  return states.filter(state=>state!=='optional').map(state=>{
   const sections=[];
   let count=0;
@@ -80,7 +95,16 @@ function mount(host,generation,locked,commit){
  const view=session;
  const matchKind=g=>view.kind==='all'||g.kind===view.kind;
  const by=key=>host.querySelector('[data-eq-'+key+']');
+ let groups;
+ const itemsById=new Map();
  function render(){
+  groups=caseGroups(choices());
+  itemsById.clear();
+  for(const group of groups)for(const item of group.items){
+   item.search=normalize([item.id,...item.name,...group.title].join('|'));
+   itemsById.set(item.id,item);
+  }
+  if(view.group&&!groups.some(g=>g.id===view.group&&matchKind(g)))view.group='';
   const kinds=['all','F','A'],symbols=['equipment','car0','C12'];
   host.innerHTML=`<div class="eq-kinds" role="group" aria-label="${t('kind')}">${kinds.map((kind,i)=>{
    const count=groups.reduce((sum,g)=>sum+(kind==='all'||kind===g.kind?g.items.length:0),0);
@@ -106,10 +130,10 @@ function mount(host,generation,locked,commit){
   list();
  }
  function controls(items,values){
-  return items.map(({id,name})=>`<div class="eq-item" data-eq-item="${id}" role="group" aria-labelledby="eq-${id}">
-   <span id="eq-${id}">${safe(pick(name))}</span>
+  return items.map(({id,name,deleted})=>`<div class="eq-item" data-eq-item="${id}" role="group" aria-labelledby="eq-${id}">
+   <span id="eq-${id}">${safe(pick(name))}${deleted?` <small class="eq-archived">${t('archived')}</small>`:''}</span>
    <div>${states.map(state=>`<label class="eq-${state}">
-    <input type="checkbox" value="${state}" data-eq-id="${id}"${values[id]===state?' checked':''}${locked?' disabled':''}>
+    <input type="checkbox" value="${state}" data-eq-id="${id}"${values[id]===state?' checked':''}${locked||(deleted&&values[id]!==state)?' disabled':''}>
     <span>${t(state)}</span></label>`).join('')}</div>
   </div>`).join('');
  }
@@ -180,11 +204,13 @@ function mount(host,generation,locked,commit){
   if(input.matches('[data-eq-group]')){view.group=input.value;list(true);return}
   const id=input.dataset.eqId;
   if(!id)return;
-  if(locked||!states.includes(input.value)){list();return}
-  const next={...choices()};
+  const item=itemsById.get(id),next={...choices()};
+  if(locked||!item||!states.includes(input.value)||(item.deleted&&(input.checked||next[id]!==input.value))){list();return}
   if(input.checked)next[id]=input.value;
   else delete next[id];
-  if(!commit(next)||view.state!=='all'){list();return}
+  if(!commit(next)){list();return}
+  if(item.deleted){render();return}
+  if(view.state!=='all'){list();return}
   const row=input.closest('.eq-item');
   for(const box of row.querySelectorAll('input'))box.checked=box.value===next[id];
   const results=matches(),section=row.closest('details');

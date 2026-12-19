@@ -4,7 +4,7 @@ const {JSDOM,VirtualConsole}=require('jsdom');
 const {webcrypto}=require('node:crypto');
 const tick=()=>new Promise(r=>setTimeout(r,0));
 async function until(check){for(let i=0;i<80;i++){if(check())return;await tick()}assert.fail('Portal did not reach expected state')}
-async function visit(admin,staff=false,legacyBookmark=false){
+async function visit(admin,staff=false,legacyBookmark=false,grants=['active','drive']){
  const staffName='test_staff',staffPassword='Synthetic Password!42';
  const url='https://example.test/'+(legacyBookmark?'#staff=old_staff&key='+'ab'.repeat(24):'');
  const w=new JSDOM(fs.readFileSync('index.html','utf8'),{url,runScripts:'outside-only',virtualConsole:new VirtualConsole()}).window;
@@ -12,7 +12,7 @@ async function visit(admin,staff=false,legacyBookmark=false){
  w.HTMLDialogElement.prototype.close=function(){this.open=false};
  Object.defineProperty(w,'crypto',{value:webcrypto});
  const d=w.document;w.TextEncoder=TextEncoder;w.structuredClone=structuredClone;w.scrollTo=()=>{};
- const profile={id:'qa',name:'QA',email:'qa@example.invalid',admin,grants:admin?[]:['active','drive']};
+ const profile={id:'qa',name:'QA',email:'qa@example.invalid',admin,grants:admin?[]:grants};
  if(staff)profile.username=staffName;
  const calls=[],writes=[],activity=[];
  let newUser,issuedPassword,failCredential=false,allowRemoval=false;
@@ -67,9 +67,12 @@ async function visit(admin,staff=false,legacyBookmark=false){
  assert(deadline>Date.now()+10790000&&deadline<=Date.now()+10800000);
  assert(activity.some(event=>event.action==='visit'&&event.section==='home'));
  assert.equal(d.querySelectorAll('#portalTools button').length,1);
+ const equipmentTitle='آپشن‌ها و اکسسوری‌ها';
+ const settingsLabels=()=>[...d.querySelectorAll('.settings-grid button strong')].map(e=>e.textContent);
  if(admin){
   d.querySelector('[data-boot-screen="settings"]').click();
-  assert.equal(d.querySelectorAll('.settings-grid button').length,8);
+  assert.equal(d.querySelectorAll('.settings-grid button').length,9);
+  assert(settingsLabels().includes(equipmentTitle));
   [...d.querySelectorAll('.settings-grid button')].find(button=>button.querySelector('strong')?.textContent==='مدیریت کاربران').click();await until(()=>d.querySelector('.portal-user-page .portal-person'));
   assert(!d.querySelector('#portalDialog').open);
   assert.equal(new URL(w.location.href).searchParams.get('view'),'users');
@@ -85,9 +88,16 @@ async function visit(admin,staff=false,legacyBookmark=false){
   const grant=(form,key)=>form.querySelector('input[data-grant="'+key+'"]');
   const equipment=grant(f,'equipment');
   assert(equipment.closest('fieldset').disabled);
+  const bank=grant(f,'settings-equipment');
+  assert.equal(bank.closest('label').textContent,equipmentTitle);
+  assert(!bank.checked&&!bank.matches(':disabled'));
+  bank.click();
+  assert(bank.checked,'The equipment bank can be granted without active cases or history');
+  bank.click();
   grant(f,'active').click();grant(f,'drive').click();
   assert(!equipment.closest('fieldset').disabled);
   assert(equipment.checked,'New case participants can record equipment by default');
+  assert(!bank.checked,'Recording equipment does not grant bank management');
   submit(f);
   const directory=()=>d.querySelectorAll('button.portal-person');
   const credentialReads=()=>calls.filter(path=>path.endsWith('/bamco_staff_credential')).length;
@@ -107,17 +117,22 @@ async function visit(admin,staff=false,legacyBookmark=false){
   await returnToList();assert.equal(writes.length,1);
   openStaff();await until(()=>visiblePassword()?.value===issuedPassword);
   assert(grant(currentEditor(),'equipment').checked,'Preserve legacy case access');
+  assert(!grant(currentEditor(),'settings-equipment').checked,'Legacy case access must not imply bank access');
   grant(currentEditor(),'equipment').click();
+  grant(currentEditor(),'settings-equipment').click();
   visiblePassword().value='changed-fixture';assert.equal(issuedPassword,'synthetic-example');
   submit(currentEditor());await returnToList();assert.equal(issuedPassword,'changed-fixture');
   assert(newUser.grants.includes('equipment-custom')&&!newUser.grants.includes('equipment'));
   openStaff();await until(()=>visiblePassword()?.value==='changed-fixture');
   assert(!grant(currentEditor(),'equipment').checked,'Explicit restriction survives reopening');
+  assert(grant(currentEditor(),'settings-equipment').checked,'Bank management survives reopening independently');
   currentEditor().querySelector('.portal-account-fields input').value='Renamed evaluator';
   currentEditor().querySelector('.portal-section-heading button').click();
   submit(currentEditor());await returnToList();
-  assert.equal(writes.at(-1).password,'');assert.equal(newUser.grants.length,20);
+  assert.equal(writes.at(-1).password,'');assert.equal(newUser.grants.length,21);
   assert(newUser.grants.includes('equipment')&&newUser.grants.includes('equipment-custom'));
+  assert(newUser.grants.includes('settings-equipment')&&newUser.grants.includes('settings-custom'));
+  assert.equal(directory()[1].querySelector('.portal-access-summary').textContent,'همه بخش‌ها');
   assert(directory()[1].textContent.includes('Renamed evaluator'));
   failCredential=true;openStaff();await until(()=>currentEditor()?.textContent.includes('رمز فعلی دریافت نشد'));
   assert.equal(visiblePassword().value,'');assert(!visiblePassword().disabled);
@@ -130,11 +145,16 @@ async function visit(admin,staff=false,legacyBookmark=false){
   allowRemoval=true;remove();await until(()=>directory().length===1);
   assert(d.querySelector('.portal-save-note').textContent.includes('حذف شد'));assert(!newUser);
   directory()[0].click();assert(!d.querySelector('.portal-remove'));
+ }else if(grants.includes('settings-equipment')){
+  for(const card of d.querySelectorAll('[data-boot-screen]'))assert.equal(card.hidden,card.dataset.bootScreen!=='settings');
+  d.querySelector('[data-boot-screen="settings"]').click();
+  assert.deepEqual(settingsLabels(),[equipmentTitle]);
  }else{
   assert.equal(d.querySelectorAll('#portalTools button').length,1);
   for(const card of d.querySelectorAll('[data-boot-screen]'))assert.equal(card.hidden,!['active','settings'].includes(card.dataset.bootScreen));
   d.querySelector('[data-boot-screen="settings"]').click();
   assert.equal(d.querySelectorAll('.settings-grid button').length,3);
+  assert(!settingsLabels().includes(equipmentTitle));
  }
  w.close();
 }
@@ -217,5 +237,7 @@ async function testLimit(page,scenario){
  for(const page of ['index.html','case.html'])for(const kind of ['valid','retry','rejected'])await testRestore(page,kind);
  for(const kind of ['past','server','timer','race'])await testLimit('case.html',kind);
  await visit(false);await visit(true);await visit(false,true);await visit(false,true,true);
+ await visit(false,true,false,['active','drive','equipment','equipment-custom']);
+ await visit(false,true,false,['settings-equipment','settings-custom','equipment-custom']);
  console.log('PASS email and username sign-in, obsolete bookmarks, session expiry, staff editing, equipment access and credential retry.');
 })().catch(e=>{console.error(e);process.exit(1)});

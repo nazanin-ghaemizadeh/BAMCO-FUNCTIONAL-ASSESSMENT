@@ -111,3 +111,34 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 
 @media(max-width:420px){.qb-question .qb-conditions{grid-template-columns:1fr}.qb-detail-content{padding-top:14px;gap:14px}.qb-measure{padding:14px}.qb-taxonomy{font-size:.86em}}
 @media(prefers-reduced-motion:reduce){.qb-question{transition:none}}
+
+/* Options and accessories */
+.equipment-bank .qb-header [data-eb-action=create] {margin-inline-start:auto}
+.equipment-bank .qb-filters {align-items:end}
+.equipment-bank .qb-status,.equipment-bank .qb-taxonomy,.equipment-bank .eb-dialog .qb-wide {overflow-wrap:anywhere}
+.equipment-bank .eb-empty {padding:26px 18px;border:1px dashed #c5dbd1;border-radius:18px;background:#f8fbf9;text-align:center;color:#476c5c}
+.equipment-bank .qb-count {scroll-margin-top:24px}
+.equipment-bank .qb-card-grid {grid-auto-rows:auto;gap:18px}
+.equipment-bank .qb-card-intro {flex:1;min-height:0;padding:18px;gap:12px;border-bottom:0}
+.equipment-bank .qb-card-symbol .rd-art {width:40px;height:40px}
+.equipment-bank .qb-question h2 {min-height:0;font-size:1.13em}
+.equipment-bank .qb-question>.qb-actions {padding:12px 18px}
+.equipment-bank .eb-id {margin-inline-end:auto;min-width:0;overflow-wrap:anywhere;font-size:.92em;color:#527161;font-variant-numeric:tabular-nums}
+#assessmentHub .equipment-bank .qb-question [data-eb-action=delete] {color:#963e46;background:#fff;border-color:#e4c9cd}
+#assessmentHub .equipment-bank .qb-question [data-eb-action=delete]:hover {background:#fff3f4;border-color:#cf979e}
+#assessmentHub .equipment-bank .qb-question [data-eb-action=restore] {color:#246448;background:#eaf5ee;border-color:#bddac9}
+.equipment-bank .qb-pagination {margin-top:22px}
+.equipment-bank .eb-dialog .eb-destructive {background:#a23946;border-color:#a23946}
+.equipment-bank .eb-dialog .qb-help {color:#536e65}
+.equipment-bank .eb-dialog .qb-error:empty {display:none}
+.equipment-bank .eb-dialog .portal-dialog-close:focus-visible {outline-color:#fff}
+.equipment-bank .eb-dialog input {scroll-margin-block-end:74px}
+@media(min-width:1250px){.equipment-bank .qb-card-grid {grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:540px){
+ .equipment-bank .qb-header [data-eb-action=create] {flex:1}
+ .equipment-bank .qb-filters [data-eb-action=clearFilters] {grid-column:1/-1}
+ .equipment-bank .qb-card-intro {padding:16px}
+ .equipment-bank .qb-card-symbol .rd-art {width:34px;height:34px}
+ .equipment-bank .eb-id {flex-basis:100%}
+ .equipment-bank .eb-dialog .portal-actions button {flex:1 1 auto}
+}

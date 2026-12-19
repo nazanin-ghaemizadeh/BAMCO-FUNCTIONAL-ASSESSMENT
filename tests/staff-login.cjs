@@ -136,7 +136,7 @@ async function edit(admin, grants) {
 test('only an administrator can edit grants and the update does not reset a password',async()=>{
   const all = ['active','history','weighting','observer','setup','drive','durability','static',
     'comprehensive','results','equipment','equipment-custom','questions','routes','prompts',
-    'settings-drive','settings-durability','settings-weighting','logs','settings-custom'];
+    'settings-drive','settings-durability','settings-weighting','settings-equipment','logs','settings-custom'];
   assert.equal((await edit(false,all)).status,403);
   assert.equal((await edit(true,['admin'])).status,400);
   const updated=await edit(true,all);
@@ -145,4 +145,8 @@ test('only an administrator can edit grants and the update does not reset a pass
   assert(!('password' in updated.written));
   const stale=await edit(true,['active','results']);
   assert.deepEqual(stale.written.app_metadata.bamco_functional.grants,['active','results','equipment-custom']);
+  const bankOnly=['settings-equipment','settings-custom','equipment-custom'];
+  const bank=await edit(true,bankOnly);
+  assert.equal(bank.status,200);
+  assert.deepEqual(bank.written.app_metadata.bamco_functional.grants,bankOnly);
 });

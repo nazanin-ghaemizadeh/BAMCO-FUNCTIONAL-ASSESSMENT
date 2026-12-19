@@ -66,6 +66,15 @@ function visit(path,url,reply,options={}){
   assert(!l.querySelector('#caseView'));
   landing.close();
 
+  // Being able to record options in a case must not open the shared bank through a direct URL.
+  const caseOnly=visit('index.html','https://example.test/?view=settings-equipment',()=>[],{
+    grants:['active','drive','equipment','equipment-custom','settings-custom']
+  });
+  assert.equal(new URL(caseOnly.w.location).searchParams.get('view'),null);
+  assert(caseOnly.d.querySelector('[data-boot-screen="settings"]').hidden);
+  assert(!caseOnly.d.querySelector('.functional-settings'));
+  caseOnly.close();
+
   // The settings form must switch both ways without losing the current edits.
   const driver=visit('index.html','https://example.test/?view=settings-drive',()=>[]);
   await until(()=>driver.d.querySelector('.drive-leg-editor .functional-number'));
@@ -98,6 +107,7 @@ function visit(path,url,reply,options={}){
   let savedSettings={},finishRouteBank,exportFails=false,exportedPrograms=[];
   const loggedVisits=[
     ['settings-weighting','تنظیمات وزن‌دهی'],
+    ['settings-equipment','تنظیمات آپشن‌ها و اکسسوری‌ها'],
     ['types/supplementary/dashboard','انواع ارزیابی / بررسی استاتیک / داشبورد نتایج'],
     ['types/comprehensive/start','انواع ارزیابی / ارزیابی جامع / شروع ارزیابی'],
     ['types/comprehensive/forms/12','انواع ارزیابی / ارزیابی جامع / فرم ارزیابی / ۱۲'],
@@ -232,7 +242,8 @@ function visit(path,url,reply,options={}){
   assert.equal(savedSettings.drive.definition.days[0].legs[1].roundTrip,true);
   assert.equal(savedSettings.drive.definition.days[1].legs[0].roundTrip,false);
   settingsPage.d.querySelector('.functional-settings-back').click();
-  assert.equal(settingsPage.d.querySelectorAll('.settings-grid .gate-cta').length,8);
+  assert.equal(settingsPage.d.querySelectorAll('.settings-grid .gate-cta').length,9);
+  assert([...settingsPage.d.querySelectorAll('.settings-grid button strong')].some(e=>e.textContent==='آپشن‌ها و اکسسوری‌ها'));
   clickSetting('تنظیمات آزمون قابلیت رانندگی');
   await until(()=>settingsPage.d.querySelector('.functional-settings form'));
   settingsForm=settingsPage.d.querySelector('.functional-settings form');

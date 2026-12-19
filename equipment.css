@@ -55,6 +55,7 @@ body[data-view=modules] #moduleLanding .gate-card strong{line-height:1.45;overfl
 .eq-totals b{font-size:16px;background:var(--eq-wash);color:var(--eq-ink);border:1px solid var(--eq-edge)}
 .eq-grid{gap:10px;padding:14px}
 .eq-item{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:13px;border:var(--eq-line);border-radius:14px;background:white;line-height:1.65;font-size:17px;overflow-wrap:anywhere}
+.eq-item .eq-archived{display:inline-block;margin-inline-start:5px;padding:1px 8px;border-radius:8px;background:#edf1f0;color:#465c56;font-size:14px;font-weight:normal}
 .eq-item:has(.eq-present input:checked){border-color:#a6dac5;background:#f6fcf9}
 .eq-item:has(.eq-required input:checked){border-color:#edb494;background:#fffaf6}
 .eq-item>div{flex-shrink:0;gap:7px}

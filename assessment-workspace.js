@@ -8,8 +8,8 @@ const welcome = hub?.firstElementChild ? [...hub.children].map(el=>el.cloneNode(
 let app = window.BAMCO_ASSESSMENT;
 const portal=window.BAMCO_PORTAL;
 const settingsScreens=['settings-drive','settings-durability','settings-weighting','users','logs'];
-const settingCards=['questions','routes','prompts',...settingsScreens];
-const settingsIcons={'questions':'questions','routes':'routes','prompts':'prompts','settings-drive':'drive','settings-durability':'durability','settings-weighting':'weighting','users':'users','logs':'logs'};
+const settingCards=['questions','settings-equipment','routes','prompts',...settingsScreens];
+const settingsIcons={'questions':'questions','settings-equipment':'equipment','routes':'routes','prompts':'prompts','settings-drive':'drive','settings-durability':'durability','settings-weighting':'weighting','users':'users','logs':'logs'};
 const can=permission=>{
  if(permission==='settings')return settingCards.some(can);
  if(permission==='users')return Boolean(portal.user?.admin);
@@ -144,6 +144,8 @@ const labels = {
   observerCta:['مشاهده موقعیت خودرو','View vehicle location','查看车辆位置'],
   weighting:['وزن‌دهی','Weighting','权重设置'],
   weightingCta:['وزن‌دهی شاخص‌ها و زیرشاخص‌ها','Criterion and subcriterion weights','主指标和子指标权重'],
+  'settings-equipment':['آپشن‌ها و اکسسوری‌ها','Options & accessories','选装配置与附件'],
+  'settings-equipmentCta':['افزودن و ویرایش تجهیزات خودرو','Manage vehicle equipment','管理车辆配置'],
   questions:['بانک سؤالات','Question bank','题库'],
   questionsCta:['مشاهده، ویرایش و زمان‌بندی آزمون‌ها','View, edit and schedule tests','查看、编辑和安排测试'],
   newAssessmentCta:['ایجاد پرونده و انتخاب نوع ارزیابی','Create a case and choose assessment type','创建档案并选择评估类型'],
@@ -465,6 +467,24 @@ function render(keepPanel=null) {
     }).catch(()=>{if(host.isConnected)host.replaceChildren(node('p',tr('error')),button('retry',render),button('back',()=>navigate('home')))});
     return;
   }
+  if (screen === 'settings-equipment') {
+    delete hub.dataset.welcome;
+    const host=node('section','','question-bank equipment-bank');
+    host.dataset.noTranslate='';
+    hub.replaceChildren(host);
+    host.textContent=tr('load');
+    const open=async()=>{
+      await loadExternal('./equipment-catalog.js');
+      await loadExternal('./equipment-store.js');
+      if(host.isConnected)await window.BAMCO_EQUIPMENT_STORE.load();
+    };
+    Promise.all([loadStyles('questions'),open(),loadExternal('./report-art.js'),loadExternal('./equipment-bank.js')]).then(()=>{
+      if(host.isConnected)window.BAMCO_EQUIPMENT_BANK.mount(host,{language,home:()=>navigate('settings')});
+    }).catch(()=>{
+      if(host.isConnected)host.replaceChildren(node('p',tr('error')),button('retry',()=>render()),button('back',()=>navigate('settings')));
+    });
+    return;
+  }
   if (screen === 'questions') {
     delete hub.dataset.welcome;
     const host = node('section','','question-bank');
@@ -542,7 +562,7 @@ function render(keepPanel=null) {
 function listScreen() {
   const query=new URLSearchParams(location.search);
   const value=query.has('observer')?'observer':query.get('view');
-  return ['active','history','observer','weighting','settings','questions','routes','prompts',...settingsScreens].includes(value)?value:'home';
+  return ['active','history','observer','weighting','settings',...settingCards].includes(value)?value:'home';
 }
 function caseURL(id) {
   const url=new URL('./case.html',location.href);
@@ -734,6 +754,8 @@ async function openAssessment(id) {
     if(result.error || result.data?.id!==id)throw result.error || new Error('Case unavailable');
     const data=result.data;
     const optionsOnly=equipmentOnly();
+    // Read the same catalog as Settings before displaying or exporting this case.
+    if(can('equipment')||!can('equipment-custom'))await window.BAMCO_EQUIPMENT_STORE.load();
     if(!optionsOnly&&(!data.assessment_type||['drive','durability'].includes(data.assessment_type)))await window.BAMCO_BANKS.loadRoutes();
     if(!data.snapshot || typeof data.snapshot!=='object' || Array.isArray(data.snapshot))throw new Error('Invalid case snapshot');
     let requested;

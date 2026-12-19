@@ -349,6 +349,7 @@ const activitySections={
   case:'پرونده',home:'صفحه اصلی',active:'ارزیابی‌های فعال',history:'تاریخچه',observer:'نظارت موقعیت',
   weighting:'وزن‌دهی',questions:'بانک سؤالات',routes:'بانک مسیرها',prompts:'بانک پرامپت‌ها',
   settings:'تنظیمات','settings-drive':titles.drive,'settings-durability':titles.durability,'settings-weighting':'تنظیمات وزن‌دهی',
+  'settings-equipment':'تنظیمات آپشن‌ها و اکسسوری‌ها',
   logs:titles.logs,users:'مدیریت کاربران',saved:'ذخیره تنظیمات',
   specifications:'مشخصات خودرو',equipment:'آپشن‌ها و اکسسوری‌ها',types:'انواع ارزیابی',drive:'قابلیت رانندگی',durability:'دوام',
   comprehensive:'ارزیابی جامع',static:'بررسی استاتیک',supplementary:'بررسی استاتیک',results:'نتایج',dashboard:'داشبورد نتایج',

@@ -5,6 +5,54 @@ const dom=new JSDOM(fs.readFileSync('./case.html','utf8'),{url:'https://preview.
 w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};w.confirm=()=>true;w.structuredClone=structuredClone;w.fetch=async()=>{throw Error('offline test')};
 for(const f of ['data.js','durability-planner.js','legacy-planner.js','route-map.js','review-contract.js','report-charts.js','workbook-metadata.js','report-model.js','app.js','dropdowns.js','polish.js','pre-drive-checklist.js','day-workflow.js','report-art.js','equipment-catalog.js','equipment.js','report-ui.js'])w.eval(fs.readFileSync('./'+f,'utf8'));
 const api=w.BAMCO_ASSESSMENT;let saved;
+// A change of exactly 0.5, 1, 1.5 or 2 mm belongs to the lower severity band.
+// The decimal endpoints deliberately produce floating-point noise with raw subtraction.
+{
+ const keys=['cabLeft','seatPanel','cabRight','cabLeftMiddle','cabLeftLower','cabRightMiddle','cabRightLower'];
+ const readings=values=>Object.fromEntries(keys.map((key,i)=>[key,values[i]]));
+ for(const [a,b,mm,level] of [
+  [0,0,0,0],[0.6,1.1,0.5,0],[0,0.501,0.501,1],[1.2,2.2,1,1],[0,1.001,1.001,2],
+  [0.7,2.2,1.5,2],[0,1.501,1.501,3],[2.4,4.4,2,3],[0,2.001,2.001,4]
+ ]){
+  for(const [start,end,expected] of [[a,b,mm],[b,a,mm===0?0:-mm]]){
+   const before=readings(keys.map(()=>0)),after={...before};
+   before.seatPanel=start;after.seatPanel=end;
+   const result=api.bedAnalysis({bedReadingsMm:{before,after}});
+   assert.strictEqual(result.complete,true);
+   assert.strictEqual(result.rows[1].delta,expected);
+   assert.strictEqual(result.rows[1].level,level);
+   assert.strictEqual(result.peak,mm);
+   assert.strictEqual(result.level,level);
+   assert(result.pairs.every(p=>p.delta===0&&p.level===0),'The centre point affects no pair');
+  }
+ }
+ // The first pair swaps sides. Its unsigned gaps are identical, but the sides
+ // moved in opposite directions and their differential displacement is 2.5 mm.
+ const before=readings([10,0,11.25,20,33.25,33.5,21.3]);
+ const after=readings([11.25,0.5,10,20.8,32.25,33.75,22.1]);
+ const result=api.bedAnalysis({bedReadingsMm:{before,after}});
+ assert.deepStrictEqual(Array.from(result.rows,r=>[r.id,r.delta,r.level]),[
+  [1,1.25,2],[2,0.5,0],[3,-1.25,2],[4,0.8,1],[5,-1,1],[6,0.25,0],[7,0.8,1]
+ ]);
+ assert.strictEqual(result.rows[1].change,null,'A zero reference has no percentage but a valid mm change');
+ assert.deepStrictEqual(Array.from(result.pairs,p=>[p.left,p.right,p.before,p.after,p.delta,p.level]),[
+  [1,3,1.25,1.25,2.5,4],[4,7,1.3,1.3,0,0],[5,6,0.25,1.5,1.25,2]
+ ]);
+ assert.strictEqual(result.level,4,'The worst result may come from a pair');
+ assert.strictEqual(result.peak,2.5);
+ const partial={...after};delete partial.cabRightLower;
+ const open=api.bedAnalysis({bedReadingsMm:{before,after:partial},bedMeasurementsMm:{cabRightLower:99}});
+ assert.strictEqual(open.complete,false);
+ assert.strictEqual(open.level,null,'Do not certify incomplete measurements');
+ assert.strictEqual(open.peak,2.5,'Retain measured warnings while other readings are pending');
+ assert.strictEqual(open.rows[6].legacy,99);
+ assert.strictEqual(open.pairs[1].before,1.3);
+ assert.strictEqual(open.pairs[1].after,null);
+ for(const missing of [open.rows[6],open.pairs[1],...api.bedAnalysis({}).rows]){
+  assert.strictEqual(missing.delta,null);
+  assert.strictEqual(missing.level,null);
+ }
+}
 const click=s=>{require('./navigation.cjs')(d,s);if(s==='[data-open="results"]'&&d.getElementById('assessmentDashboard'))return;assert(d.querySelector(s),s);d.querySelector(s).click()},set=(id,v)=>{d.getElementById(id).value=v;d.getElementById(id).dispatchEvent(new w.Event('change',{bubbles:true}))},submit=id=>d.getElementById(id).dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
 api.open({setupComplete:false},v=>saved=structuredClone(v),false);d.querySelector('[data-open="setup"]').click();
 assert.equal(d.getElementById('driveKm').value,'۶۸۹۵');assert(d.getElementById('driveKm').readOnly);
@@ -26,6 +74,14 @@ for(const id of [1,3]){
  assert.equal(d.querySelectorAll('#bedMeasurements [data-bed-dim="'+id+'"]').length,2);
 }
 assert.equal(api.bedPercent(api.bedRows({bedReadingsMm:{before:{cabLeft:10},after:{cabLeft:10}}})[0].change),'0%');
+assert.deepStrictEqual([...d.querySelectorAll('#bedMeasurements [data-bed-row]')].map(e=>Number(e.dataset.bedRow)),[1,3,4,7,5,6,2]);
+const formPair=d.querySelector('#bedMeasurements [data-bed-pair="4-7"]');
+for(const [field,value] of [['bed-4','۰'],['bed-7','۱۲٫۵'],['bed-after-4','۱٫۱'],['bed-after-7','۱۱٫۴']])set(field,value);
+assert.equal(formPair.querySelector('[data-bed-mm]').textContent,'2.2');
+assert.equal(formPair.dataset.bedLevel,'4');
+for(const field of ['bed-4','bed-7','bed-after-4','bed-after-7'])set(field,'');
+assert.equal(formPair.querySelector('[data-bed-mm]').textContent,'—');
+assert.equal(formPair.dataset.bedLevel,'');
 const axisInput=d.getElementById('bed-3');
 let focused=false;axisInput.focus=()=>{focused=true};
 d.querySelector('[data-bed-pin="3"]').click();assert(focused);delete axisInput.focus;

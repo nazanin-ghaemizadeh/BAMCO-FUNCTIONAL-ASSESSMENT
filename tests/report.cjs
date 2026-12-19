@@ -536,11 +536,56 @@ Object.assign(measured.config,{body:'Off-road',bedMeasurementsMm:{cabLeft:14},be
 api.open(measured,()=>{},false);click('[data-open="results"]');await tick();
 click('[data-report-tab="bed"]');
 assert.equal(d.querySelectorAll('.bed-report .bed-line').length,7);
-assert.deepEqual([...d.querySelectorAll('.bed-report [data-sign]')].map(e=>e.textContent),['+6.52%','—','−0.27%','—','—','—','—']);
+const bedPoint=id=>d.querySelector('.bed-report .bed-line[data-bed-row="'+id+'"]');
+const bedPair=key=>d.querySelector('.bed-report [data-bed-pair="'+key+'"]');
+const bedMm=el=>el.querySelector('[data-bed-mm]').textContent.trim();
+const bedLevel=el=>el.getAttribute('data-bed-level');
+const bedFinal=()=>bedLevel(d.querySelector('.bed-report [data-bed-final]'));
+const pointIds=[1,2,3,4,5,6,7],pairKeys=['1-3','4-7','5-6'];
+assert.deepEqual([...d.querySelectorAll('.bed-report .bed-line')].map(el=>Number(el.dataset.bedRow)),[1,3,4,7,5,6,2]);
+assert.deepEqual(pointIds.map(id=>bedPoint(id).querySelector('[data-sign]').textContent),['+6.52%','—','−0.27%','—','—','—','—']);
+assert.deepEqual(pointIds.map(id=>bedMm(bedPoint(id))),['+0.3','—','−1.2','—','0','—','—']);
+assert.deepEqual(pointIds.map(id=>bedLevel(bedPoint(id))),['0','','2','','0','','']);
+assert.equal(d.querySelectorAll('.bed-report [data-bed-pair]').length,3);
+assert.equal(bedPair('1-3').querySelector('[data-gap-before]').textContent,'447.9');
+assert.equal(bedPair('1-3').querySelector('[data-gap-after]').textContent,'446.4');
+assert.deepEqual(pairKeys.map(key=>bedMm(bedPair(key))),['1.5','—','—']);
+assert.deepEqual(pairKeys.map(key=>bedLevel(bedPair(key))),['2','','']);
+assert.strictEqual(bedFinal(),'','Missing readings prevent a final classification');
 assert.equal(d.querySelector('.bed-report .bed-old bdi').textContent,'14');
 const bedBlocks=w.BAMCO_DASHBOARD.pdfData().blocks;
 const bedIndex=bedBlocks.findIndex(b=>b.section==='bed');
-assert(bedIndex>=0);assert.equal(bedBlocks[bedIndex+2].rows[2][3],'−0.27%');
+assert(bedIndex>=0);
+const bedPdfPoints=bedBlocks[bedIndex+2].rows,bedPdfPairs=bedBlocks[bedIndex+4].rows;
+assert.equal(bedPdfPoints.length,7);
+assert.deepEqual(Array.from(bedPdfPoints,row=>row[3]),['+0.3','−1.2','—','—','0','—','—']);
+assert.equal(bedPdfPoints[1][4],'−0.27%');
+assert.equal(bedPdfPoints[0][6],'14');
+assert.deepEqual(Array.from(bedPdfPairs,row=>row[3]),['1.5','—','—']);
+// Reconcile new measurements while the dashboard is open. The first pair's
+// differential displacement exceeds 2 mm although neither point does.
+const completeBed=structuredClone(measured);
+completeBed.config.bedReadingsMm={
+ before:{cabLeft:10,seatPanel:0,cabRight:10,cabLeftMiddle:12,cabLeftLower:14,cabRightMiddle:15,cabRightLower:12},
+ after:{cabLeft:11.2,seatPanel:0.7,cabRight:8.8,cabLeftMiddle:12.4,cabLeftLower:14,cabRightMiddle:16.6,cabRightLower:12}
+};
+api.applyReconciledSnapshot(completeBed);
+assert.deepEqual(pointIds.map(id=>bedLevel(bedPoint(id))),['2','1','2','0','0','3','0']);
+assert.deepEqual(pairKeys.map(key=>bedMm(bedPair(key))),['2.4','0.4','1.6']);
+assert.deepEqual(pairKeys.map(key=>bedLevel(bedPair(key))),['4','0','3']);
+assert.strictEqual(bedFinal(),'4');
+assert.equal(d.querySelector('.bed-alerts button').dataset.bedTarget,'1-3');
+click('[data-bed-target="1-3"]');
+assert.equal(d.activeElement,bedPair('1-3'));
+assert.equal(d.querySelector('.bed-report [data-bed-final] strong').textContent,'Unsatisfactory, root cause analysis required');
+const stableBed=structuredClone(completeBed);
+stableBed.config.bedReadingsMm.after={...stableBed.config.bedReadingsMm.before};
+api.applyReconciledSnapshot(stableBed);
+assert.strictEqual(bedFinal(),'0','All warnings clear when the new readings are unchanged');
+assert(pairKeys.every(key=>bedMm(bedPair(key))==='0'));
+assert(!d.querySelector('.bed-alerts'));
+api.applyReconciledSnapshot(measured);
+assert.strictEqual(bedFinal(),'','A later partial record must not keep an old final grade');
 api.home();
 assert.deepEqual(errors,[]);w.close();console.log('PASS reports: route totals, daily aggregation, checkpoint trends, custom scores, weights, XLSX, completed-case comparison, persistence, readonly, stale requests, AI contract, static form placement and Excel load labels.');
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -355,7 +355,7 @@ async function create(d,valid=()=>true){
    y+=h+12;
   }
  }
- async function table({heads,rows,widths,proseColumn,band,equipmentState,meters,criteria,roadColumn,grades,gradeColumn}){
+ async function table({heads,rows,widths,proseColumn,band,equipmentState,meters,criteria,roadColumn,grades,gradeColumn,bedLevels,bedColumn}){
   const hc=equipmentState==='required'?'#96432e':{strength:'#246958',review:'#896218',weakness:'#a13e51'}[band]||teal;
   if(!rows.length||rows.length===1&&rows[0].length===1&&heads.length!==1){await space(48);rect(M,y,A,44,pale,8);text(rows[0]?.[0]||label('noData','No data'),W/2,y+22,15,muted);y+=60;return}
   const sizes=heads.map((_,i)=>widths?widths[i]*A/100:A/heads.length),size=heads.length>=7?13:14,step=22;
@@ -383,6 +383,14 @@ async function create(d,valid=()=>true){
      const keys=roadKeys(index),w=Math.min(30,(sizes[i]-6)/keys.length),top=y+h/2-(cell.length-1)*step/2;
      keys.forEach((key,k)=>roadImage(key,center+(k-(keys.length-1)/2)*w*(rtl?-1:1),top-2,w));
      cell.slice(1).forEach((s,j)=>text(s,center,top+(j+1)*step+2,size,ink,'center',false,sizes[i]-12));
+    }
+    else if(!bold&&rtl&&bedLevels&&(/^[+−]/.test(row[i])||String(row[i]).includes('↔'))){
+     cell.forEach((s,j)=>text('\u2066'+s+'\u2069',center,y+h/2+(j-(cell.length-1)/2)*step,size,ink,'center',false,sizes[i]-16));
+    }
+    else if(!bold&&i===bedColumn&&Number.isInteger(bedLevels?.[index])){
+     const [fg,tint]=[['#146242','#e0f6e8'],['#386526','#e9f6e1'],['#755808','#fff4ba'],['#934710','#ffebd4'],['#9b2940','#ffe3e8']][bedLevels[index]];
+     rect(x+3,y+3,sizes[i]-6,h-6,tint,6);
+     cell.forEach((s,j)=>text(s,center,y+h/2+(j-(cell.length-1)/2)*step,size,fg,'center',false,sizes[i]-16));
     }
     else if(i===gradeColumn&&tones[grades?.[index]]&&cell.length){
      const [fg,tint]=tones[grades[index]],w=Math.min(sizes[i]-8,61);

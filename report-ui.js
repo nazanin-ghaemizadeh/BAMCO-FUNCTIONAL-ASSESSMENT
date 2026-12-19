@@ -792,21 +792,49 @@ function fuelScene(city){
 const fuelIcons=['mileage','fuel','drop','efficiency'];
 const fuelArt=['car1','fuel','drop','C5'];
 function bedReport(){
- const rows=api.bedRows(model.snapshot.config||{});
- const prior=rows.some(r=>Number.isFinite(r.legacy));
- const heads=[t('bedPoint'),t('bedBefore'),t('bedAfter'),t('bedDelta'),...(prior?[t('bedPrior')]:[])];
- const values=rows.map(r=>[n(r.id)+' · '+tx(r.label),api.bedValue(r.before),api.bedValue(r.after),api.bedPercent(r.change),...(prior?[api.bedValue(r.legacy)]:[])]);
- return {rows,heads,values,prior};
+ const result=api.bedAnalysis(model.snapshot.config||{});
+ const {rows,pairs}=result,prior=rows.some(r=>Number.isFinite(r.legacy));
+ const ordered=pairs.flatMap(p=>[rows[p.left-1],rows[p.right-1]]).concat(rows[1]);
+ const heads=[t('bedPoint'),t('bedBefore'),t('bedAfter'),t('bedMm'),t('bedDelta'),t('bedQuality'),...(prior?[t('bedPrior')]:[])];
+ const values=ordered.map(r=>[n(r.id)+' · '+tx(r.label),api.bedValue(r.before),api.bedValue(r.after),api.bedValue(r.delta,true),api.bedPercent(r.change),api.bedRating(r.level),...(prior?[api.bedValue(r.legacy)]:[])]);
+ const pairHeads=[t('bedAsymmetry'),t('bedDiffBefore'),t('bedDiffAfter'),t('bedAsymmetryMm'),t('bedQuality')];
+ const pairValues=pairs.map(p=>[n(p.left)+' ↔ '+n(p.right),api.bedValue(p.before),api.bedValue(p.after),api.bedValue(p.delta),api.bedRating(p.level)]);
+ return {result,ordered,heads,values,prior,pairHeads,pairValues};
+}
+function bedGuide(){
+ const bands=[0,...api.bedLimits].map((low,i)=>{
+  const high=api.bedLimits[i];
+  const range=[i?t('bedOver'):'',n(low),high?t('bedThrough'):'',high?n(high):''].filter(Boolean).join(' ');
+  return `<li data-bed-level="${i}"><strong>${esc(range)}</strong><span>${esc(api.bedRating(i))}</span></li>`;
+ }).join('');
+ return `<div class="bed-guide"><h3>${esc(t('bedThresholds'))}</h3><ul>${bands}</ul><p>${esc(t('bedMethod'))}</p></div>`;
 }
 function bedPanel(){
- const {rows,heads,values}=bedReport(),paired=rows.filter(r=>Number.isFinite(r.before)&&Number.isFinite(r.after)),valid=paired.filter(r=>r.change!==null);
- const metrics=[[t('bedCount'),n(paired.length)+' / '+n(rows.length)],[t('bedPeak'),valid.length?api.bedPercent(Math.max(...valid.map(r=>Math.abs(r.change))),false):'—'],[t('bedSame'),paired.length?n(paired.filter(r=>r.before===r.after).length):'—']];
- const stats=metrics.map(([label,value],i)=>`<div>${art(['focus','trends','car1'][i])}<span>${esc(label)}</span><strong><bdi data-no-translate>${esc(value)}</bdi></strong></div>`).join('');
- const cards=rows.map((r,i)=>`<div class="bed-line" id="rd-bed-${r.id}" data-bed-row="${r.id}" tabindex="0">
-  <b data-no-translate>${n(r.id)}</b><span>${esc(tx(r.label))}</span>
-  <div class="bed-pair">${values[i].slice(1,4).map((value,j)=>`<div><span>${esc(heads[j+1])}</span><strong data-no-translate dir="ltr" ${j===2?'data-sign="'+(r.change===null?'':Math.sign(r.change))+'"':''}>${esc(value)}</strong></div>`).join('')}</div>
-  ${Number.isFinite(r.legacy)?`<div class="bed-old"><span>${esc(t('bedPrior'))}</span><bdi dir="ltr">${esc(api.bedValue(r.legacy))}</bdi></div>`:''}</div>`).join('');
- return card(t('bedTitle')+' · '+t('bedUnit'),`<div class="bed-stats">${stats}</div><div class="bed-layout"><div class="bed-views">${api.bedDiagram('rd-bed-')}</div><div class="bed-fields">${cards}</div></div>`,'car1','bed-report');
+ const result=api.bedAnalysis(model.snapshot.config||{});
+ const {rows,pairs,level,peak,worst}=result;
+ const count=list=>n(list.filter(r=>r.level!==null).length)+' / '+n(list.length);
+ const metric=(title,value)=>`<div><span>${esc(title)}</span><strong><bdi data-no-translate dir="ltr">${esc(value)}</bdi></strong></div>`;
+ const largest=peak===null?'—':api.bedValue(peak)+' '+t('bedUnit');
+ const warnings=[...rows,...pairs].filter(r=>r.level>=2).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
+ const alerts=warnings.length?`<div class="bed-alerts" role="alert">
+   <strong>${esc(t('bedAlerts'))}</strong>
+   ${warnings.map(r=>{
+    const ref=r.id||r.left+'-'+r.right,nums=r.id?n(r.id):n(r.left)+' ↔ '+n(r.right);
+    const title=r.id?t('bedAlertPoint'):t('bedAsymmetry');
+    const hint=[title,nums,api.bedValue(r.delta,!!r.id),t('bedUnit'),api.bedRating(r.level)].join(' ');
+    return `<button type="button" data-bed-target="${ref}" aria-controls="rd-bed-${ref}" data-bed-level="${r.level}" title="${esc(hint)}" aria-label="${esc(hint)}">
+      ${esc(title)} <bdi dir="ltr">${nums}</bdi> · <bdi dir="ltr">${api.bedValue(r.delta,!!r.id)}</bdi> ${esc(t('bedUnit'))}
+     </button>`;
+   }).join('')}
+  </div>`:'';
+ const summary=`<div class="bed-summary" role="status" aria-atomic="true">
+   <div data-bed-final data-bed-level="${level??''}"><span>${esc(t('bedFinal'))}</span><strong>${esc(api.bedRating(level))}</strong></div>
+   <div data-bed-level="${worst??''}"><span>${esc(t('bedWorst'))}</span><strong>${esc(largest)}</strong></div>
+   ${metric(t('bedCount'),count(rows))}${metric(t('bedPairsDone'),count(pairs))}
+  </div>`;
+ const details=`<div class="bed-layout"><div class="bed-views">${api.bedDiagram('rd-bed-')}</div>
+  <div class="bed-fields">${api.bedFields(result,true)}</div></div>`;
+ return card(t('bedTitle')+' · '+t('bedUnit'),summary+alerts+bedGuide()+details,'car1','bed-report');
 }
 function documentedFuel(){
  const doc=model.snapshot.config?.documentFuel;
@@ -1167,10 +1195,13 @@ function pdfData({sections,opinions,stale}={}){
   }
  }
  if(include('bed')&&api.hasBed(model.snapshot.config||{})){
-  const {heads,values,prior}=bedReport();
+  const {result,ordered,heads,values,prior,pairHeads,pairValues}=bedReport();
   section('bed',t('bed'));
   heading(t('bedTitle')+' · '+t('bedUnit'));
-  grid(heads,values,prior?[36,16,16,14,18]:[46,18,18,18]);
+  grid(heads,values,prior?[24,11,11,11,10,20,13]:[28,12,12,12,12,24],{bedLevels:ordered.map(r=>r.level),bedColumn:5});
+  heading(t('bedPairTitle')+' · '+t('bedUnit'));
+  grid(pairHeads,pairValues,[16,17,17,20,30],{bedLevels:result.pairs.map(r=>r.level),bedColumn:4});
+  grid([t('bedWorst')+' · '+t('bedUnit'),t('bedFinal')],[[api.bedValue(result.peak),api.bedRating(result.level)]],[50,50],{bedLevels:[result.level],bedColumn:1});
  }
  if(include('summary')){
   section('summary',t('summary'));
@@ -1403,7 +1434,12 @@ document.addEventListener('click',async event=>{
  if(d.dashboardPdf!==undefined)return reportOptions();
  if(!b.closest('#assessmentDashboard'))return;
  if('radarCriterion' in d||'radarStep' in d)return navigateRadar(d,!event.detail);
- if(d.bedPin){$('rd-bed-'+d.bedPin)?.focus();return}
+ if(d.bedPin||d.bedTarget){
+  const target=$('rd-bed-'+(d.bedPin||d.bedTarget));
+  target?.focus({preventScroll:true});
+  target?.scrollIntoView({block:'center',behavior:'instant'});
+  return;
+ }
  if(d.mileage)return showMileage(d.mileage,d.trip);
  if('classification' in d)return classification();
  if('qualityGrade' in d)return showQuality(Number(d.qualityGrade));

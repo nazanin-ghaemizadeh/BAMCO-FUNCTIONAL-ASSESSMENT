@@ -362,7 +362,7 @@ function bedDiagram(prefix='bed-'){
   <circle r="30" fill="#293e49"/><circle r="25" stroke="#57717b" stroke-width="2" fill="none"/>
   <circle r="18" fill="#dbe8ec"/><path d="M-14 0h28M0-14v28M-10-10l20 20M10-10l-20 20" stroke="#7798a1" stroke-width="5"/><circle r="6" fill="#46646c"/></g>`;
  function side(right){
-  const [upper,middle,lower]=right?[3,6,7]:[1,4,5];
+  const [upper,middle,lower]=right?[3,7,6]:[1,4,5];
   const across=(id,y,leader)=>measure(id,`M233 ${y}h30`,`M239 ${y-5}l-6 5 6 5m18-10 6 5-6 5`,leader);
   return `<div class="bed-view"><span>${right?'نمای سمت راست':'نمای سمت چپ'}</span><div class="bed-sketch">
   <svg viewBox="0 0 480 176" aria-hidden="true"><g transform="${right?'translate(480 0) scale(-1 1)':'translate(0 0)'}">
@@ -404,11 +404,48 @@ function bedPercent(value,signed=true){
  const text=amount>0&&amount<0.01?'<'+bedValue(0.01):bedValue(Number(amount.toFixed(2)));
  return sign+text+(window.BAMCO_I18N?.language==='fa'?'٪':'%');
 }
-function bedRows(config){
+// Display numbers follow the measurement names, not the historical storage key suffixes.
+const bedSides=[[1,3],[4,7],[5,6]];
+const bedLimits=[0.5,1,1.5,2];
+const bedRatings=['عالی','مطلوب','قابل قبول مشروط','نیازمند بررسی مهندسی','نامطلوب و نیازمند ریشه‌یابی'];
+function bedDifference(a,b,absolute=false){
+ if(!Number.isFinite(a)||!Number.isFinite(b))return null;
+ // Subtract at the recorded decimal precision, including values such as 4.4 − 2.4.
+ const decimals=v=>{
+  const [base,exp=0]=String(v).split('e');
+  return (base.split('.')[1]?.length||0)-Number(exp);
+ };
+ const diff=Number((a-b).toFixed(Math.min(100,Math.max(0,decimals(a),decimals(b)))));
+ return absolute?Math.abs(diff):diff;
+}
+function bedLevel(mm){
+ if(!Number.isFinite(mm))return null;
+ return bedLimits.filter(limit=>Math.abs(mm)>limit).length;
+}
+function bedRating(level){
+ const label=bedRatings[level]||'اندازه‌گیری ناقص';
+ return window.BAMCO_I18N?.text(label)||label;
+}
+function bedRows(config={}){
  return bedMeasures.map(([key,label],i)=>{
   const before=config.bedReadingsMm?.before?.[key],after=config.bedReadingsMm?.after?.[key];
-  return {id:i+1,key,label,before,after,change:bedChange(before,after),legacy:config.bedMeasurementsMm?.[key]};
+  const delta=bedDifference(after,before);
+  return {id:i+1,key,label,before,after,delta,level:bedLevel(delta),change:bedChange(before,after),legacy:config.bedMeasurementsMm?.[key]};
  });
+}
+function bedAnalysis(config){
+ const rows=bedRows(config);
+ const pairs=bedSides.map(([left,right])=>{
+  const a=rows[left-1],b=rows[right-1];
+  // Opposing movements count even when the absolute left/right gap stays the same.
+  const delta=bedDifference(a.delta,b.delta,true);
+  return {left,right,delta,level:bedLevel(delta),
+   before:bedDifference(a.before,b.before,true),after:bedDifference(a.after,b.after,true)};
+ });
+ const all=[...rows,...pairs],available=all.filter(r=>r.level!==null);
+ const peak=available.length?Math.max(...available.map(r=>Math.abs(r.delta))):null;
+ const complete=available.length===all.length;
+ return {rows,pairs,peak,complete,level:complete?bedLevel(peak):null,worst:bedLevel(peak)};
 }
 function bedValue(value,signed=false){
  if(!Number.isFinite(value))return '—';
@@ -426,11 +463,65 @@ function bedNumber(field){
  if(!raw)return null;
  return /^[0-9۰-۹٠-٩]+(?:[.,٫][0-9۰-۹٠-٩]+)?$/.test(raw)?num(raw.replace(',','.')):NaN;
 }
-function updateBedLine(id){
- const change=bedChange(bedNumber(byId('bed-'+id)),bedNumber(byId('bed-after-'+id)));
- const out=byId('bed-delta-'+id);
- out.dataset.sign=change===null?'':Math.sign(change);
- out.textContent=bedPercent(change);
+function bedFields(analysis,report=false){
+ const tr=label=>esc(window.BAMCO_I18N?.text(label)||label);
+ const badge=r=>`<span class="bed-badge" data-bed-status data-no-translate>${esc(bedRating(r.level))}</span>`;
+ const value=(label,v,attrs)=>`<div><span>${tr(label)}</span><strong dir="ltr" data-no-translate ${attrs}>${esc(v)}</strong></div>`;
+ const point=id=>{
+  const r=analysis.rows[id-1];
+  const field=(label,after)=>report?value(label,bedValue(after?r.after:r.before),''):
+   `<label><span>${tr(label)}</span><input id="bed-${after?'after-':''}${id}" aria-describedby="bed-name-${id}" type="text" inputmode="decimal" dir="ltr" data-numeric="decimal" data-bed-field="${id}" autocomplete="off" placeholder="—"></label>`;
+  const name=report?`<span>${tr(r.label)}</span>`:`<label id="bed-name-${id}" for="bed-${id}">${tr(r.label)}</label>`;
+  const percent=report?value('درصد تغییر',bedPercent(r.change),'data-sign="'+(r.change===null?'':Math.sign(r.change))+'"'):
+   `<div><span>${tr('درصد تغییر')}</span><output data-no-translate dir="ltr" id="bed-delta-${id}" for="bed-${id} bed-after-${id}"></output></div>`;
+  return `<div class="bed-line" data-bed-row="${id}" data-bed-level="${r.level??''}" ${report?'id="rd-bed-'+id+'" tabindex="0"':''}>
+   <b data-no-translate>${bedValue(id)}</b>${name}
+   <div class="bed-pair">
+    ${field('قبل از پیمایش',false)}${field('بعد از پیمایش',true)}
+    ${value('تغییر (میلی‌متر)',bedValue(r.delta,true),'data-bed-mm')}${percent}
+   </div>
+   <div class="bed-verdict">${badge(r)}</div>
+   <div class="bed-old" ${Number.isFinite(r.legacy)?'':'hidden'}><span>${tr('ثبت قبلی بدون تعیین زمان')}</span><bdi dir="ltr" data-no-translate>${bedValue(r.legacy)}</bdi></div>
+  </div>`;
+ };
+ const paired=analysis.pairs.map(p=>`<div class="bed-duo">
+    ${point(p.left)}${point(p.right)}
+    <div class="bed-balance" ${report?'id="rd-bed-'+p.left+'-'+p.right+'" tabindex="-1"':''} data-bed-pair="${p.left}-${p.right}" data-bed-level="${p.level??''}">
+     <b>${tr('عدم تقارن')} <bdi dir="ltr" data-bed-ids data-no-translate>${bedValue(p.left)} ↔ ${bedValue(p.right)}</bdi></b>
+     ${value('اختلاف قبل',bedValue(p.before),'data-gap-before')}
+     ${value('اختلاف بعد',bedValue(p.after),'data-gap-after')}
+     ${value('عدم تقارن (میلی‌متر)',bedValue(p.delta),'data-bed-mm')}
+     ${badge(p)}
+    </div>
+   </div>`).join('');
+ return paired+point(2);
+}
+function refreshBedFields(panel){
+ const readings={before:{},after:{}};
+ bedMeasures.forEach(([key],i)=>{
+  readings.before[key]=bedNumber(byId('bed-'+(i+1)));
+  readings.after[key]=bedNumber(byId('bed-after-'+(i+1)));
+ });
+ const result=bedAnalysis({bedReadingsMm:readings});
+ const write=(node,text)=>{if(node.textContent!==text)node.textContent=text};
+ const update=(el,r,signed)=>{
+  el.dataset.bedLevel=r.level??'';
+  write(el.querySelector('[data-bed-mm]'),bedValue(r.delta,signed));
+  write(el.querySelector('[data-bed-status]'),bedRating(r.level));
+ };
+ for(const r of result.rows){
+  const out=byId('bed-delta-'+r.id);
+  out.dataset.sign=r.change===null?'':Math.sign(r.change);
+  write(out,bedPercent(r.change));
+  update(out.closest('.bed-line'),r,true);
+ }
+ for(const p of result.pairs){
+  const el=panel.querySelector('[data-bed-pair="'+p.left+'-'+p.right+'"]');
+  update(el,p,false);
+  write(el.querySelector('[data-gap-before]'),bedValue(p.before));
+  write(el.querySelector('[data-gap-after]'),bedValue(p.after));
+  write(el.querySelector('[data-bed-ids]'),bedValue(p.left)+' ↔ '+bedValue(p.right));
+ }
 }
 function highlightBed(panel,n){
  for(const node of panel.querySelectorAll('[data-bed-row],[data-bed-dim],[data-bed-pin]'))node.classList.toggle('bed-selected',(node.dataset.bedRow||node.dataset.bedDim||node.dataset.bedPin)===n);
@@ -439,23 +530,20 @@ function renderBedMeasurements(){
  const panel=byId('bedMeasurements');
  if(!panel.querySelector('.bed-sketch')){
   panel.querySelector('.bed-views').innerHTML=bedDiagram();
-  const field=(id,after)=>`<label><span>${after?'بعد از پیمایش':'قبل از پیمایش'}</span><input id="bed-${after?'after-':''}${id}" aria-describedby="bed-name-${id}" type="text" inputmode="decimal" dir="ltr" data-numeric="decimal" data-bed-field="${id}" autocomplete="off" placeholder="—"></label>`;
-  panel.querySelector('.bed-fields').innerHTML=bedMeasures.map(([,label],i)=>`<div class="bed-line" data-bed-row="${i+1}"><b data-no-translate>${bedValue(i+1)}</b><label id="bed-name-${i+1}" for="bed-${i+1}">${label}</label>
-    <div class="bed-pair">${field(i+1,false)}${field(i+1,true)}<div><span>درصد تغییر</span><output data-no-translate dir="ltr" id="bed-delta-${i+1}" for="bed-${i+1} bed-after-${i+1}"></output></div></div>
-    <div class="bed-old" hidden><span>ثبت قبلی بدون تعیین زمان</span><bdi dir="ltr"></bdi></div></div>`).join('');
+  panel.querySelector('.bed-fields').innerHTML=bedFields(bedAnalysis(conf()));
   panel.addEventListener('focusin',e=>highlightBed(panel,e.target.dataset.bedField||e.target.dataset.bedPin));
   panel.addEventListener('click',e=>{
    const n=e.target.dataset.bedPin;
    if(n)(byId('bed-'+n).value&&!byId('bed-after-'+n).value?byId('bed-after-'+n):byId('bed-'+n)).focus();
   });
-  const refresh=e=>{if(e.target.dataset.bedField){e.target.setCustomValidity('');updateBedLine(e.target.dataset.bedField)}};
+  const refresh=e=>{if(e.target.dataset.bedField){e.target.setCustomValidity('');refreshBedFields(panel)}};
   panel.addEventListener('input',refresh);
   panel.addEventListener('change',refresh);
   new MutationObserver(()=>{
    for(const node of panel.querySelectorAll('[data-bed-row]>b,[data-bed-pin]>span')){
     node.textContent=bedValue(Number(node.parentElement.dataset.bedRow||node.parentElement.dataset.bedPin));
    }
-   bedMeasures.forEach((_,i)=>updateBedLine(i+1));
+   refreshBedFields(panel);
   }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  }
  showBedMeasurements();
@@ -467,8 +555,8 @@ function renderBedMeasurements(){
   const prior=a.closest('.bed-line').querySelector('.bed-old');
   prior.hidden=!Number.isFinite(legacy);
   prior.querySelector('bdi').textContent=bedValue(legacy);
-  updateBedLine(id);
  }
+ refreshBedFields(panel);
 }
 function readBedMeasurements(config){
  if(byId('bedMeasurements').hidden)return true;
@@ -1579,7 +1667,7 @@ window.BAMCO_ASSESSMENT={
   durabilityPlan(){return dayCategoryPlan()},
   phaseState(){return {settingsNotice:phaseSettingsNotice,origins:originOptions(),destinations:destinationOptions(),phaseCount:phaseCount(),active:state.tab==='durability'&&dayScreen==='phase',generation:caseGeneration,snapshot:workingSnapshot(),plan:dayCategoryPlan(),rows:targetRows(),phase:state.durPhase,tests:candidates('durability'),catalog:DB.roadCatalog,readOnly:readOnly||!hasPermission('durability')}},
   openPhase(phase,section='phase'){if(!phases||!Number.isInteger(phase)||phase<1||phase>phaseCount())return;state.durPhase=phase;dayScreen=section;state.category='همه';state.query='';state.page=0;finishNavigation()},
-  phaseIllustration:dayRouteAppearance,fuelIcon,hasBed,bedRows,bedDiagram,highlightBed,bedValue,bedPercent,
+  phaseIllustration:dayRouteAppearance,fuelIcon,hasBed,bedRows,bedAnalysis,bedFields,bedRating,bedLimits,bedDiagram,highlightBed,bedValue,bedPercent,
   async savePhaseCircuit(program){
     if(readOnly||!cloudSave||!hasPermission('durability')||state.tab!=='durability'||dayScreen!=='phase')return false;
     const original=snapshot(),generation=caseGeneration,phase=program.phase;

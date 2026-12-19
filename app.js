@@ -919,7 +919,10 @@ const pages=new Map();
 let dashboardModule=null;
 let hasPermission=()=>true;
 function equipmentPermission(){
- return hasPermission('setup')||hasPermission('results')||(caseType?hasPermission(caseType):['drive','durability','static','comprehensive'].some(key=>hasPermission(key)));
+ const types=['drive','durability','static','comprehensive'];
+ const authorized=hasPermission('setup')||hasPermission('results')||(caseType?hasPermission(caseType):types.some(hasPermission));
+ if(hasPermission('equipment'))return authorized||!types.some(hasPermission);
+ return !hasPermission('equipment-custom')&&authorized;
 }
 function pageAllowed(page){
  if(!page)return false;
@@ -1446,6 +1449,7 @@ window.BAMCO_ASSESSMENT={
     return Boolean(ok&&generation===caseGeneration);
   },
   criterionNames(){return categories.slice()},
+  canCheckProgress(){return hasPermission('results')||(caseType?hasPermission(caseType):['drive','durability','static','comprehensive'].some(key=>hasPermission(key)))},
   progressSections,excluded,excludeButton,reviewContext,snapshot:workingSnapshot,sourceFields,buildExcelReport,exportFile,reportContext(){return {snapshot:snapshot(),drivePlan:driveProgram(),durabilityPlan:dayCategoryPlan(),categories}},eligibleTests:candidates,currentTests:dayItems,dayQuestionCards(){return scoreContext()?.section==='scores'?dayItems().map(t=>({id:t.id,html:questionCard(t,false,true)})):[]},drivePlan:driveProgram,refresh:render,
   durabilityPlan(){return dayCategoryPlan()},
   phaseState(){return {settingsNotice:phaseSettingsNotice,origins:originOptions(),destinations:destinationOptions(),phaseCount:phaseCount(),active:state.tab==='durability'&&dayScreen==='phase',generation:caseGeneration,snapshot:workingSnapshot(),plan:dayCategoryPlan(),rows:targetRows(),phase:state.durPhase,tests:candidates('durability'),catalog:DB.roadCatalog,readOnly:readOnly||!hasPermission('durability')}},

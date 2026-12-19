@@ -33,8 +33,9 @@ function server() {
   }};
 }
 
-async function open(db,grants) {
-  const w=new JSDOM(html,{url:'https://example.test/case.html?id=veh',runScripts:'outside-only',
+async function open(db,grants,{blocked=false}={}) {
+  const url='https://example.test/case.html?id=veh'+(blocked?'#equipment':'');
+  const w=new JSDOM(html,{url,runScripts:'outside-only',
     pretendToBeVisual:true,virtualConsole:new VirtualConsole()}).window;
   const d=w.document;
   w.structuredClone=structuredClone;
@@ -56,7 +57,20 @@ async function open(db,grants) {
   w.BAMCO_PORTAL.rpc=(name,args)=>name==='bamco_assessment'?db.request(args):rpc(name,args);
   for(const script of [...d.scripts])if(script.id!=='portal-runtime')w.eval(script.textContent);
   await until(()=>!d.getElementById('caseView').hidden);
-  d.querySelector('[data-open="equipment"]').click();
+  const gate=d.querySelector('[data-open="equipment"]');
+  if(blocked){
+    assert.equal(d.body.dataset.view,'modules','A direct equipment link must also respect an explicit denial');
+    assert.equal(gate,null);
+    assert.equal(d.querySelector('[data-eq-id],#saveEquipment,#equipmentBackup'),null);
+    w.close();
+    return;
+  }
+  assert(gate,'Equipment access expected for '+JSON.stringify(grants));
+  if(grants?.includes('equipment')&&!grants.includes('results')){
+    assert(d.querySelector('#caseProgress').hidden);
+    assert.equal(d.querySelectorAll('#moduleLanding button').length,1,'Equipment-only permission must not expose other modules');
+  }
+  gate.click();
   const input=(id,value)=>d.querySelector('input[data-eq-id="'+id+'"][value="'+value+'"]');
   await until(()=>input('F001','present'));
   return {w,d,input,async confirm(success){
@@ -76,7 +90,8 @@ async function open(db,grants) {
 
 (async()=>{
   const db=server();
-  for(const grants of [['active','drive'],['active','setup'],['active','results'],null]){
+  for(const grants of [['active','drive'],['active','setup'],['active','results'],null,
+    ['active','equipment'],['active','equipment-custom','equipment'],['active','equipment-custom','equipment','results']]){
     db.row.snapshot={setupComplete:true,missions:{}};
     const page=await open(db,grants);
     for(const [id,value] of Object.entries(choices)){
@@ -89,6 +104,11 @@ async function open(db,grants) {
     assert.deepEqual(db.row.snapshot.missions[key],{...choices,A001:'present'});
     page.w.close();
   }
+  const denied=server();
+  for(const grants of [['active','results','equipment-custom'],['active','drive','setup','equipment-custom']]){
+    await open(denied,grants,{blocked:true});
+  }
+  assert(!denied.calls.includes('save'));
   // A concurrent edit arrives between the initial open and the first click.
   // A new click while the conflict retry is in flight must retain both authors' edits.
   const shared=server(), editor=await open(shared,['active','drive']);
@@ -146,5 +166,5 @@ async function open(db,grants) {
     assert.deepEqual(faulty.row.snapshot.missions[key],{});
     page.w.close();
   }
-  console.log('PASS equipment editing, fresh confirmation, reopen, read-only archive and failed saves.');
+  console.log('PASS legacy and explicit equipment grants, editing, fresh confirmation, reopen, read-only archive and failed saves.');
 })().catch(error=>{console.error(error);process.exit(1)});

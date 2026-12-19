@@ -1,26 +1,30 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {JSDOM,VirtualConsole}=require('jsdom');
-const {webcrypto,createHash}=require('node:crypto');
+const {webcrypto}=require('node:crypto');
 const tick=()=>new Promise(r=>setTimeout(r,0));
 async function until(check){for(let i=0;i<80;i++){if(check())return;await tick()}assert.fail('Portal did not reach expected state')}
-async function visit(admin,staffLink=false){
- const deviceKey='ab'.repeat(24),staffName='test_staff';
- const w=new JSDOM(fs.readFileSync('index.html','utf8'),{url:'https://example.test/'+(staffLink?'#staff='+staffName+'&key='+deviceKey:''),runScripts:'outside-only',virtualConsole:new VirtualConsole()}).window;
+async function visit(admin,staff=false,legacyBookmark=false){
+ const staffName='test_staff',staffPassword='Synthetic Password!42';
+ const url='https://example.test/'+(legacyBookmark?'#staff=old_staff&key='+'ab'.repeat(24):'');
+ const w=new JSDOM(fs.readFileSync('index.html','utf8'),{url,runScripts:'outside-only',virtualConsole:new VirtualConsole()}).window;
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
  w.HTMLDialogElement.prototype.close=function(){this.open=false};
  Object.defineProperty(w,'crypto',{value:webcrypto});
  const d=w.document;w.TextEncoder=TextEncoder;w.structuredClone=structuredClone;w.scrollTo=()=>{};
  const profile={id:'qa',name:'QA',email:'qa@example.invalid',admin,grants:admin?[]:['active','drive']};
- if(staffLink)profile.username=staffName;
+ if(staff)profile.username=staffName;
  const calls=[],writes=[],activity=[];
  let newUser,issuedPassword,failCredential=false,allowRemoval=false;
  w.fetch=async(url,opts)=>{
   const path=new URL(url).pathname,data=JSON.parse(opts.body);calls.push(path);
   const response=(value,status=200)=>({ok:status<300,status,json:async()=>value});
-  if(path==='/auth/v1/token'&&staffLink)assert.equal(data.email,staffName+'@staff.bamco.invalid');
-  const expected=staffLink?createHash('sha256').update(deviceKey+':'+staffName).digest('hex'):'synthetic-only';
-  if(path==='/auth/v1/token')return data.password===expected?response({access_token:'fixture-access',refresh_token:'fixture-refresh',expires_in:3600}):response({},400);
+  if(path==='/auth/v1/token'||path==='/functions/v1/assessment-staff-login'){
+   assert.equal(path,staff?'/functions/v1/assessment-staff-login':'/auth/v1/token');
+   const password=calls.length===1?'incorrect':staff?staffPassword:'synthetic-only';
+   assert.deepEqual(data,staff?{username:staffName,password}:{email:profile.email,password});
+   return password==='incorrect'?response({},400):response({access_token:'fixture-access',refresh_token:'fixture-refresh',expires_in:3600});
+  }
   assert.equal(opts.headers.Authorization,'Bearer fixture-access');
   if(path==='/auth/v1/user'){assert.equal(opts.method,'PUT');assert.deepEqual(data,{current_password:'synthetic-only',password:'synthetic-next'});return response({id:'qa'})}
   if(path.endsWith('bamco_access_profile'))return response(profile);
@@ -39,7 +43,7 @@ async function visit(admin,staffLink=false){
   }
   if(path.endsWith('bamco_staff_credential')){
    assert(admin);assert.equal(data.staff_id,newUser.id);
-   return failCredential?response({},503):response({password:issuedPassword,key:deviceKey});
+   return failCredential?response({},503):response({password:issuedPassword});
   }
   if(path.endsWith('bamco_assessment')){assert.equal(data.operation,'list');if(!admin)assert.equal(data.args.status,'active');return response([])}
   throw Error('Unexpected endpoint '+path);
@@ -47,19 +51,17 @@ async function visit(admin,staffLink=false){
  for(const script of d.scripts)w.eval(script.textContent);
  assert.deepEqual(calls,[]);assert(d.querySelector('#workspaceMain').hidden);assert(!d.querySelector('#portalGate').hidden);
  assert.equal(d.querySelector('#portalGate').textContent.includes('بازیابی'),false);
- if(staffLink){assert.equal(w.location.hash,'');assert.equal(d.querySelector('#portalEmail').value,staffName);d.querySelector('#portalRemember').checked=true}
- else {
-  d.querySelector('#portalEmail').value=staffName;d.querySelector('#portalPassword').value=staffName;
-  d.querySelector('#portalLogin').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
-  await until(()=>d.querySelector('#portalNotice').textContent.includes('لینک اختصاصی'));assert.deepEqual(calls,[]);
-  d.querySelector('#portalEmail').value='qa@example.invalid';
- }d.querySelector('#portalPassword').value='incorrect';
+ assert.equal(w.location.hash,'');
+ assert.equal(d.querySelector('#portalEmail').value,'');
+ assert(!d.querySelector('#portalTrust,#portalRemember'));
+ d.querySelector('#portalEmail').value=staff?'  TEST_STAFF  ':profile.email;
+ d.querySelector('#portalPassword').value='incorrect';
  const submit=f=>f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
  submit(d.querySelector('#portalLogin'));await until(()=>d.querySelector('#portalNotice').textContent.includes('صحیح نیست'));
  assert(d.querySelector('#workspaceMain').hidden);
- d.querySelector('#portalPassword').value=staffLink?staffName:'synthetic-only';submit(d.querySelector('#portalLogin'));await until(()=>!d.querySelector('#workspaceMain').hidden);
+ d.querySelector('#portalPassword').value=staff?staffPassword:'synthetic-only';submit(d.querySelector('#portalLogin'));await until(()=>!d.querySelector('#workspaceMain').hidden);
  assert(d.querySelector('#portalGate').hidden);assert.equal(d.querySelector('#portalPassword').value,'');
- if(staffLink)assert.equal(w.localStorage.getItem('bamco-functional.device.'+staffName),deviceKey);
+ assert(!Object.keys(w.localStorage).some(k=>k.startsWith('bamco-functional.device.')));
  assert(activity.some(event=>event.action==='login'));
  const deadline=JSON.parse(w.sessionStorage.getItem('bamco-functional.auth.v1')).deadline;
  assert(deadline>Date.now()+10790000&&deadline<=Date.now()+10800000);
@@ -80,27 +82,42 @@ async function visit(admin,staffLink=false){
   d.querySelector('.assessment-page-toolbar .portal-add').click();
   const f=d.querySelector('.portal-user-page form'),fields=f.querySelectorAll('input');
   fields[0].value='Evaluator';fields[1].value='evaluator_test';fields[2].value='synthetic-example';
-  const checks=f.querySelectorAll('input[type=checkbox]');checks[0].click();checks[5].click();submit(f);
+  const grant=(form,key)=>form.querySelector('input[data-grant="'+key+'"]');
+  const equipment=grant(f,'equipment');
+  assert(equipment.closest('fieldset').disabled);
+  grant(f,'active').click();grant(f,'drive').click();
+  assert(!equipment.closest('fieldset').disabled);
+  assert(equipment.checked,'New case participants can record equipment by default');
+  submit(f);
   const directory=()=>d.querySelectorAll('button.portal-person');
   const credentialReads=()=>calls.filter(path=>path.endsWith('/bamco_staff_credential')).length;
   const openStaff=()=>directory()[1].click();
   const currentEditor=()=>d.querySelector('form.portal-editor');
   const visiblePassword=()=>currentEditor()?.querySelector('.portal-issued-password');
   const returnToList=()=>until(()=>directory().length===2);
-  await returnToList();assert.equal(newUser.username,'evaluator_test');assert.deepEqual(writes[0].grants,['active','drive','settings-custom']);
+  await returnToList();assert.equal(newUser.username,'evaluator_test');
+  assert.deepEqual([...writes[0].grants].sort(),['active','drive','equipment','equipment-custom','settings-custom']);
   assert.equal(credentialReads(),0);assert(!d.querySelector('.portal-user-page').textContent.includes(issuedPassword));
   openStaff();await until(()=>visiblePassword()?.value===issuedPassword);
   assert.equal(visiblePassword().type,'text');assert(!visiblePassword().readOnly);
+  assert.doesNotMatch(currentEditor().textContent,/کپی لینک|لینک اختصاصی|Copy sign-in link/);
+  assert(!currentEditor().querySelector('.portal-account-tools input'));
+  newUser.grants=['active','drive','settings-custom']; // An existing account predating equipment permissions.
   visiblePassword().value='discarded-fixture';currentEditor().querySelector('.portal-actions .portal-secondary').click();
   await returnToList();assert.equal(writes.length,1);
   openStaff();await until(()=>visiblePassword()?.value===issuedPassword);
+  assert(grant(currentEditor(),'equipment').checked,'Preserve legacy case access');
+  grant(currentEditor(),'equipment').click();
   visiblePassword().value='changed-fixture';assert.equal(issuedPassword,'synthetic-example');
   submit(currentEditor());await returnToList();assert.equal(issuedPassword,'changed-fixture');
+  assert(newUser.grants.includes('equipment-custom')&&!newUser.grants.includes('equipment'));
   openStaff();await until(()=>visiblePassword()?.value==='changed-fixture');
+  assert(!grant(currentEditor(),'equipment').checked,'Explicit restriction survives reopening');
   currentEditor().querySelector('.portal-account-fields input').value='Renamed evaluator';
   currentEditor().querySelector('.portal-section-heading button').click();
   submit(currentEditor());await returnToList();
-  assert.equal(writes.at(-1).password,'');assert.equal(newUser.grants.length,18);
+  assert.equal(writes.at(-1).password,'');assert.equal(newUser.grants.length,20);
+  assert(newUser.grants.includes('equipment')&&newUser.grants.includes('equipment-custom'));
   assert(directory()[1].textContent.includes('Renamed evaluator'));
   failCredential=true;openStaff();await until(()=>currentEditor()?.textContent.includes('رمز فعلی دریافت نشد'));
   assert.equal(visiblePassword().value,'');assert(!visiblePassword().disabled);
@@ -196,4 +213,9 @@ async function testLimit(page,scenario){
  assert(d.getElementById('workspaceMain').hidden);assert(!d.getElementById('portalGate').hidden);
  await assert.rejects(api.token());w.close();
 }
-(async()=>{for(const page of ['index.html','case.html'])for(const kind of ['valid','retry','rejected'])await testRestore(page,kind);for(const kind of ['past','server','timer','race'])await testLimit('case.html',kind);await visit(false);await visit(true);await visit(false,true);console.log('PASS production login, invalid credentials, scoped home, one-click staff editing, explicit saving and credential retry.')})().catch(e=>{console.error(e);process.exit(1)});
+(async()=>{
+ for(const page of ['index.html','case.html'])for(const kind of ['valid','retry','rejected'])await testRestore(page,kind);
+ for(const kind of ['past','server','timer','race'])await testLimit('case.html',kind);
+ await visit(false);await visit(true);await visit(false,true);await visit(false,true,true);
+ console.log('PASS email and username sign-in, obsolete bookmarks, session expiry, staff editing, equipment access and credential retry.');
+})().catch(e=>{console.error(e);process.exit(1)});

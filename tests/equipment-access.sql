@@ -39,5 +39,36 @@ begin
     exception when invalid_parameter_value then null;
     end;
   end loop;
+
+  -- An explicit opt-out overrides the legacy equipment access of results users.
+  g:='["active","results","equipment-custom"]';
+  if private.bamco_view_snapshot(sample,g)#>'{missions,equipment:general}' is not null
+     or private.bamco_merge_snapshot(sample,proposed,g)#>'{missions,equipment:general}' is distinct from sample#>'{missions,equipment:general}' then
+    raise exception 'Disabled equipment was visible or writable';
+  end if;
+
+  g:='["active","drive","equipment","equipment-custom"]';
+  out_doc:=private.bamco_merge_snapshot('{}',proposed,g);
+  if private.bamco_view_snapshot(out_doc,g)#>'{missions,equipment:general}' is distinct from choices then
+    raise exception 'Explicit equipment grant failed to round-trip';
+  end if;
+
+  -- A user with equipment alone cannot read or replace unrelated case data.
+  g:='["active","equipment","equipment-custom"]';
+  sample:=sample || '{"setupComplete":true,"mileage":{"drive":{"1":42}},"durabilitySchedule":[{"day":1}]}'::jsonb;
+  out_doc:=private.bamco_merge_snapshot(sample,proposed || '{
+    "config":{"name":"changed"},"records":{"drive:1:a":{"score":1}},"setupComplete":false,
+    "mileage":{"drive":{"1":99}},"durabilitySchedule":[]
+  }'::jsonb,g);
+  if out_doc is distinct from jsonb_set(sample,'{missions,equipment:general}',choices)
+     or private.bamco_view_snapshot(out_doc,g) is distinct from proposed then
+    raise exception 'Equipment-only access must isolate all other fields';
+  end if;
+
+  g:='["history","equipment","equipment-custom"]';
+  if private.bamco_view_snapshot(out_doc,g) is distinct from proposed
+     or private.bamco_merge_snapshot(out_doc,'{"missions":{"equipment:general":{}}}',g) is distinct from out_doc then
+    raise exception 'Equipment history must remain read-only';
+  end if;
 end
 $checks$;

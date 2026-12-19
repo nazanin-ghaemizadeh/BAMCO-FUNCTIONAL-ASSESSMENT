@@ -3,7 +3,7 @@ const supabase = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const publicKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 const staffDomain = "staff.bamco.invalid";
-const allowed = new Set(["active","history","weighting","observer","setup","drive","durability","static","comprehensive","results","questions","routes","prompts","settings-drive","settings-durability","settings-weighting","logs","settings-custom"]);
+const allowed = new Set(["active","history","weighting","observer","setup","drive","durability","static","comprehensive","results","equipment","equipment-custom","questions","routes","prompts","settings-drive","settings-durability","settings-weighting","logs","settings-custom"]);
 const handle = /^[a-z][a-z0-9_]{2,31}$/;
 const cors = {"Access-Control-Allow-Origin":"https://nazanin-ghaemizadeh.github.io","Access-Control-Allow-Headers":"authorization,apikey,content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const headers = {apikey:serviceKey,Authorization:"Bearer "+serviceKey,"Content-Type":"application/json"};
@@ -34,6 +34,12 @@ Deno.serve(async req => {
     if (!existing.ok) return reply({error:"unavailable"},404);
     const access = (await existing.json()).app_metadata?.bamco_functional;
     if (!access || access.admin || managed !== Boolean(access.username)) return reply({error:"forbidden"},403);
+    // Older, already-open editors must not undo an explicit equipment restriction.
+    if (access.grants?.includes("equipment-custom") && !data.grants.includes("equipment-custom")) {
+      data.grants = data.grants.filter((grant: string)=>grant !== "equipment");
+      data.grants.push("equipment-custom");
+      if (access.grants.includes("equipment")) data.grants.push("equipment");
+    }
   }
   const attrs = {name:data.name.trim(),admin:false,grants:[...new Set(data.grants)],...(managed?{username:login}:{})};
   const metadata: Record<string,unknown> = {bamco_functional:attrs};

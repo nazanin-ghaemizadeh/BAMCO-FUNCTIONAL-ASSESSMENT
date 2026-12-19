@@ -20,7 +20,8 @@ const requestRpc=(name,args={})=>portal.rpc(name,args);
 const types=['drive','durability','static','comprehensive'];
 const canCreate=()=>can('active')&&can('setup');
 const canTrack=type=>(!type||type==='drive'||type==='durability')&&(type?can(type):can('drive')||can('durability'));
-const canOpenCase=type=>can('setup')||can('results')||(type?can(type):types.some(can));
+const equipmentOnly=()=>can('equipment')&&!can('setup')&&!can('results')&&!types.some(can);
+const canOpenCase=type=>can('setup')||can('results')||(type?can(type):types.some(can))||equipmentOnly();
 const listCache=new Map(),listRequests=new Map();
 let listEpoch=0;
 const externalScripts=new Map();
@@ -732,7 +733,8 @@ async function openAssessment(id) {
     const [result]=await Promise.all([ownerRequest('open',{id}),loadEditor(),loadDictionary(language)]);
     if(result.error || result.data?.id!==id)throw result.error || new Error('Case unavailable');
     const data=result.data;
-    if(!data.assessment_type||['drive','durability'].includes(data.assessment_type))await window.BAMCO_BANKS.loadRoutes();
+    const optionsOnly=equipmentOnly();
+    if(!optionsOnly&&(!data.assessment_type||['drive','durability'].includes(data.assessment_type)))await window.BAMCO_BANKS.loadRoutes();
     if(!data.snapshot || typeof data.snapshot!=='object' || Array.isArray(data.snapshot))throw new Error('Invalid case snapshot');
     let requested;
     do {requested=language;await loadDictionary(requested)} while(requested!==language);
@@ -746,14 +748,16 @@ async function openAssessment(id) {
     window.BAMCO_I18N?.setLanguage(language);
     app.setDriveSettings(null);
     app.setDurabilitySettings(null);
-    if(['drive','durability'].includes(data.assessment_type)&&data.status==='active'){
+    if(!optionsOnly&&['drive','durability'].includes(data.assessment_type)&&data.status==='active'){
       const {data:settings,error}=await requestRpc('bamco_functional_settings');
       if(error)throw error;
       if(data.assessment_type==='drive')app.setDriveSettings(settings?.drive?.definition||null);
       else app.setDurabilitySettings(settings?.durability?.definition||null);
     }
-    const policy=await window.BAMCO_WEIGHTING_POLICY.request(requestRpc);
-    window.BAMCO_WEIGHTING_POLICY.active=policy.effective;
+    if(!optionsOnly){
+      const policy=await window.BAMCO_WEIGHTING_POLICY.request(requestRpc);
+      window.BAMCO_WEIGHTING_POLICY.active=policy.effective;
+    }
     app.open(data.snapshot,queueSave,data.status!=='active',can,data.assessment_type);
     render();
     editor.classList.remove('hidden');

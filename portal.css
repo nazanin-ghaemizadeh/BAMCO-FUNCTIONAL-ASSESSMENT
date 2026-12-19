@@ -75,7 +75,9 @@ html[dir=rtl] .portal-form-side {direction:rtl}
 :is(#portalDialog,.portal-dialog,.portal-user-page) .portal-issued-password {font-family:'Assessment Latin','Times New Roman',serif}
 .portal-text-button {min-height:32px;background:none;border:0;padding:2px 5px;text-decoration:underline;text-underline-offset:4px;color:#326c58;font-size:15px;box-shadow:none}
 .portal-account-tools {margin-block-start:6px}
-.portal-account-tools label {width:100%}
+.portal-derived:not([hidden]) {display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:12px;font-size:15px;color:#365b4a}
+.portal-derived span {padding:3px 10px;background:#eef6f1;border-radius:8px}
+.portal-scope-inside label:has([data-grant=equipment]) {grid-column:1/-1}
 .portal-permission-columns {display:grid;grid-template-columns:1fr 1.2fr;align-items:stretch;gap:10px}
 .portal-scope {min-width:0;margin:0;padding:8px 10px 11px;border:1px solid #cfe5dc;border-radius:13px;background:#f0f7f3}
 .portal-scope-inside {border-color:#e0d9eb;background:#f6f3fa}
@@ -121,8 +123,6 @@ html[lang=fa] #portalGate :is(button,input,label),html[lang=fa] :is(#portalDialo
 
 #portalGate label,:is(#portalDialog,.portal-dialog,.portal-user-page) :is(label,legend,h2,h3,h4,b,small,.portal-hint,.portal-notice) {text-align:start!important;text-align-last:auto;word-spacing:normal;letter-spacing:normal}
 .portal-fields > label > span {display:block;margin-block-end:4px}
-#portalGate .portal-trust {display:flex;align-items:center;gap:8px;font-size:15px}
-.portal-trust input {accent-color:#226c54;width:16px;height:16px}
 
 #portalExpiry {
  position:fixed;inset:auto 0 16px;z-index:10001;margin:auto;width:fit-content;

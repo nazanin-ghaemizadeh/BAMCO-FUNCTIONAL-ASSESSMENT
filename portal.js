@@ -12,7 +12,7 @@ const words={
  newPass:['رمز عبور جدید','New password','新密码'],set:['ذخیره رمز عبور','Save password','保存密码'],
  changed:['رمز عبور شما تغییر کرد.','Your password was changed.','您的密码已修改。'],
  savedPass:['رمز ذخیره شد. اکنون وارد شوید.','Password saved. You can now sign in.','密码已保存，请登录。'],
- loginFailed:['نام کاربری یا رمز عبور صحیح نیست.','Incorrect username or password.','邮箱或密码有误。'],forbidden:['این حساب مجوز ورود به سامانه را ندارد.','This account has no portal access.','此账户无权访问此系统。'],
+ loginFailed:['نام کاربری یا رمز عبور صحیح نیست.','Incorrect username or password.','用户名或密码有误。'],forbidden:['این حساب مجوز ورود به سامانه را ندارد.','This account has no portal access.','此账户无权访问此系统。'],
  network:['اتصال به سرویس برقرار نشد. دوباره تلاش کنید.','Could not reach the service. Try again.','无法连接服务，请重试。'],
  limited:['تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید.','Too many attempts. Try again shortly.','请求过多，请稍后重试。'],
  out:['خروج','Sign out','退出'],users:['مدیریت کاربران','User management','用户管理'],add:['تعریف کاربر','Add user','添加用户'],edit:['ویرایش','Edit','编辑'],
@@ -30,43 +30,45 @@ const words={
  restoredEmail:['دسترسی کاربر برقرار شد. برای ورود از رمز فعلی حساب ایمیل استفاده می‌شود.','Access restored. Sign in with the existing account password.','访问权限已恢复，请使用该邮箱账户的现有密码登录。'],
  duplicate:['این نام کاربری قبلا ثبت شده است.','This login is already registered.','此邮箱已注册。'],
  main:['بخش‌های اصلی','Main sections','主要模块'],inside:['داخل هر پرونده','Inside each case','档案内模块'],
- accessHint:['برای دسترسی به داخل پرونده، ارزیابی‌های فعال یا تاریخچه را انتخاب کنید. «گزارش و نتایج» شامل داشبورد و نمره‌های ثبت‌شده در همه انواع ارزیابی است.','Select Active assessments or Assessment history for case access. Reports and results includes dashboards and recorded scores across assessment types.','请先选择进行中的评估或评估历史。报告与结果包含各评估类型的仪表板与已记录评分。'],
+ accessHint:['برای باز شدن پرونده، «ارزیابی‌های فعال» یا «تاریخچه ارزیابی‌ها» را انتخاب کنید. پرونده‌های تاریخچه فقط خواندنی‌اند. «گزارش و نتایج» شامل داشبورد و نمره‌های همهٔ انواع ارزیابی است. مدیریت کاربران فقط در اختیار مدیر است.','Select Active assessments or Assessment history to open cases. History is read-only. Reports and results includes dashboards and scores for all assessment types. Only administrators can manage users.','请先选择进行中的评估或评估历史。历史档案为只读。报告与结果包含所有评估类型的仪表板与评分。仅管理员可管理用户。'],
+ equipment:['آپشن‌ها و اکسسوری‌ها','Options & accessories','选装配置与附件'],
+ derived:['امکانات وابسته به انتخاب‌ها','Included with these permissions','由所选权限启用'],
+ newCase:['تعریف آزمون جدید','Create an assessment','新建评估'],
+ progress:['کنترل پیشرفت','Progress tracking','进度跟踪'],
+ share:['اشتراک موقعیت مکانی','Share location','位置共享'],
+ onlyEquipment:['دسترسی به آپشن‌های همهٔ انواع ارزیابی','Equipment across all assessment types','所有评估类型的选装配置'],
  active:['ارزیابی‌های فعال','Active assessments','进行中的评估'],history:['تاریخچه ارزیابی‌ها','Assessment history','评估历史'],weighting:['وزن‌دهی','Weighting','权重设置'],observer:['نظارت بر موقعیت مکانی','Location monitoring','位置监控'],
  setup:['مشخصات خودرو','Vehicle specifications','车辆规格'],drive:['قابلیت رانندگی','Drivability','驾驶性能'],durability:['آزمون دوام','Durability testing','耐久试验'],static:['بررسی استاتیک','Static inspection','静态检查'],
  comprehensive:['ارزیابی جامع','Comprehensive assessment','综合评估'],results:['گزارش و نتایج','Reports and results','报告与结果'],
  weak:['رمز باید حداقل ۸ نویسه و حداکثر ۷۲ بایت باشد.','Use at least 8 characters and at most 72 bytes.','密码至少八个字符，最多七十二字节。'],
- link:['لینک اختصاصی ورود','Private sign-in link','专属登录链接'],
- copy:['کپی لینک ورود','Copy sign-in link','复制登录链接'],copied:['لینک کپی شد.','Link copied.','链接已复制。'],
- remember:['این دستگاه را به خاطر بسپار','Remember this device','记住此设备'],
- needLink:['برای ورود با این نام کاربری، لینک اختصاصی خود را از مدیر بگیرید و باز کنید.','Open your private sign-in link from the administrator.','请打开管理员提供的专属登录链接。'],
  managedWeak:['رمز باید حداقل ۶ نویسه و حداکثر ۷۲ بایت باشد.','Use at least 6 characters and at most 72 bytes.','密码至少六个字符，最多七十二字节。'],
  resume:['در حال باز کردن سامانه…','Opening the workspace…','正在打开工作区…'],
  wait:['در حال اتصال…','Connecting…','正在连接…'],car:['خودروی خندان در حال ارزیابی','A smiling car being inspected','正在接受检查的微笑汽车']
 };
 const staffDomain='staff.bamco.invalid';
 const isHandle=value=>/^[a-z][a-z0-9_]{2,31}$/.test(value);
-const linkSlot=username=>'bamco-functional.device.'+username;
-let invitation=null;
-function readInvitation(){
- const params=new URLSearchParams(location.hash.slice(1));
- if(!params.has('staff'))return;
- const username=params.get('staff'),key=params.get('key')||'';
- history.replaceState(null,'',location.pathname+location.search);
- if(!isHandle(username)||!(/^[a-f0-9]{48}$/).test(key))return;
- invitation={username,key};
- $('portalEmail').value=username;$('portalTrust').hidden=false;
+function clearLegacyLogin(){
+ // Old bookmarks should open the regular sign-in form without their fragment.
+ if(new URLSearchParams(location.hash.slice(1)).has('staff'))history.replaceState(null,'',location.pathname+location.search);
+ try{
+  for(const name of Object.keys(localStorage))if(name.startsWith('bamco-functional.device.'))localStorage.removeItem(name);
+ }catch{}
 }
-function storedDevice(username){try{return localStorage.getItem(linkSlot(username))}catch{return null}}
-async function signInCredentials(input,password){
+function signIn(input,password){
  const username=input.trim().toLowerCase();
- if(!isHandle(username))return {email:username,password};
- const key=invitation?.username===username?invitation.key:storedDevice(username);
- if(!key)throw Object.assign(Error(),{ui:'needLink'});
- const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key+':'+password));
- const secret=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
- return {email:username+'@'+staffDomain,password:secret};
+ if(isHandle(username))return request('/functions/v1/assessment-staff-login',{username,password});
+ if(!username.includes('@')||username.endsWith('@'+staffDomain))throw Object.assign(Error(),{ui:'loginFailed'});
+ return request('/auth/v1/token?grant_type=password',{email:username,password});
 }
-const groups={main:['active','history','weighting','observer'],inside:['setup','drive','durability','static','comprehensive','results']};
+const groups={main:['active','history','weighting','observer'],inside:['setup','drive','durability','static','comprehensive','results','equipment']};
+function granted(person,id){
+ if(!person)return id==='equipment';
+ const has=key=>person.grants.includes(key);
+ if(groups.inside.includes(id)&&!has('active')&&!has('history'))return false;
+ if(id==='equipment'&&!has('equipment-custom'))return groups.inside.some(has);
+ if(['questions','routes','prompts'].includes(id)&&!has('settings-custom'))return true;
+ return has(id);
+}
 words.settingsGroup=['تنظیمات','Settings','设置'];
 function configureSections(sections){
  Object.assign(words,sections);
@@ -175,7 +177,7 @@ async function authenticate(interactive=false){
  if(profile!==p||expired())return;
  $('portalSessionState').hidden=true;$('portalGate').hidden=true;$('workspaceMain').hidden=false;toolsBar();startWorkspace();
 }
-function messageFor(e,fallback){if(e.status===429)return 'limited';if(e.accessDenied)return 'forbidden';if(!e.status)return 'network';return fallback}
+function messageFor(e,fallback){if(e.status===429)return 'limited';if(e.accessDenied)return 'forbidden';if(!e.status||e.status>=500)return 'network';return fallback}
 let checking=false;
 async function recheck(){
  if(expired()||!profile||checking||document.visibilityState==='hidden')return;
@@ -276,7 +278,7 @@ async function openUsers(status,page){
   const line=element('small'),identifier=element('bdi',person.username||person.email);
   identifier.dir='ltr';line.append(identifier);
   identity.append(element('b',person.name),line);
-  const count=Object.values(groups).flat().filter(id=>person.grants.includes(id)).length;
+  const count=Object.values(groups).flat().filter(id=>granted(person,id)).length;
   let access=count===sectionCount?t('allGrants'):count?count.toLocaleString(lang)+' '+t('sections'):t('noGrants');
   if(person.admin)access=t('full');
   row.append(avatar,identity,element('span',access,'portal-access-summary'));
@@ -299,19 +301,29 @@ function permissionFields(form,person){
   sets[key]=set;set.append(element('legend',t(key)),wrap);
   for(const id of ids){
    const label=element('label'),input=element('input');
-   input.type='checkbox';input.checked=person?.grants.includes(id)||Boolean(person&&!person.grants.includes('settings-custom')&&['questions','routes','prompts'].includes(id));boxes.set(id,input);
+   input.type='checkbox';input.dataset.grant=id;input.checked=granted(person,id);boxes.set(id,input);
    label.append(input,element('span',t(id)));wrap.append(label);
   }
   columns.append(set);
  }
+ const derived=element('div','','portal-derived');derived.setAttribute('aria-live','polite');
  const read=()=>[...boxes].filter(([,input])=>input.checked&&!input.closest('fieldset').disabled).map(([id])=>id);
  function sync(){
   sets.inside.disabled=!boxes.get('active').checked&&!boxes.get('history').checked;
-  select.textContent=t(read().length===boxes.size?'clearAll':'selectAll');
+  const current=read(),has=id=>current.includes(id);
+  select.textContent=t(current.length===boxes.size?'clearAll':'selectAll');
+  const items=[];
+  if(has('active')&&has('setup'))items.push('newCase');
+  const hasType=['drive','durability','static','comprehensive'].some(has);
+  if(hasType||has('results'))items.push('progress');
+  if(has('active')&&(has('drive')||has('durability')))items.push('share');
+  if(has('equipment')&&!hasType&&!has('results')&&!has('setup'))items.push('onlyEquipment');
+  derived.hidden=!items.length;
+  derived.replaceChildren(element('strong',t('derived')),...items.map(id=>element('span',t(id))));
  }
  columns.onchange=sync;sync();
  const hint=element('p',t('accessHint'),'portal-hint');
- section.append(columns,hint);form.append(section);
+ section.append(columns,derived,hint);form.append(section);
  return read;
 }
 function editUser(person){
@@ -334,7 +346,7 @@ function editUser(person){
   const changed=password.value!==originalPassword?password.value:'';
   if(changed)validatePassword(changed,isHandle(login.value.trim().toLowerCase()));
   const result=await request('/functions/v1/assessment-user-admin',{
-   id:person?.id,name:name.value.trim(),email:login.value.trim(),password:changed,grants:[...readGrants(),...(groups.settingsGroup?['settings-custom']:[])]
+   id:person?.id,name:name.value.trim(),email:login.value.trim(),password:changed,grants:[...readGrants(),'equipment-custom',...(groups.settingsGroup?['settings-custom']:[])]
   },await token());
   if(userViewActive(form))await openUsers(result?.existing_password?'restoredEmail':'savedUser');
  },openUsers);
@@ -360,19 +372,10 @@ function editUser(person){
  const utilities=element('div','','portal-account-tools');
  const status=element('span','','portal-hint');status.setAttribute('role','status');
  const retry=button('retry',loadPassword,'portal-text-button');
- let link='';
- const copy=button('copy',async()=>{
-  try{await navigator.clipboard.writeText(link);status.textContent=t('copied')}
-  catch{
-   let input=utilities.querySelector('input');
-   if(!input){input=field(utilities,'link','text',link,false);input.readOnly=true;input.dir='ltr'}
-   input.focus();input.select();
-  }
- },'portal-text-button');
- utilities.append(copy,retry,status);account.append(utilities);
+ utilities.append(retry,status);account.append(utilities);
  async function loadPassword(){
   password.disabled=true;password.placeholder=t('loadingPassword');
-  retry.hidden=true;copy.hidden=true;status.textContent='';
+  retry.hidden=true;status.textContent='';
   const response=await rpc('bamco_staff_credential',{staff_id:person.id});
   if(!userViewActive(form))return;
   password.disabled=false;password.placeholder='';
@@ -382,9 +385,6 @@ function editUser(person){
   originalPassword=response.data.password;
   if(!password.value)password.value=originalPassword;
   password.required=true;
-  const url=new URL('./',location.href);
-  url.hash=new URLSearchParams({staff:person.username,key:response.data.key}).toString();
-  link=url.href;copy.hidden=false;
  }
  loadPassword();
 }
@@ -399,14 +399,13 @@ async function start(onReady,initialLanguage){
  document.addEventListener('visibilitychange',recheck);window.addEventListener('focus',recheck);setInterval(recheck,300000);
  $('portalDialog').addEventListener('close',()=>{$('portalDialogBody').replaceChildren()});
  $('portalClose').onclick=()=>$('portalDialog').close();
- readInvitation();
+ clearLegacyLogin();
  $('portalReveal').onclick=()=>{const f=$('portalPassword'),show=f.type==='password';f.type=show?'text':'password';$('portalReveal').setAttribute('aria-pressed',String(show));$('portalReveal').setAttribute('aria-label',t(show?'hide':'show'))};
  const form=$('portalLogin');form.onsubmit=async e=>{e.preventDefault();const submit=form.querySelector('[type=submit]');if(submit.disabled)return;submit.disabled=true;notice('wait');
- try{const credentials=await signInCredentials($('portalEmail').value,$('portalPassword').value);
- const s=await request('/auth/v1/token?grant_type=password',credentials);
+ try{
+ const s=await signIn($('portalEmail').value,$('portalPassword').value);
  remember(s);await authenticate(true);
- if(invitation&&profile.username===invitation.username&&$('portalRemember').checked){try{localStorage.setItem(linkSlot(invitation.username),invitation.key)}catch{}}
- invitation=null;$('portalTrust').hidden=true;form.reset();$('portalPassword').type='password';$('portalReveal').setAttribute('aria-pressed','false');$('portalReveal').setAttribute('aria-label',t('show'));notice()}catch(err){notice(err.ui||messageFor(err,'loginFailed'))}finally{submit.disabled=false}};
+ form.reset();$('portalPassword').type='password';$('portalReveal').setAttribute('aria-pressed','false');$('portalReveal').setAttribute('aria-label',t('show'));notice()}catch(err){notice(err.ui||messageFor(err,'loginFailed'))}finally{submit.disabled=false}};
  if(recoveryLanding()){$('portalGate').hidden=false;return}
  try{session=JSON.parse(sessionStorage.getItem(key)||'null')}catch{}
  if(!session?.access_token||!session?.refresh_token){lock();return}

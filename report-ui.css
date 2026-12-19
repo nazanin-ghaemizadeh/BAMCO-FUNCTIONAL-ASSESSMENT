@@ -105,7 +105,14 @@ html[dir] body #assessmentDashboard .rd-specs :is(td,th,span,bdi){vertical-align
 .report-empty{text-align:center;color:#6a8179;font-size:16px;padding:16px}
 .reference-chart-scroll,.report-line-chart,.report-table-scroll{max-width:100%;overflow:auto;scrollbar-width:thin}
 .reference-chart-scroll svg,.report-line-chart svg{display:block;width:100%;margin:auto;font-family:inherit}
-.reference-chart-scroll[data-chart-container=weighted-columns] svg{min-width:850px}
+.reference-chart-scroll[data-chart-container=weighted-columns]{
+ width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;
+ scrollbar-width:auto;scrollbar-color:#49927e #e5f0ec;padding-bottom:6px
+}
+.reference-chart-scroll[data-chart-container=weighted-columns]:focus-visible{outline:2px solid #38836e;outline-offset:3px}
+.reference-chart-scroll[data-chart-container=weighted-columns] svg{
+ min-width:var(--column-width);max-width:calc(var(--column-width) * 1.15);height:auto
+}
 .rd-quality{direction:ltr;width:100%;display:grid;grid-template-columns:fit-content(39%) minmax(0,1fr) max-content;gap:15px clamp(8px,1.3vw,20px);align-items:center;color:var(--ink);font-size:17px}
 .rd-quality>[role=listitem]{display:contents}
 .rd-quality span{overflow-wrap:anywhere;line-height:1.45}

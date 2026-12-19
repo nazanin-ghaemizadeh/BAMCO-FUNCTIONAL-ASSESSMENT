@@ -28,7 +28,12 @@ function saveSettings(patch,action='reportChange'){
 const chartOptions=label=>({label,n,tx,dir:lang()==='fa'?'rtl':'ltr'});
 function chartFrame(svg,kind){return '<div class="reference-chart-scroll" data-chart-container="'+kind+'">'+svg+'</div>'}
 function gradeLabels(){return Array.from({length:10},(_,i)=>t('grade'+(i+1)))}
-function bars(rows){return chartFrame(Charts.columns(rows,chartOptions(t('performance'))),'weighted-columns')}
+function bars(rows){
+ const label=t('performance'),screenWidth=Math.max(350,90+rows.length*(lang()==='en'?144:120));
+ return `<div class="reference-chart-scroll" data-chart-container="weighted-columns" role="region" aria-label="${esc(label)}" tabindex="0" dir="ltr" style="--column-width:${screenWidth}px">
+  ${Charts.columns(rows,{...chartOptions(label),screenWidth})}
+ </div>`;
+}
 function histogram(){
  const rows=Charts.qualityRows(model.histogram,gradeLabels());
  return `<div class="rd-quality" data-chart-container="quality-frequency" data-report-chart="quality-frequency" role="list" aria-label="${esc(t('distribution'))}">
@@ -364,7 +369,10 @@ function data(){
 const order=(a,b)=>(a.phase||a.day||0)-(b.phase||b.day||0)||(a.quarter||0)-(b.quarter||0);
 function render(){
  const host=$('assessmentDashboard');if(!host||document.body.dataset.view!=='results')return;
- if(!view||!current(view)||view.mode!==(api.reportMode()||'all')){reset();refreshWeights(view)}
+ const sameView=view&&current(view)&&view.mode===(api.reportMode()||'all');
+ const columns=()=>host.querySelector('[data-chart-container="weighted-columns"]');
+ const columnScroll=sameView?columns()?.scrollLeft:0;
+ if(!sameView){reset();refreshWeights(view)}
  data();
  const pdf=document.querySelector('[data-dashboard-pdf]');
  if(pdf){pdf.setAttribute('aria-haspopup','dialog');pdf.innerHTML=icon('pdf')+t(view.pdf?'pdfWait':'pdf');pdf.disabled=!!view.pdf}
@@ -375,6 +383,7 @@ function render(){
  const pages={overview,opinions:expertOpinions,bed:bedPanel,equipment:()=>card(t('equipment'),window.BAMCO_EQUIPMENT.dashboard()),summaryNav:()=>card(t('summary'),summaryTable(model)),details:()=>details()+evidence(),trends:trendView,pointSummary:pointsView,feedback:feedbackView,technical,compare:comparison,fuel:()=>roadView(true),routes:()=>roadView(false)};
  host.innerHTML=`<div class="rd-layout"><nav class="report-tabs" aria-label="${t('title')}">${nav}</nav><div class="report-content"><div class="rd-status" role="status">${esc(view.saveStatus||view.error||'')}${view.retry?button(t('retry'),'data-retry-save'):''}</div>${pages[view.tab]()}</div></div>`;
  host.querySelector('.report-tabs').scrollLeft=previousScroll;
+ if(columnScroll&&view.tab==='overview')columns().scrollLeft=columnScroll;
  const opinions=host.querySelector('[data-expert-opinions]');
  if(opinions)window.BAMCO_EXPERT_OPINIONS.load(opinions);
  window.BAMCO_DROPDOWNS?.(host);

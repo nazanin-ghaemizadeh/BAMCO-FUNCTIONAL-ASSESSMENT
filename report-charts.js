@@ -6,12 +6,26 @@ const gradeColors=['#c33c55','#d04c5d','#db7358','#df945e','#e8ac55','#d4bc50','
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const numeric=v=>v!==null&&v!==undefined&&Number.isFinite(Number(v));
 function lines(text,width=16){const words=String(text).match(/\S+\s*|./gu)||[],out=[];let line='';for(const word of words){if(line.length+word.length>width&&line){out.push(line.trim());line=''}if(word.length>width){if(line)out.push(line.trim());line='';for(let i=0;i<word.length;i+=width)out.push(word.slice(i,i+width).trim())}else line+=word}if(line.trim())out.push(line.trim());return out.filter(Boolean)}
-function textLines(label,x,y,{width=17,size=14,color='#244d70',anchor='middle',dir='rtl'}={}){const chunks=lines(label,width);return '<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" direction="'+dir+'" fill="'+color+'" font-size="'+size+'">'+chunks.map((line,i)=>'<tspan x="'+x+'" dy="'+(i?size*1.5:0)+'">'+escape(line)+'</tspan>').join('')+'</text>'}
+function textLines(label,x,y,{width=17,size=14,color='#244d70',anchor='middle',dir='rtl'}={}){const chunks=Array.isArray(label)?label:lines(label,width);return '<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" direction="'+dir+'" fill="'+color+'" font-size="'+size+'">'+chunks.map((line,i)=>'<tspan x="'+x+'" dy="'+(i?size*1.5:0)+'">'+escape(line)+'</tspan>').join('')+'</text>'}
 function svg(body,width,height,label,kind){return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+escape(label)+'" data-report-chart="'+kind+'" style="font-family:inherit;direction:ltr">'+body+'</svg>'}
-function columns(rows,{label,n,tx,dir='rtl'}){
- const width=Math.max(720,rows.length*100+80),height=510,baseline=328,plotHeight=280,gap=(width-90)/Math.max(1,rows.length);let body='';
- for(let v=0;v<=100;v+=20){const y=baseline-v/100*plotHeight;body+='<path d="M55 '+y+' H'+(width-15)+'" stroke="#dfe8ee" stroke-dasharray="4 4"/><text x="38" y="'+(y+5)+'" text-anchor="middle" fill="#718293" font-size="13">'+n(v)+'</text>';}
- rows.forEach((r,i)=>{const x=65+i*gap+gap/2,color=colors[Number(r.id.slice(1))-1]||colors[i%colors.length],value=r.visual;body+='<g data-report-detail="'+escape(r.id)+'" role="button" tabindex="0" aria-label="'+escape(tx(r.name))+'" class="report-chart-target">';if(numeric(value))body+='<rect x="'+(x-19)+'" y="'+(baseline-value/100*plotHeight)+'" width="38" height="'+Math.max(1,value/100*plotHeight)+'" rx="7" fill="'+color+'"/><text x="'+x+'" y="'+(baseline-value/100*plotHeight-12)+'" text-anchor="middle" fill="'+color+'" font-size="17">'+n(value)+'</text>';else body+='<text x="'+x+'" y="'+(baseline-12)+'" text-anchor="middle" fill="#98a8b4">—</text>';body+=textLines(tx(r.name),x,baseline+28,{width:12,size:13,color,dir})+'</g>';});
+function columns(rows,{label,n,tx,dir='rtl',screenWidth=0}){
+ // Only the scrollable dashboard has a fixed pixel scale. Keep print geometry independent.
+ const width=screenWidth||Math.max(720,rows.length*100+80),gap=(width-90)/Math.max(1,rows.length);
+ const size=screenWidth?16:13,baseline=screenWidth?300:328,plotHeight=screenWidth?260:280;
+ const names=rows.map(r=>screenWidth?axisLines(tx(r.name),(gap-12)/size):lines(tx(r.name),12));
+ const height=screenWidth?baseline+48+(Math.max(1,...names.map(a=>a.length))-1)*size*1.5:510;
+ let body='';
+ for(let v=0;v<=100;v+=20){
+  const y=baseline-v/100*plotHeight;
+  body+='<path d="M55 '+y+' H'+(width-15)+'" stroke="#dfe8ee" stroke-dasharray="4 4"/><text x="38" y="'+(y+5)+'" text-anchor="middle" fill="#718293" font-size="'+(screenWidth?15:13)+'">'+n(v)+'</text>';
+ }
+ rows.forEach((r,i)=>{
+  const x=65+i*gap+gap/2,color=colors[Number(r.id.slice(1))-1]||colors[i%colors.length],value=r.visual;
+  body+='<g data-report-detail="'+escape(r.id)+'" role="button" tabindex="0" aria-label="'+escape(tx(r.name))+'" class="report-chart-target">';
+  if(numeric(value))body+='<rect x="'+(x-19)+'" y="'+(baseline-value/100*plotHeight)+'" width="38" height="'+Math.max(1,value/100*plotHeight)+'" rx="7" fill="'+color+'"/><text x="'+x+'" y="'+(baseline-value/100*plotHeight-12)+'" text-anchor="middle" fill="'+color+'" font-size="'+(screenWidth?19:17)+'">'+n(value)+'</text>';
+  else body+='<text x="'+x+'" y="'+(baseline-12)+'" text-anchor="middle" fill="#98a8b4">—</text>';
+  body+=textLines(names[i],x,baseline+28,{size,color,dir})+'</g>';
+ });
  return svg(body,width,height,label,'weighted-columns');
 }
 function qualityRows(counts,labels){

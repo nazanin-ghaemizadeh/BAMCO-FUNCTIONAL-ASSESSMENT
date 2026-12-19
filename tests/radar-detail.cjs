@@ -33,70 +33,129 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  assert.equal(axes.length,22);
  assert(axes.every(r=>Math.abs(r.weight-1/22)<1e-12&&r.visual>0&&r.visual<=100));
  const charts=w.BAMCO_REPORT_CHARTS,stage=d.createElement('div');
- for(const locale of [0,1,2])for(const count of [3,8,15,21,22]){
+ const denseSizes=[3,4,5,8,9,10,15,20,21,22];
+ let frame;
+ const compact=s=>s.replace(/\s/g,'');
+ for(const locale of [0,1,2])for(const count of denseSizes){
   const points=axes.slice(0,count).map(a=>({...a,name:a.labels[locale]}));
   stage.innerHTML=charts.subRadar(points,{dir:locale?'ltr':'rtl',label:'Chart',n:(x,d)=>x.toFixed(d||0)});
   const svg=stage.querySelector('svg'),[,,width,height]=svg.getAttribute('viewBox').split(' ').map(Number);
-  const colors=Array.from(svg.querySelectorAll('polygon[opacity]'),el=>el.getAttribute('fill'));
-  assert.equal(new Set(colors).size,Math.min(count,charts.colors.length));
-  const targets=svg.querySelectorAll('.rd-axis-target'),boxes=[];
+  frame??=svg.getAttribute('viewBox');
+  assert.equal(svg.getAttribute('viewBox'),frame,'Changing language or axis count should not resize the chart');
+  const targets=svg.querySelectorAll('.rd-axis-target'),boxes=[],colors=new Set();
+  const areas=svg.querySelectorAll('polygon[opacity]');
+  assert.equal(areas.length,count);
   assert.equal(targets.length,count);
   targets.forEach((g,i)=>{
    assert.equal(g.dataset.pointGroup,String(i));
-   const label=g.querySelector('.rd-axis-full text');
-   assert.equal(label.textContent.replace(/\s/g,''),points[i].name.replace(/\s/g,''));
-   assert.equal(label.getAttribute('fill'),colors[i]);
-   assert.equal(label.nextElementSibling.textContent,points[i].visual.toFixed(1));
-   const rect=g.querySelector('rect');
+   const label=g.querySelector('.rd-axis-name');
+   assert.equal(compact(label.textContent),compact(points[i].name));
+   assert.equal(g.querySelector('.rd-axis-value').textContent,points[i].visual.toFixed(1));
+   assert.equal(label.getAttribute('fill'),areas[i].getAttribute('fill'));
+   assert.equal(label.getAttribute('fill'),g.querySelector('.rd-axis-dot').getAttribute('fill'));
+   colors.add(label.getAttribute('fill'));
+   const rect=g.querySelector('.rd-axis-caption rect');
    const [x,y,w,h]=['x','y','width','height'].map(k=>Number(rect.getAttribute(k)));
-   assert(x>=0&&y>=0&&x+w<=width&&y+h<=height,'Label outside chart');
+   assert(w>0&&h>0&&x>=0&&y>=0&&x+w<=width&&y+h<=height,'Label outside chart');
    for(const b of boxes)assert(x+w<=b.x||b.x+b.w<=x||y+h<=b.y||b.y+b.h<=y,'Overlapping labels');
    boxes.push({x,y,w,h});
   });
+  assert.equal(colors.size,Math.min(count,charts.radarColors.length),'Distinct colors identify the axes');
  }
  const previousPolicy=policy.active;
  policy.active={mode:'equal'};
  const local=R.radarSubcriteria(R.build(snapshot),'C1');
  assert.deepEqual(Array.from(local,r=>r.visual),[55,70,80,100]);
  policy.active=previousPolicy;
- const choose=value=>{
-  const picker=get('#reportRadarCriterion');picker.value=value;picker.dispatchEvent(new w.Event('change',{bubbles:true}));
+ const card=s=>get('.rd-radar-card '+s);
+ const axis=id=>card('.rd-axis-target[data-radar-criterion="'+id+'"]');
+ const press=(el,key)=>el.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+ const click=el=>el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+ const back=()=>card('button[data-radar-criterion=""]').click();
+ const step=dir=>card('button[data-radar-step="'+dir+'"]').click();
+ const checkMode=(kind,count)=>{
+  const chart=card('[data-report-chart="'+kind+'"]');
+  assert(chart,'Chart missing: '+kind);
+  assert(!card('select'),'Radar does not use a dropdown');
+  assert(!card('details'),'Mobile labels must not require expanding a list');
+  const keys=d.querySelectorAll('.rd-radar-card .rd-axis-key li button');
+  const targets=chart.querySelectorAll('.rd-axis-target');
+  assert.equal(keys.length,count);
+  assert.equal(targets.length,count);
+  if(count>=3)assert.equal(chart.getAttribute('viewBox'),frame,'Both levels use the same chart frame');
+  for(const [i,target] of targets.entries()){
+   assert.equal(target.getAttribute('role'),'button');
+   assert.equal(target.getAttribute('tabindex'),'0');
+   assert(compact(keys[i].textContent).includes(compact(target.querySelector('.rd-axis-name').textContent)));
+  }
  };
  get('#workspaceMain').hidden=get('#caseView').hidden=false;
  let writes=0;
  api.open(snapshot,()=>writes++,false);api.openDashboard();await tick();
  const original=board.exportCharts(false)[2].svg,priorWrites=writes,before=board.model().final;
- assert.equal(get('#reportRadarCriterion').options.length,R.criteria.length+1);
- assert(get('[data-report-chart="weighted-radar"]'));
- choose('C1');assert(get('[data-report-chart="weighted-subcriteria-radar"]'));
- assert.equal(d.querySelectorAll('.rd-axis-key li').length,3);
+ checkMode('weighted-radar',3);
+ for(const id of ['C1','C4','C11'])assert(axis(id));
+ assert(!axis('C2'),'Unscored criteria should not add empty axes');
+ click(axis('C1').querySelector('.rd-axis-name'));
+ checkMode('weighted-subcriteria-radar',3);
+ // Subcriterion labels, keyboard activation and the compact key all open the evidence.
+ for(const action of [
+  ()=>click(card('.rd-axis-target .rd-axis-name')),
+  ()=>press(card('.rd-axis-target'),'Enter'),
+  ()=>card('.rd-axis-key button').click()
+ ]){
+  action();
+  const dialog=get('.rd-point-dialog');
+  assert(dialog);
+  assert.equal(dialog.querySelectorAll('.rd-point-record').length,3,'Two A occurrences and the B answer belong to the selected axis');
+  dialog.remove();
+ }
+ step(1);checkMode('weighted-subcriteria-bars',1);
+ step(1);checkMode('weighted-subcriteria-bars',2);
+ step(1);checkMode('weighted-subcriteria-radar',3);
+ step(-1);checkMode('weighted-subcriteria-bars',2);
+ back();checkMode('weighted-radar',3);
+ card('.rd-axis-key button[data-radar-criterion="C4"]').click();
+ checkMode('weighted-subcriteria-bars',1);
+ back();press(axis('C1'),'Enter');checkMode('weighted-subcriteria-radar',3);
+ assert.equal(d.activeElement,card('button[data-radar-criterion=""]'),'Keyboard users should be able to return immediately');
  assert.equal(board.exportCharts(false)[2].svg,original);
  assert.equal(board.model().final,before);
  assert.equal(writes,priorWrites);
- assert(!get('.rd-axis-key').open);
- get('.rd-axis-target tspan').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
- assert(get('.rd-point-dialog'));
- get('.rd-point-dialog').remove();
- get('.rd-axis-target').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
- assert(get('.rd-point-dialog'));
- get('.rd-point-dialog').remove();
- get('.rd-axis-key button').click();
- assert(get('.rd-point-dialog'));
- get('.rd-point-dialog').remove();
- w.matchMedia=()=>({matches:true});
- choose('C11');assert(get('[data-report-chart="weighted-subcriteria-bars"]'));
- assert(get('.rd-axis-key').open);
- assert.equal(new Set(Array.from(d.querySelectorAll('.rd-axis-target path'),el=>el.getAttribute('stroke'))).size,2);
- choose('C4');assert.equal(d.querySelectorAll('.rd-axis-key li').length,1);
- choose('C2');assert(get('#reportRadarContent .report-empty'));
- choose('C1');get('[data-report-tab="summaryNav"]').click();get('[data-report-tab="overview"]').click();
+ get('[data-report-tab="summaryNav"]').click();get('[data-report-tab="overview"]').click();
  for(const [i,lang] of [[1,'en'],[2,'zh'],[0,'fa']]){
   w.BAMCO_I18N.setLanguage(lang);await tick();
-  assert.equal(get('#reportRadarCriterion').value,'C1');
-  assert(get('.rd-axis-key').textContent.includes(catalog[0].items[0][i]));
+  checkMode('weighted-subcriteria-radar',3);
+  assert(card('.rd-axis-key').textContent.includes(catalog[0].items[0][i]));
  }
- choose('');assert(get('[data-report-chart="weighted-radar"]'));
+ // A live update rebuilds the selected subchart and its values without changing the level.
+ const firstValue=()=>card('.rd-axis-value').textContent;
+ const previous=firstValue(),changed=structuredClone(snapshot);
+ changed.missions['drive:1'].customTests[0].score=1;
+ api.applyReconciledSnapshot(changed);
+ checkMode('weighted-subcriteria-radar',3);
+ assert.notEqual(firstValue(),previous);
+ assert.equal(firstValue(),(35).toLocaleString('fa-IR'));
+ back();checkMode('weighted-radar',3);
+ assert.equal(writes,priorWrites);
+ // Subsets with a single main criterion or only two still support the same navigation.
+ for(const count of [1,2]){
+  api.applyReconciledSnapshot({setupComplete:true,missions:{'drive:1':{customTests:[item('A',1,0,9),item('H',4,0,5)].slice(0,count)}}});
+  checkMode('weighted-radar',count);
+  press(axis('C1'),' ');checkMode('weighted-subcriteria-bars',1);
+  assert.equal(!!card('button[data-radar-step]'),count>1,'Skip directional controls when only one criterion is scored');
+  back();checkMode('weighted-radar',count);
+ }
+ // Losing the selected criterion to a live score removal must return to the overview.
+ press(axis('C1'),'Enter');
+ api.applyReconciledSnapshot({setupComplete:true,missions:{'drive:1':{customTests:[item('H',4,0,5)]}}});
+ checkMode('weighted-radar',1);
+ assert(axis('C4'));
+ api.applyReconciledSnapshot({setupComplete:true});
+ assert(!card('select'));
+ assert(!card('.rd-axis-target'),'No scored data must not display the previous radar');
+ assert(card('.report-empty'));
  assert.deepEqual(errors,[]);
  w.close();
- console.log('PASS radar detail: active weights, repeated questions, sparse data, localized labels, navigation, unchanged scores and exports.');
+ console.log('PASS radar detail: weights, stable labels and sizing, direct navigation, keyboard, sparse data, live refresh and unchanged exports.');
 })().catch(err=>{console.error(err);process.exit(1)});

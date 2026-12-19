@@ -717,33 +717,61 @@ dialog.rd-dialog>header button:hover{background:#fff1ef;color:#a63435;border-col
  .rd-dialog-body dl div{padding:9px}
 }
 
-/* Full-width colored radar. Only compact viewports use the numbered axis key. */
+/* One chart frame and navigation pattern for both levels. */
 .rd-radar-card {container:rd-radar / inline-size}
-.rd-sub-radar figure {margin:0;min-width:0}
-.rd-sub-stage svg {display:block;width:100%;max-width:1060px;margin:auto;font-family:inherit}
-.rd-sub-stage svg[data-report-chart=weighted-subcriteria-bars] {max-width:690px}
+#reportRadarContent {scroll-margin-top:14px}
+.rd-radar-nav {display:grid;grid-template-columns:1fr minmax(0,2fr) 1fr;align-items:center;gap:12px;padding:8px 12px;border-radius:14px;background:#f5faf8;border:1px solid #e0ede7;line-height:1.55;text-align:center}
+.rd-radar-nav>span {grid-column:2/-1;text-align:end;color:#45675d;font-size:16px}
+.rd-radar-nav>strong,.rd-radar-steps,#assessmentDashboard .rd-radar-nav button {display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.rd-radar-nav>strong {color:#185645;font-size:18px;overflow-wrap:anywhere}
+.rd-radar-nav>:first-child {justify-self:start}
+.rd-radar-steps {justify-self:end;gap:5px}
+#assessmentDashboard .rd-radar-nav button {min-width:0;width:auto;min-height:39px;margin:0;padding:5px 12px;border:1px solid #c9ded6;border-radius:10px;background:white;color:#1b5948;font:inherit;font-size:16px;font-weight:bold;box-shadow:none;cursor:pointer;white-space:nowrap;line-height:1.4}
+#assessmentDashboard .rd-radar-nav button:is(:hover,:focus-visible) {background:#e5f4ec;border-color:#76ae98;color:#104736}
+.rd-radar-steps .rd-icon {width:15px;height:15px;stroke-width:2.4;transform:rotate(90deg)}
+.rd-radar-steps button:last-child .rd-icon {transform:rotate(-90deg)}
+[dir=rtl] .rd-radar-steps .rd-icon {transform:rotate(-90deg)}
+[dir=rtl] .rd-radar-steps button:last-child .rd-icon {transform:rotate(90deg)}
+.rd-radar-figure {margin:14px 0 0;min-width:0}
+.rd-radar-figure figcaption {color:#506860;font-size:16px;text-align:center;margin:10px auto 0;line-height:1.65}
+.rd-radar-stage svg {display:block;width:100%;height:auto;max-width:1180px;margin:auto;font-family:inherit}
+.is-sparse .rd-radar-stage svg {max-width:780px}
 .rd-axis-target {cursor:pointer;-webkit-tap-highlight-color:transparent}
 #assessmentDashboard .rd-axis-target:focus {outline:none;box-shadow:none}
-.rd-axis-target:is(:hover,:focus-visible) .rd-axis-full rect {fill-opacity:.1}
-.rd-axis-target:is(:hover,:focus-visible)>circle {stroke:#204968;stroke-width:3}
-.rd-axis-target:is(:hover,:focus-visible) .rd-axis-index circle {stroke:#173e55;stroke-width:3}
-.rd-sub-radar figcaption {color:#506860;font-size:15px;line-height:1.75;text-align:center;margin:10px auto 16px}
-.rd-sub-radar .rd-axis-key {min-width:0;border:var(--edge);border-radius:14px;overflow:hidden}
-.rd-axis-key summary {padding:10px 16px;background:#f4f9f7;color:#235345;cursor:pointer;font-weight:bold}
-.rd-axis-key ol {list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#e4ede8}
+.rd-axis-target:is(:hover,:focus-visible) .rd-axis-hit {fill-opacity:.07}
+.rd-axis-target:is(:hover,:focus-visible) .rd-axis-chip {fill-opacity:.16}
+.rd-axis-target:is(:hover,:focus-visible) :is(.rd-axis-ray,.rd-axis-link) {stroke-opacity:1;stroke-width:2}
+.rd-axis-target:is(:hover,:focus-visible) :is(.rd-axis-dot,.rd-axis-index circle) {stroke:#204968;stroke-width:3}
+.rd-axis-target:focus-visible .rd-axis-hit {stroke:#245f71;stroke-width:2}
+.rd-axis-key {display:none;list-style:none;padding:0;margin:10px 0 0;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#e4ede8;border:var(--edge);border-radius:14px;overflow:hidden}
 .rd-axis-key li {background:white}
-#assessmentDashboard .rd-axis-key button {display:grid;grid-template-columns:2em minmax(0,1fr) max-content;align-items:center;gap:12px;width:100%;height:100%;margin:0;padding:11px 12px;border:0;border-radius:0;background:#fff;color:var(--ink);font:inherit;line-height:1.5;text-align:start;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
+#assessmentDashboard .rd-axis-key button {display:grid;grid-template-columns:2em minmax(0,1fr) max-content;align-items:center;gap:9px;width:100%;height:100%;margin:0;padding:10px;border:0;border-radius:0;background:#fff;color:var(--ink);font:inherit;font-size:16px;line-height:1.5;text-align:start;white-space:normal;overflow-wrap:anywhere;box-shadow:none;cursor:pointer}
 #assessmentDashboard .rd-axis-key button:is(:hover,:focus-visible) {background:#f4faf8;outline-offset:-3px}
 .rd-axis-key button b {display:grid;place-items:center;aspect-ratio:1;border-radius:50%;background:var(--axis);color:#fff}
-.rd-axis-key button small {display:block;color:#506960;font-size:15px;font-weight:400}
-.rd-axis-key button strong {color:#195b8e;text-align:center;font-size:19px}
-@container rd-radar (max-width:760px){
- .rd-sub-stage:has([data-report-chart=weighted-subcriteria-radar]) {position:relative;overflow:hidden;width:min(100%,500px);margin:auto;aspect-ratio:1}
- .rd-sub-stage svg[data-report-chart=weighted-subcriteria-radar] {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:188%;max-width:none}
- .rd-sub-stage .rd-axis-full {display:none}
- .rd-sub-stage .rd-axis-index {display:inline}
- .rd-axis-key ol {grid-template-columns:minmax(0,1fr)}
- #assessmentDashboard .rd-axis-key button {padding:9px 8px;gap:8px;font-size:16px}
+.rd-axis-key button small {display:block;color:#506960;font-size:14px;font-weight:400}
+.rd-axis-key button strong {color:var(--axis);font-size:19px}
+.rd-axis-key button i {grid-column:1/-1;background:#e9f1ef;border-radius:5px;height:7px}
+.rd-axis-key button i::before {content:"";display:block;width:var(--value);height:100%;background:var(--axis);border-radius:inherit}
+@container rd-radar (max-width:840px){
+ .rd-radar-stage {position:relative;overflow:hidden;width:min(100%,480px);margin:auto;aspect-ratio:1}
+ /* Center the visible square on the hub at (600,352) in the shared 1200 x 680 SVG. */
+ .rd-radar-stage svg {position:absolute;top:50%;left:50%;transform:translate(-50%,-51.7647%);width:182%;max-width:none}
+ .rd-radar-stage .rd-axis-full,.is-sparse .rd-radar-stage {display:none}
+ .rd-radar-stage .rd-axis-index {display:inline}
+ .rd-axis-key {display:grid}
+ .rd-radar-nav {grid-template-columns:auto 1fr auto}
+}
+@container rd-radar (max-width:640px){
+ .rd-radar-nav {grid-template-columns:auto auto;gap:8px;padding:8px}
+ .rd-radar-nav>strong:not(:first-child),.rd-radar-nav>span {grid-row:2;grid-column:1/-1;text-align:center}
+ .rd-radar-nav>strong:first-child {grid-column:1/-1;justify-self:center}
+ #assessmentDashboard .rd-radar-nav button {padding:6px 9px;gap:4px;min-height:42px}
+ .rd-axis-key {grid-template-columns:minmax(0,1fr)}
+}
+@container rd-radar (max-width:370px){
+ .rd-radar-nav {grid-template-columns:1fr}
+ .rd-radar-nav>:first-child,.rd-radar-steps {justify-self:center}
+ .rd-radar-steps {grid-row:3}
 }
 
 /* Final report: independent language and chapter choices. */

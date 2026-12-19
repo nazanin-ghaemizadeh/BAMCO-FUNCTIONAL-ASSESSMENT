@@ -40,29 +40,65 @@ function histogram(){
  </div>`;
 }
 function radar(rows,compare=false,titleText='',color){return chartFrame(Charts.radar(R.criteria,[{title:titleText,rows,color}],{...chartOptions(t('radar')),compare}),compare?'comparison-radar-separate':'weighted-radar')}
+const radarCriteria=()=>model.rows.filter(r=>r.visual>0);
 function radarContent(){
- const criterion=R.criteria.find(c=>c.id===view.radarCriterion);
- if(!criterion)return model.rows.some(r=>r.visual>0)?radar(model.rows):empty();
- const axes=R.radarSubcriteria(model,criterion.id);
- if(!axes.length)return empty('radarEmpty');
+ const main=radarCriteria(),selected=main.find(c=>c.id===view.radarCriterion);
+ view.pointGroups=[];
+ if(!selected)view.radarCriterion='';
+ if(!main.length)return empty();
+ const axes=selected?R.radarSubcriteria(model,selected.id):main;
  const locale={fa:0,en:1,zh:2}[lang()];
- const rows=axes.map(r=>({...r,name:r.labels?.[locale]||tx(r.name)}));
- const heading=t('subRadar')+' · '+tx(criterion.name);
- view.pointGroups=axes.map((r,i)=>({criterion:criterion.id,subs:[r.name],label:rows[i].name}));
- const key=rows.map((r,i)=>`<li style="--axis:${Charts.colors[i%Charts.colors.length]}"><button type="button" aria-haspopup="dialog" data-point-group="${i}">
-   <b>${n(i+1)}</b><span>${esc(r.name)}<small>${t('average')} <bdi>${n(r.avg,2)} / ${n(10)}</bdi> · ${t('weight')} <bdi>${n(r.weight*100,2)}${pct()}</bdi></small></span>
-   <strong>${n(r.visual,2)}<small>${t('out100')}</small></strong></button></li>`).join('');
- const compact=window.matchMedia?.('(max-width:1020px)').matches;
- return `<div class="rd-sub-radar"><figure>
-   <div class="rd-sub-stage">${Charts.subRadar(rows,chartOptions(heading))}</div>
-   <figcaption>${rows.length<3?t('radarFew')+' ':''}${t('radarScale')}</figcaption></figure>
-   <details class="rd-axis-key"${compact?' open':''}><summary>${t('scoredSubs')} · ${n(rows.length)}</summary>
-    <ol>${key}</ol></details></div>`;
+ const rows=axes.map((r,i)=>{
+  const name=selected&&r.labels?.[locale]||tx(r.name);
+  const ink=Charts.radarColors[(selected?i:Number(r.id.slice(1))-1)%Charts.radarColors.length];
+  const hint=[name,t('average')+' '+n(r.avg,2)+' / '+n(10),t('weight')+' '+n(r.weight*100,2)+pct(),t('radarValue')+' '+n(r.visual,2)+' / '+n(100)].join(' · ');
+  return {id:r.id,name,visual:r.visual,ink,hint};
+ });
+ if(selected)view.pointGroups=axes.map((r,i)=>({criterion:selected.id,subs:[r.name],label:rows[i].name,radar:r}));
+ const heading=selected?t('subRadar')+' · '+tx(selected.name):t('allCriteria');
+ const all=icon('overview')+esc(t('allCriteria'));
+ const steps=main.length>1?`<div class="rd-radar-steps">
+  <button type="button" data-radar-step="-1">${icon('down')}${esc(t('radarPrev'))}</button>
+  <button type="button" data-radar-step="1">${esc(t('radarNext'))}${icon('down')}</button>
+ </div>`:'';
+ const nav=selected?`<button type="button" data-radar-criterion="">${all}</button>
+   <strong aria-live="polite">${icon(selected.id)}${esc(tx(selected.name))}</strong>${steps}`:
+  `<strong>${all}</strong><span>${esc(t('radarExplore'))}</span>`;
+ const header='<div class="rd-radar-nav">'+nav+'</div>';
+ if(!rows.length)return header+empty('radarEmpty');
+ const key=rows.map((r,i)=>{
+  const attr=selected?'data-point-group="'+i+'" aria-haspopup="dialog"':'data-radar-criterion="'+esc(r.id)+'"';
+  return `<li style="--axis:${r.ink}"><button type="button" ${attr} title="${esc(r.hint)}">
+   <b>${n(i+1)}</b><span>${esc(r.name)}<small>${esc(t('average'))} <bdi>${n(axes[i].avg,2)} / ${n(10)}</bdi> · ${esc(t('weight'))} <bdi>${n(axes[i].weight*100,2)}${pct()}</bdi></small></span>
+   <strong>${n(r.visual,1)}</strong>
+   ${rows.length<3?'<i aria-hidden="true" style="--value:'+r.visual+'%"></i>':''}</button></li>`;
+ }).join('');
+ const svg=Charts.subRadar(rows,{...chartOptions(heading),overview:!selected});
+ return header+`<figure class="rd-radar-figure${rows.length<3?' is-sparse':''}">
+   <div class="rd-radar-stage">${svg}</div>
+   <ol class="rd-axis-key" aria-label="${esc(heading)}">${key}</ol>
+   ${selected?'<figcaption>'+esc(t('radarInspect'))+'</figcaption>':''}
+  </figure>`;
+}
+function navigateRadar(data,keyboard){
+ const host=$('reportRadarContent'),prior=view.radarCriterion;
+ if(!host)return;
+ if('radarStep' in data){
+  const main=radarCriteria(),index=main.findIndex(c=>c.id===prior);
+  if(index<0)return;
+  view.radarCriterion=main[(index+Number(data.radarStep)+main.length)%main.length].id;
+ }else view.radarCriterion=data.radarCriterion;
+ host.innerHTML=radarContent();
+ if(keyboard){
+  const selector=data.radarStep?'[data-radar-step="'+data.radarStep+'"]':
+   view.radarCriterion?'button[data-radar-criterion=""]':'[data-radar-criterion="'+prior+'"]';
+  const targets=Array.from(host.querySelectorAll(selector));
+  (targets.find(el=>el.getClientRects().length)||targets[0])?.focus({preventScroll:true});
+ }
+ if(host.getBoundingClientRect().top<0)host.scrollIntoView({block:'start',behavior:'instant'});
 }
 function overviewRadar(){
- const choices=[['',t('allCriteria')],...R.criteria.map(c=>[c.id,tx(c.name)])];
- const picker='<div class="rd-detail-filter">'+selector('reportRadarCriterion',t('criterion'),choices,view.radarCriterion||'')+'</div>';
- return card(t('radar'),picker+'<div id="reportRadarContent" aria-live="polite">'+radarContent()+'</div>','','rd-radar-card','radar');
+ return card(t('radar'),'<div id="reportRadarContent">'+radarContent()+'</div>','','rd-radar-card','radar');
 }
 
 const meterColors={
@@ -634,7 +670,8 @@ function observationCards(entries){
 function showPointGroup(index){
  const group=view.pointGroups?.[index];if(!group)return;
  const result=R.pointDetails(model,group.criterion,group.subs);
- const summary=group.subs.length===1?'<div class="report-metrics">'+metric(t('average'),n(result.average,2)+' / '+n(10))+'</div>':'';
+ const extra=group.radar?metric(t('weight'),n(group.radar.weight*100,2)+pct())+metric(t('radarValue'),n(group.radar.visual,2)+' / '+n(100)):'';
+ const summary=group.subs.length===1?'<div class="report-metrics">'+metric(t('average'),n(group.radar?.avg??result.average,2)+' / '+n(10))+extra+'</div>':'';
  popup(group.label,summary+observationCards(result.observations),'rd-point-dialog','focus');
 }
 function showQuality(grade){
@@ -1351,11 +1388,12 @@ function changeTab(tab,extra={}){
 }
 document.addEventListener('click',async event=>{
  if(document.body.dataset.view!=='results')return;
- const b=event.target.closest('button,[data-point],svg [data-point-group],svg [data-report-detail],svg [data-compare-detail],svg [data-mileage]');
+ const b=event.target.closest('button,[data-point],svg [data-point-group],svg [data-radar-criterion],svg [data-report-detail],svg [data-compare-detail],svg [data-mileage]');
  if(!b)return;
  const d=b.dataset;
  if(d.dashboardPdf!==undefined)return reportOptions();
  if(!b.closest('#assessmentDashboard'))return;
+ if('radarCriterion' in d||'radarStep' in d)return navigateRadar(d,!event.detail);
  if(d.bedPin){$('rd-bed-'+d.bedPin)?.focus();return}
  if(d.mileage)return showMileage(d.mileage,d.trip);
  if('classification' in d)return classification();
@@ -1377,11 +1415,6 @@ document.addEventListener('click',async event=>{
 });
 document.addEventListener('change',event=>{
  const el=event.target;if(!el.closest('#assessmentDashboard'))return;
- if(el.id==='reportRadarCriterion'){
-  view.radarCriterion=el.value;
-  $('reportRadarContent').innerHTML=radarContent();
-  return;
- }
  if(el.id==='reportDetailCriterion'){
   view.detail=el.value;render();
   $('reportDetailCriterion')?.closest('.vehicle-dropdown')?.querySelector('.vehicle-dropdown-trigger')?.focus({preventScroll:true});

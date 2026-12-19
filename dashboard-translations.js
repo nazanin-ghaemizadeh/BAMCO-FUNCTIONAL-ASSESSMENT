@@ -1,5 +1,9 @@
 (function(){
 const text={
+ radarExplore:['برای دیدن زیرشاخص‌ها، روی نام یا نقطه هر شاخص بزنید.','Select a criterion name or point to see its subcriteria.','点击指标名称或数据点，查看子指标。'],
+ radarInspect:['برای دیدن جزئیات امتیازدهی، روی نام یا نقطه هر زیرشاخص بزنید.','Select a subcriterion name or point to see its scores.','点击子指标名称或数据点，查看评分详情。'],
+ radarPrev:['قبلی','Previous','上一项'],
+ radarNext:['بعدی','Next','下一项'],
  subRadar:['نمودار وزن‌دار زیرشاخص‌ها','Weighted subcriteria','子指标加权图'],
  radarValue:['مقدار نمودار','Chart value','图表数值'],
  radarScale:['نمره هر زیرشاخص در مقیاس ۱۰۰ در نسبت وزن آن به بیشترین وزن بین زیرشاخص‌های ارزیابی‌شده ضرب می‌شود.','Each score out of 100 is multiplied by its weight divided by the largest weight among scored subcriteria.','各子指标的百分制得分乘以其权重与已评分子指标中最大权重的比值。'],

@@ -42,32 +42,98 @@ function radar(criteria,series,{label,n,tx,dir='rtl',compare=false}){
 }
 function grouped(items,series,{label,n,dir='rtl',detail=false}){const gap=Math.max(135,series.length*27+40),width=Math.max(740,items.length*gap+70),height=550,base=320,plotHeight=270;let body='';for(let v=0;v<=10;v+=2){const y=base-v/10*plotHeight;body+='<path d="M48 '+y+' H'+(width-10)+'" stroke="#dce7ee" stroke-dasharray="4 4"/><text x="25" y="'+(y+5)+'" text-anchor="middle" fill="#6c8192" font-size="14">'+n(v)+'</text>';}
  items.forEach((item,i)=>{const cx=60+gap*i+gap/2,groupWidth=series.length*27;series.forEach((s,j)=>{const v=s.values[item.id],x=cx-groupWidth/2+j*27,color=s.color||seriesColors[j%seriesColors.length];if(numeric(v))body+='<rect x="'+x+'" y="'+(base-v/10*plotHeight)+'" width="20" height="'+Math.max(1,v/10*plotHeight)+'" rx="4" fill="'+color+'"><title>'+escape(s.title)+' · '+escape(item.name)+' · '+n(v)+'</title></rect><text x="'+(x+10)+'" y="'+(base-v/10*plotHeight-9)+'" text-anchor="middle" fill="'+color+'" font-size="13">'+n(v)+'</text>';else body+='<text x="'+(x+10)+'" y="'+(base-9)+'" text-anchor="middle" fill="#8e9da6">—</text>'});body+='<g '+(!detail?'data-compare-detail="'+escape(item.id)+'" role="button" tabindex="0" class="report-chart-target"':'')+'>'+textLines(item.name,cx,base+31,{width:detail?20:16,size:14,dir})+'</g>';});return svg(body,width,height,label,detail?'comparison-test-columns':'comparison-criterion-columns').replace('style="','style="min-width:'+width+'px;')}
-// Numbered axes leave room for the full localized names in the adjacent key.
-function subRadar(rows,{label,n}){
- const count=rows.length,color='#1b7064',grid='#cfdfdc';
- const title=r=>'<title>'+escape(r.name)+' · '+n(r.visual,2)+' / '+n(100)+'</title>';
- const badge=(i,x,y)=>`<circle cx="${x}" cy="${y}" r="16" fill="#e4f3ef" stroke="#abd3c6"/>
-  <text x="${x}" y="${y+6}" fill="#185549" text-anchor="middle" font-size="18" font-weight="bold">${n(i+1)}</text>`;
- const dot=(x,y)=>`<circle cx="${x}" cy="${y}" r="5.5" stroke="white" stroke-width="2" fill="${color}"/>`;
- const scales=[20,40,60,80,100];
- // A polygon would need invented axes when only one or two subscores are available.
- if(count<3){
-  const tracks=rows.map((r,i)=>{
-   const y=25+i*48,x=60+4*r.visual;
-   return `<g>${title(r)}${badge(i,25,y)}<path d="M60 ${y}H460" stroke="#e5eeec" stroke-width="10" stroke-linecap="round"/>
-    <path d="M60 ${y}H${x}" stroke="${color}" stroke-width="10" stroke-linecap="round"/>${dot(x,y)}</g>`;
-  }).join('');
-  const scale=[0,...scales].map(v=>`<text x="${60+4*v}" y="${count*48+18}" fill="#526f68" font-size="16" text-anchor="middle">${n(v)}</text>`).join('');
-  return svg(tracks+scale,490,count*48+28,label,'weighted-subcriteria-bars');
+// Wrap localized names at word boundaries, or individual characters for CJK labels.
+function axisLines(name,limit){
+ const words=String(name).match(/\s*(?:[\u3400-\u9fff]|[^\s\u3400-\u9fff]+)/gu)||[],lines=[];
+ const units=s=>Array.from(s).reduce((w,ch)=>w+(/[\u3400-\u9fff]/.test(ch)?1.05:/[\u200c\u200d]/.test(ch)?0:/[ .ilI1]/.test(ch)?0.32:0.58),0);
+ let line='';
+ for(const word of words){
+  const next=line+word;
+  if(line&&units(next)>limit){lines.push(line);line=''}
+  if(line){line=next;continue}
+  for(const ch of word.trimStart()){
+   if(units(line+ch)>limit){lines.push(line);line=''}
+   line+=ch;
+  }
  }
- const center=Math.max(254,Math.ceil(count*6.2)+28),radius=center-48;
- const point=(i,r)=>[center+Math.sin(2*Math.PI*i/count)*r,center-Math.cos(2*Math.PI*i/count)*r];
+ if(line)lines.push(line);
+ return lines;
+}
+function subRadar(rows,{label,n,dir='rtl'}){
+ const count=rows.length,color=seriesColors[0],grid='#d7e4ec',scales=[20,40,60,80,100];
+ const axisColor=i=>colors[i%colors.length];
+ const target=(r,i)=>{
+  const title=escape(r.name)+' · '+n(r.visual,2)+' / '+n(100);
+  return `<g class="rd-axis-target" role="button" tabindex="0" aria-haspopup="dialog" data-point-group="${i}" aria-label="${title}"><title>${title}</title>`;
+ };
+ const text=(chunks,x,y,ink,size)=>`<text fill="${ink}" font-size="${size}" font-weight="600" direction="${dir}" text-anchor="middle">`+
+   chunks.map((part,k)=>`<tspan x="${x}" y="${y+(k-(chunks.length-1)/2)*25+6}">${escape(part)}</tspan>`).join('')+'</text>';
+ const result=(markup,w,h,kind)=>svg(markup,w,h,label,kind).replace('role="img"','role="group"');
+ // Fewer than three observations cannot define a radar polygon.
+ if(count<3){
+  let y=12;
+  const tracks=rows.map((r,i)=>{
+   const lines=axisLines(r.name,26),ink=axisColor(i),end=36+5.52*r.visual;
+   const title=text(lines,312,y+lines.length*12.5,ink,19);
+   const mid=y+lines.length*25+27;y=mid+42;
+   return target(r,i)+title+`<path d="M36 ${mid}H588" stroke="${ink}" opacity=".13" stroke-width="12" stroke-linecap="round"/>
+     <path d="M36 ${mid}H${end}" stroke="${ink}" stroke-width="12" stroke-linecap="round"/>
+     <circle cx="${end}" cy="${mid}" r="8" fill="${ink}" stroke="white" stroke-width="2"/>
+     <text x="637" y="${mid+6}" fill="${color}" font-size="21" font-weight="bold" text-anchor="middle">${n(r.visual,1)}</text></g>`;
+  }).join('');
+  return result(tracks,680,y,'weighted-subcriteria-bars');
+ }
+ // Pack each side in angular order. Reserve actual line heights before placing the spokes;
+ // the 22-axis groups can grow vertically without reducing the chart or clipping long labels.
+ const axes=rows.map((r,i)=>{
+  const angle=i*2*Math.PI/count,s=Math.sin(angle),c=-Math.cos(angle);
+  const side=Math.abs(s)<1e-6?0:Math.sign(s);
+  const lines=axisLines(r.name,side?12:21);
+  return {s,c,side,lines,h:lines.length*25+12,ink:axisColor(i)};
+ });
+ const sides=[-1,1].map(side=>axes.filter(a=>a.side===side).sort((a,b)=>a.c-b.c));
+ const extent=side=>side.reduce((sum,a)=>sum+a.h,0);
+ const radius=238,span=Math.max(2*(radius+42),...sides.map(extent));
+ const cap=Math.max(...axes.filter(a=>!a.side).map(a=>a.h));
+ const cx=565,cy=span/2+cap+8;
+ for(const side of sides){
+  let top=-span/2,left=extent(side);
+  for(const a of side){
+   const desired=a.c*(radius+24);
+   const y=Math.min(span/2-left,Math.max(top,desired-a.h/2));
+   a.y=cy+y+a.h/2;
+   // Pull labels near the poles inward, keeping the complete box outside the grid.
+   const dy=Math.max(0,Math.abs(a.y-cy)-a.h/2);
+   const edge=Math.sqrt(Math.max(0,radius*radius-dy*dy));
+   a.x=cx+a.side*(Math.max(edge,radius*Math.abs(a.s))+191);
+   top=y+a.h;left-=a.h;
+  }
+ }
+ for(const a of axes)if(!a.side){a.x=cx;a.y=cy+a.c*(span/2+a.h/2)}
+ const point=(i,r)=>[cx+axes[i].s*r,cy+axes[i].c*r];
  const vertices=fn=>rows.map((r,i)=>point(i,radius*fn(r)/100).join(',')).join(' ');
- const rings=scales.map(v=>`<polygon points="${vertices(()=>v)}" stroke="${grid}" fill="${v===100?'#f5faf9':'none'}"/>`).reverse().join('');
- const axes=rows.map((r,i)=>`<g>${title(r)}<path d="M${center} ${center}L${point(i,radius).join(' ')}" stroke="${grid}"/>${badge(i,...point(i,radius+25))}</g>`).join('');
- const shape=`<polygon points="${vertices(r=>r.visual)}" stroke="${color}" stroke-width="3" stroke-linejoin="round" fill="${color}" fill-opacity=".15"/>`;
- const markers=rows.map((r,i)=>`<g>${title(r)}${dot(...point(i,radius*r.visual/100))}</g>`).join('');
- return svg(rings+axes+shape+markers,center*2,center*2,label,'weighted-subcriteria-radar');
+ const sectors=axes.map(({ink},i)=>`<polygon points="${cx},${cy} ${point(i,radius).join(',')} ${point((i+1)%count,radius).join(',')}" fill="${ink}" opacity=".095"/>`).join('');
+ const rings=scales.map(v=>`<polygon points="${vertices(()=>v)}" stroke="${grid}" fill="none"/>`).join('');
+ const spokes=axes.map(({ink},i)=>`<path d="M${cx} ${cy}L${point(i,radius).join(' ')}" stroke="${ink}" stroke-opacity=".42"/>`).join('');
+ const shape=`<polygon points="${vertices(r=>r.visual)}" stroke="${color}" stroke-width="3.3" stroke-linejoin="round" fill="${color}" fill-opacity=".12"/>`;
+ const labels=rows.map((r,i)=>{
+  const {side,x,y,lines,h,ink}=axes[i],w=side?248:430;
+  const valueRadius=radius*r.visual/100;
+  const [dx,dy]=point(i,valueRadius),[mx,my]=point(i,radius+34);
+  // A minimum chord between numbers keeps small weighted scores readable near the origin.
+  const [vx,vy]=point(i,Math.max(valueRadius+28,28/Math.sin(Math.PI/count)));
+  const leader=side?`<path d="M${point(i,radius+3).join(' ')} L${x-side*(w/2+10)} ${y}" stroke="${ink}" stroke-opacity=".5" fill="none"/>`:'';
+  return target(r,i)+`<circle cx="${dx}" cy="${dy}" r="5.5" stroke="white" stroke-width="1.8" fill="${color}"/>
+   <g class="rd-axis-full">${leader}
+    <rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="9" fill="${ink}" fill-opacity="0"/>
+    ${text(lines,x,y,ink,18)}
+    <text x="${vx}" y="${vy+6}" text-anchor="middle" fill="${color}" font-size="16" stroke="white" stroke-width="4" paint-order="stroke">${n(r.visual,1)}</text>
+   </g>
+   <g class="rd-axis-index" display="none"><circle cx="${mx}" cy="${my}" r="19" fill="${ink}"/>
+    <text x="${mx}" y="${my+8}" font-size="23" text-anchor="middle" font-weight="bold" fill="white">${n(i+1)}</text>
+   </g></g>`;
+ }).join('');
+ return result(sectors+rings+spokes+shape+labels,cx*2,cy*2,'weighted-subcriteria-radar');
 }
 window.BAMCO_REPORT_CHARTS={columns,quality,qualityRows,radar,subRadar,grouped,colors,seriesColors,gradeColors};
 })();

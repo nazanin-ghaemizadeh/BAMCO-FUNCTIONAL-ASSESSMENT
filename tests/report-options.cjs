@@ -15,7 +15,9 @@ const until = async check=>{
   const userNote='نقاط قوت\n• فرمان نرم\n• ترمز مناسب';
   const opinion={id:'example',body:userNote,author:'کارشناس',created_at:'2026-03-16T08:30:00Z',can_edit:true,revision:1};
   const row={id,title:'Demo truck',assessment_type:'drive',status:'active',revision:4,
-    snapshot:{setupComplete:true,records:{},missions:{'equipment:general':{F001:'present'}},
+    snapshot:{setupComplete:true,records:{},missions:{'equipment:general':{F001:'present'},
+      'drive:1':{customTests:[{id:'custom-qa',cat:'ایمنی',sub:'ترمز',name:'آزمون اختصاصی',note:'Brake vibration',score:4}],
+        date:'۱۴۰۵/۰۱/۱۲',otherNotes:'行驶异响',startKm:100,endKm:130}},
       config:{body:'Pickup',driveType:'4WD',twoDiff:'yes',bedReadingsMm:{before:{cabLeft:14},after:{cabLeft:15}}}}};
   const errors=[],sources=[],files=[],translations=[],requests=[];
   const vc=new VirtualConsole().on('jsdomError',e=>errors.push(e.message));
@@ -28,11 +30,13 @@ const until = async check=>{
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
   w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
   w.AbortSignal=AbortSignal;
+  let failTranslation=false;
   w.fetch=async(url,options)=>{
     if(String(url).includes('assessment-comment-translation')){
       const {lang,texts}=JSON.parse(options.body);
       translations.push(...texts);
-      return {ok:true,json:async()=>({translations:texts.map((s,i)=>lang==='en'?'Translation '+i:'模拟翻译')})};
+      if(failTranslation)return {ok:false};
+      return {ok:true,json:async()=>({translations:texts.map((s,i)=>lang==='en'?'Translation '+i:lang==='fa'?'ترجمه '+i:'模拟翻译')})};
     }
     return {ok:true,json:async()=>JSON.parse(read('release.json'))};
   };
@@ -83,7 +87,11 @@ const until = async check=>{
   click('[data-report-tab=summaryNav]');
 
   const dialog='.rd-report-options[open]',locale='#rdReportLanguage',create='[data-pdf-create]';
-  const open=()=>{click('[data-dashboard-pdf]');assert(get(dialog))};
+  const open=()=>{
+    click('[data-dashboard-pdf]');assert(get(dialog));
+    assert(!get('[data-pdf-toggle]'));
+    assert(all('[data-pdf-section]').every(field=>field.checked),'Every new dialog starts with all available sections selected');
+  };
   const choose=(lang,sections)=>{
     get(locale).value=lang;get(locale).dispatchEvent(new w.Event('change',{bubbles:true}));
     for(const el of all('[data-pdf-section]'))if(!el.disabled&&el.checked!==sections.includes(el.value))el.click();
@@ -106,12 +114,12 @@ const until = async check=>{
   assert.deepEqual(all(locale+' option').map(el=>el.value).sort(),['en','fa','zh']);
   for(const key of ['executive','bed','opinions','notes','summary','records'])
     assert(get('[data-pdf-section][value="'+key+'"]').checked,key);
-  click('[data-pdf-toggle]');
+  for(const field of all('[data-pdf-section]'))field.click();
   assert(get(create).disabled);click(create);
   assert.equal(sources.length,0);
   click('[data-pdf-section][value="specs"]');
   assert(get(create).disabled,'Cover fields alone are not report chapters');
-  click('[data-pdf-toggle]');assert(!get(create).disabled);
+  click('[data-pdf-section][value="summary"]');assert(!get(create).disabled);
   click('[data-pdf-cancel]');assert(!get(dialog));assert.equal(sources.length,0);
 
   open();choose('en',['opinions','bed']);
@@ -130,7 +138,6 @@ const until = async check=>{
   const count=requests.length;
   open();
   assert.equal(get(locale).value,'en');
-  assert.deepEqual(all('[data-pdf-section]:checked').map(el=>el.value).sort(),['bed','opinions']);
   choose('zh',['summary']);
   const chinese=await submit();
   assert.equal(chinese.lang,'zh');assert.equal(chinese.brand,'巴姆汽车公司');
@@ -163,9 +170,50 @@ const until = async check=>{
   unavailable=false;
   const retry=await submit();
   assert.deepEqual(chapters(retry),['opinions']);
+
+  // An interrupted translation cannot silently produce a partly translated PDF.
+  failTranslation=true;
+  const before=files.length;
+  open();choose('fa',['notes','records']);click(create);
+  await until(()=>!get('[data-dashboard-pdf]').disabled);
+  assert(get(dialog));assert(!get(create).disabled);
+  assert.match(get(dialog+' [role=status]').textContent,/ترجمه/);
+  assert.equal(files.length,before);
+  failTranslation=false;click('[data-pdf-cancel]');
+
+  for(const lang of ['fa','zh','en']){
+    open();
+    const available=all('[data-pdf-section]').map(el=>el.value);
+    choose(lang,available);
+    const report=await submit();
+    assert.equal(report.lang,lang);
+    assert(report.specs.length&&report.executive);
+    assert.deepEqual(chapters(report),available.filter(k=>!['specs','vehiclePhoto','executive'].includes(k)).sort());
+    const forbidden={fa:/\p{Script=Han}/u,zh:/\p{Script=Arabic}/u,en:/[\p{Script=Arabic}\p{Script=Han}]/u}[lang];
+    assert(!forbidden.test(JSON.stringify(report)),'Wrong script in '+lang+' report');
+    const text=JSON.stringify(report.blocks);
+    assert.equal(text.includes('Brake vibration'),lang==='en');
+    assert.equal(text.includes('行驶异响'),lang==='zh');
+    assert.equal(text.includes('آزمون اختصاصی'),lang==='fa');
+    assert.equal(report.blocks.find(b=>b.kind==='opinions').items[0].body.match(/^• /gm)?.length,2);
+    assert(!translations.includes('4WD'));
+  }
+  const link='https://example.test/standards/R13',photo='data:image/png;base64,abc';
+  const mixed={lang:'en',title:'A5 PRO',pictures:[['پشت',photo]],blocks:[
+    {section:'compare',label:'مقایسه',legend:[['خودرو','#ff0000']],rows:[['A5 PRO','۴٫۵']]},
+    {svg:'<svg xmlns="http://www.w3.org/2000/svg" aria-label="نمودار"><text>خودرو</text></svg>'},
+    {section:'technical',rows:[['آزمایش دوباره\n'+link]]}
+  ]};
+  await w.BAMCO_COMMENTS.translateReport(mixed);
+  assert(!/[\p{Script=Arabic}\p{Script=Han}]/u.test(JSON.stringify(mixed)));
+  assert.equal(mixed.pictures[0][1],photo);
+  assert.equal(mixed.title,'A5 PRO');
+  assert.deepEqual(mixed.blocks[0].rows[0],['A5 PRO','4.5']);
+  assert(mixed.blocks[2].rows[0][0].endsWith(link));
+  assert(!translations.some(s=>s.includes('<svg')||s.includes(link)||s.includes(photo)));
   assert.equal(JSON.stringify(api.snapshot()),baseline);
   assert(requests.every(action=>['open','opinions'].includes(action)));
   assert.deepEqual(errors,[]);
   w.close();
-  console.log('PASS report options: expert tab, selection, cancellation, independent languages, bullet translation, failed reads and unchanged case.');
+  console.log('PASS report options: expert tab, selection, cancellation, all chapters in three languages, bullet translation, failed reads and translation retries and unchanged case.');
 })().catch(error=>{console.error(error);process.exit(1)});

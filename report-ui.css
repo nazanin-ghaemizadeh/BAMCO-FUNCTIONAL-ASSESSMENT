@@ -717,25 +717,32 @@ dialog.rd-dialog>header button:hover{background:#fff1ef;color:#a63435;border-col
  .rd-dialog-body dl div{padding:9px}
 }
 
-/* The numbered chart key keeps long subcriterion names readable in all locales. */
+/* Full-width colored radar. Only compact viewports use the numbered axis key. */
 .rd-radar-card {container:rd-radar / inline-size}
-.rd-sub-radar h3 {margin:0 0 16px}
-.rd-sub-radar>div {display:grid;grid-template-columns:1fr 1.08fr;align-items:center;gap:22px}
 .rd-sub-radar figure {margin:0;min-width:0}
-.rd-sub-radar figure svg {display:block;width:100%;max-width:510px;margin:auto}
-.rd-sub-radar figcaption {color:#45645b;font-size:15px;line-height:1.75;margin-block-start:12px}
+.rd-sub-stage svg {display:block;width:100%;max-width:1060px;margin:auto;font-family:inherit}
+.rd-sub-stage svg[data-report-chart=weighted-subcriteria-bars] {max-width:690px}
+.rd-axis-target {cursor:pointer;-webkit-tap-highlight-color:transparent}
+#assessmentDashboard .rd-axis-target:focus {outline:none;box-shadow:none}
+.rd-axis-target:is(:hover,:focus-visible) .rd-axis-full rect {fill-opacity:.1}
+.rd-axis-target:is(:hover,:focus-visible)>circle {stroke:#204968;stroke-width:3}
+.rd-axis-target:is(:hover,:focus-visible) .rd-axis-index circle {stroke:#173e55;stroke-width:3}
+.rd-sub-radar figcaption {color:#506860;font-size:15px;line-height:1.75;text-align:center;margin:10px auto 16px}
 .rd-sub-radar .rd-axis-key {min-width:0;border:var(--edge);border-radius:14px;overflow:hidden}
-.rd-axis-key header {display:flex;justify-content:space-between;padding:10px 14px;background:#edf6f1;font-weight:bold}
-.rd-axis-key ol {list-style:none;padding:0;margin:0;max-height:28rem;overflow:auto;scrollbar-width:thin}
-.rd-axis-key li+li {border-top:var(--edge)}
-#assessmentDashboard .rd-axis-key button {display:grid;grid-template-columns:2em minmax(0,1fr) max-content;align-items:center;gap:12px;width:100%;margin:0;padding:11px 12px;border:0;border-radius:0;background:#fff;color:var(--ink);font:inherit;line-height:1.5;text-align:start;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
+.rd-axis-key summary {padding:10px 16px;background:#f4f9f7;color:#235345;cursor:pointer;font-weight:bold}
+.rd-axis-key ol {list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#e4ede8}
+.rd-axis-key li {background:white}
+#assessmentDashboard .rd-axis-key button {display:grid;grid-template-columns:2em minmax(0,1fr) max-content;align-items:center;gap:12px;width:100%;height:100%;margin:0;padding:11px 12px;border:0;border-radius:0;background:#fff;color:var(--ink);font:inherit;line-height:1.5;text-align:start;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
 #assessmentDashboard .rd-axis-key button:is(:hover,:focus-visible) {background:#f4faf8;outline-offset:-3px}
-.rd-axis-key button b {display:grid;place-items:center;aspect-ratio:1;border-radius:50%;background:#e4f3ef;color:#185549}
+.rd-axis-key button b {display:grid;place-items:center;aspect-ratio:1;border-radius:50%;background:var(--axis);color:#fff}
 .rd-axis-key button small {display:block;color:#506960;font-size:15px;font-weight:400}
-.rd-axis-key button strong {color:#156a57;text-align:center;font-size:19px}
+.rd-axis-key button strong {color:#195b8e;text-align:center;font-size:19px}
 @container rd-radar (max-width:760px){
- .rd-sub-radar>div {grid-template-columns:minmax(0,1fr);gap:14px}
- .rd-sub-radar figure svg {max-width:420px}
+ .rd-sub-stage:has([data-report-chart=weighted-subcriteria-radar]) {position:relative;overflow:hidden;width:min(100%,500px);margin:auto;aspect-ratio:1}
+ .rd-sub-stage svg[data-report-chart=weighted-subcriteria-radar] {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:188%;max-width:none}
+ .rd-sub-stage .rd-axis-full {display:none}
+ .rd-sub-stage .rd-axis-index {display:inline}
+ .rd-axis-key ol {grid-template-columns:minmax(0,1fr)}
  #assessmentDashboard .rd-axis-key button {padding:9px 8px;gap:8px;font-size:16px}
 }
 
@@ -749,7 +756,6 @@ dialog.rd-report-options{width:min(720px,94vw);max-width:96vw;color:#224c41}
 .rd-report-options .rd-pdf-language label,.rd-report-options .rd-pdf-heading strong{font-size:18px;font-weight:700}
 .rd-report-options .rd-pdf-language select{width:min(215px,55%);min-height:42px;font:inherit;color:#204e45;background:#fff;border:1px solid #bdd8cf;border-radius:10px;padding:5px 12px}
 .rd-report-options .rd-pdf-heading{margin:16px 0 8px;line-height:1.55}
-.rd-report-options .rd-pdf-heading button{font:inherit;font-weight:700;font-size:16px;color:#22674f;min-height:32px;padding:3px 6px}
 .rd-report-options .rd-pdf-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px}
 .rd-report-options .rd-pdf-fields label{display:flex;align-items:center;gap:10px;line-height:1.45;cursor:pointer;background:white;
  border-radius:11px;border:1px solid #d5e4de;min-height:42px;padding:7px 12px;font-size:16px;text-align:start}

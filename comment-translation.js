@@ -6,6 +6,7 @@ const pending=[],cache=new Map(),sources=new WeakMap(),previews=new WeakMap();
 const dailyFields='#bamco-day-form input:is([name=driver],[name^=passenger],[name=origin],[name=destination])';
 const fields=dailyFields+',#rdPrompt,textarea[data-fr-note],textarea[data-note],textarea[data-custom-note],textarea[data-inspection-comment],textarea[name="otherNotes"],textarea[name="breakdownCause"],textarea[name="correctiveAction"]';
 const labels={en:['Translating…','Translation unavailable · Retry','Edit original'],zh:['翻译中…','翻译失败，点击重试','编辑原文']};
+const invalidScript={fa:/\p{Script=Han}/u,en:/[\p{Script=Arabic}\p{Script=Han}]/u,zh:/\p{Script=Arabic}/u};
 const needs=(value,lang)=>!!labels[lang]&&(/[\u0600-\u06ff]/.test(value)||(lang==='zh'?/^(?!.*[\u3400-\u9fff]).*[a-z]{3}/is:/[\u3400-\u9fff]/).test(value));
 let running=false;
 async function drain(){
@@ -24,7 +25,7 @@ async function drain(){
     body:JSON.stringify({lang,texts:batch.map(i=>i.text)}),signal:AbortSignal.timeout(65000)});
    if(!res.ok)throw Error();
    const {translations}=await res.json();
-   if(!Array.isArray(translations)||translations.length!==batch.length||translations.some(s=>typeof s!=='string'||!s.trim()||/[\u0600-\u06ff]/.test(s)))throw Error();
+   if(!Array.isArray(translations)||translations.length!==batch.length||translations.some(s=>typeof s!=='string'||!s.trim()||invalidScript[lang].test(s)))throw Error();
    batch.forEach((item,i)=>item.resolve(translations[i]));
   }catch{for(const item of batch){cache.delete(item.key);item.reject(new Error('Comment translation failed'))}}
  }
@@ -40,6 +41,9 @@ function part(text,lang){
 }
 async function translate(value,lang=language()){
  if(!value||!needs(value,lang))return value;
+ return translateText(value,lang);
+}
+async function translateText(value,lang){
  const pieces=[];
  while(value.length>3000){
   const cut=Math.max(value.lastIndexOf(' ',3000),value.lastIndexOf('\n',3000));
@@ -103,35 +107,95 @@ const observer=new MutationObserver(records=>{
 observer.observe(document.body,{subtree:true,childList:true});
 observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 document.addEventListener('focusout',e=>{if(e.target.matches(fields))queueMicrotask(()=>{if(e.target.isConnected)preview(e.target,language())})});
-// Work on the export copy only. Keep citations, scores and the stored report intact.
+// The report is built in its own locale. Only unresolved display text belongs in translation
+// requests, never chart markup, links, photos, scores, case IDs or the original assessment.
+function reportText(value,lang){
+ const plain=window.BAMCO_I18N?.plainHeh?.(value)??value;
+ if(lang==='fa')return plain.replace(/ك/g,'ک').replace(/ي/g,'ی');
+ return plain.replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632)
+  .replace(/٫/g,'.').replace(/٬/g,',').replace(/٪/g,'%').replace(/،/g,lang==='zh'?'，':',').replace(/؛/g,lang==='zh'?'；':';');
+}
+function needsReport(value,lang,identifier=false){
+ if(invalidScript[lang].test(value))return true;
+ if(lang==='en'||identifier)return false;
+ // Keep model identifiers, units and technical abbreviations like A5 PRO, TCU and 4L.
+ let prose=value.replace(/\b(?:mm|cm|km|kmh|kph|rpm|bar|kPa|MPa|Nm|kW|kWh|dB|kg|mL|L|Hz|mph|psi|VIN|ECU|CAN|USB|Type-C|eCall|Apple CarPlay|Android Auto|Wi-Fi)\b/g,'');
+ // Localized test names include the original drive mode or term for reference.
+ if(/[\p{Script=Han}\p{Script=Arabic}]/u.test(value)){
+  prose=prose.replace(/\b(?:Auto Hold|Eco|Normal \/ Comfort|Sport(?:\/Manual)?|Snow \/ Slippery|Terrain)\b/g,'')
+   .replace(/\((?:Takeover Request|Intermittent|Coast-down|Start–Stop|Tip-in|Tip-out|Gear Hunting|Downhill Gear Holding|Thermal Derating|Squeak\/Rattle\/Buzz|Whine)\)/g,'');
+ }
+ return /\b[a-zA-Z]*[a-z][a-zA-Z]{2,}\b/.test(prose)||/\b[A-Z][a-z]+\b/.test(prose)||/\b[A-Z]{5,}\s+[A-Z]{4,}\b/.test(prose);
+}
 async function translateReport(source){
- const lang=source.lang;
- if(lang==='fa')return;
- const jobs=[];
- const localize=(row,index,freeText=false)=>{
-  const raw=row[index];
-  if(typeof raw!=='string'||(!freeText&&!/[\u0600-\u06ff]/.test(raw)))return;
-  const lines=raw.split('\n');
-  jobs.push(Promise.all(lines.map(async s=>{
-   const prefix=s.match(/^\s*•\s*/)?.[0]||'',value=s.slice(prefix.length);
-   if(/^https?:\/\//i.test(value.trim())||!value.trim())return s;
-   return prefix+await translate(value,lang);
-  })).then(parts=>{row[index]=parts.join('\n')}));
+ const lang=source.lang,jobs=[],charts=[];
+ const translateLine=async(line,identifier)=>{
+  if(!line.trim())return line;
+  const parts=line.split(/(https?:\/\/\S+)/i);
+  if(parts.length>1)return (await Promise.all(parts.map((s,i)=>i%2?s:translateLine(s,identifier)))).join('');
+  const prefix=line.match(/^\s*•\s*/)?.[0]||'';
+  const value=reportText(line.slice(prefix.length),lang);
+  if(!needsReport(value,lang,identifier))return prefix+value;
+  const translated=reportText(await translateText(value.trim(),lang),lang).trim();
+  if(invalidScript[lang].test(translated))throw Error('Incorrect report language');
+  return prefix+value.replace(/\S[\s\S]*\S|\S/,()=>translated);
  };
- localize(source,'title');
- for(const pair of source.specs||[])localize(pair,1);
- for(const row of source.executive?.attention||[]){localize(row,0);localize(row,1)}
+ function localize(obj,key,identifier=false){
+  const value=obj?.[key];
+  if(typeof value!=='string'||!value.trim())return;
+  const normalized=reportText(value,lang);
+  if(!needsReport(normalized,lang,identifier)&&!value.includes('://')){obj[key]=normalized;return}
+  jobs.push(Promise.all(value.split('\n').map(line=>translateLine(line,identifier)))
+    .then(lines=>{obj[key]=lines.join('\n')}));
+ }
+ const cells=(row,identifiers=false)=>row?.forEach((_,i)=>localize(row,i,identifiers));
+ const pictures=list=>list?.forEach(entry=>localize(entry,0));
+ for(const key of ['brand','subtitle','specTitle','date','weight','result','provisional','final','out','answered'])localize(source,key);
+ localize(source,'title',true);
+ for(const key of Object.keys(source.reportLabels||{}))localize(source.reportLabels,key);
+ for(const pair of source.specs||[])cells(pair);
+ for(const band of source.bands||[]){localize(band,0);localize(band,1)}
+ pictures(source.pictures);
+ const executive=source.executive;
+ if(executive){
+  for(const field of ['metrics','attention'])for(const row of executive[field]||[])cells(row);
+  cells(executive.attentionHeads);
+  for(const group of executive.groups||[])localize(group,'label');
+ }
+ let chapter;
  for(const block of source.blocks){
-  if(block.kind==='opinions')for(const entry of block.items){
-   localize(entry,'author');localize(entry,'body',true);
+  if(block.section)chapter=block.section;
+  localize(block,'label',chapter==='compare');
+  localize(block,'caption');
+  cells(block.heads,chapter==='compare');
+  for(const pair of block.legend||[])localize(pair,0,true);
+  for(const panel of block.panels||[])localize(panel,'dayLabel');
+  for(const group of block.groups||[])localize(group,'label');
+  if(block.kind==='highlights')for(const highlight of block.items){
+   localize(highlight,'label');
+   for(const item of highlight.items)localize(item,'name');
   }
-  for(const row of block.rows||[]){
-   if(!Array.isArray(row))continue;
-   row.forEach((_,i)=>localize(row,i,row.length>1&&(block.kind==='analysis'||i===block.commentColumn||(block.kind==='notes'&&i===row.length-1))));
+  if(block.kind==='opinions')for(const item of block.items){
+   localize(item,'author',true);localize(item,'body');localize(item,'date');
   }
-  for(const picture of block.pictures||[])localize(picture,0);
+  for(const row of block.rows||[])if(Array.isArray(row))cells(row,chapter==='compare');
+  pictures(block.pictures);
+  if(block.svg&&invalidScript[lang].test(block.svg)){
+   const doc=new DOMParser().parseFromString(block.svg,'image/svg+xml');
+   if(doc.querySelector('parsererror'))throw Error('Invalid report chart');
+   for(const node of doc.querySelectorAll('text,tspan,title,desc')){
+    if(node.childElementCount)continue;
+    localize(node,'textContent',true);
+   }
+   for(const node of doc.querySelectorAll('[aria-label]')){
+    const value=node.getAttribute('aria-label');
+    jobs.push(translateLine(value,true).then(s=>node.setAttribute('aria-label',s)));
+   }
+   charts.push([block,doc]);
+  }
  }
  await Promise.all(jobs);
+ for(const [block,doc] of charts)block.svg=new XMLSerializer().serializeToString(doc.documentElement);
 }
 window.BAMCO_COMMENTS={translate,preview,translateReport};
 scan(document);

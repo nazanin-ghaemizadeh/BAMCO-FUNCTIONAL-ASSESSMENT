@@ -116,12 +116,14 @@ Object.assign(text,{
 });
 Object.assign(text,{
  opinions:['نظر نهایی خبره','Final expert opinion','专家最终意见'],
+ regularGasoline:['بنزین معمولی','Regular gasoline','普通汽油'],
+ premiumGasoline:['بنزین سوپر','Premium gasoline','高标号汽油'],
+ dieselFuel:['گازوئیل','Diesel','柴油'],
+ gasolineFuel:['بنزین','Gasoline','汽油'],
  reportOptions:['تنظیمات گزارش نهایی','Final report settings','最终报告设置'],
  reportLanguage:['زبان گزارش','Report language','报告语言'],
  reportSections:['بخش‌های گزارش','Report sections','报告章节'],
  reportCover:['روی جلد','On the cover','封面内容'],
- selectChapters:['انتخاب همه','Select all','全选'],
- clearChapters:['برداشتن همه','Clear all','取消全选'],
  selectOneChapter:['حداقل یک بخش گزارش را انتخاب کنید.','Select at least one report section.','请至少选择一个报告章节。'],
  createPDF:['دریافت گزارش PDF','Download PDF','下载 PDF'],
  reportCancel:['انصراف','Cancel','取消'],

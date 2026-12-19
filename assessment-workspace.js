@@ -1150,8 +1150,8 @@ window.addEventListener('beforeunload',event => {
 window.BAMCO_CASES={
  async prepareReportLanguage(locale){
   if(!['fa','en','zh'].includes(locale))throw Error('Unsupported report language');
-  if(locale==='zh')loadStyles('zh').catch(()=>{});
-  await loadDictionary(locale);
+  const styles=locale==='zh'?loadStyles('zh').catch(()=>{}):null;
+  await Promise.all([loadDictionary(locale),styles]);
  },
  hasUnsaved(){return Boolean(pending||saving||window.BAMCO_EXPERT_OPINIONS?.hasDraft())},
  async confirmSave(){

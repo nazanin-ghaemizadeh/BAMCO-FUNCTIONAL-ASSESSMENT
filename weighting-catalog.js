@@ -9,13 +9,13 @@ window.BAMCO_WEIGHTING_CATALOG = [
   "items": [
    [
     "سلامت مدار هیدرولیک ترمز",
-    "Brake hydraulic circuit health",
-    "制动液压回路健康状况"
+    "Condition of the hydraulic brake circuit",
+    "液压制动回路状况"
    ],
    [
     "کاربری و راحتی کمربند ایمنی",
-    "Belt use and comfort Safety",
-    "安全带使用和舒适性安全"
+    "Seat belt usability and comfort",
+    "安全带易用性与舒适性"
    ],
    [
     "سامانه نگهدارنده کودک و نقاط اتصال کمربند",
@@ -29,13 +29,13 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "سامانه هشدار صوتی و هویت صوتی خودرو برقی",
-    "Electric vehicle audio warning and audio identity system",
-    "电动汽车音频警告和音频识别系统"
+    "Electric vehicle acoustic warning system and sound signature",
+    "电动车声响警示系统与声音特征"
    ],
    [
     "سامانه‌های کمک‌راننده و پشتیبان ایمنی",
-    "Safety assistance and support systems",
-    "安全辅助和支持系统"
+    "Driver assistance and safety support systems",
+    "驾驶辅助与安全支持系统"
    ],
    [
     "بازرسی شیشه‌های ایمنی",
@@ -100,8 +100,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
   "items": [
    [
     "تجربه کلید، ریموت و سامانه‌های خوش‌آمدگویی/ترک خودرو",
-    "Experience of key, remote and welcome/leave vehicle systems",
-    "钥匙、遥控器及迎宾/离车系统的使用体验"
+    "Key, remote control and welcome and exit functions",
+    "钥匙、遥控器及迎宾与离车功能的使用体验"
    ],
    [
     "سامانه ضدسرقت و امنیت خودرو",
@@ -110,8 +110,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "بازشوها، قفل‌ها و مکانیزم‌های شیشه",
-    "Window openings, locks, and mechanisms",
-    "车窗开启、锁定和机构"
+    "Body closures, locks and window mechanisms",
+    "车身开闭件、锁具与车窗机构"
    ],
    [
     "حفاظت داده و امنیت سایبری",
@@ -166,13 +166,13 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "کاربری تنظیمات و مکانیزم‌های صندلی",
-    "Using seat settings and mechanisms",
-    "使用座椅设置和机构"
+    "Ease of use of seat adjustments and mechanisms",
+    "座椅调节及机构操作便利性"
    ],
    [
     "بسته‌بندی و کاربری ویژه خودرو برقی",
-    "Packaging and special use of electric vehicles",
-    "电动汽车的包装和特殊用途"
+    "Electric vehicle packaging and usability",
+    "电动车专用布置与使用便利性"
    ],
    [
     "فضای داخلی، کیفیت کابین و فضاهای نگهداری",
@@ -186,8 +186,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "ورود، خروج و میدان دید",
-    "Entry, exit and field of vision",
-    "入口、出口和视野"
+    "Ingress, egress and visibility",
+    "上下车便利性与视野"
    ],
    [
     "طراحی آینه‌ها، برف‌پاک‌کن و شیشه‌شوی",
@@ -196,13 +196,13 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "طراحی دستگیره‌ها و رابط‌های ورود به خودرو",
-    "Design of handles and interfaces for entering the vehicle",
-    "车门把手和入口接口的设计"
+    "Door handle and vehicle access interface design",
+    "车门把手与车辆进入界面设计"
    ],
    [
     "فضای بار و کفی وانت",
-    "Vehicle cargo space and floor",
-    "车辆货舱空间和地板"
+    "Cargo space and pickup bed floor",
+    "载货空间与皮卡货箱底板"
    ]
   ],
   "definitions": {
@@ -282,8 +282,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "ضریب مقاومت هوا و نیروی برآ",
-    "Air Resistance and Lift Coefficient",
-    "空气阻力和升力系数"
+    "Drag coefficient and aerodynamic lift",
+    "风阻系数与气动升力"
    ]
   ],
   "definitions": {
@@ -328,8 +328,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "کشش و توزیع گشتاور",
-    "Tension and Torque Distribution",
-    "张力和扭矩分布"
+    "Traction and torque distribution",
+    "牵引力与扭矩分配"
    ],
    [
     "راحتی سواری و حرکات بدنه در مسیر هموار",
@@ -343,13 +343,13 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "فرمان‌پذیری در پارک و سرعت پایین",
-    "Controllability in park and low speed",
-    "停车和低速行驶时的操控性"
+    "Steering during parking and low-speed driving",
+    "泊车及低速转向性能"
    ],
    [
     "فرمان‌پذیری حول نقطه مرکزی و حرکت مستقیم",
-    "Steering around the center point and straight-line movement",
-    "转向中心点和直线行驶性能"
+    "On-center steering and straight-line tracking",
+    "转向中间位置特性与直线循迹性"
    ],
    [
     "پاسخ و دقت فرمان",
@@ -358,13 +358,13 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "حس فرمان در پیچ و بازگشت‌پذیری",
-    "Steering feel in corners and reversibility",
-    "转弯时的转向感觉和可逆性"
+    "Cornering feel and steering returnability",
+    "弯道转向手感与回正性能"
    ],
    [
     "اغتشاشات فرمان، کشش و ضربه برگشتی",
-    "Steering, traction and shock disturbances Reverse",
-    "转向、牵引和冲击干扰倒车"
+    "Steering disturbances, pull and kickback",
+    "转向干扰、跑偏与方向盘反冲"
    ],
    [
     "سلامت مکانیکی و هیدرولیکی سیستم فرمان",
@@ -373,8 +373,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "رابط، حس و قابلیت مدولاسیون پدال ترمز",
-    "Interface, feel and capability Brake pedal modulation",
-    "制动踏板的界面、手感和性能"
+    "Brake pedal ergonomics, feel and modulation",
+    "制动踏板人机工程、脚感与制动力可调性"
    ],
    [
     "عملکرد ترمزگیری ملایم و متوسط",
@@ -388,8 +388,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "ترمزگیری تکراری و مقاومت در برابر افت عملکرد",
-    "Repeated braking and resistance to performance loss",
-    "反复制动性能下降的抵抗力"
+    "Repeated braking and fade resistance",
+    "连续制动性能与抗热衰退能力"
    ],
    [
     "عملکرد ترمز پارک / ترمز پارک برقی",
@@ -398,8 +398,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "ترمز احیاکننده و ترمز ترکیبی",
-    "Regenerative braking and combined braking",
-    "再生制动和联合制动"
+    "Regenerative and blended braking",
+    "再生制动与协调制动"
    ],
    [
     "اتو هولد و نگه‌داری خودرو در توقف",
@@ -408,8 +408,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "کمک‌حرکت در شیب",
-    "Slope Assist",
-    "坡道辅助"
+    "Hill-start assist",
+    "坡道起步辅助"
    ],
    [
     "بازرسی استاتیک چرخ، تایر و تعلیق",
@@ -538,8 +538,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
  {
   "title": [
    "عملکرد و بهره‌وری انرژی",
-   "Energy efficiency and performance",
-   "能量效率和性能"
+   "Performance and energy efficiency",
+   "动力性能与能源效率"
   ],
   "items": [
    [
@@ -559,8 +559,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "کیفیت تعویض دنده دستی",
-    "Gear Shift Quality Manual",
-    "手动换挡质量"
+    "Manual shift quality",
+    "手动换挡品质"
    ],
    [
     "کیفیت درگیری دنده اتوماتیک در حالت سکون",
@@ -589,18 +589,18 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "توانایی حرکت در سربالایی",
-    "Grade-level capability",
+    "Gradeability",
     "爬坡能力"
    ],
    [
     "پاسخ قوای محرکه و رانندگی‌پذیری",
-    "Drive response and drivability",
-    "驱动响应和驾驶性能"
+    "Powertrain response and drivability",
+    "动力总成响应与驾驶性能"
    ],
    [
     "مصرف سوخت واقعی و کارایی پیمایش",
-    "Real-world fuel consumption and efficiency Navigation",
-    "实际油耗和效率导航"
+    "Real-world fuel consumption and driving efficiency",
+    "实际油耗与行驶效率"
    ],
    [
     "کیفیت روشن‌شدن موتور",
@@ -614,8 +614,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "کیفیت تعویض دنده در بار یا دور بالا",
-    "Quality of gear shifting under load or at high speed",
-    "负载或高速行驶时换挡质量"
+    "Shift quality at high load or high engine speed",
+    "高负荷或高发动机转速下的换挡品质"
    ],
    [
     "برآورد و پیش‌بینی‌پذیری برد",
@@ -634,8 +634,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "کالیبراسیون حالت‌های رانندگی",
-    "کالیبراسیون حالت‌های رانندگی",
-    "کالیبراسیون حالت‌های رانندگی"
+    "Driving-mode calibration",
+    "驾驶模式标定"
    ],
    [
     "رانندگی‌پذیری و پاسخ موتور",
@@ -775,8 +775,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
   "items": [
    [
     "آلایندگی گازی و ذره‌ای",
-    "Gas and particulate pollution",
-    "气体和颗粒物污染"
+    "Gaseous and particulate emissions",
+    "气态污染物与颗粒物排放"
    ],
    [
     "بازیافت‌پذیری و مواد سبز",
@@ -816,8 +816,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
   "items": [
    [
     "صدا، ارتعاش و سختی قوای محرکه در حالت درجا",
-    "Sound, vibration and harshness of the drivetrain at standstill",
-    "车辆静止时传动系统的噪音、振动和不平顺性"
+    "Powertrain noise, vibration and harshness at idle",
+    "动力总成怠速噪声、振动与声振粗糙度"
    ],
    [
     "NVH قوای محرکه در حالت درجا",
@@ -826,13 +826,13 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "صدا، ارتعاش و سختی قوای محرکه تحت بار، شتاب‌گیری و کروز",
-    "Sound, vibration and harshness of the driving forces under load, acceleration and cruising",
-    "车辆在负载、加速和巡航状态下的行驶噪音、振动和冲击感"
+    "Powertrain noise, vibration and harshness under load, acceleration and cruise",
+    "负载、加速及巡航时动力总成的噪声、振动与声振粗糙度"
    ],
    [
     "NVH قوای محرکه تحت بار، شتاب‌گیری و کروز",
-    "NVH of driving forces under load, acceleration and Cruise",
-    "负载、加速和巡航行驶时的NVH性能"
+    "Powertrain NVH under load, acceleration and cruise",
+    "负载、加速及巡航时的动力总成NVH性能"
    ],
    [
     "نویز جاده و تایر",
@@ -856,18 +856,18 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "صدا، ارتعاش و سختی سامانه‌های جانبی و الکترومکانیکی",
-    "Noise, vibration and stiffness of auxiliary and electromechanical systems",
-    "辅助系统和机电系统的噪音、振动和刚度"
+    "Noise, vibration and harshness of auxiliary and electromechanical systems",
+    "辅助与机电系统的噪声、振动与声振粗糙度"
    ],
    [
     "NVH سامانه‌های جانبی و الکترومکانیکی",
-    "NVH of peripheral and electromechanical systems",
-    "外围和机电系统的NVH性能"
+    "Auxiliary and electromechanical system NVH",
+    "辅助与机电系统的NVH性能"
    ],
    [
     "صدا، ارتعاش و سختی قوای محرکه الکتریکی",
-    "Sound, vibration and harshness of electric drive forces",
-    "电动驱动力的声音、振动和不平顺性"
+    "Electric powertrain noise, vibration and harshness",
+    "电驱动系统的噪声、振动与声振粗糙度"
    ],
    [
     "NVH قوای محرکه الکتریکی",
@@ -957,8 +957,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "نورپردازی داخلی",
-    "Lighting Internal",
-    "内部照明"
+    "Interior lighting",
+    "车内照明"
    ],
    [
     "روشنایی نشانگرها، کلیدها و نمایشگرها",
@@ -972,8 +972,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "کنترل‌ها و کاربری سامانه روشنایی",
-    "System controls and operation Lighting",
-    "系统控制和操作照明"
+    "Lighting controls and usability",
+    "灯光控制与操作便利性"
    ],
    [
     "ایمنی و شناسایی سامانه ولتاژ بالا",
@@ -982,13 +982,13 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "درک جریان انرژی",
-    "Understanding Energy Flow",
-    "能量流分析"
+    "Clarity of the energy flow display",
+    "能量流显示的易理解性"
    ],
    [
     "یکپارچگی و هماهنگی سامانه‌های کنترلی",
-    "Integrity and coordination of control systems",
-    "控制系统的完整性和协调性"
+    "Control system integration and coordination",
+    "控制系统的集成与协调"
    ],
    [
     "تجربه اپلیکیشن و کنترل از راه دور",
@@ -1103,8 +1103,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "رابط کاربری تهویه و ارگونومی دریچه‌ها",
-    "Ventilation user interface and valve ergonomics",
-    "通风系统用户界面和阀门人体工程学设计"
+    "Climate control interface and air vent ergonomics",
+    "空调操作界面与出风口人机工程"
    ],
    [
     "کیفیت هوای کابین و نفوذ بو",
@@ -1149,8 +1149,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
   "items": [
    [
     "تأثیر جرم بر عملکرد و مصرف",
-    "The effect of mass on performance and Consumption",
-    "质量对性能和油耗的影响"
+    "Effect of mass on performance and energy consumption",
+    "质量对动力性能与能耗的影响"
    ],
    [
     "بهینه‌سازی و سبک‌سازی",
@@ -1174,8 +1174,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
  {
   "title": [
    "فرآیند و طراحی برای تولید",
-   "Process and design for production",
-   "生产工艺和设计"
+   "Manufacturing process and design for manufacturability",
+   "生产工艺与面向制造的设计"
   ],
   "items": [
    [
@@ -1190,8 +1190,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "بازرسی اتصالات و گشتاورهای بحرانی",
-    "Inspection of connections and torques Critical",
-    "连接件和扭矩的检查关键项"
+    "Inspection of critical fasteners and tightening torques",
+    "关键紧固件与拧紧扭矩检查"
    ],
    [
     "شناسایی خودرو، پلاک‌ها و برچسب‌ها",
@@ -1266,8 +1266,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "آماده‌سازی و بازدید پیش از پیمایش",
-    "Pre-ride preparation and inspection",
-    "行驶前准备和检查"
+    "Pre-drive preparation and inspection",
+    "行驶前准备与检查"
    ],
    [
     "پختگی کلی و کیفیت ادراکی عملکرد خودرو",
@@ -1276,8 +1276,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "بازرسی محفظه موتور، سیالات و نشتی‌ها",
-    "Cabin inspection Engine, Fluids and Leaks",
-    "驾驶室检查发动机、油液和泄漏"
+    "Engine compartment, fluid and leak inspection",
+    "发动机舱、油液与泄漏检查"
    ],
    [
     "تجهیزات جانبی و امکانات رفاهی",
@@ -1287,12 +1287,12 @@ window.BAMCO_WEIGHTING_CATALOG = [
    [
     "سرویس‌پذیری، نگهداری و نظافت",
     "Serviceability, maintenance and cleaning",
-    "可用性、维护和清洁"
+    "维修便利性、保养与清洁"
    ],
    [
     "مقاومت در برابر گردوغبار، شن، آب و آلودگی",
-    "Resistance to dust, sand, water and Pollution",
-    "防尘、防沙、防水性能污染"
+    "Resistance to dust, sand, water and contaminants",
+    "防尘、防沙、防水与防污性能"
    ]
   ],
   "definitions": {
@@ -1352,8 +1352,8 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "هماهنگی زیبایی و عملکرد",
-    "Aesthetic and Performance",
-    "美观与性能"
+    "Balance of aesthetics and functionality",
+    "美观与功能的协调性"
    ]
   ],
   "definitions": {
@@ -1388,13 +1388,13 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "مقایسه رقابتی و تناسب با بازار هدف",
-    "Competitive comparison and suitability with the target market",
-    "与目标市场的竞争比较和适用性"
+    "Competitive benchmarking and target market fit",
+    "竞品对比与目标市场匹配度"
    ],
    [
     "هزینه انرژی و بهره‌برداری جاری",
-    "Current energy cost and operation",
-    "当前能源成本和运行情况"
+    "Energy and operating costs",
+    "能源与日常运行成本"
    ],
    [
     "هزینه و ریسک نگهداری و تعمیر",
@@ -1418,13 +1418,13 @@ window.BAMCO_WEIGHTING_CATALOG = [
    ],
    [
     "اقتصاد مالکیت شارژ و باتری خودرو برقی",
-    "Economy of ownership of electric vehicle charging and battery",
-    "电动汽车充电和维护的经济性电池"
+    "EV charging and battery ownership costs",
+    "电动车充电与电池持有成本"
    ],
    [
     "هزینه تولید و مواد",
-    "Production cost and materials",
-    "生产成本和材料"
+    "Production and material costs",
+    "生产与材料成本"
    ]
   ],
   "definitions": {
@@ -1476,3 +1476,13 @@ window.BAMCO_WEIGHTING_CATALOG = [
   }
  }
 ];
+
+// Use the same criterion names on the case dashboard and in its report as on the questionnaire.
+if(window.BAMCO_TRANSLATIONS){
+ for(const group of window.BAMCO_WEIGHTING_CATALOG){
+  for(const [fa,en,zh] of [group.title,...group.items]){
+   if(window.BAMCO_TRANSLATIONS.en)window.BAMCO_TRANSLATIONS.en[fa]=en;
+   if(window.BAMCO_TRANSLATIONS.zh)window.BAMCO_TRANSLATIONS.zh[fa]=zh;
+  }
+ }
+}

@@ -38,6 +38,22 @@ const ExcelJS = require('exceljs');
         assert(!val(cell)?.error,'Formula error in '+sheet.name+' '+cell.address);
       }));
     }
+    // The exported file, not just the in-memory source, must retain the
+    // full-width criterion boxes and the font, including mixed-language cells.
+    const boxTables=[[main,12,main.rowCount-2,r=>r.getCell(13).value],
+      [subs,10,subs.rowCount,r=>r.getCell(12).value],
+      [questions,questions.columnCount-5,questions.rowCount,r=>r.getCell(questions.columnCount-1).value],
+      [occurrences,9,occurrences.rowCount,r=>r.getCell(1).text]];
+    for(const [sheet,width,end,key] of boxTables){
+      for(let r=2;r<=end;r++){
+        const row=sheet.getRow(r),current=key(row);
+        assert.equal(row.getCell(1).border.left.style,'medium');
+        assert.equal(row.getCell(width).border.right.style,'medium');
+        if(r===2||current!==key(sheet.getRow(r-1)))for(let col=1;col<=width;col++)assert.equal(row.getCell(col).border.top.style,'medium',sheet.name+' top '+r+','+col);
+        if(r===end||current!==key(sheet.getRow(r+1)))for(let col=1;col<=width;col++)assert.equal(row.getCell(col).border.bottom.style,'medium',sheet.name+' bottom '+r+','+col);
+        if(language==='fa')for(let col=1;col<=width;col++)assert.equal(row.getCell(col).font.name,'B Nazanin',sheet.name+' font '+r+','+col);
+      }
+    }
     const total=main.lastRow;
     const computed=total.getCell('H'),dashboard=total.getCell('J'),difference=total.getCell('K');
     assert.equal(main.getColumn('M').hidden,true);
@@ -88,6 +104,7 @@ const ExcelJS = require('exceljs');
   // zero weight. C1 and C11 contribute 80*.25 and 55*.75 respectively.
   const mixed=R.build(snapshot);
   const {main,subs,questions,occurrences}=await audit(mixed,61.25);
+  await audit(mixed,61.25,'fa');
   const row=find(questions,'A'),unrated=find(questions,'D');
   near(val(row.getCell('E')),6);
   near(val(row.getCell('F')),5);

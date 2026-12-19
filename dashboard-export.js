@@ -83,8 +83,8 @@
   book.creator='BAMCO';book.calcProperties.fullCalcOnLoad=true;
   const names=t(['خلاصه','زیرشاخص‌ها','سوالات','تکرارها'],['Summary','Subcriteria','Questions','Occurrences'],['汇总','子指标','问题','评分明细']);
   const palette=['17574F','305F88','584F85','426776'];
-  const font=(bold=false,ink='173E45',size=fa?13:11,latin=false)=>({
-   name:latin?'Times New Roman':t('B Nazanin','Times New Roman','Microsoft YaHei'),bold,size,color:color(ink)});
+  const font=(bold=false,ink='173E45',size=fa?13:11)=>({
+   name:t('B Nazanin','Times New Roman','Microsoft YaHei'),bold,size,color:color(ink)});
   function sheet(i,headers,widths,freeze=1){
    const ws=book.addWorksheet(names[i],{
     properties:{tabColor:color(palette[i])},
@@ -106,7 +106,7 @@
     const cell=row.getCell(col),numeric=typeof cell.value==='number'||!!cell.formula;
     const latin=fa&&typeof cell.value==='string'&&/[a-z]/i.test(cell.value)&&!/[\u0600-\u06ff]/.test(cell.value);
     const selected=focus.includes(col),input=inputs.includes(col);
-    cell.font=font(selected,input?'1D5594':selected?'155D4A':'244554',fa&&!latin?13:11,latin);
+    cell.font=font(selected,input?'1D5594':selected?'155D4A':'244554');
     cell.fill=fill(input?'EDF5FF':selected?'E2F3EC':row.number%2?'F3F7F9':'FFFFFF');
     cell.alignment={horizontal:left.includes(col)?fa?'right':'left':'center',vertical:'middle',wrapText:!numeric,readingOrder:numeric||latin||!fa?'ltr':'rtl'};
     cell.border={bottom:{style:'thin',color:color('DFE9EE')}};
@@ -240,6 +240,51 @@
   append(summary,[t('نتیجه نهایی از ۱۰۰','Total / 100','总分 / 100'),null,null,null,null,null,null,
    fx('IF('+ratedTotal+'>0,'+mainSum('H')+',"")',final),null,model.final,fx(difference('H'+totalRow,'J'+totalRow),delta(final,model.final))],
    {formats:{8:scoreFormat,10:scoreFormat,11:'0.000000'},focus:[1,8,10,11],left:[1],tall:36});
+  // Box each contiguous criterion without changing row positions, workbook
+  // formulas, merged averages, or editable scores. Subcriterion rules remain
+  // lighter so the hierarchy is visible even when there are many repeats.
+  const grid={style:'thin',color:color('D6DFE5')};
+  const separator={style:'thin',color:color('8FA1AE')};
+  const outline={style:'medium',color:color('526775')};
+  const qByKey=new Map(questions.map(q=>[q.key,q]));
+  function boxGroups(ws,visible,end,keys,merged){
+   if(end<2)return;
+   const labels=new Map();
+   for(let r=2;r<=end;r++)labels.set(r,keys(ws.getRow(r)));
+   const edge=(r,side)=>{
+    const current=labels.get(r),neighbor=labels.get(r+(side==='top'?-1:1));
+    if(!neighbor||current[0]!==neighbor[0])return outline;
+    return current[1]!==neighbor[1]?separator:grid;
+   };
+   for(let r=2;r<=end;r++)for(let col=1;col<=visible;col++){
+    const cell=ws.getCell(r,col),span=merged?.(r,col);
+    const border={left:col===1?outline:grid,right:col===visible?outline:grid};
+    if(!span||span.first===span.last){border.top=edge(r,'top');border.bottom=edge(r,'bottom');}
+    else{
+     if(r===span.first){border.top=edge(span.first,'top');border.bottom=edge(span.last,'bottom');}
+     if(r===span.last)border.bottom=edge(span.last,'bottom');
+    }
+    // ExcelJS shares styles across merged cells. Clone the style before
+    // assigning the border so interior cells cannot override the perimeter.
+    cell.style={...cell.style,border};
+   }
+  }
+  boxGroups(summary,12,1+criteria.length,r=>[r.getCell(13).value,null]);
+  boxGroups(detail,10,detail.rowCount,r=>[r.getCell(12).value,r.getCell(11).value]);
+  boxGroups(matrix,9+repeats,matrix.rowCount,r=>[r.getCell(13+repeats).value,r.getCell(10+repeats).value??r.getCell(2).value],(r,c)=>{
+   const q=questions[r-2];
+   return c===subMeanCol?groupRange.get(q.subId):c===mainMeanCol?criterionRange.get(q.criterion.id):null;
+  });
+  boxGroups(trace,9,trace.rowCount,r=>{
+   const q=qByKey.get(r.getCell(14).value);
+   return [q?.criterion.id??'',q?.subId??q?.sub];
+  });
+  // A distinct outline for the final result, below the filter range.
+  // Keep the blank row above it separate from the criterion blocks.
+  for(let c=1;c<=12;c++){
+   const cell=summary.getCell(totalRow,c);
+   cell.font=cell.font||font(true);cell.border={top:outline,bottom:outline,left:c===1?outline:grid,right:c===12?outline:grid};
+  }
   for(const ref of ['K'+totalRow,...(criteria.length?['K2:K'+mainEnd]:[])]){
    const cell=ref.split(':')[0];
    summary.addConditionalFormatting({ref,rules:[{type:'expression',formulae:['AND(COUNT('+cell+')=1,ABS('+cell+')>0.0000001)'],

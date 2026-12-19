@@ -809,12 +809,15 @@ function bedReport(){
  return {result,ordered,heads,values,prior,pairHeads,pairValues};
 }
 function bedGuide(){
+ return `<div class="rd-bed-guide-link"><button type="button" class="rd-guide" data-bed-guide aria-haspopup="dialog">${icon('info')}${esc(t('bedThresholds'))}</button></div>`;
+}
+function bedClassification(){
  const bands=[0,...api.bedLimits].map((low,i)=>{
   const high=api.bedLimits[i];
   const range=[i?t('bedOver'):'',n(low),high?t('bedThrough'):'',high?n(high):''].filter(Boolean).join(' ');
-  return `<li data-bed-level="${i}"><strong>${esc(range)}</strong><span>${esc(api.bedRating(i))}</span></li>`;
+  return `<li data-bed-level="${i}"><span class="rd-grade-icon" data-no-translate>${n(i+1,0)}</span><strong>${esc(api.bedRating(i))}</strong><b>${esc(range)}</b></li>`;
  }).join('');
- return `<details class="bed-guide"><summary>${esc(t('bedThresholds'))}</summary><ul>${bands}</ul><p>${esc(t('bedMethod'))}</p></details>`;
+ popup(t('bedThresholds'),`<ul class="rd-grades">${bands}</ul><p class="rd-bed-method">${esc(t('bedMethod'))}</p>`,'rd-guide-dialog rd-bed-guide-dialog','award');
 }
 function bedPanel(){
  const result=api.bedAnalysis(model.snapshot.config||{});
@@ -1474,6 +1477,7 @@ document.addEventListener('click',async event=>{
  }
  if(d.mileage)return showMileage(d.mileage,d.trip);
  if('classification' in d)return classification();
+ if('bedGuide' in d)return bedClassification();
  if('qualityGrade' in d)return showQuality(Number(d.qualityGrade));
  if('showEquipment' in d)return changeTab('equipment');
  if(d.reportTab)return changeTab(d.reportTab);

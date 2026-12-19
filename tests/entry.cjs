@@ -106,7 +106,8 @@ function visit(path,url,reply,options={}){
           const occurred_at='2026-12-05T07:00:00Z';
           if(args.session_login)return {data:[
             {occurred_at,action:'login',section:''},{occurred_at,action:'visit',section:'settings/routes',assessment_id:'fixture-id',assessment_title:'پرونده آزمایشی'},
-            {occurred_at,action:'logout',section:'settings/routes'}
+            {occurred_at,action:'visit',section:'equipment'},
+            {occurred_at,action:'logout',section:'equipment'}
           ]};
           return {data:{total:16,rows:[{id:args.page_number,occurred_at,actor_name:args.user_filter||'کاربر آزمایشی'}]}};
         }
@@ -289,8 +290,10 @@ function visit(path,url,reply,options={}){
   await until(()=>settingsPage.d.querySelector('.functional-settings tbody button'));
   const logPage=settingsPage.d;
   logPage.querySelector('.functional-settings tbody button').click();
-  await until(()=>logPage.querySelectorAll('.activity-timeline li').length===3);
-  assert.deepEqual([...logPage.querySelectorAll('.activity-event strong')].map(e=>e.textContent),['ورود','بازدید','خروج']);
+  await until(()=>logPage.querySelectorAll('.activity-timeline li').length===4);
+  assert.deepEqual([...logPage.querySelectorAll('.activity-event strong')].map(e=>e.textContent),['ورود','بازدید','بازدید','خروج']);
+  assert.deepEqual([...logPage.querySelectorAll('.activity-event p')].map(e=>e.textContent),
+    ['تنظیمات / بانک مسیرها','آپشن‌ها و اکسسوری‌ها','آپشن‌ها و اکسسوری‌ها']);
   assert.match(logPage.querySelector('.activity-timeline').textContent,/پرونده آزمایشی/);
   assert(!logPage.querySelector('.activity-timeline').textContent.includes('fixture-id'));
   logPage.querySelector('.activity-dialog button').click();

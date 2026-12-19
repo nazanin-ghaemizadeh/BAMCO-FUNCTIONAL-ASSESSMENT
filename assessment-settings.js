@@ -349,7 +349,7 @@ function activityName(item){
  const sections={case:'پرونده',home:'صفحه اصلی',active:'ارزیابی‌های فعال',history:'تاریخچه',observer:'نظارت موقعیت',
   weighting:'وزن‌دهی',questions:'بانک سؤالات',routes:'بانک مسیرها',prompts:'بانک پرامپت‌ها',
   settings:'تنظیمات','settings-drive':titles.drive,'settings-durability':titles.durability,logs:titles.logs,users:'مدیریت کاربران',
-  specifications:'مشخصات خودرو',types:'انواع ارزیابی',drive:'قابلیت رانندگی',durability:'دوام',
+  specifications:'مشخصات خودرو',equipment:'آپشن‌ها و اکسسوری‌ها',types:'انواع ارزیابی',drive:'قابلیت رانندگی',durability:'دوام',
   comprehensive:'ارزیابی جامع',static:'بررسی استاتیک',results:'نتایج',calendar:'تقویم',form:'فرم',route:'مسیر',
   scores:'امتیازها',phases:'فازها',days:'روزها',saved:'ذخیره تنظیمات'};
  return item.section.split('/').filter(Boolean).map(part=>sections[part]||(/^\d+$/.test(part)?number.format(part):part)).join(' / ');

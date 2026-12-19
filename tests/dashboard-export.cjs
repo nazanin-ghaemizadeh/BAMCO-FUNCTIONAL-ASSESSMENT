@@ -17,8 +17,8 @@ const ExcelJS = require('exceljs');
   const val=cell=>cell.formula?cell.result:cell.value;
   const near=(a,b)=>assert(typeof a==='number'&&Math.abs(a-b)<1e-8,'Expected '+b+', got '+a);
   const blank=x=>assert(x==null||x==='','Expected a blank, got '+x);
-  function find(sheet,id){
-    const hits=sheet.getRows(6,sheet.rowCount-5).filter(r=>r.getCell(1).text===id);
+  function find(sheet,id,col=sheet.columnCount){
+    const hits=sheet.getRows(2,sheet.rowCount-1).filter(r=>r.getCell(col).text===id);
     assert.equal(hits.length,1,'One row per question '+id);
     return hits[0];
   }
@@ -32,13 +32,24 @@ const ExcelJS = require('exceljs');
     const [main,subs,questions,occurrences]=loaded.worksheets;
     if(language==='en')assert.deepEqual(loaded.worksheets.map(s=>s.name),['Summary','Subcriteria','Questions','Occurrences']);
     for(const sheet of loaded.worksheets){
-      assert(sheet.getRow(5).actualCellCount>1,'Expected column headers in '+sheet.name);
+      assert(sheet.getRow(1).actualCellCount>1,'Expected column headers in '+sheet.name);
       sheet.eachRow(row=>row.eachCell(cell=>{
         assert(!cell.formula?.includes('#REF!'),'Broken link in '+sheet.name+' '+cell.address);
         assert(!val(cell)?.error,'Formula error in '+sheet.name+' '+cell.address);
       }));
     }
-    const computed=main.getCell('B3'),dashboard=main.getCell('D3'),difference=main.getCell('F3');
+    const total=main.lastRow;
+    const computed=total.getCell('H'),dashboard=total.getCell('J'),difference=total.getCell('K');
+    assert.equal(main.getColumn('M').hidden,true);
+    assert.equal(subs.getColumn('K').hidden,true);
+    assert.equal(questions.getColumn(questions.columnCount).hidden,true);
+    assert.equal(occurrences.getColumn('J').hidden,true);
+    if(language==='fa'){
+      assert.deepEqual(main.getRow(1).values.slice(1,13),['شاخص','زیرشاخص نمره‌دار','میانگین از ۱۰','وزن اولیه','وزن نسبی','وزن دارای نمره','وزن موثر','سهم از ۱۰۰','مقدار نمودار','میانگین داشبورد','اختلاف','وزن جایگزین زیرشاخص']);
+      assert.deepEqual(subs.getRow(1).values.slice(1,11),['شاخص','زیرشاخص','کل سوالات','سوال نمره‌دار','میانگین از ۱۰','وزن اولیه','وزن دارای نمره','وزن موثر','سهم از ۱۰','دارای نمره']);
+      assert.deepEqual(questions.getRow(1).values.slice(1,8),['شاخص','زیرشاخص','آزمون','بخش','تکرار برنامه','تعداد نمره','نمره 1']);
+      assert.deepEqual(occurrences.getRow(1).values.slice(1,10),['شاخص','زیرشاخص','آزمون','شماره تکرار','نمره','بخش','روز','نوع مسیر','تاریخ']);
+    }
     if(expected!==null){
       assert(computed.formula&&difference.formula);
       near(val(computed),expected);near(val(dashboard),model.final);near(val(difference),0);
@@ -47,15 +58,15 @@ const ExcelJS = require('exceljs');
     }
     for(const criterion of model.rows){
       const exported=find(main,criterion.id);
-      near(val(exported.getCell('E')),criterion.rawWeight);
-      near(val(exported.getCell('F')),criterion.weight);
+      near(val(exported.getCell('D')),criterion.rawWeight);
+      near(val(exported.getCell('E')),criterion.weight);
       if(criterion.avg===null){
-        blank(val(exported.getCell('D')));
+        blank(val(exported.getCell('C')));
       }else{
-        near(val(exported.getCell('D')),criterion.avg);
-        near(val(exported.getCell('I')),criterion.contribution);
-        near(val(exported.getCell('J')),criterion.visual);
-        near(val(exported.getCell('L')),0);
+        near(val(exported.getCell('C')),criterion.avg);
+        near(val(exported.getCell('H')),criterion.contribution);
+        near(val(exported.getCell('I')),criterion.visual);
+        near(val(exported.getCell('K')),0);
       }
     }
     return {main,subs,questions,occurrences};
@@ -78,39 +89,43 @@ const ExcelJS = require('exceljs');
   const mixed=R.build(snapshot);
   const {main,subs,questions,occurrences}=await audit(mixed,61.25);
   const row=find(questions,'A'),unrated=find(questions,'D');
-  near(val(row.getCell('F')),6);
-  near(val(row.getCell('G')),5);
-  near(val(unrated.getCell('G')),0);
-  const firstScore=8,avg=questions.columnCount-3;
+  near(val(row.getCell('E')),6);
+  near(val(row.getCell('F')),5);
+  near(val(unrated.getCell('F')),0);
+  const firstScore=7,avg=questions.columnCount-7;
   const scores=r=>Array.from({length:avg-firstScore},(_,i)=>val(r.getCell(firstScore+i)));
   assert.deepEqual(scores(row).filter(Number.isFinite).sort((a,b)=>a-b),[2,4,8,8,8]);
   scores(unrated).forEach(blank);
   assert(row.getCell(avg).formula?.includes('AVERAGE'));
   near(val(row.getCell(avg)),6);
   blank(val(unrated.getCell(avg)));
-  assert.equal(val(row.getCell(avg+1)),val(find(questions,'B').getCell(avg+1)));
-  assert.notEqual(val(row.getCell(avg+1)),val(find(questions,'C').getCell(avg+1)));
+  assert.equal(val(row.getCell(avg+3)),val(find(questions,'B').getCell(avg+3)));
+  assert.notEqual(val(row.getCell(avg+3)),val(find(questions,'C').getCell(avg+3)));
   assert.equal(avg-firstScore,7,'Two blank quarters and five distinct recorded scores');
-  const firstGroup=find(subs,String(val(row.getCell(avg+1))));
-  near(val(firstGroup.getCell('G')),4);
-  near(val(firstGroup.getCell('J')),.75);
-  near(val(firstGroup.getCell('K')),3);
-  near(val(find(main,'C1').getCell('H')),.25);
-  near(val(find(main,'C11').getCell('H')),.75);
-  near(val(find(main,'C2').getCell('H')),0);
-  assert(occurrences.rowCount>=5+mixed.entries.length);
-  const trace=occurrences.getRows(6,occurrences.rowCount-5);
+  const firstGroup=find(subs,String(val(row.getCell(avg+3))),11);
+  near(val(firstGroup.getCell('E')),4);
+  near(val(row.getCell(avg+1)),4);
+  near(val(row.getCell(avg+2)),5.5);
+  assert.equal(find(questions,'B').getCell(avg+1).master.address,row.getCell(avg+1).address);
+  assert.equal(find(questions,'C').getCell(avg+2).master.address,row.getCell(avg+2).address);
+  near(val(firstGroup.getCell('H')),.75);
+  near(val(firstGroup.getCell('I')),3);
+  near(val(find(main,'C1').getCell('G')),.25);
+  near(val(find(main,'C11').getCell('G')),.75);
+  near(val(find(main,'C2').getCell('G')),0);
+  assert(occurrences.rowCount>=1+mixed.entries.length);
+  const trace=occurrences.getRows(2,occurrences.rowCount-1);
   for(const entry of mixed.entries){
-    const occurrence=trace.find(r=>r.getCell('K').text===entry.recordKey);
+    const occurrence=trace.find(r=>r.getCell('M').text===entry.recordKey);
     assert(occurrence,'A lookup row for '+entry.recordKey);
-    assert.equal(occurrence.getCell('A').text,entry.baseId);
-    near(val(occurrence.getCell('C')),entry.score);
-    near(val(find(questions,entry.baseId).getCell(firstScore+val(occurrence.getCell('B'))-1)),entry.score);
+    assert.equal(occurrence.getCell('O').text,entry.baseId);
+    near(val(occurrence.getCell('E')),entry.score);
+    near(val(find(questions,entry.baseId).getCell(firstScore+val(occurrence.getCell('D'))-1)),entry.score);
   }
-  assert(subs.rowCount>5&&main.rowCount>5);
+  assert(subs.rowCount>1&&main.rowCount>1);
   for(const sheet of [main,subs]){
     const formulas=[];
-    sheet.eachRow((r,i)=>{if(i>=6)r.eachCell(c=>{if(c.formula)formulas.push(c.formula)})});
+    sheet.eachRow((r,i)=>{if(i>=2)r.eachCell(c=>{if(c.formula)formulas.push(c.formula)})});
     assert(formulas.length,'Expected editable calculations on '+sheet.name);
   }
 
@@ -135,10 +150,10 @@ const ExcelJS = require('exceljs');
     'durability:phase-2:P':{score:10},'durability:1:Q@urban-1':{score:5}
   }},{mode:'durability'});
   const {questions:phaseSheet,occurrences:phaseTrace}=await audit(phases,70);
-  const old=phaseTrace.getRows(6,phaseTrace.rowCount-5).find(r=>r.getCell('K').text==='durability:1:P@urban-1');
+  const old=phaseTrace.getRows(2,phaseTrace.rowCount-1).find(r=>r.getCell('M').text==='durability:1:P@urban-1');
   assert(old,'A superseded score remains available for review');
-  near(val(old.getCell('C')),1);
-  const phaseMean=phaseSheet.columnCount-3;
+  near(val(old.getCell('E')),1);
+  const phaseMean=phaseSheet.columnCount-7;
   near(val(find(phaseSheet,'P').getCell(phaseMean)),9);
   near(val(find(phaseSheet,'Q').getCell(phaseMean)),5);
 
@@ -149,12 +164,12 @@ const ExcelJS = require('exceljs');
   const drive=R.build({config:{driveDays:days.map(day=>({day}))},missions:{'excluded:general':{'drive:3:Long':true}},
     records:{'drive:1:Long':{score:4},'drive:3:Long':{score:1},'drive:28:Long':{score:10}}},{mode:'drive'});
   const longSheet=(await audit(drive,70,'fa')).questions;
-  assert.equal(longSheet.columnCount,7+27+4);
+  assert.equal(longSheet.columnCount,6+27+8);
   assert(longSheet.views[0].rightToLeft);
   const longRow=find(longSheet,'Long');
-  near(val(longRow.getCell('F')),27);near(val(longRow.getCell('G')),2);
-  near(val(longRow.getCell(8+27)),7);
-  assert(longRow.getCell(8+27).formula.includes('AH'),'Average should span the last planned slot');
+  near(val(longRow.getCell('E')),27);near(val(longRow.getCell('F')),2);
+  near(val(longRow.getCell(7+27)),7);
+  assert(longRow.getCell(7+27).formula.includes('AG'),'Average should span the last planned slot');
 
   // Comprehensive records share one general slot. Excluded questions
   // and scores entered in another module cannot change this result.
@@ -163,9 +178,9 @@ const ExcelJS = require('exceljs');
     'comprehensive:general:Removed':{score:2}},missions:{'excluded:general':{'comprehensive:general:Removed':true}}},
     {mode:'comprehensive'});
   const single=(await audit(comprehensive,90,'zh')).questions;
-  assert.equal(single.columnCount,7+1+4);
-  assert.equal(single.rowCount,6);
-  near(val(find(single,'Long').getCell('H')),9);
+  assert.equal(single.columnCount,6+1+8);
+  assert.equal(single.rowCount,2);
+  near(val(find(single,'Long').getCell('G')),9);
   w.close();
   console.log('PASS dashboard Excel: real XLSX, repeated scores, active and fallback weights, blank slots, phase precedence, exclusions and wide columns.');
 })().catch(err=>{console.error(err);process.exit(1)});

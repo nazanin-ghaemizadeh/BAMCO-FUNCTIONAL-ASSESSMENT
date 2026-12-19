@@ -226,7 +226,9 @@ const until = async check=>{
   assert.match(xlsx.mime,/spreadsheetml.sheet/);
   await book.xlsx.load(Buffer.from(xlsx.blob));
   assert.equal(book.worksheets.length,4);
-  assert.equal(book.worksheets[0].getCell('D3').value,w.BAMCO_DASHBOARD.model().final);
+  assert.equal(book.worksheets[0].lastRow.getCell('J').value,w.BAMCO_DASHBOARD.model().final);
+  assert.equal(book.worksheets[0].getCell('A1').value,'شاخص');
+  assert.equal(book.worksheets[2].getCell('C1').value,'آزمون');
   assert.equal(JSON.stringify(api.snapshot()),baseline);
   assert(requests.every(action=>['open','opinions'].includes(action)));
   assert.deepEqual(errors,[]);

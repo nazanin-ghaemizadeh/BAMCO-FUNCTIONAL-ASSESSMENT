@@ -30,13 +30,7 @@ const words={
  restoredEmail:['دسترسی کاربر برقرار شد. برای ورود از رمز فعلی حساب ایمیل استفاده می‌شود.','Access restored. Sign in with the existing account password.','访问权限已恢复，请使用该邮箱账户的现有密码登录。'],
  duplicate:['این نام کاربری قبلا ثبت شده است.','This login is already registered.','此邮箱已注册。'],
  main:['بخش‌های اصلی','Main sections','主要模块'],inside:['داخل هر پرونده','Inside each case','档案内模块'],
- accessHint:['برای باز شدن پرونده، «ارزیابی‌های فعال» یا «تاریخچه ارزیابی‌ها» را انتخاب کنید. پرونده‌های تاریخچه فقط خواندنی‌اند. «گزارش و نتایج» شامل داشبورد و نمره‌های همهٔ انواع ارزیابی است. مدیریت کاربران فقط در اختیار مدیر است.','Select Active assessments or Assessment history to open cases. History is read-only. Reports and results includes dashboards and scores for all assessment types. Only administrators can manage users.','请先选择进行中的评估或评估历史。历史档案为只读。报告与结果包含所有评估类型的仪表板与评分。仅管理员可管理用户。'],
  equipment:['آپشن‌ها و اکسسوری‌ها','Options & accessories','选装配置与附件'],
- derived:['امکانات وابسته به انتخاب‌ها','Included with these permissions','由所选权限启用'],
- newCase:['تعریف آزمون جدید','Create an assessment','新建评估'],
- progress:['کنترل پیشرفت','Progress tracking','进度跟踪'],
- share:['اشتراک موقعیت مکانی','Share location','位置共享'],
- onlyEquipment:['دسترسی به آپشن‌های همهٔ انواع ارزیابی','Equipment across all assessment types','所有评估类型的选装配置'],
  active:['ارزیابی‌های فعال','Active assessments','进行中的评估'],history:['تاریخچه ارزیابی‌ها','Assessment history','评估历史'],weighting:['وزن‌دهی','Weighting','权重设置'],observer:['نظارت بر موقعیت مکانی','Location monitoring','位置监控'],
  setup:['مشخصات خودرو','Vehicle specifications','车辆规格'],drive:['قابلیت رانندگی','Drivability','驾驶性能'],durability:['آزمون دوام','Durability testing','耐久试验'],static:['بررسی استاتیک','Static inspection','静态检查'],
  comprehensive:['ارزیابی جامع','Comprehensive assessment','综合评估'],results:['گزارش و نتایج','Reports and results','报告与结果'],
@@ -306,24 +300,13 @@ function permissionFields(form,person){
   }
   columns.append(set);
  }
- const derived=element('div','','portal-derived');derived.setAttribute('aria-live','polite');
  const read=()=>[...boxes].filter(([,input])=>input.checked&&!input.closest('fieldset').disabled).map(([id])=>id);
  function sync(){
   sets.inside.disabled=!boxes.get('active').checked&&!boxes.get('history').checked;
-  const current=read(),has=id=>current.includes(id);
-  select.textContent=t(current.length===boxes.size?'clearAll':'selectAll');
-  const items=[];
-  if(has('active')&&has('setup'))items.push('newCase');
-  const hasType=['drive','durability','static','comprehensive'].some(has);
-  if(hasType||has('results'))items.push('progress');
-  if(has('active')&&(has('drive')||has('durability')))items.push('share');
-  if(has('equipment')&&!hasType&&!has('results')&&!has('setup'))items.push('onlyEquipment');
-  derived.hidden=!items.length;
-  derived.replaceChildren(element('strong',t('derived')),...items.map(id=>element('span',t(id))));
+  select.textContent=t(read().length===boxes.size?'clearAll':'selectAll');
  }
  columns.onchange=sync;sync();
- const hint=element('p',t('accessHint'),'portal-hint');
- section.append(columns,derived,hint);form.append(section);
+ section.append(columns);form.append(section);
  return read;
 }
 function editUser(person){

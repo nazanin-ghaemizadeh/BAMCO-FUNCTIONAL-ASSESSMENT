@@ -514,7 +514,10 @@ function render(keepPanel=null) {
     const host = node('section','','weighting-workspace');
     hub.replaceChildren(host);
     const open = () => {
-      if (host.isConnected) window.BAMCO_WEIGHTING.mount(host,{language,requestRpc,home:()=>navigate('home')});
+      if (host.isConnected) window.BAMCO_WEIGHTING.mount(host,{
+        language,requestRpc,home:()=>navigate('home'),
+        loadExport:()=>loadExternal('./weighting-export.js')
+      });
     };
     if (window.BAMCO_WEIGHTING && window.BAMCO_BAYES_RESULTS && window.BAMCO_WEIGHTING_CATALOG && window.BAMCO_WEIGHTING_COPY && window.BAMCO_WEIGHTING_POLICY) open();
     else {

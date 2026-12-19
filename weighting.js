@@ -373,16 +373,75 @@ function guestHome(id){
   host.replaceChildren(title,section);
 }
 
+function visibleForms(){
+  return rpc('list_subcriteria',{keys:Object.fromEntries(known('edit'))});
+}
+async function downloadResponses(v,button,status){
+  if(service.guest||button.disabled||v!==version)return;
+  const account=window.BAMCO_PORTAL?.user?.id;
+  const current=()=>v===version&&button.isConnected&&!service.guest&&account===window.BAMCO_PORTAL?.user?.id;
+  const show=message=>{status.hidden=false;status.textContent=message};
+  button.disabled=true;button.setAttribute('aria-busy','true');
+  show(text('در حال دریافت پاسخ‌های ذخیره‌شده…','Retrieving saved responses…','正在读取已保存的答卷…'));
+  try{
+    // Reload permissions and the respondent list. The results API omits drafts.
+    const [rows]=await Promise.all([visibleForms(),service.loadExport?.()]);
+    if(!current())return;
+    if(!rows.length){show(tr('empty'));return}
+    const groups=Array.from({length:groupCount()+1},(_,g)=>({title:groupTitle(g),names:items(g)}));
+    const archive=window.BAMCO_WEIGHTING_EXPORT.create({language,groups});
+    const batchSize=3;
+    for(let i=0;i<rows.length;i+=batchSize){
+      const batch=rows.slice(i,i+batchSize);
+      const records=await Promise.all(batch.map(row=>rpc('open',auth(row.id))));
+      if(!current())return;
+      for(const [j,rec] of records.entries()){
+        if(!rec?.profile?.name||rec.id!==batch[j].id||!rec.forms)throw Error('Missing questionnaire');
+        if(Object.entries(rec.forms).some(([g,form])=>!groups[g]||!validDraft(form,groups[g].names.length))){
+          show(text('پاسخ‌های «'+rec.profile.name+'» با فهرست شاخص‌ها هماهنگ نیست. فایل ناقص ساخته نشد.',
+            'The answers for “'+rec.profile.name+'” do not match the criteria. No archive was created.',
+            '“'+rec.profile.name+'”的答卷与指标不符，未生成压缩包。'));
+          return;
+        }
+        const states=groups.map((_,g)=>mark(g,rec));
+        await archive.add(rec.profile,rec.forms,states);
+        if(!current())return;
+        const count=num(i+j+1),total=num(rows.length);
+        show(text('آماده‌سازی فایل اکسل '+count+' از '+total,'Preparing workbook '+count+' of '+total,'正在生成工作簿 '+count+' / '+total));
+      }
+    }
+    const blob=await archive.finish();
+    if(!current())return;
+    const url=URL.createObjectURL(blob),link=el('a');
+    link.href=url;link.download='BAMCO-questionnaires-'+new Date().toISOString().slice(0,10)+'.zip';
+    try{document.body.append(link);link.click()}
+    finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+    show(text('فایل زیپ شامل '+num(rows.length)+' فایل اکسل آماده شد.',
+      'ZIP ready with '+num(rows.length)+' Excel file(s).','压缩包已生成，共 '+num(rows.length)+' 个 Excel 文件。'));
+  }catch(error){
+    if(current())show(error.code==='42501'?tr('denied'):text(
+      'دریافت همه پاسخ‌ها انجام نشد. برای دانلود دوباره تلاش کنید.',
+      'Could not export all responses. Please try again.','无法导出全部答卷，请重试。'));
+  }finally{
+    if(current()){button.disabled=false;button.removeAttribute('aria-busy')}
+  }
+}
 async function listForms(v) {
   const create = action(text('ایجاد پرسش‌نامه جدید','Create new questionnaire','创建新问卷'), () => go('new'), 'assessment-action assessment-create-action bw-new-form');
-  const toolbar=header(tr('forms'),()=>go(''),[create]);
+  const status=el('p',null,'bw-export-status');
+  status.setAttribute('role','status');status.hidden=true;
+  const download=action(text('دانلود پاسخ','Download responses','下载答卷'),()=>downloadResponses(v,download,status),'assessment-action bw-download-responses');
+  download.title=text('فایل زیپ با یک اکسل برای هر ارزیاب','ZIP with one Excel file per evaluator','每位评估员一个 Excel 文件，打包下载');
+  download.disabled=true;
+  const toolbar=header(tr('forms'),()=>go(''),[download,create]);
   invitationBox(v,toolbar);
-  const keys=Object.fromEntries(known('edit'));
+  host.append(status);
   const wait=reportStatus(host,tr('load'));
-  const rows=await rpc('list_subcriteria',{keys});
+  const rows=await visibleForms();
   if(v!==version||!host.isConnected)return;
   wait.remove();
   if(!rows.length){emptyState('forms','empty');return}
+  download.disabled=false;
   const list=el('section',null,'assessment-list-section'),listHeading=el('div',null,'assessment-list-heading');
   listHeading.append(el('h2',text('پرسش‌نامه‌ها','Questionnaires','问卷列表')),el('span',num(rows.length),'assessment-count'));
   const grid=el('div',null,'assessment-card-grid'+(rows.length===1?' is-single':''));

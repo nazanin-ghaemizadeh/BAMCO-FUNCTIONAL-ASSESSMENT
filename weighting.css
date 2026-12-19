@@ -169,6 +169,17 @@ html[dir] #assessmentHub .weighting-workspace :is(h2,h3,summary,dt,dd,li,label,l
 }
 
 .weighting-workspace .bw-new-form {margin-inline-start:auto}
+#assessmentHub .assessment-page-toolbar .bw-download-responses {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-width:0;color:#175d49;background:#f1faf6;border-color:#afd8c8;
+}
+.bw-download-responses:before {
+  content:"";width:18px;height:18px;flex:none;background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+.bw-download-responses:disabled {opacity:.55;cursor:default}
+.bw-download-responses[aria-busy=true] {cursor:progress}
+.weighting-workspace .bw-export-status {margin:-8px 0 18px;padding:10px 16px;background:#f3f9f6;color:#245646;border-radius:12px;overflow-wrap:anywhere}
 #assessmentHub .weighting-workspace .assessment-card-grid .bw-form-card {
   gap:18px; min-height:0; padding:clamp(16px,2vw,25px); border-radius:20px;
   background:linear-gradient(120deg,#fff 55%,#f6fbf8);

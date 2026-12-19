@@ -6,6 +6,7 @@ module.exports=(w,grants=null)=>{
   if(name==='bamco_weighting_policy')return {data:{definition:{mode:'equal',expertWeights:{}},revision:0,aggregate:{},effective:{mode:'equal',weights:{}},canEdit:user.admin,experts:[]},error:null};
   if(name==='bamco_functional_settings')return {data:{},error:null};
   if(name==='bamco_question_bank')return {data:[],error:null};
+  if(name==='bamco_expert_opinions'&&args.operation==='list')return {data:[],error:null};
   if(name==='bamco_equipment_bank'&&args.operation==='list')return {data:[],error:null};
   try{const r=await w.fetch('https://example.test/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(args)});const data=await r.json();return r.ok?{data,error:null}:{data:null,error:data}}catch(error){return {data:null,error}}
  }};

@@ -1141,11 +1141,11 @@ document.addEventListener('bamco:session-expired',()=>{
 });
 window.addEventListener('beforeunload',event => {
   if(sessionEnded)return;
-  if (pending || saving || watch !== null) {event.preventDefault();event.returnValue = ''}
+  if (pending || saving || watch !== null || window.BAMCO_EXPERT_OPINIONS?.hasDraft()) {event.preventDefault();event.returnValue = ''}
 });
 
 window.BAMCO_CASES={
- hasUnsaved(){return Boolean(pending||saving)},
+ hasUnsaved(){return Boolean(pending||saving||window.BAMCO_EXPERT_OPINIONS?.hasDraft())},
  async confirmSave(){
   const row=current;
   if(!row||row.status!=='active'||app.isReadOnly())return false;

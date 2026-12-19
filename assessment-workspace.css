@@ -635,12 +635,12 @@ html[dir] body .drive-day-number {margin:0;display:grid;place-items:center;gap:2
 /* Vehicle file progress and question navigation */
 #assessmentPageActions .case-inner-back {order:-1}
 #assessmentPageActions #caseProgress[hidden] {display:none!important}
-#assessmentPageActions #caseProgress {
+#assessmentPageActions :is(#caseProgress,#expertOpinion) {
  display:inline-flex;align-items:center;justify-content:center;gap:8px;
  border:1px solid #bfdccc;color:#1b604a;background:#edf7f1;
 }
 #caseProgress svg{width:20px;height:20px;flex-shrink:0}
-#assessmentPageActions #caseProgress:hover{border-color:#6fa990;background:#e1f3ea}
+#assessmentPageActions :is(#caseProgress,#expertOpinion):hover{border-color:#6fa990;background:#e1f3ea}
 #questionsPanel .case-page-picker {display:inline-block;width:clamp(146px,16vw,190px);min-width:0}
 #questionsPanel .case-page-picker .vehicle-dropdown-trigger {padding:8px 14px;min-height:44px;background:#f4faf6}
 #questionsPanel .case-page-picker .vehicle-dropdown-option {min-height:36px;margin:0;padding:6px 12px;width:100%}
@@ -817,4 +817,53 @@ html[lang=fa] body #vehicleForm :is([data-bed-field],.bed-pin,.bed-line>b){font-
  .bed-stats strong{font-size:16px}
  .bed-views{align-content:start}
  .bed-pair span{font-size:13px}
+}
+
+/* Per-case expert opinions */
+#expertOpinionDialog {
+  width:min(660px,94vw);max-width:96vw;max-height:88dvh;overflow:hidden;
+  padding:0;border:0;border-radius:20px;box-shadow:0 24px 96px #102f3947;
+  background:#f6faf8;color:#21463e;font:inherit;
+}
+#expertOpinionDialog::backdrop {background:#0c312b70;backdrop-filter:blur(4px)}
+#expertOpinionDialog[open] {display:flex;flex-direction:column}
+#expertOpinionDialog header {
+  display:flex;align-items:center;gap:14px;padding:16px 24px;
+  color:#fff;background:linear-gradient(112deg,#123544,#155449 72%,#216d56);
+}
+#expertOpinionDialog :is(h2,h3) {padding:0;border:0;background:none;color:inherit;text-align:start}
+#expertOpinionDialog h2 {margin:0 auto 0 0;margin-inline:0 auto;font-size:23px}
+#expertOpinionDialog h3 {margin:20px 0 10px;font-size:19px}
+#expertOpinionDialog header button {
+  font:24px/1 Arial;width:34px;height:34px;min-height:0;padding:0;color:white;cursor:pointer;
+  border-radius:11px;background:#ffffff1a;border:1px solid #ffffff50;
+}
+#expertOpinionDialog .expert-panel {overflow:auto;overscroll-behavior:contain;padding:18px 24px 24px;text-align:start}
+#expertOpinionDialog .expert-vehicle {display:block;margin-bottom:12px;color:#356654;font-weight:700;overflow-wrap:anywhere}
+#expertOpinionDialog textarea {
+  display:block;width:100%;box-sizing:border-box;min-height:120px;max-height:45dvh;
+  resize:vertical;background:#fff;color:#203e34;border:1px solid #bdd6ca;border-radius:13px;
+  padding:12px 15px;font:inherit;line-height:1.75;text-align:start!important;direction:inherit;
+}
+#expertOpinionDialog textarea:focus {outline:2px solid #3a9579;outline-offset:2px}
+#expertOpinionDialog .expert-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+#expertOpinionDialog .expert-actions button {margin:0;margin-inline-start:auto;min-height:44px;padding:8px 22px}
+#expertOpinionDialog button:disabled {opacity:.55;cursor:default}
+#expertOpinionDialog [role=status] {font-size:16px;color:#206247}
+#expertOpinionDialog .expert-error[role=status] {color:#963d42}
+.expert-entries {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;text-align:start}
+.expert-entries [data-expert-entry] {background:white;border:1px solid #d5e7df;border-inline-start:4px solid #579a80;border-radius:13px;padding:14px 16px}
+.expert-entries .expert-meta {display:flex;align-items:baseline;gap:5px 16px;flex-wrap:wrap;color:#235a46}
+.expert-entries .expert-meta bdi {font-size:17px;font-weight:bold;overflow-wrap:anywhere}
+.expert-entries .expert-meta time {margin-inline-start:auto;color:#557369;font-size:15px}
+.expert-entries .expert-body {font-size:17px;color:#203e35;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0}
+.expert-entries .expert-empty {font-size:16px;line-height:1.6;color:#536c62;margin:0}
+.expert-entries>button {justify-self:start}
+#assessmentDashboard .rd-expert-opinions .expert-entries {max-height:24rem;overflow:auto;overscroll-behavior:contain}
+#assessmentDashboard .rd-expert-opinions [data-expert-entry] {background:#f7fbf9}
+@media(max-width:540px){
+  #expertOpinionDialog header {padding:12px 16px}
+  #expertOpinionDialog h2 {font-size:20px}
+  #expertOpinionDialog .expert-panel {padding:14px 16px 18px}
+  .expert-entries [data-expert-entry] {padding:12px}
 }

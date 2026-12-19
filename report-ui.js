@@ -312,6 +312,8 @@ function render(){
  const pages={overview,bed:bedPanel,equipment:()=>card(t('equipment'),window.BAMCO_EQUIPMENT.dashboard()),summaryNav:()=>card(t('summary'),summaryTable(model)),details:()=>details()+evidence(),trends:trendView,pointSummary:pointsView,feedback:feedbackView,technical,compare:comparison,fuel:()=>roadView(true),routes:()=>roadView(false)};
  host.innerHTML=`<div class="rd-layout"><nav class="report-tabs" aria-label="${t('title')}">${nav}</nav><div class="report-content"><div class="rd-status" role="status">${esc(view.saveStatus||view.error||'')}${view.retry?button(t('retry'),'data-retry-save'):''}</div>${pages[view.tab]()}</div></div>`;
  host.querySelector('.report-tabs').scrollLeft=previousScroll;
+ const opinions=host.querySelector('[data-expert-opinions]');
+ if(opinions)window.BAMCO_EXPERT_OPINIONS.load(opinions);
  window.BAMCO_DROPDOWNS?.(host);
  if(view.tab==='bed'){
   const panel=host.querySelector('.bed-report');
@@ -382,6 +384,11 @@ function vehicleSpecs(){
    ${values.map(([k,v],i)=>`<td headers="rdSpec${i}"><span aria-hidden="true">${icon(keys[i])}${esc(k)}</span><bdi>${esc(v)}</bdi></td>`).join('')}
   </tr></tbody></table></section>`;
 }
+function expertOpinions(){
+ const opinions=window.BAMCO_EXPERT_OPINIONS;
+ if(!opinions||!window.BAMCO_CASES?.current?.()?.id||!api.canCheckProgress())return '';
+ return card(opinions.title(),'<div data-expert-opinions data-no-translate></div>','feedback','rd-expert-opinions');
+}
 function overview(){
  const photo=vehiclePhoto();
  const hero=`<section class="rd-hero ${model.decision}">
@@ -398,7 +405,7 @@ function overview(){
   </div>
   ${completionMeter(model)}
  </section>`;
- return hero+vehicleSpecs()+window.BAMCO_EQUIPMENT.overview()+card(t('performance'),bars(model.rows),'','','performance')+card(t('distribution'),histogram(),'','','distribution')+card(t('radar'),model.rows.some(r=>r.visual>0)?radar(model.rows):empty(),'','','radar');
+ return hero+vehicleSpecs()+expertOpinions()+window.BAMCO_EQUIPMENT.overview()+card(t('performance'),bars(model.rows),'','','performance')+card(t('distribution'),histogram(),'','','distribution')+card(t('radar'),model.rows.some(r=>r.visual>0)?radar(model.rows):empty(),'','','radar');
 }
 
 function evidence(){
@@ -644,7 +651,7 @@ function noteMeta(e){
 }
 function feedbackView(){
  const header=card(t('feedback'),filters(notes,false),'','rd-feedback-filters');
- return header+noteGroups(view.filters).map(({id,items})=>{
+ return expertOpinions()+header+noteGroups(view.filters).map(({id,items})=>{
   const controls=id==='testNotes'?'<div class="report-filters">'+criterionFilter()+'</div>':'';
   const cards=items.map(e=>{
    const {category,score,band}=noteMeta(e);

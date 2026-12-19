@@ -49,12 +49,41 @@ for(const [tab,prefix] of [['drive','drive:'],['durability','durability:'],['com
   [prefix+2]:{startKm:'',preDrive:{reviewed:{oil:true}}},
   [prefix+3]:{dailyInfo:{startKm:'۱٬۰۰۰',endKm:1200},fuelLiters:25}
  }},tab,latePlan).tank;
- assert.deepEqual([late.ranges[0].first,late.ranges[0].start,late.ranges[0].last,late.actual,late.rate],[3,1000,10,500,9]);
+ assert.deepEqual([late.ranges[0].first,late.ranges[0].start,late.ranges[0].last,late.actual,late.rate],[1,300,10,1200,3.75]);
  const another=R.journey({missions:{[prefix+5]:{startKm:0,endKm:100,fuelLiters:7}}},tab,latePlan).tank;
  assert.deepEqual([another.ranges[0].first,another.ranges[0].start,another.rate],[5,0,7]);
 }
+// Every module consumes saved partial forms, without mutating or finalizing them.
+for(const [tab,prefix] of [['drive','drive:'],['durability','durability:'],['comprehensive','comprehensive:day-']]){
+ const raw={dailyInfo:{startKm:50,endKm:100},startKm:100,endKm:200,distanceKm:100,fuelLiters:9,
+  dailyFormDraft:{startKm:'۱۰۰',endKm:'۳۵۰',distanceKm:250,fuelLiters:'۲۰',refueled:true,driver:'',date:'۱۴۰۵/۰۹/۲۸'}};
+ const partial={missions:{[prefix+1]:raw},mileage:{[tab]:{1:100}}},before=JSON.stringify(partial);
+ const j=R.journey(partial,tab,[{day:1,km:300,routeId:'urban'}]);
+ assert.equal(j.sum.actual,250);assert.equal(j.types[0].actual,250);
+ assert.equal(j.tank.liters,20);assert.equal(j.tank.fills,1);assert.equal(j.tank.rate,8);
+ assert.equal(j.days[0].m.date,'۱۴۰۵/۰۹/۲۸');assert(j.days[0].m.dailyFormDraft);
+ assert.equal(JSON.stringify(partial),before);
+ Object.assign(raw.dailyFormDraft,{refueled:false,fuelLiters:''});
+ assert.equal(R.journey(partial,tab).tank.fills,0,'A cleared refuel choice overrides old fuel metadata');
+ raw.dailyFormDraft.endKm='';
+ assert.equal(R.journey(partial,tab).sum.count,0,'Missing finish must not revive stale mileage');
+ raw.dailyFormDraft.endKm=90;
+ assert.equal(R.journey(partial,tab).sum.count,0,'Reversed readings must not count');
+ raw.dailyFormDraft.endKm=100;
+ assert.equal(R.journey(partial,tab).days[0].actual,0,'Zero distance is valid');
+}
+assert.equal(R.dailyDistance({dailyFormDraft:{distanceKm:'۱۲۳'}},999),123);
+assert.equal(R.dailyDistance({dailyFormDraft:{distanceKm:''}},999),null);
+assert.equal(R.dailyDistance({},'۲۵'),25);
+const partialScores=structuredClone(source);
+partialScores.missions['drive:'+day1]={dailyFormDraft:{startKm:100,endKm:250,date:'۱۴۰۵/۰۹/۲۸'}};
+partialScores.missions['drive:'+day2]={dailyFormDraft:{startKm:250,endKm:500}};
+const partialEntries=R.build(partialScores,{mode:'drive'}).entries.filter(e=>e.baseId===drive.id);
+assert.deepEqual(Array.from(partialEntries,e=>e.distance),[150,250]);
+assert.deepEqual(Array.from(partialEntries,e=>e.cumulative),[150,400]);
+assert.equal(partialEntries[0].date,'۱۴۰۵/۰۹/۲۸');
 const unsorted=journeyOf({'drive:10':{endKm:400},'drive:2':{fuelLiters:30},'drive:1':{startKm:100},'drive:11':{dailyFormDraft:{endKm:800}}});
-assert.equal(unsorted.actual,300);assert.equal(unsorted.rate,10);
+assert.equal(unsorted.actual,700);assert.equal(unsorted.rate,100*30/700);
 const durability=R.journey({missions:{'durability:1':{dailyInfo:{startKm:2500,endKm:2700,liters:18}}}},'durability');
 assert.equal(durability.tank.rate,9);
 const aggregateTank=R.fuelSummary([combined,durability]);
@@ -109,7 +138,8 @@ const oldPhoto='data:image/jpeg;base64,QQ==';
 source.missions['results:general'].photos={rear:oldPhoto,left:'data:image/jpeg;base64,Qg=='};
 source.missions['results:general'].history=[{at:'2026-03-16',action:'PRIVATE CHANGE'}];
 source.config.documentFuel={urban:8.7,nonUrban:6,combined:7.5};
-Object.assign(source.missions['drive:'+day1],{startKm:1000,endKm:1100,fuelOdometer:1000,fuelLiters:30});
+Object.assign(source.missions['drive:'+day1],{startKm:900,endKm:990,fuelLiters:1,dailyFormDraft:{startKm:1000,endKm:1100,fuelOdometer:1000,fuelLiters:30,driver:''}});
+source.mileage.drive[day1]=999; // Dashboard, PDF and Excel must prefer the saved draft over this old cache.
 source.missions['drive:'+day2]={...source.missions['drive:'+day2],startKm:1400,endKm:1600,fuelOdometer:1300,fuelLiters:24};
 const comparison=structuredClone(source);comparison.records[`drive:${day1}:${drive.id}`].score=10;comparison.records[`drive:${day2}:${drive.id}`].score=8;
 api.open(source,v=>{saved=structuredClone(v);writes++},false);click('[data-open="results"]');await tick();assert(d.querySelector('.reference-score'));assert(d.querySelectorAll('.report-tabs [data-report-tab]').length===11);
@@ -287,7 +317,7 @@ d.querySelector('.rd-dialog[open]').remove();
 firstDay.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
 assert(d.querySelector('.rd-dialog[open] dl').textContent.includes('پیمایش ثبت‌شده'));
 d.querySelector('.rd-dialog[open]').remove();
-const exported=w.BAMCO_DASHBOARD.reportSheets();assert(exported.some(s=>s.name==='Drive routes'));assert(exported.find(s=>s.name==='Test records').rows.length===8);assert(api.buildExcelReport(exported).size>10000);
+const exported=w.BAMCO_DASHBOARD.reportSheets();assert.equal(exported.find(s=>s.name==='Drive routes').rows.slice(1).reduce((sum,row)=>sum+(Number(row[3])||0),0),300,'Excel route totals include draft values instead of stale cached mileage');assert(exported.some(s=>s.name==='Drive routes'));assert(exported.find(s=>s.name==='Test records').rows.length===8);assert(api.buildExcelReport(exported).size>10000);
 w.Blob=Blob;const Excel=require('exceljs'),workbookBlob=await w.BAMCO_REPORT_EXPORT.build(Excel,JSON.parse(JSON.stringify(exported)),[],{rtl:true}),roundtrip=new Excel.Workbook();await roundtrip.xlsx.load(await workbookBlob.arrayBuffer());assert.equal(roundtrip.getWorksheet('Point groups').columnCount,3);
 assert.equal(roundtrip.getWorksheet('Point groups').rowCount,shownSubs.length+1);
 assert(!roundtrip.getWorksheet('Comments'));

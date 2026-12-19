@@ -69,6 +69,8 @@ function build(snapshot={},filter={}){
  const testMap=new Map([...DB.tests,...staticTests].map(t=>[t.id,t]));
  const plan={drive:config.driveDays||DB.driveDays,durability:snapshot.durabilitySchedule||[]};
  const driveDays=new Set(plan.drive.map(p=>p.day));
+ const dailyJourneys=new Map();
+ const dailyJourney=tab=>{if(!dailyJourneys.has(tab))dailyJourneys.set(tab,journey(snapshot,tab,plan[tab]||[]));return dailyJourneys.get(tab)};
  const units=new Map(),entries=[],observations=[],routes=activeRoutes(snapshot),expected=new Set();
  const comprehensive=filter.mode==='comprehensive';
  const included=tab=>!filter.mode||filter.mode==='all'||filter.mode===tab;
@@ -91,9 +93,9 @@ function build(snapshot={},filter={}){
   const key=tab==='durability'&&match?'durability:'+test.id+'@'+match[1]+'-'+match[2]:tab+':'+day+':'+id;
   const rated=valid(record.score);if(!rated&&!record.note&&!record.photo)return;
   const unit=ensure(tab,test);if(rated&&!expected.has(key)&&!(phaseMode&&tab==='durability'&&!phase))expect(unit,key,true);
-  const daily=snapshot.missions?.[tab+':'+day]||{},mileage=snapshot.mileage?.[tab]||{};
-  const distance=Object.hasOwn(mileage,day)?num(mileage[day]):null;
-  const cumulative=distance===null?null:Object.entries(mileage).filter(([d,v])=>Number(d)<=Number(day)&&Number.isFinite(num(v))).reduce((sum,[,v])=>sum+num(v),0);
+  const days=dailyJourney(tab).days,recordedDay=days.find(d=>d.day===Number(day));
+  const daily=recordedDay?.m||dailyInfo(snapshot.missions?.[tab+':'+day]),distance=recordedDay?.actual??null;
+  const cumulative=distance===null?null:days.filter(d=>d.day<=Number(day)&&d.actual!==null).reduce((sum,d)=>sum+d.actual,0);
   const entry={key,recordKey:tab+':'+day+':'+id,unitKey:unit.key,tab,day:day==='general'||phase?null:Number(day),phase,legacy:phaseMode&&tab==='durability'&&!phase,id,baseId:test.id,sourceId:test.sourceId||test.id,test,score:rated?num(record.score):null,note:record.note||'',photo:record.photo||'',routeId,quarter,distance,cumulative,date:daily.date||daily.dailyInfo?.date||'',updatedAt:record.updatedAt||daily.updatedAt||'',custom};
   observations.push(entry);if(rated){entries.push(entry);unit.entries.push(entry)}
  }
@@ -183,6 +185,17 @@ function reading(value){
  const v=num(String(value??'').trim());
  return Number.isFinite(v)&&v>=0?v:null;
 }
+// Saved drafts are the latest daily values, independent of form completion.
+// Never mutate stored missions or promote a draft to a completed form.
+function dailyInfo(raw={}){return {...raw.dailyInfo,...raw,...raw.dailyFormDraft}}
+function dailyDistance(raw={},cached){
+ const m=dailyInfo(raw),start=reading(m.startKm),end=reading(m.endKm);
+ if(start!==null&&end!==null)return end>=start?end-start:null;
+ // Explicitly missing readings must not revive an older cached distance.
+ if(Object.hasOwn(m,'startKm')||Object.hasOwn(m,'endKm'))return null;
+ if(Object.hasOwn(m,'distanceKm'))return reading(m.distanceKm);
+ return reading(cached);
+}
 function fuelSummary(journeys){
  // Each assessment has its own day numbering. Never bridge two independent odometers.
  const ranges=[];
@@ -223,10 +236,10 @@ function journey(snapshot,tab,plan=[]){
  if(tab==='comprehensive')for(const g of missions['comprehensive:routing']?.groups||[])
   for(const trip of g.itineraries||[])for(const leg of trip.legs||[])if(leg)tally({...leg,route:[leg.origin,leg.destination].join(' — ')},null,num(leg.km)||0,null);
  for(const day of dates){
-  const raw=missions[prefix+day]||{},m={...raw.dailyInfo,...raw};
+  const raw=missions[prefix+day]||{},m=dailyInfo(raw);
   const p=plan.find(p=>Number(p.day)===day)||{origin:m.origin,destination:m.destination,routeId:m.roadType,km:0};
   const legs=p.legs?.length?p.legs:[p],km=legs.reduce((s,l)=>s+(num(l.km)||0),0);
-  const a=[num(mileage[day]),num(m.distanceKm),num(m.endKm)-num(m.startKm)].find(v=>Number.isFinite(v)&&v>=0)??null;
+  const a=dailyDistance(raw,mileage[day]);
   const manual=m.legMileage||[];
   const valid=manual.length===legs.length&&legs.every((leg,i)=>manual[i]?.key===(leg.roadId||leg.route||'')&&num(manual[i].km)>=0)&&a!==null&&Math.abs(manual.reduce((s,x)=>s+num(x.km),0)-a)<.01;
   const split=legs.length>1&&a!==null&&!valid;
@@ -255,5 +268,5 @@ function parseWeightRows(data,aliases={}){
  for(const values of data){let found=false;for(let i=0;i<values.length;i++){const id=names.get(norm(values[i]));if(!id)continue;const candidates=values.slice(i+1).filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='');const weight=candidates.find(x=>Number.isFinite(num(x)));rows.push({id,weight:weight??NaN});found=true;break}if(!found&&values.some(x=>/^C\d+$/i.test(String(x).trim())))rows.push({id:String(values.find(x=>/^C\d+$/i.test(String(x).trim()))),weight:NaN});}
  return validateWeights(rows);
 }
-window.BAMCO_REPORT={build,journey,fuelSummary,pointSummary,pointDetails,qualityEntries,radarSubcriteria,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,grades,routeKind,validateWeights,parseWeightRows,num,mean,valid};
+window.BAMCO_REPORT={build,journey,dailyInfo,dailyDistance,fuelSummary,pointSummary,pointDetails,qualityEntries,radarSubcriteria,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,grades,routeKind,validateWeights,parseWeightRows,num,mean,valid};
 })();

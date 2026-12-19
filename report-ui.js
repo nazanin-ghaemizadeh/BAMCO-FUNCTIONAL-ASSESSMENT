@@ -393,7 +393,10 @@ function render(){
  window.BAMCO_DROPDOWNS?.(host);
  if(view.tab==='bed'){
   const panel=host.querySelector('.bed-report');
-  const select=e=>{const row=e.target.closest('[data-bed-row]');if(row)api.highlightBed(panel,row.dataset.bedRow)};
+  const select=e=>{
+   const target=e.target.closest('[data-bed-row],[data-bed-pair],[data-bed-pin]');
+   if(target)api.highlightBed(panel,target.dataset.bedRow||target.dataset.bedPair||target.dataset.bedPin);
+  };
   panel.addEventListener('focusin',select);
   panel.addEventListener('click',select);
  }
@@ -798,7 +801,7 @@ const fuelArt=['car1','fuel','drop','C5'];
 function bedReport(){
  const result=api.bedAnalysis(model.snapshot.config||{});
  const {rows,pairs}=result,prior=rows.some(r=>Number.isFinite(r.legacy));
- const ordered=pairs.flatMap(p=>[rows[p.left-1],rows[p.right-1]]).concat(rows[1]);
+ const ordered=rows;
  const heads=[t('bedPoint'),t('bedBefore'),t('bedAfter'),t('bedMm'),t('bedDelta'),t('bedQuality'),...(prior?[t('bedPrior')]:[])];
  const values=ordered.map(r=>[n(r.id)+' · '+tx(r.label),api.bedValue(r.before),api.bedValue(r.after),api.bedValue(r.delta,true),api.bedPercent(r.change),api.bedRating(r.level),...(prior?[api.bedValue(r.legacy)]:[])]);
  const pairHeads=[t('bedAsymmetry'),t('bedDiffBefore'),t('bedDiffAfter'),t('bedAsymmetryMm'),t('bedQuality')];
@@ -811,7 +814,7 @@ function bedGuide(){
   const range=[i?t('bedOver'):'',n(low),high?t('bedThrough'):'',high?n(high):''].filter(Boolean).join(' ');
   return `<li data-bed-level="${i}"><strong>${esc(range)}</strong><span>${esc(api.bedRating(i))}</span></li>`;
  }).join('');
- return `<div class="bed-guide"><h3>${esc(t('bedThresholds'))}</h3><ul>${bands}</ul><p>${esc(t('bedMethod'))}</p></div>`;
+ return `<details class="bed-guide"><summary>${esc(t('bedThresholds'))}</summary><ul>${bands}</ul><p>${esc(t('bedMethod'))}</p></details>`;
 }
 function bedPanel(){
  const result=api.bedAnalysis(model.snapshot.config||{});

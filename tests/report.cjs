@@ -547,14 +547,14 @@ const bedPair=key=>d.querySelector('.bed-report [data-bed-pair="'+key+'"]');
 const bedMm=el=>el.querySelector('[data-bed-mm]').textContent.trim();
 const bedLevel=el=>el.getAttribute('data-bed-level');
 const bedFinal=()=>bedLevel(d.querySelector('.bed-report [data-bed-final]'));
-const pointIds=[1,2,3,4,5,6,7],pairKeys=['1-3','4-7','5-6'];
-assert.deepEqual([...d.querySelectorAll('.bed-report .bed-line')].map(el=>Number(el.dataset.bedRow)),[1,3,4,7,5,6,2]);
-assert.deepEqual(pointIds.map(id=>bedPoint(id).querySelector('[data-sign]').textContent),['+6.52%','—','−0.27%','—','—','—','—']);
-assert.deepEqual(pointIds.map(id=>bedMm(bedPoint(id))),['+0.3','—','−1.2','—','0','—','—']);
-assert.deepEqual(pointIds.map(id=>bedLevel(bedPoint(id))),['0','','2','','0','','']);
+const pointIds=[1,2,3,4,5,6,7],pairKeys=['1-2','3-4','5-6'];
+assert.deepEqual([...d.querySelectorAll('.bed-report .bed-line')].map(el=>Number(el.dataset.bedRow)),pointIds);
+assert.deepEqual(pointIds.map(id=>bedPoint(id).querySelector('[data-sign]').textContent),['+6.52%','−0.27%','—','—','—','—','—']);
+assert.deepEqual(pointIds.map(id=>bedMm(bedPoint(id))),['+0.3','−1.2','—','—','0','—','—']);
+assert.deepEqual(pointIds.map(id=>bedLevel(bedPoint(id))),['0','2','','','0','','']);
 assert.equal(d.querySelectorAll('.bed-report [data-bed-pair]').length,3);
-assert.equal(bedPair('1-3').querySelector('[data-gap-before]').textContent,'447.9');
-assert.equal(bedPair('1-3').querySelector('[data-gap-after]').textContent,'446.4');
+assert.equal(bedPair('1-2').querySelector('[data-gap-before]').textContent,'447.9');
+assert.equal(bedPair('1-2').querySelector('[data-gap-after]').textContent,'446.4');
 assert.deepEqual(pairKeys.map(key=>bedMm(bedPair(key))),['1.5','—','—']);
 assert.deepEqual(pairKeys.map(key=>bedLevel(bedPair(key))),['2','','']);
 assert.strictEqual(bedFinal(),'','Missing readings prevent a final classification');
@@ -564,6 +564,19 @@ const bedIndex=bedBlocks.findIndex(b=>b.section==='bed');
 assert(bedIndex>=0);
 const bedPdfPoints=bedBlocks[bedIndex+2].rows,bedPdfPairs=bedBlocks[bedIndex+4].rows;
 assert.equal(bedPdfPoints.length,7);
+const pointNames=['Left bed edge to cab gap','Right bed edge to cab gap','Left bed-to-cab gap','Right cargo bed-to-cab gap',
+ 'Cab centreline to left side of bed','Cab centreline to right side of bed','Centre of bed edge to panel behind seat'];
+assert.deepStrictEqual(Array.from(bedPdfPoints,row=>row[0]),pointNames.map((name,i)=>(i+1)+' · '+name));
+assert.deepStrictEqual(Array.from(bedPdfPairs,row=>row[0]),['1 ↔ 2','3 ↔ 4','5 ↔ 6']);
+for(const id of pointIds){
+ const pin=d.querySelector('.bed-report [data-bed-pin="'+id+'"]');
+ assert.equal(pin.getAttribute('aria-controls'),bedPoint(id).id);
+ assert(bedPoint(id).textContent.includes(pointNames[id-1]));
+}
+assert.deepStrictEqual([...d.querySelectorAll('.bed-report .bed-duo')].map(duo=>[
+ ...[...duo.querySelectorAll('[data-bed-row]')].map(el=>el.dataset.bedRow),
+ duo.querySelector('.bed-balance').dataset.bedPair
+]),[['1','2','1-2'],['3','4','3-4'],['5','6','5-6']]);
 assert.deepEqual(Array.from(bedPdfPoints,row=>row[3]),['+0.3','−1.2','—','—','0','—','—']);
 assert.equal(bedPdfPoints[1][4],'−0.27%');
 assert.equal(bedPdfPoints[0][6],'14');
@@ -576,14 +589,25 @@ completeBed.config.bedReadingsMm={
  after:{cabLeft:11.2,seatPanel:0.7,cabRight:8.8,cabLeftMiddle:12.4,cabLeftLower:14,cabRightMiddle:16.6,cabRightLower:12}
 };
 api.applyReconciledSnapshot(completeBed);
-assert.deepEqual(pointIds.map(id=>bedLevel(bedPoint(id))),['2','1','2','0','0','3','0']);
+assert.deepEqual(pointIds.map(id=>bedLevel(bedPoint(id))),['2','2','0','0','0','3','1']);
 assert.deepEqual(pairKeys.map(key=>bedMm(bedPair(key))),['2.4','0.4','1.6']);
 assert.deepEqual(pairKeys.map(key=>bedLevel(bedPair(key))),['4','0','3']);
 assert.strictEqual(bedFinal(),'4');
-assert.equal(d.querySelector('.bed-alerts button').dataset.bedTarget,'1-3');
-click('[data-bed-target="1-3"]');
-assert.equal(d.activeElement,bedPair('1-3'));
+assert.equal(d.querySelector('.bed-alerts button').dataset.bedTarget,'1-2');
+click('[data-bed-target="1-2"]');
+assert.equal(d.activeElement,bedPair('1-2'));
 assert.equal(d.querySelector('.bed-report [data-bed-final] strong').textContent,'Unsatisfactory, root cause analysis required');
+for(const [locale,expected,centre] of [
+ ['fa','نامطلوب و نیازمند ریشه‌یابی','فاصله لبه اتاق بار وسط از سینی پشت صندلی'],
+ ['zh','不合格，需进行根因分析','货箱边缘中点至座椅后方钣金的距离'],
+ ['en','Unsatisfactory, root cause analysis required',pointNames[6]]
+]){
+ w.BAMCO_I18N.setLanguage(locale);await tick();
+ assert.strictEqual(d.querySelector('.bed-report [data-bed-final] strong').textContent,expected);
+ assert.strictEqual(bedPair('1-2').querySelector('[data-bed-status]').textContent,expected);
+ assert(bedPoint(7).textContent.includes(centre));
+ assert.deepEqual(pairKeys.map(key=>bedLevel(bedPair(key))),['4','0','3']);
+}
 const stableBed=structuredClone(completeBed);
 stableBed.config.bedReadingsMm.after={...stableBed.config.bedReadingsMm.before};
 api.applyReconciledSnapshot(stableBed);

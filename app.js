@@ -316,19 +316,24 @@ function fuelIcon(key){
   <g transform="translate(50 19) scale(.78)">${highway.slice(highway.indexOf('>')+1,-6)}</g></svg>`;
  return '<span class="spec-fuel-icon" aria-hidden="true">'+(key==='urban'?city:key==='nonUrban'?highway:combined())+'</span>';
 }
-// Measurements are independent millimetre readings, never inferred from the illustration.
+// This is the display order. Persist by the original physical keys, including
+// the historical right-side names, so renumbering never moves a measurement.
 const bedMeasures=[
  ['cabLeft','فاصله لبه اتاق بار با کابین سمت چپ'],
- ['seatPanel','فاصله لبه اتاق بار وسط از سینی پشت صندلی'],
  ['cabRight','فاصله لبه اتاق بار با کابین سمت راست'],
  ['cabLeftMiddle','فاصله بین اتاق بار و کابین سمت چپ'],
+ ['cabRightLower','فاصله بین اتاق بار و کابین سمت راست'],
  ['cabLeftLower','خط مرکزی کابین با اتاق بار سمت چپ'],
  ['cabRightMiddle','خط مرکزی کابین با اتاق بار سمت راست'],
- ['cabRightLower','فاصله بین اتاق بار و کابین سمت راست']
+ ['seatPanel','فاصله لبه اتاق بار وسط از سینی پشت صندلی']
 ];
+const bedSides=[[1,2],[3,4],[5,6]];
+const bedCentre=7;
+const bedGroup=id=>['edge','gap','axis','centre'][Math.floor((id-1)/2)];
 function bedDiagram(prefix='bed-'){
- const pin=(n,x,y,h)=>`<button type="button" class="bed-pin" data-bed-pin="${n}" style="left:${x/4.8}%;top:${y/h*100}%" aria-label="${bedMeasures[n-1][1]}" aria-controls="${prefix}${n}"><span data-no-translate style="pointer-events:none">${bedValue(n)}</span></button>`;
- const measure=(n,path,ticks,leader)=>`<g class="bed-dim" data-bed-dim="${n}" fill="none" stroke="currentColor">
+ const [edgeLeft,edgeRight]=bedSides[0];
+ const pin=(n,x,y,h)=>`<button type="button" class="bed-pin" data-bed-group="${bedGroup(n)}" data-bed-pin="${n}" style="left:${x/4.8}%;top:${y/h*100}%" aria-label="${bedMeasures[n-1][1]}" aria-controls="${prefix}${n}"><span data-no-translate style="pointer-events:none">${bedValue(n)}</span></button>`;
+ const measure=(n,path,ticks,leader)=>`<g class="bed-dim" data-bed-group="${bedGroup(n)}" data-bed-dim="${n}" fill="none" stroke="currentColor">
   <path d="${leader}" stroke-dasharray="4 3" stroke-width="1.6"/>
   <path d="${path} ${ticks}" stroke-width="2.7" stroke-linecap="round"/></g>`;
  const top=`<div class="bed-view"><span>نمای بالا</span><div class="bed-sketch">
@@ -354,15 +359,15 @@ function bedDiagram(prefix='bed-'){
   <path d="M326 56v13q0 9 10 9h32q10 0 10-9V56M326 154v-13q0-9 10-9h32q10 0 10 9v13" fill="#a2cbbf" stroke="#659c8e"/>
   <path d="M440 50v19m0 72v19" stroke="#d47063" stroke-width="7"/>
   <path d="M230 79v52" stroke="#e1ac62" stroke-width="5"/>
-  ${measure(1,'M233 157h30','M239 152l-6 5 6 5m18-10 6 5-6 5','M248 157v31')}
-  ${measure(3,'M233 53h30','M239 48l-6 5 6 5m18-10 6 5-6 5','M248 53V22')}
-  ${measure(2,'M233 105h30','M239 100l-6 5 6 5m18-10 6 5-6 5','M263 105h39')}
- </svg>${pin(3,248,20,210)}${pin(2,315,105,210)}${pin(1,248,190,210)}</div></div>`;
+  ${measure(edgeLeft,'M233 157h30','M239 152l-6 5 6 5m18-10 6 5-6 5','M248 157v31')}
+  ${measure(edgeRight,'M233 53h30','M239 48l-6 5 6 5m18-10 6 5-6 5','M248 53V22')}
+  ${measure(bedCentre,'M233 105h30','M239 100l-6 5 6 5m18-10 6 5-6 5','M263 105h39')}
+ </svg>${pin(edgeLeft,248,190,210)}${pin(edgeRight,248,20,210)}${pin(bedCentre,315,105,210)}</div></div>`;
  const wheel=x=>`<g transform="translate(${x} 119)">
   <circle r="30" fill="#293e49"/><circle r="25" stroke="#57717b" stroke-width="2" fill="none"/>
   <circle r="18" fill="#dbe8ec"/><path d="M-14 0h28M0-14v28M-10-10l20 20M10-10l-20 20" stroke="#7798a1" stroke-width="5"/><circle r="6" fill="#46646c"/></g>`;
  function side(right){
-  const [upper,middle,lower]=right?[3,7,6]:[1,4,5];
+  const [upper,middle,lower]=bedSides.map(pair=>pair[right?1:0]);
   const across=(id,y,leader)=>measure(id,`M233 ${y}h30`,`M239 ${y-5}l-6 5 6 5m18-10 6 5-6 5`,leader);
   return `<div class="bed-view"><span>${right?'نمای سمت راست':'نمای سمت چپ'}</span><div class="bed-sketch">
   <svg viewBox="0 0 480 176" aria-hidden="true"><g transform="${right?'translate(480 0) scale(-1 1)':'translate(0 0)'}">
@@ -404,8 +409,6 @@ function bedPercent(value,signed=true){
  const text=amount>0&&amount<0.01?'<'+bedValue(0.01):bedValue(Number(amount.toFixed(2)));
  return sign+text+(window.BAMCO_I18N?.language==='fa'?'٪':'%');
 }
-// Display numbers follow the measurement names, not the historical storage key suffixes.
-const bedSides=[[1,3],[4,7],[5,6]];
 const bedLimits=[0.5,1,1.5,2];
 const bedRatings=['عالی','مطلوب','قابل قبول مشروط','نیازمند بررسی مهندسی','نامطلوب و نیازمند ریشه‌یابی'];
 function bedDifference(a,b,absolute=false){
@@ -474,7 +477,7 @@ function bedFields(analysis,report=false){
   const name=report?`<span>${tr(r.label)}</span>`:`<label id="bed-name-${id}" for="bed-${id}">${tr(r.label)}</label>`;
   const percent=report?value('درصد تغییر',bedPercent(r.change),'data-sign="'+(r.change===null?'':Math.sign(r.change))+'"'):
    `<div><span>${tr('درصد تغییر')}</span><output data-no-translate dir="ltr" id="bed-delta-${id}" for="bed-${id} bed-after-${id}"></output></div>`;
-  return `<div class="bed-line" data-bed-row="${id}" data-bed-level="${r.level??''}" ${report?'id="rd-bed-'+id+'" tabindex="0"':''}>
+  return `<div class="bed-line" data-bed-group="${bedGroup(id)}" data-bed-row="${id}" data-bed-level="${r.level??''}" ${report?'id="rd-bed-'+id+'" tabindex="0"':''}>
    <b data-no-translate>${bedValue(id)}</b>${name}
    <div class="bed-pair">
     ${field('قبل از پیمایش',false)}${field('بعد از پیمایش',true)}
@@ -484,7 +487,7 @@ function bedFields(analysis,report=false){
    <div class="bed-old" ${Number.isFinite(r.legacy)?'':'hidden'}><span>${tr('ثبت قبلی بدون تعیین زمان')}</span><bdi dir="ltr" data-no-translate>${bedValue(r.legacy)}</bdi></div>
   </div>`;
  };
- const paired=analysis.pairs.map(p=>`<div class="bed-duo">
+ const paired=analysis.pairs.map(p=>`<div class="bed-duo" data-bed-group="${bedGroup(p.left)}">
     ${point(p.left)}${point(p.right)}
     <div class="bed-balance" ${report?'id="rd-bed-'+p.left+'-'+p.right+'" tabindex="-1"':''} data-bed-pair="${p.left}-${p.right}" data-bed-level="${p.level??''}">
      <b>${tr('عدم تقارن')} <bdi dir="ltr" data-bed-ids data-no-translate>${bedValue(p.left)} ↔ ${bedValue(p.right)}</bdi></b>
@@ -494,7 +497,7 @@ function bedFields(analysis,report=false){
      ${badge(p)}
     </div>
    </div>`).join('');
- return paired+point(2);
+ return paired+point(bedCentre);
 }
 function refreshBedFields(panel){
  const readings={before:{},after:{}};
@@ -524,7 +527,11 @@ function refreshBedFields(panel){
  }
 }
 function highlightBed(panel,n){
- for(const node of panel.querySelectorAll('[data-bed-row],[data-bed-dim],[data-bed-pin]'))node.classList.toggle('bed-selected',(node.dataset.bedRow||node.dataset.bedDim||node.dataset.bedPin)===n);
+ const selected=String(n||'').split('-');
+ for(const node of panel.querySelectorAll('[data-bed-row],[data-bed-dim],[data-bed-pin]')){
+  const {bedRow,bedDim,bedPin}=node.dataset;
+  node.classList.toggle('bed-selected',selected.includes(bedRow||bedDim||bedPin));
+ }
 }
 function renderBedMeasurements(){
  const panel=byId('bedMeasurements');
@@ -533,8 +540,12 @@ function renderBedMeasurements(){
   panel.querySelector('.bed-fields').innerHTML=bedFields(bedAnalysis(conf()));
   panel.addEventListener('focusin',e=>highlightBed(panel,e.target.dataset.bedField||e.target.dataset.bedPin));
   panel.addEventListener('click',e=>{
-   const n=e.target.dataset.bedPin;
-   if(n)(byId('bed-'+n).value&&!byId('bed-after-'+n).value?byId('bed-after-'+n):byId('bed-'+n)).focus();
+   const n=e.target.closest('[data-bed-pin]')?.dataset.bedPin;
+   if(!n)return;
+   const before=byId('bed-'+n),after=byId('bed-after-'+n);
+   highlightBed(panel,n);
+   (before.value&&!after.value?after:before).focus();
+   before.closest('.bed-line').scrollIntoView?.({block:'nearest'});
   });
   const refresh=e=>{if(e.target.dataset.bedField){e.target.setCustomValidity('');refreshBedFields(panel)}};
   panel.addEventListener('input',refresh);

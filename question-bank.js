@@ -85,6 +85,7 @@
   };
   const vehicleFields = ['cls','body','power','gear','vehicleDrive'];
   const vehicleKey = key => key === 'vehicleDrive' ? 'drive' : key;
+  const englishVehicle = key => ['body','gear'].includes(key);
   const loads = test => test.loadConditions ?? window.BAMCO_WORKBOOK?.tests[test.sourceId]?.loads ?? [];
   const roads = test => [...(test.routeIds || []), ...(test.stationary ? ['stationary'] : [])];
   const matches = (test, load, road) => (!load || loads(test).includes(load)) && (!road || roads(test).includes(road));
@@ -207,7 +208,11 @@
         if (key === 'category') { filters.sub = ''; renderFilters(); }
         renderResults();
       };
-      wrapper.append(control); toolbar.append(wrapper);
+      if (englishVehicle(key)) {
+        const values=element('span','','qb-english-values');values.dataset.noTranslate='';
+        values.append(control);wrapper.append(values);
+      } else wrapper.append(control);
+      toolbar.append(wrapper);
     }
     const normalize = value => String(value).toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک')
       .replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
@@ -215,6 +220,7 @@
     const local = value => window.BAMCO_I18N?.text(value) || value;
     function caption(key, value, compact = false) {
       if (value === missing) return text('unspecified');
+      if (englishVehicle(key)) return captions[value]?.[1] || value;
       if (key === 'roads') return text(value);
       if (key === 'days') return text('day') + ' ' + number(value);
       if (key === 'freq' && /حین (توقف|حرکت)/.test(value)) {
@@ -381,10 +387,11 @@
           content.append(group);
         }
         const facts = element('dl','','qb-conditions');
-        for (const key of ['cls','vehicleDrive','body','power','gear','loads','roads','days','freq']) {
+        for (const key of ['body','gear','cls','power','vehicleDrive','loads','roads','freq','days']) {
           const fact = element('div','','qb-condition qb-condition-'+key);
           const values = fieldValues(test,key);
           const value = element('dd');
+          if (englishVehicle(key)) { value.dataset.noTranslate='';value.dir='ltr';value.classList.add('qb-english-values'); }
           if (!values.length) value.classList.add('qb-missing');
           if (key === 'days' && values.length) value.classList.add('qb-day-list');
           for (const item of values.length ? values : [missing]) {
@@ -459,7 +466,9 @@
         for (const [value, name] of options) {
           const wrapper = element('label'); const control = element('input');
           control.type = 'checkbox'; control.name = key; control.value = value; control.checked = selected.includes(value);
-          wrapper.append(control, document.createTextNode(name)); group.append(wrapper);
+          const captionNode=element('span',name);
+          if (englishVehicle(label)) {captionNode.dataset.noTranslate='';captionNode.classList.add('qb-english-values');captionNode.dir='ltr';}
+          wrapper.append(control,captionNode); group.append(wrapper);
         }
         parent.append(group); return group;
       }

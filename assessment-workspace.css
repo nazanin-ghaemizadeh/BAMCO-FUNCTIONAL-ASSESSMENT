@@ -820,8 +820,11 @@ html[lang=zh] body :is([data-local-comment],.comment-preview>span,#rdPrompt){tex
  border:1px solid var(--bed-line);border-radius:19px;background:white;box-shadow:0 5px 16px #163f4809
 }
 .bed-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px;padding:10px;background:linear-gradient(to bottom,var(--bed-wash),#fff 78%)}
-/* The left reading stays physically on the left in RTL and LTR. */
-[dir=rtl] .bed-duo>.bed-line:first-child{grid-column:2;grid-row:1}
+/* Odd point numbers are on the physical right in every language. */
+.bed-duo>.bed-line:first-child{grid-column:2;grid-row:1}
+.bed-duo>.bed-line:nth-child(2){grid-column:1;grid-row:1}
+[dir=rtl] .bed-duo>.bed-line:first-child{grid-column:1}
+[dir=rtl] .bed-duo>.bed-line:nth-child(2){grid-column:2}
 :is(#vehicleForm,#assessmentDashboard) .bed-line{
  display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr auto auto;
  min-width:0;gap:10px 9px;margin:0;padding:13px 12px 11px;text-align:start;

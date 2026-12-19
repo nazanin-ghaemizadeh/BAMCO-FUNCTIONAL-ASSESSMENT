@@ -102,12 +102,15 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 .qb-total-approved,.qb-review[data-review=approved] {color:#116246;background:#e2f5eb;border-color:#a6d8bf}
 .qb-total-pending,.qb-review[data-review=pending] {color:#815218;background:#fff3dc;border-color:#e8c994}
 .qb-bank .qb-card-grid {grid-template-columns:minmax(0,1fr);grid-auto-rows:auto;gap:18px;margin-block:14px 24px}
-.qb-bank .qb-question {border-radius:18px}
-.qb-bank .qb-card-intro {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:0;gap:9px 16px;padding:16px 20px}
+.qb-bank .qb-question {border-radius:20px;border-color:#d7e5e0;box-shadow:0 3px 5px #153e3303,0 12px 32px -22px #153e332e}
+.qb-bank .qb-question:hover {transform:none;border-color:#97bfae;box-shadow:0 7px 24px #214c3c0b}
+.qb-bank .qb-card-intro {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:0;gap:13px 20px;padding:20px 24px;background:linear-gradient(110deg,#fafbff 0%,#f2faf6 70%,#eaf6ef);border-bottom:1px solid #dce9e2}
+.qb-bank .qb-card-intro::before {height:3px;background:linear-gradient(90deg,#d3c6e8,#9dc4b5,#438c70)}
 .qb-bank .qb-question-heading,.qb-bank .qb-question h2 {grid-column:1/-1}
 .qb-bank .qb-question-heading {flex-wrap:wrap;align-items:center;gap:8px 12px}
 .qb-bank .qb-taxonomy {flex:1 1 270px;flex-direction:row;align-items:center;gap:10px;font-size:1em;overflow-wrap:anywhere}
-.qb-bank .qb-taxonomy span+span {padding-inline-start:10px;border-inline-start:1px solid #bdcec8}
+.qb-bank .qb-taxonomy span:first-child {display:inline-flex;padding:3px 12px;border:1px solid #d9cfe9;border-radius:8px;background:#f0eaf8;color:#654582}
+.qb-bank .qb-taxonomy span+span {padding-inline-start:10px;border-inline-start:1px solid #bdcec8;color:#527063}
 .qb-code {color:#536761;font-size:.84em;overflow-wrap:anywhere;unicode-bidi:isolate}
 .qb-bank .qb-badge {align-self:center}
 .qb-bank .qb-review {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;font-family:inherit;font-weight:bold}
@@ -115,29 +118,40 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 .qb-bank button.qb-review:disabled {opacity:.65;cursor:progress}
 .qb-bank button.qb-review:hover:not(:disabled) {border-color:currentColor}
 .qb-bank button.qb-review:focus-visible {outline:2px solid currentColor;outline-offset:3px}
-.qb-bank .qb-question h2 {min-height:0;font-size:1.17em;line-height:1.6}
+.qb-bank .qb-question h2 {min-height:0;font-size:1.32em;line-height:1.7;letter-spacing:0;color:#174b3c}
 .qb-bank .qb-placement {margin:0;gap:6px}
 #assessmentHub .qb-bank .qb-question .qb-actions .assessment-action {min-height:38px;padding:5px 14px}
 .qb-inline-error:empty {display:none}
 .qb-bank .qb-inline-error {margin:10px 20px 0;color:#a1374b}
-.qb-test-details {display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);align-items:start;gap:20px;padding:18px 20px;overflow-wrap:anywhere}
-.qb-detail-content {display:grid;gap:16px}
-.qb-detail-content h3 {display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:1em;line-height:1.55;color:#226c54}
-.qb-question .qb-detail-content p {margin:0;font-size:.97em;line-height:1.85;white-space:pre-line;color:#3f5d51}
-.qb-measure {padding-top:14px;border-top:1px dashed #dce5df}
-.qb-measure h3 {color:#6d5784}
-.qb-conditions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin:0;padding:0;background:#dfece6;border:1px solid #dfece6;border-radius:12px;overflow:hidden}
-.qb-condition {display:flex;align-items:baseline;gap:5px 12px;padding:8px 12px;background:#f7fbf9;line-height:1.65;font-size:.91em}
-.qb-condition-body,.qb-condition-days,.qb-condition-freq {grid-column:1/-1}
-.qb-condition dt {flex:none;max-width:45%;font-weight:bold;color:#436458}
-.qb-condition dd {display:flex;flex-wrap:wrap;gap:3px 8px;align-items:center;margin:0;min-width:0}
-.qb-condition .qb-missing {color:#697e76}
-.qb-day-list bdi {padding:0 5px;min-width:18px;background:#e6effc;border-radius:6px;color:#355679;text-align:center}
+/* Read the procedure first, then scan the applicable vehicle and test conditions. */
+.qb-bank .qb-test-details {display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:20px 24px 24px;overflow-wrap:anywhere}
+.qb-bank .qb-detail-content {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.qb-bank .qb-detail-content section {padding:15px 17px;border:1px solid #e0ece5;border-radius:13px;background:#f7faf8;min-width:0}
+.qb-bank .qb-detail-content .qb-measure {border-color:#e5ddef;background:#faf8fd}
+.qb-bank .qb-detail-content h3 {display:flex;align-items:center;gap:8px;margin:0 0 9px;font-size:1em;line-height:1.5;color:#246c52}
+.qb-bank .qb-measure h3 {color:#76538c}
+.qb-bank .qb-detail-content .qb-icon {width:22px;height:22px}
+.qb-bank .qb-detail-content p {margin:0;font-size:1em;line-height:1.85;white-space:pre-line;color:#405d51}
+.qb-bank .qb-conditions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;padding:0}
+.qb-bank .qb-condition {display:flex;flex-direction:column;align-items:stretch;gap:7px;padding:12px 14px;background:white;border:1px solid #e0e9e6;border-radius:11px;line-height:1.5;min-width:0;font-size:.95em}
+.qb-bank .qb-condition-body {grid-column:span 2;background:#f7fbff;border-color:#dce8f3}
+.qb-bank .qb-condition-gear {background:#f7fbff;border-color:#dce8f3}
+.qb-bank .qb-condition-days {grid-column:1/-1;flex-direction:row;align-items:baseline;gap:12px}
+.qb-bank .qb-condition dt {font-weight:bold;color:#536e64;font-size:.94em;flex:none}
+.qb-bank .qb-condition dd {display:flex;flex-wrap:wrap;gap:5px 6px;align-items:center;margin:0;min-width:0;color:#295241}
+.qb-bank .qb-condition dd bdi {display:inline-block;padding:3px 8px;border-radius:6px;background:#edf5f1;line-height:1.4}
+.qb-bank .qb-condition-body dd bdi,.qb-bank .qb-condition-gear dd bdi {background:white;border:1px solid #dbe6f3;color:#325e80}
+.qb-bank .qb-condition-freq dd bdi {background:transparent;padding:0;font-size:.95em;line-height:1.65}
+.qb-bank .qb-day-list bdi {min-width:20px;background:#edf1fa!important;color:#4d6292;text-align:center}
+.qb-bank .qb-condition .qb-missing {color:#81928a}
+.qb-bank .qb-english-values bdi,.qb-bank .qb-english-values .vehicle-dropdown-option[data-value]:not([data-value=""]),.qb-dialog span.qb-english-values {font-family:"Times New Roman",serif;font-size:17px}
+.qb-bank .qb-english-values .vehicle-dropdown-option[data-value]:not([data-value=""]) {direction:ltr;text-align:start}
+.qb-bank .qb-english-values {min-width:0}
 .qb-dialog .qb-review-reset {color:#815218}
 @media(max-width:1100px){
   .qb-bank .qb-filters {grid-template-columns:repeat(4,minmax(0,1fr))}
   .qb-bank .qb-filters>label:first-child {grid-column:span 2}
-  .qb-test-details {grid-template-columns:minmax(0,1fr)}
+  .qb-bank .qb-detail-content {gap:12px}
 }
 @media(max-width:750px){
   .qb-bank .qb-filters {grid-template-columns:repeat(2,minmax(0,1fr));padding:14px;gap:10px}
@@ -145,16 +159,21 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
   .qb-bank .qb-taxonomy,.qb-bank .qb-code {flex-basis:100%}
   .qb-bank .qb-code {font-size:.9em}
   .qb-bank .qb-chip {padding:3px 8px}
-  .qb-test-details {padding:16px;gap:16px}
+  .qb-bank .qb-test-details {padding:16px;gap:16px}
+  .qb-bank .qb-detail-content {grid-template-columns:minmax(0,1fr)}
+  .qb-bank .qb-conditions {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .qb-bank .qb-condition-body {grid-column:1/-1}
 }
 @media(max-width:620px){
-  .qb-conditions {grid-template-columns:minmax(0,1fr)}
+  .qb-bank .qb-condition {padding:10px}
+  .qb-bank .qb-condition-days {flex-direction:column}
   .qb-result-tools {gap:6px}
   .qb-total-approved,.qb-total-pending {padding-inline:7px}
 }
 @media(max-width:380px){
   .qb-bank .qb-filters {grid-template-columns:minmax(0,1fr)}
   .qb-bank .qb-filters>label:first-child {grid-column:auto}
+  .qb-bank .qb-conditions {grid-template-columns:minmax(0,1fr)}
 }
 
 /* Options and accessories */

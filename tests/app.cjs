@@ -8,7 +8,7 @@ const api=w.BAMCO_ASSESSMENT;let saved;
 // A change of exactly 0.5, 1, 1.5 or 2 mm belongs to the lower severity band.
 // The decimal endpoints deliberately produce floating-point noise with raw subtraction.
 {
- const keys=['cabLeft','cabRight','cabLeftMiddle','cabRightLower','cabLeftLower','cabRightMiddle','seatPanel'];
+ const keys=['cabRight','cabLeft','cabRightLower','cabLeftMiddle','cabRightMiddle','cabLeftLower','seatPanel'];
  const readings=values=>Object.fromEntries(keys.map((key,i)=>[key,values[i]]));
  for(const [a,b,mm,level] of [
   [0,0,0,0],[0.6,1.1,0.5,0],[0,0.501,0.501,1],[1.2,2.2,1,1],[0,1.001,1.001,2],
@@ -37,7 +37,7 @@ const api=w.BAMCO_ASSESSMENT;let saved;
  ]);
  assert.strictEqual(result.rows[6].change,null,'A zero reference has no percentage but a valid mm change');
  assert.deepStrictEqual(Array.from(result.pairs,p=>[p.left,p.right,p.before,p.after,p.delta,p.level]),[
-  [1,2,1.25,1.25,2.5,4],[3,4,1.3,1.3,0,0],[5,6,0.25,1.5,1.25,2]
+  [2,1,1.25,1.25,2.5,4],[4,3,1.3,1.3,0,0],[6,5,0.25,1.5,1.25,2]
  ]);
  assert.strictEqual(result.level,4,'The worst result may come from a pair');
  assert.strictEqual(result.peak,2.5);
@@ -46,10 +46,10 @@ const api=w.BAMCO_ASSESSMENT;let saved;
  assert.strictEqual(open.complete,false);
  assert.strictEqual(open.level,null,'Do not certify incomplete measurements');
  assert.strictEqual(open.peak,2.5,'Retain measured warnings while other readings are pending');
- assert.strictEqual(open.rows[3].legacy,99);
+ assert.strictEqual(open.rows[2].legacy,99);
  assert.strictEqual(open.pairs[1].before,1.3);
  assert.strictEqual(open.pairs[1].after,null);
- for(const missing of [open.rows[3],open.pairs[1],...api.bedAnalysis({}).rows]){
+ for(const missing of [open.rows[2],open.pairs[1],...api.bedAnalysis({}).rows]){
   assert.strictEqual(missing.delta,null);
   assert.strictEqual(missing.level,null);
  }
@@ -66,7 +66,7 @@ set('twoDiff','yes');set('driveType','4WD');set('body','Pickup');
 assert(!d.querySelector('#bedMeasurements').hidden);
 for(const attr of ['bed-pin','bed-dim']){
  const maps=[...d.querySelectorAll('#bedMeasurements .bed-view')].map(view=>[...view.querySelectorAll('[data-'+attr+']')].map(el=>Number(el.getAttribute('data-'+attr))).sort());
- assert.deepEqual(maps,[[1,2,7],[1,3,5],[2,4,6]]);
+ assert.deepEqual(maps,[[1,2,7],[2,4,6],[1,3,5]]);
 }
 for(const id of [1,2]){
  const pins=d.querySelectorAll('#bedMeasurements [data-bed-pin="'+id+'"]');
@@ -74,7 +74,7 @@ for(const id of [1,2]){
  assert([...pins].every(pin=>pin.getAttribute('aria-controls')==='bed-'+id));
  assert.equal(d.querySelectorAll('#bedMeasurements [data-bed-dim="'+id+'"]').length,2);
 }
-assert.equal(api.bedPercent(api.bedRows({bedReadingsMm:{before:{cabLeft:10},after:{cabLeft:10}}})[0].change),'0%');
+assert.equal(api.bedPercent(api.bedRows({bedReadingsMm:{before:{cabLeft:10},after:{cabLeft:10}}})[1].change),'0%');
 assert.deepStrictEqual([...d.querySelectorAll('#bedMeasurements [data-bed-row]')].map(e=>Number(e.dataset.bedRow)),[1,2,3,4,5,6,7]);
 const formPair=d.querySelector('#bedMeasurements [data-bed-pair="3-4"]');
 for(const [field,value] of [['bed-3','۰'],['bed-4','۱۲٫۵'],['bed-after-3','۱٫۱'],['bed-after-4','۱۱٫۴']])set(field,value);
@@ -83,13 +83,13 @@ assert.equal(formPair.dataset.bedLevel,'4');
 for(const field of ['bed-3','bed-4','bed-after-3','bed-after-4'])set(field,'');
 assert.equal(formPair.querySelector('[data-bed-mm]').textContent,'—');
 assert.equal(formPair.dataset.bedLevel,'');
-const axisInput=d.getElementById('bed-2');
+const axisInput=d.getElementById('bed-1');
 let focused=false;axisInput.focus=()=>{focused=true};
-d.querySelector('[data-bed-pin="2"]').click();assert(focused);delete axisInput.focus;
-set('bed-after-1','10');assert.equal(d.getElementById('bed-delta-1').textContent,'—');
-set('bed-after-2','۳۸۰٫۲');set('bed-after-5','0');set('bed-2','۳۸۰٫۵');
-assert.equal(d.getElementById('bed-delta-2').textContent,'−0.08%');set('bed-5','0');set('bed-4','-2');submit('vehicleForm');assert(!saved);
-set('bed-4','12,5');d.querySelector('#bed-4').dispatchEvent(new w.Event('input',{bubbles:true}));
+d.querySelector('[data-bed-pin="1"]').click();assert(focused);delete axisInput.focus;
+set('bed-after-2','10');assert.equal(d.getElementById('bed-delta-2').textContent,'—');
+set('bed-after-1','۳۸۰٫۲');set('bed-after-6','0');set('bed-1','۳۸۰٫۵');
+assert.equal(d.getElementById('bed-delta-1').textContent,'−0.08%');set('bed-6','0');set('bed-3','-2');submit('vehicleForm');assert(!saved);
+set('bed-3','12,5');d.querySelector('#bed-3').dispatchEvent(new w.Event('input',{bubbles:true}));
 set('gear','Manual');set('share-urban','20');set('share-hot','20');submit('vehicleForm');assert(saved);assert.deepEqual(saved.config.bedReadingsMm.before,{cabRight:380.5,cabLeftLower:0,cabRightLower:12.5});
 assert.deepEqual(saved.config.bedReadingsMm.after,{cabRight:380.2,cabLeftLower:0,cabLeft:10});assert.deepEqual(saved.config.documentFuel,{urban:9.2,nonUrban:6.7,combined:7.8});assert.equal(saved.durabilitySchedule.length,saved.config.durDays);
 assert.equal(api.drivePlan().reduce((s,p)=>s+p.km,0),6895);assert.equal(api.drivePlan().length,26);
@@ -121,22 +121,22 @@ const initial=structuredClone(saved);
  const reopen=record=>{api.open(record,v=>saved=structuredClone(v),false);click('[data-open="setup"]')};
  reopen(oldBed);
  for(let id=1;id<=7;id++){
-  assert.equal(d.getElementById('bed-'+id).value,String(10+id));
-  assert.equal(d.getElementById('bed-after-'+id).value,String(20+id));
+  assert.equal(d.getElementById('bed-'+id).value,String([12,11,14,13,16,15,17][id-1]));
+  assert.equal(d.getElementById('bed-after-'+id).value,String([22,21,24,23,26,25,27][id-1]));
  }
- for(const id of [4,7])assert.equal(d.querySelector('#bedMeasurements [data-bed-row="'+id+'"] .bed-old bdi').textContent,String(30+id));
- set('bed-4','14.5');set('bed-after-7','27.5');submit('vehicleForm');
+ for(const id of [3,7])assert.equal(d.querySelector('#bedMeasurements [data-bed-row="'+id+'"] .bed-old bdi').textContent,String(id===3?34:37));
+ set('bed-3','14.5');set('bed-after-7','27.5');submit('vehicleForm');
  expected.before.cabRightLower=14.5;expected.after.seatPanel=27.5;
  assert.deepStrictEqual(saved.config.bedReadingsMm,expected);
  assert.deepStrictEqual(saved.config.bedMeasurementsMm,{seatPanel:37,cabRightLower:34});
  reopen(structuredClone(saved));
- assert.equal(d.getElementById('bed-4').value,'14.5');
+ assert.equal(d.getElementById('bed-3').value,'14.5');
  assert.equal(d.getElementById('bed-after-7').value,'27.5');
 }
 api.open(initial,v=>saved=structuredClone(v),false);click('[data-open="setup"]');assert.equal(d.getElementById('share-urban').value,'۲۰');
-assert.equal(d.getElementById('bed-2').value,'380.5');
-assert.equal(d.getElementById('bed-after-2').value,'380.2');
-assert.equal(d.getElementById('bed-delta-5').textContent,'—');assert.equal(d.getElementById('bed-5').value,'0');
+assert.equal(d.getElementById('bed-1').value,'380.5');
+assert.equal(d.getElementById('bed-after-1').value,'380.2');
+assert.equal(d.getElementById('bed-delta-6').textContent,'—');assert.equal(d.getElementById('bed-6').value,'0');
 submit('vehicleForm');api.open({...initial,records:{'durability:1:CR-0002':{score:8,note:'HISTORY'}}},v=>saved=structuredClone(v),false);
 api.setMission('durability:1',{driver:'UNCHANGED',dailyInfoSavedAt:'test'});api.setDayMileage('durability',1,100);
 const before=structuredClone(saved),planBefore=structuredClone(api.durabilityPlan());

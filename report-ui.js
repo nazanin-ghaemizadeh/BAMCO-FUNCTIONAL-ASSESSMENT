@@ -805,7 +805,7 @@ function bedReport(){
  const heads=[t('bedPoint'),t('bedBefore'),t('bedAfter'),t('bedMm'),t('bedDelta'),t('bedQuality'),...(prior?[t('bedPrior')]:[])];
  const values=ordered.map(r=>[n(r.id)+' · '+tx(r.label),api.bedValue(r.before),api.bedValue(r.after),api.bedValue(r.delta,true),api.bedPercent(r.change),api.bedRating(r.level),...(prior?[api.bedValue(r.legacy)]:[])]);
  const pairHeads=[t('bedAsymmetry'),t('bedDiffBefore'),t('bedDiffAfter'),t('bedAsymmetryMm'),t('bedQuality')];
- const pairValues=pairs.map(p=>[n(p.left)+' ↔ '+n(p.right),api.bedValue(p.before),api.bedValue(p.after),api.bedValue(p.delta),api.bedRating(p.level)]);
+ const pairValues=pairs.map(p=>[n(p.right)+' ↔ '+n(p.left),api.bedValue(p.before),api.bedValue(p.after),api.bedValue(p.delta),api.bedRating(p.level)]);
  return {result,ordered,heads,values,prior,pairHeads,pairValues};
 }
 function bedGuide(){
@@ -826,7 +826,7 @@ function bedPanel(){
  const alerts=warnings.length?`<div class="bed-alerts" role="alert">
    <strong>${esc(t('bedAlerts'))}</strong>
    ${warnings.map(r=>{
-    const ref=r.id||r.left+'-'+r.right,nums=r.id?n(r.id):n(r.left)+' ↔ '+n(r.right);
+    const ref=r.id||r.right+'-'+r.left,nums=r.id?n(r.id):n(r.right)+' ↔ '+n(r.left);
     const title=r.id?t('bedAlertPoint'):t('bedAsymmetry');
     const hint=[title,nums,api.bedValue(r.delta,!!r.id),t('bedUnit'),api.bedRating(r.level)].join(' ');
     return `<button type="button" data-bed-target="${ref}" aria-controls="rd-bed-${ref}" data-bed-level="${r.level}" title="${esc(hint)}" aria-label="${esc(hint)}">

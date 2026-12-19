@@ -53,7 +53,11 @@ async function until(condition) {
   assert(!first.querySelector('details'));
   assert.equal(first.querySelector('.qb-profile p').textContent,original.profile);
   assert.equal(first.querySelector('.qb-measure p').textContent,original.measure);
-  assert.match(first.querySelector('.qb-condition-body dd').textContent,/پیکاپ/);
+  assert.match(first.querySelector('.qb-condition-body dd').textContent,/Pickup/);
+  assert.equal(first.querySelector('.qb-condition-gear dd').textContent,'ManualAutomatic');
+  assert(first.querySelector('.qb-condition-body dd').hasAttribute('data-no-translate'));
+  assert.equal(host.querySelector('select[data-filter=gear] option[value=Manual]').textContent,'Manual');
+  assert(host.querySelector('select[data-filter=gear]').closest('[data-no-translate]'));
   assert.equal(first.querySelector('.qb-condition-loads dd').textContent,bank.loads(original)[0]);
   assert.equal(firstReview().getAttribute('aria-pressed'),'false');
   await excel().onclick();

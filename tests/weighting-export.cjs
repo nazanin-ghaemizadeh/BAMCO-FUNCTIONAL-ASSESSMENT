@@ -111,15 +111,69 @@ function checkAnswers(sheet,rec,main,li) {
   assert.equal(sheet.rowCount,index);
 }
 
+// Compare the combined workbook to the independently validated respondent files.
+function checkCombined(book,individuals,li) {
+  const [main,sub,choices] = book.worksheets;
+  assert.equal(book.worksheets.length,3);
+  assert.deepEqual([main.name,sub.name],sheets[li].slice(1));
+  const names = [main.getCell('D1').value,main.getCell('F1').value];
+  assert(names.every(label=>label.includes('آزمون')));
+  assert.notEqual(names[0],names[1],'Duplicate display names need distinct headings');
+  for (const [tab,sheet] of [main,sub].entries()) {
+    const sources = records.map(rec=>individuals.get(rec.id).worksheets[tab+1]);
+    assert.equal(sheet.rowCount,sources[0].rowCount+1);
+    assert.equal(sheet.columnCount,7);
+    assert.equal(sheet.views[0].rightToLeft,li===0);
+    assert.equal(sheet.views[0].xSplit,3);
+    assert.equal(sheet.views[0].ySplit,2);
+    assert.equal(sheet.autoFilter,'A2:G'+sheet.rowCount);
+    sources.forEach((source,person)=>{
+      const col = 4+2*person;
+      assert.equal(sheet.getCell(1,col).value,names[person]);
+      assert.equal(sheet.getCell(1,col+1).master.address,sheet.getCell(1,col).address);
+      assert.match(sheet.getCell(2,col).value,/BO/);
+      assert.match(sheet.getCell(2,col+1).value,/OW/);
+      for (let r=2;r<=source.rowCount;r++) {
+        const row = sheet.getRow(r+1), individual = source.getRow(r);
+        for (const column of ['A','B','C']) assert.equal(row.getCell(column).value,individual.getCell(column).value);
+        assert.equal(row.getCell(col).value,individual.getCell('F').value);
+        assert.equal(row.getCell(col+1).value,individual.getCell('G').value);
+      }
+    });
+  }
+  assert.equal(choices.rowCount,1+3*(catalog.length+1));
+  assert.equal(choices.columnCount,5);
+  assert.equal(choices.views[0].rightToLeft,li===0);
+  const labels = [2,3,4].map(r=>choices.getCell(r,3).value);
+  assert(labels.every(Boolean));
+  assert.equal(new Set(labels).size,3);
+  records.forEach((rec,person)=>{
+    assert.equal(choices.getCell(1,4+person).value,names[person]);
+    for (let g=0;g<=catalog.length;g++) {
+      const form = rec.forms[g];
+      const titles = g ? catalog[g-1].items.map(t=>t[li]) : catalog.map(c=>c.title[li]);
+      const expected = [form ? titles[form.best] : null,form ? titles[form.worst] : null,
+        states[li][rec.weights[g] ? 0 : form ? 1 : 2]];
+      expected.forEach((value,i)=>{
+        const row = choices.getRow(2+3*g+i);
+        assert.equal(row.getCell('B').value,g ? catalog[g-1].title[li] : sheets[li][1]);
+        assert.equal(row.getCell('C').value,labels[i]);
+        assert.equal(row.getCell(4+person).value,value);
+      });
+    }
+  });
+}
+
 async function checkArchive(download,li=0) {
   assert.match(download.name,/\.zip$/i);
   assert.equal(download.blob.type,'application/zip');
   const zip = await JSZip.loadAsync(await download.blob.arrayBuffer(),{checkCRC32:true});
   const entries = Object.values(zip.files);
-  assert.equal(entries.length,records.length, 'Duplicate names must produce two separate files');
-  const seen = new Set();
+  assert.equal(entries.length,records.length+1, 'Expected one workbook per respondent plus the combined workbook');
+  const individuals = new Map();
+  let combined;
   for (const file of entries) {
-    assert.match(file.name,/آزمون.*\.xlsx$/i);
+    assert.match(file.name,/\.xlsx$/i);
     assert.doesNotMatch(file.unsafeOriginalName || file.name, /[\\/:*?"<>|]/);
     const bytes = await file.async('nodebuffer');
     const xlsx = await JSZip.loadAsync(bytes,{checkCRC32:true});
@@ -130,6 +184,13 @@ async function checkArchive(download,li=0) {
     }
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(bytes);
+    if (file.name.startsWith('00-')) {
+      assert(!combined);
+      assert.match(file.name.slice(3,-5), [/\p{Script=Arabic}/u,/[a-z]/i,/\p{Script=Han}/u][li]);
+      combined = book;
+      continue;
+    }
+    assert.match(file.name,/آزمون.*\.xlsx$/i);
     assert.deepEqual(book.worksheets.map(s=>s.name),sheets[li]);
     for (const sheet of book.worksheets) {
       assert.equal(sheet.views[0].rightToLeft,li===0);
@@ -138,8 +199,8 @@ async function checkArchive(download,li=0) {
     const [profile,main,sub] = book.worksheets;
     const values = profile.getSheetValues().flat();
     const rec = records.find(r=>values.includes(r.profile.org));
-    assert(rec && !seen.has(rec.id),'One workbook per respondent');
-    seen.add(rec.id);
+    assert(rec && !individuals.has(rec.id),'One workbook per respondent');
+    individuals.set(rec.id,book);
     assert(values.includes(name),'Name preserved in the workbook');
     assert(values.includes(rec.profile.position),'User-supplied values beginning with = must be literal text');
     assert(values.includes(copy.years[0][li]) && values.includes(copy.levels[2][li]));
@@ -148,7 +209,32 @@ async function checkArchive(download,li=0) {
     checkAnswers(main,rec,true,li);
     checkAnswers(sub,rec,false,li);
   }
-  assert.equal(seen.size,records.length);
+  assert.equal(individuals.size,records.length);
+  assert(combined,'Missing consolidated workbook');
+  checkCombined(combined,individuals,li);
+}
+
+async function checkWideMatrix() {
+  const groups = [{title:'شاخص‌های اصلی',names:['الف','ب']},{title:'الف',names:['اول','دوم']}];
+  const archive = w.BAMCO_WEIGHTING_EXPORT.create({language:'fa',groups});
+  const reserved = '00-مقایسه پاسخ خبرگان';
+  for(let i=1;i<=13;i++){
+    const form={best:0,worst:1,bo:[1,7],ow:[7,1]};
+    await archive.add({name:i===1?reserved:'خبره '+i},{0:form},['done','fresh']);
+  }
+  const zip = await JSZip.loadAsync(await (await archive.finish()).arrayBuffer(),{checkCRC32:true});
+  assert.equal(Object.keys(zip.files).length,14);
+  assert(zip.file(reserved+' (2).xlsx'),'Individual file must not overwrite the combined workbook');
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(await zip.file(reserved+'.xlsx').async('nodebuffer'));
+  const [main,sub] = book.worksheets;
+  for(const sheet of [main,sub]){
+    assert.equal(sheet.autoFilter,'A2:AC4');
+    assert.equal(sheet.getCell('AA1').master.address,'Z1');
+    assert.equal(sheet.getCell('AB1').value,'خبره 13');
+  }
+  assert.equal(main.getCell('AC3').value,7);
+  assert.equal(sub.getCell('AC3').value,null);
 }
 
 async function run() {
@@ -216,7 +302,8 @@ async function run() {
   assert(!button(),'A guest must never be able to download other responses');
   assert.equal(calls.length,count);
   assert.equal(downloads.length,3);
+  await checkWideMatrix();
   assert.deepEqual(errors,[]);
-  console.log('PASS weighting export: one workbook per respondent, numeric comparisons, drafts, errors and guest isolation.');
+  console.log('PASS weighting export: individual and combined workbooks, paired expert responses, drafts, errors and guest isolation.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>w.close());

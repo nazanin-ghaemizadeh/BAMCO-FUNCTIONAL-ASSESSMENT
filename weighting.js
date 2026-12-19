@@ -410,14 +410,16 @@ async function downloadResponses(v,button,status){
         show(text('آماده‌سازی فایل اکسل '+count+' از '+total,'Preparing workbook '+count+' of '+total,'正在生成工作簿 '+count+' / '+total));
       }
     }
+    show(text('در حال ساخت فایل مقایسه پاسخ خبرگان…','Building the comparison workbook…','正在生成专家答卷对比表…'));
     const blob=await archive.finish();
     if(!current())return;
     const url=URL.createObjectURL(blob),link=el('a');
     link.href=url;link.download='BAMCO-questionnaires-'+new Date().toISOString().slice(0,10)+'.zip';
     try{document.body.append(link);link.click()}
     finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
-    show(text('فایل زیپ شامل '+num(rows.length)+' فایل اکسل آماده شد.',
-      'ZIP ready with '+num(rows.length)+' Excel file(s).','压缩包已生成，共 '+num(rows.length)+' 个 Excel 文件。'));
+    show(text('فایل زیپ شامل '+num(rows.length)+' فایل جداگانه و یک فایل تجمیعی برای مقایسه پاسخ خبرگان آماده شد.',
+      'ZIP ready with one comparison workbook and '+num(rows.length)+' individual '+(rows.length===1?'workbook.':'workbooks.'),
+      '已生成压缩包，含 '+num(rows.length)+' 份个人答卷及一份专家答卷对比表。'));
   }catch(error){
     if(current())show(error.code==='42501'?tr('denied'):text(
       'دریافت همه پاسخ‌ها انجام نشد. برای دانلود دوباره تلاش کنید.',
@@ -431,7 +433,7 @@ async function listForms(v) {
   const status=el('p',null,'bw-export-status');
   status.setAttribute('role','status');status.hidden=true;
   const download=action(text('دانلود پاسخ','Download responses','下载答卷'),()=>downloadResponses(v,download,status),'assessment-action bw-download-responses');
-  download.title=text('فایل زیپ با یک اکسل برای هر ارزیاب','ZIP with one Excel file per evaluator','每位评估员一个 Excel 文件，打包下载');
+  download.title=text('فایل زیپ با اکسل جداگانه هر خبره و فایل تجمیعی مقایسه پاسخ‌ها','ZIP with individual Excel files and a comparison workbook','下载每位专家的 Excel 答卷及汇总对比表压缩包');
   download.disabled=true;
   const toolbar=header(tr('forms'),()=>go(''),[download,create]);
   invitationBox(v,toolbar);

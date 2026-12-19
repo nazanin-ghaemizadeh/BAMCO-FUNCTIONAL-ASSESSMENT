@@ -66,41 +66,57 @@ function zip(entries,type){
   end.setUint32(16,offset,true);
   return new Blob([...files,...directory,end.buffer],{type});
 }
+function uniqueName(base,used){
+  let name=base,serial=1;
+  while(used.has(name.toLowerCase()))name=base+' ('+(++serial)+')';
+  used.add(name.toLowerCase());
+  return name;
+}
 function workbookName(value,used){
   let base=String(value).normalize('NFC').replace(/[\x00-\x1f\x7f\\/:*?"<>|\u202a-\u202e\u2066-\u2069]+/g,' ')
     .replace(/\s+/g,' ').replace(/^[. ]+|[. ]+$/g,'');
   base=Array.from(base).slice(0,60).join('').replace(/[. ]+$/,'')||'BAMCO';
   if(/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(base))base='_'+base;
-  let name=base,serial=1;
-  while(used.has(name.toLowerCase()))name=base+' ('+(++serial)+')';
-  used.add(name.toLowerCase());
-  return name+'.xlsx';
+  return uniqueName(base,used)+'.xlsx';
 }
 
 function styles(language){
   const rtl=language==='fa',face=rtl?'B Nazanin':language==='zh'?'Microsoft YaHei':'Times New Roman';
   const fonts=['27473F','FFFFFF','145944','5A427C'].map((color,i)=>
     '<font>'+(i?'<b/>':'')+'<sz val="'+(rtl?13:11)+'"/><color rgb="FF'+color+'"/><name val="'+face+'"/></font>');
-  const fills=['215D50','F1F7F5','E2F3EA','F1ECF8'].map(color=>
+  const fills=['215D50','F1F7F5','E2F3EA','F1ECF8','35576C','347961','6C558C'].map(color=>
     '<fill><patternFill patternType="solid"><fgColor rgb="FF'+color+'"/><bgColor indexed="64"/></patternFill></fill>');
   const xf=(font,fill,align='center')=>'<xf numFmtId="0" fontId="'+font+'" fillId="'+fill+'" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1">'+
     '<alignment horizontal="'+align+'" vertical="center" wrapText="1"/></xf>';
   const start=rtl?'right':'left';
-  const formats=[xf(0,0,start),xf(1,2),xf(0,3,start),xf(2,4),xf(3,5),xf(0,0),xf(0,3),xf(2,3,start)];
+  const formats=[xf(0,0,start),xf(1,2),xf(0,3,start),xf(2,4),xf(3,5),xf(0,0),xf(0,3),xf(2,3,start),
+    xf(1,6),xf(1,7),xf(1,8),xf(2,0),xf(3,0)];
   return '<styleSheet xmlns="'+mainNS+'"><fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts>'+
-    '<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+fills.join('')+'</fills>'+
+    '<fills count="'+(fills.length+2)+'"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+fills.join('')+'</fills>'+
     '<borders count="1"><border><left/><right/><top/><bottom style="hair"><color rgb="FFD7E7DF"/></bottom></border></borders>'+
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
     '<cellXfs count="'+formats.length+'">'+formats.join('')+'</cellXfs>'+
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 }
-function worksheet({rows,widths,profile},language){
-  const ref=(c,r)=>String.fromCharCode(65+c)+(r+1);
-  const area='A1:'+ref(widths.length-1,rows.length-1);
+// Two response columns per expert take the matrix beyond column Z with only twelve experts.
+function columnName(index){
+  let result='';
+  for(let n=index+1;n;n=Math.floor((n-1)/26))result=String.fromCharCode(65+(n-1)%26)+result;
+  return result;
+}
+function worksheet({rows,widths,profile,headers=1,freeze=0,merges=[],styleFor},language){
+  if(widths.length>16384)throw Error('Excel column limit exceeded');
+  const letters=widths.map((_,i)=>columnName(i));
+  const ref=(c,r)=>letters[c]+(r+1);
+  const last=ref(widths.length-1,rows.length-1);
+  const pane='<pane '+(freeze?'xSplit="'+freeze+'" ':'')+'ySplit="'+headers+'" topLeftCell="'+ref(freeze,headers)+'" activePane="'+(freeze?'bottomRight':'bottomLeft')+'" state="frozen"/>';
+  const merged=merges.length?'<mergeCells count="'+merges.length+'">'+merges.map(([a,b])=>'<mergeCell ref="'+ref(a,0)+':'+ref(b,0)+'"/>').join('')+'</mergeCells>':'';
+  const headingWidths=widths.slice();
+  for(const [a,b] of merges)headingWidths[a]=widths.slice(a,b+1).reduce((sum,w)=>sum+w,0);
   const columns=widths.map((width,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+width+'" customWidth="1"/>').join('');
   const content=rows.map((row,r)=>{
     const cells=row.map((value,c)=>{
-      const style=r===0?1:profile?(c?0:7):c===5?3:c===6?4:c===0||c===7?(r%2?5:6):(r%2?0:2);
+      const style=styleFor?styleFor(r,c):r===0?1:profile?(c?0:7):c===5?3:c===6?4:c===0||c===7?(r%2?5:6):(r%2?0:2);
       const start='<c r="'+ref(c,r)+'" s="'+style+'"';
       if(value==null||value==='')return start+'/>';
       if(typeof value==='number')return start+'><v>'+value+'</v></c>';
@@ -108,14 +124,15 @@ function worksheet({rows,widths,profile},language){
       return start+' t="inlineStr"><is><t xml:space="preserve">'+xml(value)+'</t></is></c>';
     });
     const ratio=language==='zh'?2:1.13;
-    const lines=Math.max(...row.map((value,c)=>String(value??'').split('\n').reduce((n,s)=>n+Math.max(1,Math.ceil(s.length*ratio/widths[c])),0)));
-    const height=Math.min(400,Math.max(r===0?52:profile?34:42,lines*20+10));
+    const sizes=r===0?headingWidths:widths;
+    const lines=Math.max(...row.map((value,c)=>String(value??'').split('\n').reduce((n,s)=>n+Math.max(1,Math.ceil(s.length*ratio/sizes[c])),0)));
+    const height=Math.min(400,Math.max(r<headers?52:profile?34:42,lines*20+10));
     return '<row r="'+(r+1)+'" ht="'+height+'" customHeight="1">'+cells.join('')+'</row>';
   });
-  return '<worksheet xmlns="'+mainNS+'"><dimension ref="'+area+'"/><sheetViews><sheetView workbookViewId="0" rightToLeft="'+(language==='fa'?1:0)+'">'+
-    '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'+
+  return '<worksheet xmlns="'+mainNS+'"><dimension ref="A1:'+last+'"/><sheetViews><sheetView workbookViewId="0" rightToLeft="'+(language==='fa'?1:0)+'">'+
+    pane+'</sheetView></sheetViews>'+
     '<sheetFormatPr defaultRowHeight="28"/><cols>'+columns+'</cols><sheetData>'+content.join('')+'</sheetData>'+
-    (profile?'':'<autoFilter ref="'+area+'"/>')+'<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>'+
+    (profile?'':'<autoFilter ref="A'+headers+':'+last+'"/>')+merged+'<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>'+
     '<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/></worksheet>';
 }
 async function workbook(sheets,language){
@@ -140,8 +157,13 @@ function create({language,groups}){
   const li=['fa','en','zh'].indexOf(language),text=(...labels)=>labels[li];
   const copy=window.BAMCO_WEIGHTING_COPY;
   const labels={
+    comparison:text('مقایسه پاسخ خبرگان','Expert response comparison','专家答卷对比'),
+    selections:text('انتخاب‌های خبرگان','Expert selections','专家选择'),
     profile:text('مشخصات ارزیاب','Evaluator details','评估员资料'),
     main:groups[0].title,sub:text('زیرشاخص‌ها','Subcriteria','子指标'),
+    group:text('گروه شاخص','Criterion group','指标组'),number:text('ردیف','No.','序号'),
+    best:text('مهم‌ترین گزینه','Most important','最重要项'),worst:text('کم‌اهمیت‌ترین گزینه','Least important','最不重要项'),
+    status:text('وضعیت بخش','Section status','填写状态'),
     done:text('تکمیل‌شده','Complete','已完成'),draft:text('در حال تکمیل','In progress','填写中'),fresh:text('شروع نشده','Not started','未开始')
   };
   const lookup=(key,index)=>index==null||index===''?'':copy[key][index]?.[li]??String(index);
@@ -167,12 +189,12 @@ function create({language,groups}){
   }
   function answers(main,forms,states){
     const rows=[[
-      text('ردیف','No.','序号'),text('گروه شاخص','Criterion group','指标组'),
+      labels.number,labels.group,
       main?text('شاخص اصلی','Criterion','主指标'):text('زیرشاخص','Subcriterion','子指标'),
-      text('مهم‌ترین گزینه','Most important','最重要项'),text('کم‌اهمیت‌ترین گزینه','Least important','最不重要项'),
-      text('برتری مهم‌ترین به این گزینه (BO)','Best to this item (BO)','最重要项相对本项 (BO)'),
-      text('برتری این گزینه به کم‌اهمیت‌ترین (OW)','This item to worst (OW)','本项相对最不重要项 (OW)'),
-      text('وضعیت بخش','Section status','填写状态')
+      labels.best,labels.worst,
+      text('برتری مهم‌ترین گزینه نسبت به این مورد (BO)','Best to this item (BO)','最重要项相对本项 (BO)'),
+      text('برتری این مورد نسبت به کم‌اهمیت‌ترین گزینه (OW)','This item to worst (OW)','本项相对最不重要项 (OW)'),
+      labels.status
     ]];
     groups.forEach(({title,names},g)=>{
       if((g===0)!==main)return;
@@ -181,12 +203,71 @@ function create({language,groups}){
     });
     return {name:main?labels.main:labels.sub,widths:[10,28,40,34,34,23,24,21],rows};
   }
+  // Use the very same rows as the individual files, without another fetch or a name-based join.
+  const comparisonName=workbookName('00-'+labels.comparison,used);
+  const headings=new Set();
+  function matrix(source){
+    const title=labels.comparison+' · '+source.name+'\n'+text(
+      'مبنای مقایسه هر نفر در برگه «'+labels.selections+'» آمده است.',
+      'See “'+labels.selections+'” for each expert’s reference items.',
+      '各位专家的比较基准见“'+labels.selections+'”工作表。');
+    return {
+      name:source.name,headers:2,freeze:3,merges:[[0,2]],widths:[10,26,40],
+      rows:[[title,null,null],...source.rows.map(row=>row.slice(0,3))],
+      styleFor(r,c){
+        if(r===0)return c<3||Math.floor((c-3)/2)%2===0?1:8;
+        if(r===1)return c<3?1:c%2?9:10;
+        if(c<3)return c===0?(r%2?6:5):(r%2?2:0);
+        return c%2?(r%2?11:3):(r%2?12:4);
+      }
+    };
+  }
+  function appendPair(sheet,source,heading){
+    const column=sheet.widths.length;
+    sheet.widths.push(20,20);
+    sheet.merges.push([column,column+1]);
+    sheet.rows[0].push(heading,null);
+    source.rows.forEach((row,i)=>sheet.rows[i+1].push(row[5],row[6]));
+  }
+  // BO and OW may use different reference items for each expert, even for the same group.
+  const selections={
+    name:labels.selections,freeze:3,widths:[10,30,26],
+    rows:[[labels.number,labels.group,text('نوع پاسخ','Response','答卷内容')]],
+    styleFor(r,c){
+      if(r===0)return c<3||c%2?1:8;
+      if(c<2)return c===0?6:7;
+      return (r-1)%3===0?3:(r-1)%3===1?4:5;
+    }
+  };
+  groups.forEach(({title},i)=>{
+    for(const field of [labels.best,labels.worst,labels.status])selections.rows.push([i+1,title,field]);
+  });
+  let mainMatrix,subMatrix;
   return {
     async add(profile,forms,states){
-      const book=await workbook([details(profile,states),answers(true,forms,states),answers(false,forms,states)],language);
+      const main=answers(true,forms,states),sub=answers(false,forms,states);
+      const book=await workbook([details(profile,states),main,sub],language);
       files.push(await entry(workbookName(profile.name,used),new Uint8Array(await book.arrayBuffer())));
+      const heading=uniqueName(profile.name.normalize('NFC').trim(),headings);
+      mainMatrix??=matrix(main);
+      subMatrix??=matrix(sub);
+      appendPair(mainMatrix,main,heading);
+      appendPair(subMatrix,sub,heading);
+      selections.widths.push(36);
+      selections.rows[0].push(heading);
+      groups.forEach(({names},g)=>{
+        const form=forms[g],first=1+3*g;
+        selections.rows[first].push(names[form?.best]);
+        selections.rows[first+1].push(names[form?.worst]);
+        selections.rows[first+2].push(labels[states[g]]);
+      });
     },
-    finish(){return zip(files,'application/zip')}
+    async finish(){
+      if(!files.length)throw Error('No responses');
+      const combined=await workbook([mainMatrix,subMatrix,selections],language);
+      const first=await entry(comparisonName,new Uint8Array(await combined.arrayBuffer()));
+      return zip([first,...files],'application/zip');
+    }
   };
 }
 window.BAMCO_WEIGHTING_EXPORT={create};

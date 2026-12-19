@@ -533,7 +533,8 @@ document.addEventListener('click',event=>{
     const c=context();if(!c)return;
     const meta=app.mission(c.key),test=customTests(meta).find(item=>item.id===button.dataset.customId);if(!test)return;
     const score=Number(button.dataset.customScore),next=Number(test.score)===score?null:score;
-    updateCustom(c,test.id,{score:next});renderFinal(c);return;
+    if(!app.saveLiveScore?.(test,next,true))updateCustom(c,test.id,{score:next});
+    renderFinal(c);return;
   }
   if(button.dataset.day||button.dataset.tab){lastStamp='';setTimeout(paint,0)}
 });

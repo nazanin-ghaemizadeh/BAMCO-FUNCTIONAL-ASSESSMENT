@@ -16,7 +16,7 @@ const can=permission=>{
  if(['questions','routes','prompts'].includes(permission)&&portal.user&&!portal.user.grants?.includes('settings-custom'))return true;
  return portal.can(permission);
 };
-const requestRpc=(name,args={})=>portal.rpc(name,args);
+const requestRpc=(name,args={},signal)=>portal.rpc(name,args,signal);
 const types=['drive','durability','static','comprehensive'];
 const canCreate=()=>can('active')&&can('setup');
 const canTrack=type=>(!type||type==='drive'||type==='durability')&&(type?can(type):can('drive')||can('durability'));
@@ -169,6 +169,7 @@ const labels = {
   retry:['تلاش دوباره','Retry','重试'],
   saving:['در حال ذخیره…','Saving…','正在保存…'],
   saved:['','',''],
+  boardOffline:['ارتباط با پرونده برقرار نشد. ممکن است نمره‌ها به‌روز نباشند.','Could not sync this case. Scores may be out of date.','未能同步车辆档案，评分可能不是最新的。'],
   unsaved:['تغییرات ذخیره نشد. دوباره تلاش کنید.','Changes could not be saved. Export a backup or retry.','更改未保存。请导出备份或重试。'],
   conflict:['این ارزیابی در جای دیگری تغییر کرده است. دوباره آن را باز کنید.','This assessment changed elsewhere. Export a backup and reopen it.','此评估已在其他位置更改。请导出备份后重新打开。'],
   overlap:['همین اطلاعات در دو نسخه ویرایش شده‌اند. برای موارد زیر نسخه دلخواه را انتخاب کنید.','These fields changed in both copies. Choose which values to save.','这些字段已同时修改。请选择要保存的值。'],
@@ -282,8 +283,8 @@ function randomKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
 }
 
-async function ownerRequest(operation,args = {}) {
- const result=await requestRpc('bamco_assessment',{operation,args});
+async function ownerRequest(operation,args = {},signal) {
+ const result=await requestRpc('bamco_assessment',{operation,args},signal);
  if(['create','edit','delete'].includes(operation)&&!result.error&&result.data){
   listEpoch++;listCache.clear();listRequests.clear();
  }
@@ -400,7 +401,7 @@ function render(keepPanel=null) {
       $('caseMessage').textContent=tr(notice || 'opening');
       return;
     }
-    $('assessmentSync').textContent = syncState ? tr(syncState) : '';
+    $('assessmentSync').textContent = (syncState&&tr(syncState))||(liveBoard?.failed?tr('boardOffline'):'');
     if (syncState === 'overlap' && overlapReview) showOverlaps($('assessmentSync'));
     if (pending && !saving && syncState === 'unsaved') $('assessmentSync').append(' ',button('retry',flush));
     return;
@@ -783,7 +784,7 @@ async function openAssessment(id) {
       const policy=await window.BAMCO_WEIGHTING_POLICY.request(requestRpc);
       window.BAMCO_WEIGHTING_POLICY.active=policy.effective;
     }
-    app.open(data.snapshot,queueSave,data.status!=='active',can,data.assessment_type);
+    app.open(data.snapshot,queueSave,data.status!=='active',can,data.assessment_type,{liveScores:true});
     render();
     editor.classList.remove('hidden');
     entry.hidden=true;
@@ -852,6 +853,8 @@ async function flush(decision) {
       if(!error && Number.isInteger(data?.revision)){
         row.snapshot=snapshot;
         row.revision=data.revision;
+        row.updated_at=data.updated_at||row.updated_at;
+        announceRevision(row);
         if(!pending&&recovery?.row===row)app.applyReconciledSnapshot(structuredClone(snapshot),recovery.submitted);
         recovery=null;
         overlapReview=null;
@@ -1136,8 +1139,121 @@ for (const control of languageButtons) control.onclick = async () => {
   render(panel);
 };
 let sessionEnded=false;
+// Notify other dashboard tabs only after the server has committed a change.
+// Neither the browser channel nor Realtime carries assessment contents.
+let liveBoard=null,paused=false;
+function localChannel(row){
+  try{return new BroadcastChannel('bamco-case:'+row.id)}catch{return null}
+}
+function announceRevision(row){
+  const bus=localChannel(row);
+  try{bus?.postMessage({revision:row.revision})}catch{}finally{bus?.close()}
+}
+function stopBoard(){
+  const live=liveBoard;
+  liveBoard=null;
+  if(!live)return;
+  clearTimeout(live.timer);
+  live.bus?.close();
+  live.disconnect?.();
+  live.controller?.abort();
+  if(live.failed&&$('assessmentSync')?.textContent===tr('boardOffline'))$('assessmentSync').textContent='';
+}
+function boardActive(live){
+  return liveBoard===live && live.row===current && live.page===app.editSession() &&
+    !sessionEnded&&!paused&&!document.hidden&&document.body.dataset.view==='results';
+}
+function boardBusy(live){
+  const page=live.page;
+  return pending||saving||overlapReview||app.hasPendingImages()||
+    Object.keys(page.records).length||Object.keys(page.missions).length||
+    document.activeElement?.matches('#assessmentDashboard :is(input[type=text],textarea)');
+}
+function scheduleBoard(live,delay){
+  clearTimeout(live.timer);
+  if(boardActive(live))live.timer=setTimeout(()=>checkBoard(live),delay??(live.online?15000:3000));
+}
+function syncWarning(live,failed){
+  if(!boardActive(live)||live.failed===failed)return;
+  live.failed=failed;
+  render();
+}
+function checkBoard(live){
+  if(!boardActive(live))return;
+  if(live.request){live.again=true;return live.request}
+  clearTimeout(live.timer);
+  if(boardBusy(live)){scheduleBoard(live,900);return}
+  const row=live.row,revision=row.revision;
+  const fresh=()=>{
+    if(!boardActive(live))return false;
+    if(row.revision===revision&&!boardBusy(live))return true;
+    live.again=true;return false;
+  };
+  const controller=live.controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),20000);
+  live.request=(async()=>{
+    const check=await requestRpc('bamco_assessment_revision',{case_id:row.id},controller.signal);
+    if(!fresh())return;
+    if(check.error||!Number.isInteger(check.data?.revision)||check.data.status!==row.status){
+      syncWarning(live,true);return;
+    }
+    syncWarning(live,false);
+    if(check.data.revision<=revision)return;
+    const {data,error}=await ownerRequest('open',{id:row.id},controller.signal);
+    if(!fresh())return;
+    if(error||data?.id!==row.id||data.status!==row.status||!Number.isInteger(data.revision)||
+       data.revision<check.data.revision||!data.snapshot||typeof data.snapshot!=='object'||Array.isArray(data.snapshot)){
+      syncWarning(live,true);return;
+    }
+    // Reuse the current edit session: keep the dashboard tab, filters and chart selection.
+    const snapshot=structuredClone(data.snapshot);
+    Object.assign(row,data);
+    $('assessmentName').textContent=row.title;
+    $('assessmentName').classList.toggle('assessment-name-latin',!/[\u0600-\u06ff]/.test(row.title));
+    app.applyReconciledSnapshot(snapshot);
+  })().catch(()=>syncWarning(live,true)).finally(()=>{
+    clearTimeout(timeout);live.controller=null;live.request=null;
+    const immediate=live.again;
+    live.again=false;
+    scheduleBoard(live,immediate?0:live.failed?4500:undefined);
+  });
+  return live.request;
+}
+function watchBoard(force=false){
+  if(!current||current.status!=='active'||paused||sessionEnded||document.hidden||
+     document.body.dataset.view!=='results'||!app.editSession?.()||!can('results')){
+    stopBoard();return;
+  }
+  if(liveBoard&&boardActive(liveBoard)){
+    if(force)checkBoard(liveBoard);
+    return;
+  }
+  stopBoard();
+  const live=liveBoard={row:current,page:app.editSession(),bus:localChannel(current),failed:false};
+  const notify=revision=>{
+    if(boardActive(live)&&Number.isInteger(revision)&&revision>live.row.revision)checkBoard(live);
+  };
+  if(live.bus)live.bus.onmessage=event=>notify(event.data?.revision);
+  checkBoard(live);
+  live.disconnect=portal.watchAssessment?.(current.id,notify,online=>{
+    if(!boardActive(live))return;
+    live.online=online;
+    // Check once after joining to cover the interval before the subscription started.
+    if(online)checkBoard(live);else scheduleBoard(live,1500);
+  });
+}
+if(editor){
+  document.addEventListener('bamco:render',()=>watchBoard());
+  document.addEventListener('bamco:assessment-close',stopBoard);
+  document.addEventListener('visibilitychange',()=>watchBoard(true));
+  window.addEventListener('focus',()=>watchBoard(true));
+  window.addEventListener('online',()=>watchBoard(true));
+  window.addEventListener('pagehide',()=>{paused=true;stopBoard()});
+  window.addEventListener('pageshow',()=>{paused=false;watchBoard(true)});
+}
+
 document.addEventListener('bamco:session-expired',()=>{
-  sessionEnded=true;
+  sessionEnded=true;stopBoard();
   ++gpsGeneration;clearInterval(heartbeat);
   if(watch!==null)navigator.geolocation?.clearWatch(watch);
   watch=null;closeLocationView();

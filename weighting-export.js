@@ -80,17 +80,51 @@ function workbookName(value,used){
   return uniqueName(base,used)+'.xlsx';
 }
 
-function styles(language){
-  const rtl=language==='fa',face=rtl?'B Nazanin':language==='zh'?'Microsoft YaHei':'Times New Roman';
-  const fonts=['27473F','FFFFFF','145944','5A427C'].map((color,i)=>
-    '<font>'+(i?'<b/>':'')+'<sz val="'+(rtl?13:11)+'"/><color rgb="FF'+color+'"/><name val="'+face+'"/></font>');
+// Use a cell font for single-script values. Mixed labels need explicit rich text runs,
+// including the original color and weight so headers stay legible on dark fills.
+const faces={fa:'B Nazanin',en:'Times New Roman',zh:'Microsoft YaHei'};
+const colors=['27473F','FFFFFF','145944','5A427C'];
+// Font variant, fill, and optional alignment to the leading edge of the sheet.
+const cellFormats=[
+  [0,0,true],[1,2],[0,3,true],[2,4],[3,5],[0,0],[0,3],[2,3,true],
+  [1,6],[1,7],[1,8],[2,0],[3,0]
+];
+function fontProperties(script,variant,run=false){
+  return '<'+(run?'rFont':'name')+' val="'+faces[script]+'"/>'+(variant?'<b/>':'')+
+    '<color rgb="FF'+colors[variant]+'"/><sz val="'+(script==='fa'?13:11)+'"/>';
+}
+function textRuns(value,fallback){
+  const runs=[];
+  let script,start=0;
+  // Leave punctuation and spaces intact. Keep Latin acronyms such as (BO) and 4WD together.
+  for(const match of value.matchAll(/(\p{Script=Arabic}+)|(\p{Script=Han}+)|[(（]?[0-9]*\p{Script=Latin}+/gu)){
+    const next=match[1]?'fa':match[2]?'zh':'en';
+    if(script&&script!==next){
+      runs.push({script,text:value.slice(start,match.index)});
+      start=match.index;
+    }
+    script=next;
+  }
+  runs.push({script:script||fallback,text:value.slice(start)});
+  return runs;
+}
+function inlineText(runs,style){
+  const element=text=>'<t xml:space="preserve">'+xml(text)+'</t>';
+  if(runs.length===1)return element(runs[0].text);
+  const variant=cellFormats[style][0];
+  return runs.map(({script,text})=>'<r><rPr>'+fontProperties(script,variant,true)+'</rPr>'+element(text)+'</r>').join('');
+}
+function styles(scripts){
+  const fonts=scripts.flatMap(script=>colors.map((_,variant)=>'<font>'+fontProperties(script,variant)+'</font>'));
   const fills=['215D50','F1F7F5','E2F3EA','F1ECF8','35576C','347961','6C558C'].map(color=>
     '<fill><patternFill patternType="solid"><fgColor rgb="FF'+color+'"/><bgColor indexed="64"/></patternFill></fill>');
-  const xf=(font,fill,align='center')=>'<xf numFmtId="0" fontId="'+font+'" fillId="'+fill+'" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1">'+
+  const xf=(font,fill,align)=>'<xf numFmtId="0" fontId="'+font+'" fillId="'+fill+'" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1">'+
     '<alignment horizontal="'+align+'" vertical="center" wrapText="1"/></xf>';
-  const start=rtl?'right':'left';
-  const formats=[xf(0,0,start),xf(1,2),xf(0,3,start),xf(2,4),xf(3,5),xf(0,0),xf(0,3),xf(2,3,start),
-    xf(1,6),xf(1,7),xf(1,8),xf(2,0),xf(3,0)];
+  const start=scripts[0]==='fa'?'right':'left';
+  const formats=scripts.flatMap((_,i)=>cellFormats.map(([font,fill,leading])=>
+    xf(i*colors.length+font,fill,leading?start:'center')));
+  // Keep the Normal style at zero. Some readers treat this index as unformatted.
+  formats.unshift('<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>');
   return '<styleSheet xmlns="'+mainNS+'"><fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts>'+
     '<fills count="'+(fills.length+2)+'"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+fills.join('')+'</fills>'+
     '<borders count="1"><border><left/><right/><top/><bottom style="hair"><color rgb="FFD7E7DF"/></bottom></border></borders>'+
@@ -104,7 +138,8 @@ function columnName(index){
   for(let n=index+1;n;n=Math.floor((n-1)/26))result=String.fromCharCode(65+(n-1)%26)+result;
   return result;
 }
-function worksheet({rows,widths,profile,headers=1,freeze=0,merges=[],styleFor},language){
+function worksheet({rows,widths,profile,headers=1,freeze=0,merges=[],styleFor},scripts){
+  const language=scripts[0];
   if(widths.length>16384)throw Error('Excel column limit exceeded');
   const letters=widths.map((_,i)=>columnName(i));
   const ref=(c,r)=>letters[c]+(r+1);
@@ -117,11 +152,13 @@ function worksheet({rows,widths,profile,headers=1,freeze=0,merges=[],styleFor},l
   const content=rows.map((row,r)=>{
     const cells=row.map((value,c)=>{
       const style=styleFor?styleFor(r,c):r===0?1:profile?(c?0:7):c===5?3:c===6?4:c===0||c===7?(r%2?5:6):(r%2?0:2);
-      const start='<c r="'+ref(c,r)+'" s="'+style+'"';
+      const runs=value==null||value===''||typeof value==='number'?null:textRuns(String(value),language);
+      const styleId=1+style+(runs?scripts.indexOf(runs[0].script)*cellFormats.length:0);
+      const start='<c r="'+ref(c,r)+'" s="'+styleId+'"';
       if(value==null||value==='')return start+'/>';
       if(typeof value==='number')return start+'><v>'+value+'</v></c>';
       // Always write user-entered values as literal strings, including strings beginning with "=".
-      return start+' t="inlineStr"><is><t xml:space="preserve">'+xml(value)+'</t></is></c>';
+      return start+' t="inlineStr"><is>'+inlineText(runs,style)+'</is></c>';
     });
     const ratio=language==='zh'?2:1.13;
     const sizes=r===0?headingWidths:widths;
@@ -147,8 +184,9 @@ async function workbook(sheets,language){
     sheets.map((s,i)=>'<sheet name="'+xml(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>');
   add('xl/_rels/workbook.xml.rels','<Relationships xmlns="'+packageNS+'">'+
     sheets.map((_,i)=>relation(i+1,'worksheet','worksheets/sheet'+(i+1)+'.xml')).join('')+relation('Styles','styles','styles.xml')+'</Relationships>');
-  add('xl/styles.xml',styles(language));
-  sheets.forEach((s,i)=>add('xl/worksheets/sheet'+(i+1)+'.xml',worksheet(s,language)));
+  const scripts=[language,...Object.keys(faces).filter(script=>script!==language)];
+  add('xl/styles.xml',styles(scripts));
+  sheets.forEach((s,i)=>add('xl/worksheets/sheet'+(i+1)+'.xml',worksheet(s,scripts)));
   return zip(await Promise.all(files),xlsxType);
 }
 
@@ -204,7 +242,7 @@ function create({language,groups}){
     return {name:main?labels.main:labels.sub,widths:[10,28,40,34,34,23,24,21],rows};
   }
   // Use the very same rows as the individual files, without another fetch or a name-based join.
-  const comparisonName=workbookName('00-'+labels.comparison,used);
+  const comparisonName=workbookName(labels.comparison,used);
   const headings=new Set();
   function matrix(source){
     const title=labels.comparison+' · '+source.name+'\n'+text(

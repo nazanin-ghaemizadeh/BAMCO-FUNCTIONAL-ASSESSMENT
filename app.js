@@ -49,7 +49,7 @@ let cloudSave, readOnly = false, dayScreen = 'days';
 function snapshot(){return {config:state.config,records:state.records,mileage:state.mileage,setupComplete:state.setupComplete,missions:state.missions||{},durabilitySchedule:state.durabilitySchedule,checkpointAssignments:state.checkpointAssignments||{}}}
 function save(data=snapshot()){if(readOnly)return false;if(cloudSave){cloudSave(data);return true}try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){toast('حافظه مرورگر پر شده است؛ نسخه پشتیبان بگیرید.');return false}}
 // Only the active editing screen owns these changes. Navigation drops the overlay.
-let draft = null, caseGeneration = 0;
+let draft = null, caseGeneration = 0, liveScores = false;
 function scoreContext(){
  if(phases&&state.tab==='durability'&&dayScreen==='phaseScores')return {tab:'durability',phase:state.durPhase,day:null,key:'durability:phase-'+state.durPhase,section:'scores'};
  if(state.tab==='comprehensive')return dayScreen==='scores'?{tab:state.tab,key:'comprehensive:general',section:'scores'}:dayContext();
@@ -100,6 +100,7 @@ async function saveDraft(){
      else delete state[group][key];
     }
    }
+   if(state.tab==='results'&&draft!==page)window.BAMCO_DASHBOARD?.render();
   }
  }
  return ok;
@@ -763,7 +764,10 @@ function reviewContext(){
   // A newly authored question can still be in the current page draft.
   if(!row.custom&&!row.test.id.startsWith('CUSTOM-'))return;
   const key=row.custom?row.key:'supplementary:general',meta=state.missions[key]||{},items=meta.customTests||[];
-  if(!items.some(test=>test.id===row.test.id))state.missions[key]={...meta,customTests:[...items,row.test]};
+  if(!items.some(test=>test.id===row.test.id)){
+   const definition=row.custom?{...row.test,note:'',photo:''}:row.test;
+   state.missions[key]={...meta,customTests:[...items,definition]};
+  }
  }
  function updateAnswer(row,fields){
    if(!canChange(row)||excluded(row.key,row.test.id))return false;
@@ -1334,10 +1338,26 @@ function buildExcelReport(sheets){
 }
 function exportCSV(){exportFile(buildExcelReport(excelReportSheets()),'BAMCO-assessment-report.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');toast('گزارش Excel آماده شد.')}
 
+// Use the same score-only write as final review. Notes and attachments can
+// remain in the editor until the user explicitly saves them.
+function saveLiveScore(test,score,custom=false){
+ if(!liveScores)return false;
+ const c=scoreContext();
+ if(!c||c.section!=='scores'||readOnly)return false;
+ const row={key:c.key,tab:c.tab,recordKey:ratedKey(test),test,custom,
+   score:num(custom?test.score:record(test).score)||null};
+ if(!reviewContext().setScore(row,score))return false;
+ if(draft)draft.version++;
+ document.dispatchEvent(new Event('bamco:draft-change'));
+ return true;
+}
 function updateRating(btn){
  if(state.tab==='durability'&&dayScreen!=='phaseScores'&&!Object.hasOwn(state.mileage.durability,state.durDay)){toast('ابتدا پیمایش واقعی روز را در فرم روزانه ثبت کنید.');return}
  const test=testById.get(btn.dataset.test);if(!test||excluded(scoreContext().key,test.id))return;
  const previous=record(test),rec={...previous},selected=num(btn.dataset.score);
+ if(saveLiveScore(test,num(previous.score)===selected?null:selected)){
+   const sy=window.scrollY;render();window.scrollTo(0,sy);return;
+ }
  if(num(rec.score)===selected)delete rec.score;else rec.score=selected;
  rec.band=window.BAMCO_REVIEW_CONTRACT.band(rec.score);
  rec.updatedAt=new Date().toISOString();
@@ -1488,7 +1508,8 @@ byId('importBackup').addEventListener('change',e=>{const file=e.target.files?.[0
 window.BAMCO_ASSESSMENT={
   setDriveSettings(settings){liveDriveSettings=settings},
   setDurabilitySettings(settings){liveDurabilitySettings=settings},
-  open(data,onSave,locked,permission=()=>true,type=null){
+  open(data,onSave,locked,permission=()=>true,type=null,options={}){
+    liveScores=!!(options.liveScores&&onSave&&!locked);
     caseType=type||null;startAfterSetup=false;hasPermission=permission;phaseSettingsNotice='';
     caseGeneration++;draft=null;cloudSave=onSave;readOnly=locked;dayScreen='days';dashboardModule=null;
     document.querySelectorAll('#vehicleForm button,#vehicleForm input,#vehicleForm select').forEach(el=>el.disabled=locked);
@@ -1536,7 +1557,7 @@ window.BAMCO_ASSESSMENT={
       if(replacement){replacement.focus({preventScroll:true});replacement.setSelectionRange(...cursor)}
     }
   },
-  saveNow:save,saveDraft,editSession(){return draft},hasPendingImages(){return currentPictures().size>0},trackPicture,async waitForImages(){const pictures=currentPictures();while(pictures.size)await Promise.all([...pictures])},
+  saveNow:save,saveDraft,saveLiveScore,editSession(){return draft},hasPendingImages(){return currentPictures().size>0},trackPicture,async waitForImages(){const pictures=currentPictures();while(pictures.size)await Promise.all([...pictures])},
   openDashboard(mode){if(Object.hasOwn(modes,mode))changeTab(mode+'Dashboard');else if(hasPermission('results')){dashboardModule=null;state.tab='results';dayScreen='days';render()}},
   navigateModule(mode){if(Object.hasOwn(modes,mode))changeTab(mode+'Menu')},reportMode(){return dashboardModule},
   dayContext,scoreContext,progressAppearance,
@@ -1620,7 +1641,7 @@ window.BAMCO_ASSESSMENT={
   },
   dayProgress(){const items=dayItems(),scored=items.filter(t=>validScore(record(t).score)).length;return {total:items.length,scored,remaining:Math.max(0,items.length-scored),complete:items.length===0||scored===items.length}},
   isReadOnly(){return readOnly},
-  home(){caseGeneration++;document.dispatchEvent(new Event('bamco:assessment-close'));cloudSave=null;readOnly=false;state.tab='home';render()},
+  home(){liveScores=false;caseGeneration++;document.dispatchEvent(new Event('bamco:assessment-close'));cloudSave=null;readOnly=false;state.tab='home';render()},
   legacy(){try{
     const data=JSON.parse(localStorage.getItem(KEY)||'null');
     if(data)data.missions=JSON.parse(localStorage.getItem('bamco-drive-day-metadata-v2')||'{}');

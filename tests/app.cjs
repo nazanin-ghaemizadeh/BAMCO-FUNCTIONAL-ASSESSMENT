@@ -132,6 +132,22 @@ const search=d.getElementById('questionSearch');search.value='CR-0443';search.di
 click('[data-test="CR-0443"][data-score="9"]');
 await api.saveDraft();assert.equal(saved.records['comprehensive:general:CR-0443'].score,9);assert.equal(saved.records['drive:1:CR-0443'].score,4);
 assert.deepEqual(saved.mileage,surveySource.mileage);
+// Live scoring writes only the selected grade and keeps unsaved comments out of the report.
+api.open(structuredClone(surveySource),v=>saved=structuredClone(v),false,()=>true,null,{liveScores:true});
+click('[data-open="comprehensive"]');
+click('[data-comprehensive-section="scores"]');
+const liveSearch=d.getElementById("questionSearch");liveSearch.value="CR-0443";liveSearch.dispatchEvent(new w.Event("input",{bubbles:true}));
+const liveNote=d.querySelector('[data-note="CR-0443"]');
+liveNote.value='private draft';liveNote.dispatchEvent(new w.Event('input',{bubbles:true}));
+click('[data-test="CR-0443"][data-score="6"]');
+assert.equal(saved.records['comprehensive:general:CR-0443'].score,6);
+assert.equal(saved.records['drive:1:CR-0443'].score,4);
+assert(!saved.records['comprehensive:general:CR-0443'].note);
+assert.equal(api.snapshot().records['comprehensive:general:CR-0443'].note,'private draft');
+click('[data-test="CR-0443"][data-score="6"]');
+assert.equal(saved.records['comprehensive:general:CR-0443'].score,null);
+assert.equal(saved.missions['audit:general'].entries.at(-1).from,6);
+
 assert.deepEqual(errors,[]);console.log('PASS app: setup, final drive program, Excel vehicle filters, route editing with frozen history, database snapshot reopen, actual/preview separation, custom static test scoring, legacy preservation.');dom.window.close();
 
 })().catch(error=>{console.error(error);process.exitCode=1});

@@ -38,7 +38,7 @@ for (const file of ['weighting-catalog.js','weighting-content.js','weighting-exp
 const catalog = w.BAMCO_WEIGHTING_CATALOG, copy = w.BAMCO_WEIGHTING_COPY;
 const first = '11111111-1111-4111-8111-111111111111', second = '22222222-2222-4222-8222-222222222222';
 const panel = '33333333-3333-4333-8333-333333333333', key = 'a'.repeat(64), invite = 'b'.repeat(64);
-const name = 'آزمون / هم‌نام : * ? " < > | \\';
+const name = 'آزمون A5 PRO / هم‌نام : * ? " < > | \\';
 const account = {id:'qa',admin:true};
 w.BAMCO_PORTAL = {user:account};
 w.localStorage.setItem('bamco-bwm-account:'+account.id+':edit/'+first, JSON.stringify(key));
@@ -46,7 +46,7 @@ w.localStorage.setItem('bamco-bwm-account:'+account.id+':edit/'+first, JSON.stri
 // Exercise every comparison in a complete response, plus a partial response submitted by invitation.
 function respondent(id, partial) {
   const profile = {name, org:partial?'واحد دوم':'واحد اول', position:'=1+2', experience:'0',
-    specialty:[1,4], other:'آزمون & توسعه', familiarity:'2'};
+    specialty:[1,4], other:'آزمون & توسعه 4WD 测试', familiarity:'2'};
   const forms = {}, weights = {};
   for (let g=0;g<=catalog.length;g++) {
     if (partial && g>1) continue;
@@ -86,11 +86,31 @@ const sheets = [
   ['Evaluator details','Main criteria','Subcriteria'],
   ['评估员资料','主指标','子指标']
 ];
+const combinedNames = ['مقایسه پاسخ خبرگان','Expert response comparison','专家答卷对比'];
 const states = [
   ['تکمیل‌شده','در حال تکمیل','شروع نشده'],
   ['Complete','In progress','Not started'],
   ['已完成','填写中','未开始']
 ];
+const literal = value=>value?.richText ? value.richText.map(part=>part.text).join('') : value;
+function checkFonts(book) {
+  let mixed=0;
+  for (const sheet of book.worksheets) sheet.eachRow(row=>row.eachCell(cell=>{
+    if (cell.type===ExcelJS.ValueType.Merge || typeof cell.value==='number') return;
+    const runs=cell.value?.richText || [{text:cell.value,font:cell.font}];
+    if (runs.length>1) mixed++;
+    for (const {text,font} of runs) {
+      if (/\p{Script=Arabic}/u.test(text)) assert.equal(font.name,'B Nazanin',text);
+      if (/\p{Script=Latin}/u.test(text)) assert.equal(font.name,'Times New Roman',text);
+      if (/\p{Script=Han}/u.test(text)) assert.equal(font.name,'Microsoft YaHei',text);
+      if (cell.value?.richText) {
+        assert.equal(font.color.argb,cell.font.color.argb,'Preserve rich text foreground');
+        assert.equal(!!font.bold,!!cell.font.bold,'Preserve rich text emphasis');
+      }
+    }
+  }));
+  assert(mixed>0,'Expected mixed-script names in both types of workbook');
+}
 function checkAnswers(sheet,rec,main,li) {
   let index = 1;
   for (let group=main?0:1;group<=(main?0:catalog.length);group++) {
@@ -99,10 +119,10 @@ function checkAnswers(sheet,rec,main,li) {
     const labels = main ? catalog.map(c=>c.title[li]) : catalog[group-1].items.map(item=>item[li]);
     labels.forEach((label,i)=>{
       const row = sheet.getRow(++index);
-      assert.equal(row.getCell('B').value,title);
-      assert.equal(row.getCell('C').value,label);
-      assert.equal(row.getCell('D').value,form ? labels[form.best] : null);
-      assert.equal(row.getCell('E').value,form ? labels[form.worst] : null);
+      assert.equal(row.getCell('B').text,title);
+      assert.equal(row.getCell('C').text,label);
+      assert.equal(literal(row.getCell('D').value),form ? labels[form.best] : null);
+      assert.equal(literal(row.getCell('E').value),form ? labels[form.worst] : null);
       assert.equal(row.getCell('F').value,form?.bo[i] ?? null,'best to other, '+label);
       assert.equal(row.getCell('G').value,form?.ow[i] ?? null,'other to worst, '+label);
       assert.equal(row.getCell('H').value,states[li][rec.weights[group] ? 0 : form ? 1 : 2]);
@@ -116,8 +136,8 @@ function checkCombined(book,individuals,li) {
   const [main,sub,choices] = book.worksheets;
   assert.equal(book.worksheets.length,3);
   assert.deepEqual([main.name,sub.name],sheets[li].slice(1));
-  const names = [main.getCell('D1').value,main.getCell('F1').value];
-  assert(names.every(label=>label.includes('آزمون')));
+  const names = [main.getCell('D1').text,main.getCell('F1').text];
+  assert(names.every(label=>label.includes(name)));
   assert.notEqual(names[0],names[1],'Duplicate display names need distinct headings');
   for (const [tab,sheet] of [main,sub].entries()) {
     const sources = records.map(rec=>individuals.get(rec.id).worksheets[tab+1]);
@@ -129,13 +149,13 @@ function checkCombined(book,individuals,li) {
     assert.equal(sheet.autoFilter,'A2:G'+sheet.rowCount);
     sources.forEach((source,person)=>{
       const col = 4+2*person;
-      assert.equal(sheet.getCell(1,col).value,names[person]);
+      assert.equal(sheet.getCell(1,col).text,names[person]);
       assert.equal(sheet.getCell(1,col+1).master.address,sheet.getCell(1,col).address);
-      assert.match(sheet.getCell(2,col).value,/BO/);
-      assert.match(sheet.getCell(2,col+1).value,/OW/);
+      assert.match(sheet.getCell(2,col).text,/BO/);
+      assert.match(sheet.getCell(2,col+1).text,/OW/);
       for (let r=2;r<=source.rowCount;r++) {
         const row = sheet.getRow(r+1), individual = source.getRow(r);
-        for (const column of ['A','B','C']) assert.equal(row.getCell(column).value,individual.getCell(column).value);
+        for (const column of ['A','B','C']) assert.equal(literal(row.getCell(column).value),literal(individual.getCell(column).value));
         assert.equal(row.getCell(col).value,individual.getCell('F').value);
         assert.equal(row.getCell(col+1).value,individual.getCell('G').value);
       }
@@ -148,7 +168,7 @@ function checkCombined(book,individuals,li) {
   assert(labels.every(Boolean));
   assert.equal(new Set(labels).size,3);
   records.forEach((rec,person)=>{
-    assert.equal(choices.getCell(1,4+person).value,names[person]);
+    assert.equal(choices.getCell(1,4+person).text,names[person]);
     for (let g=0;g<=catalog.length;g++) {
       const form = rec.forms[g];
       const titles = g ? catalog[g-1].items.map(t=>t[li]) : catalog.map(c=>c.title[li]);
@@ -156,9 +176,9 @@ function checkCombined(book,individuals,li) {
         states[li][rec.weights[g] ? 0 : form ? 1 : 2]];
       expected.forEach((value,i)=>{
         const row = choices.getRow(2+3*g+i);
-        assert.equal(row.getCell('B').value,g ? catalog[g-1].title[li] : sheets[li][1]);
-        assert.equal(row.getCell('C').value,labels[i]);
-        assert.equal(row.getCell(4+person).value,value);
+        assert.equal(row.getCell('B').text,g ? catalog[g-1].title[li] : sheets[li][1]);
+        assert.equal(row.getCell('C').text,labels[i]);
+        assert.equal(literal(row.getCell(4+person).value),value);
       });
     }
   });
@@ -184,9 +204,10 @@ async function checkArchive(download,li=0) {
     }
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(bytes);
-    if (file.name.startsWith('00-')) {
+    checkFonts(book);
+    assert(!file.name.startsWith('00-'));
+    if (file.name===combinedNames[li]+'.xlsx') {
       assert(!combined);
-      assert.match(file.name.slice(3,-5), [/\p{Script=Arabic}/u,/[a-z]/i,/\p{Script=Han}/u][li]);
       combined = book;
       continue;
     }
@@ -197,7 +218,7 @@ async function checkArchive(download,li=0) {
       assert.equal(sheet.views[0].ySplit,1);
     }
     const [profile,main,sub] = book.worksheets;
-    const values = profile.getSheetValues().flat();
+    const values = profile.getSheetValues().flat().map(literal);
     const rec = records.find(r=>values.includes(r.profile.org));
     assert(rec && !individuals.has(rec.id),'One workbook per respondent');
     individuals.set(rec.id,book);
@@ -217,7 +238,7 @@ async function checkArchive(download,li=0) {
 async function checkWideMatrix() {
   const groups = [{title:'شاخص‌های اصلی',names:['الف','ب']},{title:'الف',names:['اول','دوم']}];
   const archive = w.BAMCO_WEIGHTING_EXPORT.create({language:'fa',groups});
-  const reserved = '00-مقایسه پاسخ خبرگان';
+  const reserved = combinedNames[0];
   for(let i=1;i<=13;i++){
     const form={best:0,worst:1,bo:[1,7],ow:[7,1]};
     await archive.add({name:i===1?reserved:'خبره '+i},{0:form},['done','fresh']);
@@ -304,6 +325,6 @@ async function run() {
   assert.equal(downloads.length,3);
   await checkWideMatrix();
   assert.deepEqual(errors,[]);
-  console.log('PASS weighting export: individual and combined workbooks, paired expert responses, drafts, errors and guest isolation.');
+  console.log('PASS weighting export: script-specific fonts, individual and combined workbooks, paired expert responses, drafts, errors and guest isolation.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>w.close());

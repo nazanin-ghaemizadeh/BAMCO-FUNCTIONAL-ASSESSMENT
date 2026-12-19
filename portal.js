@@ -141,7 +141,91 @@ async function token(){
  if(!refreshing){const old=session;refreshing=request('/auth/v1/token?grant_type=refresh_token',{refresh_token:old.refresh_token}).then(s=>{if(session!==old||expired())throw Error('Session changed');remember(s,old.deadline);return session.access_token}).catch(e=>{if(session===old&&[400,401,403].includes(e.status)){lock();location.reload()}throw e}).finally(()=>refreshing=null)}
  return refreshing;
 }
-async function rpc(name,args={}){try{return {data:await request('/rest/v1/rpc/'+name,args,await token()),error:null}}catch(error){return {data:null,error}}}
+async function rpc(name,args={},signal){try{return {data:await request('/rest/v1/rpc/'+name,args,await token(),'POST',signal),error:null}}catch(error){return {data:null,error}}}
+// Realtime carries only a revision hint. Read the actual case through the normal, authorized RPC.
+function watchAssessment(id,onRevision,onConnection){
+ if(typeof window.WebSocket!=='function'||!session||!profile||!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id))return ()=>{};
+ const topic='realtime:bamco-case:'+id.toLowerCase(),account=profile.id;
+ const endpoint=root.replace(/^https:/,'wss:')+'/realtime/v1/websocket?apikey='+encodeURIComponent(apiKey)+'&vsn=1.0.0';
+ let current,retry,stopped=false,delay=1000;
+ function disconnect(){
+  const c=current;
+  if(!c)return;
+  current=null;
+  clearTimeout(c.timeout);clearInterval(c.pulse);
+  if(c.socket){
+   c.socket.onmessage=c.socket.onopen=c.socket.onclose=c.socket.onerror=null;
+   try{c.socket.close()}catch{}
+  }
+  onConnection?.(false);
+ }
+ function stop(){
+  stopped=true;clearTimeout(retry);
+  document.removeEventListener('bamco:session-expired',stop);
+  disconnect();
+ }
+ async function connect(){
+  if(stopped||!session||profile?.id!==account)return stop();
+  const c=current={};
+  let serial=0,access,joined=false,heartbeat;
+  function lost(){
+   if(current!==c)return;
+   disconnect();
+   if(stopped||!session||profile?.id!==account)return stop();
+   retry=setTimeout(connect,delay+Math.random()*500);
+   delay=Math.min(delay*2,30000);
+  }
+  function send(event,payload,channel=topic){
+   const ref=String(++serial);
+   try{c.socket.send(JSON.stringify({topic:channel,event,payload,ref,join_ref:channel===topic?'1':null}))}
+   catch{lost()}
+   return ref;
+  }
+  c.timeout=setTimeout(lost,12000);
+  try{
+   access=await token();
+   if(current!==c)return;
+   const socket=c.socket=new window.WebSocket(endpoint);
+   socket.onerror=socket.onclose=lost;
+   socket.onopen=()=>send('phx_join',{access_token:access,config:{
+    private:true,broadcast:{ack:false,self:false},presence:{enabled:false,key:''},postgres_changes:[]
+   }});
+   socket.onmessage=({data})=>{
+    if(current!==c)return;
+    let m;
+    try{m=JSON.parse(data)}catch{return}
+    if(m?.topic==='phoenix'&&m.event==='phx_reply'&&heartbeat&&m.ref===heartbeat){
+     if(m.payload?.status!=='ok')return lost();
+     heartbeat=null;delay=1000;return;
+    }
+    if(m?.topic!==topic)return;
+    if(m.event==='phx_close'||m.event==='phx_error'||(m.event==='system'&&m.payload?.status==='error'))return lost();
+    if(m.event==='phx_reply'){
+     if(m.payload?.status!=='ok')return lost();
+     if(m.ref!=='1'||joined)return;
+     joined=true;clearTimeout(c.timeout);
+     c.pulse=setInterval(async()=>{
+      if(current!==c)return;
+      if(heartbeat)return lost();
+      heartbeat=send('heartbeat',{},'phoenix');
+      try{
+       const fresh=await token();
+       if(current!==c)return;
+       if(fresh!==access){access=fresh;send('access_token',{access_token:access})}
+      }catch{lost()}
+     },20000);
+     onConnection?.(true);
+    }else if(joined&&m.event==='broadcast'&&m.payload?.event==='revision'){
+     const revision=m.payload.payload?.revision;
+     if(Number.isSafeInteger(revision)&&revision>=0)onRevision(revision);
+    }
+   };
+  }catch{lost()}
+ }
+ document.addEventListener('bamco:session-expired',stop);
+ connect();
+ return stop;
+}
 function applyLanguage(value){
  lang=value;for(const el of document.querySelectorAll('[data-pt]'))el.textContent=t(el.dataset.pt);
  $('portalClose').setAttribute('aria-label',t('close'));$('portalCar').alt=t('car');$('portalReveal').setAttribute('aria-label',t($('portalPassword').type==='text'?'hide':'show'));
@@ -408,5 +492,5 @@ async function start(onReady,initialLanguage){
  retry.onclick=resume;
  await resume();
 }
-window.BAMCO_PORTAL={start,can,rpc,token,applyLanguage,openUsers,configureSections,activity,visit,text:t,get user(){return profile}};
+window.BAMCO_PORTAL={start,can,rpc,token,watchAssessment,applyLanguage,openUsers,configureSections,activity,visit,text:t,get user(){return profile}};
 })();

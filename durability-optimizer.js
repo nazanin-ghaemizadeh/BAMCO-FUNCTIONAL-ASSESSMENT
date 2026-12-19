@@ -19,9 +19,9 @@ function prepare(input){
  let prior=o.origin,priorLoad=null;
  for(const d of o.prefix){
   const legs=d.legs||[d],loads=[...new Set(legs.map(l=>norm(l.loadCondition)))];
-  if(loads.length!==1||!loads[0])errors.push('روز ثبت‌شدهٔ '+fa(d.day)+' حالت بار یکتای مشخص ندارد؛ برنامهٔ ثبت‌شده تغییر داده نمی‌شود.');
+  if(loads.length!==1||!loads[0])errors.push('روز ثبت‌شده '+fa(d.day)+' حالت بار یکتای مشخص ندارد؛ برنامه ثبت‌شده تغییر داده نمی‌شود.');
   const load=loads[0];if(load&&!o.loads.includes(load))o.loads.push(load);
-  if(norm(d.origin)!==prior)errors.push('اتصال روزهای ثبت‌شدهٔ فاز نیاز به بررسی دارد.');
+  if(norm(d.origin)!==prior)errors.push('اتصال روزهای ثبت‌شده فاز نیاز به بررسی دارد.');
   if(priorLoad&&load!==priorLoad&&prior!==o.origin)errors.push('تغییر بار در روزهای ثبت‌شده خارج از شهر مبدأ انجام شده است.');
   if(curb(load))o.curbDays++;
   for(const l of legs){o.past[l.routeId]=(o.past[l.routeId]||0)+Number(l.km||0);const key=load+'|'+l.routeId;o.pastCoverage[key]=(o.pastCoverage[key]||0)+Number(l.km||0);
@@ -32,7 +32,7 @@ function prepare(input){
  if(o.curbRemaining<0)errors.push('بیش از یک روز وزن خالص در این فاز ثبت شده است.');
  if(!Number.isFinite(o.minimum)||o.minimum<=0||o.minimum>200000)errors.push('حداقل پیمایش هر ترکیب باید عدد مثبت باشد.');
  if(!Number.isFinite(o.tolerance)||o.tolerance<0||o.tolerance>200000)errors.push('تلورانس پیمایش معتبر نیست.');
- for(const r of kinds){if(!Number.isFinite(o.targets[r])||o.targets[r]<0||!Number.isFinite(o.caps[r])||o.caps[r]<=0)errors.push('هدف یا سقف پیمایش '+names[r]+' معتبر نیست.');if(o.past[r]>o.targets[r]+o.tolerance+.001)errors.push('پیمایش ثبت‌شدهٔ '+names[r]+' از هدف این فاز بیشتر است.');}
+ for(const r of kinds){if(!Number.isFinite(o.targets[r])||o.targets[r]<0||!Number.isFinite(o.caps[r])||o.caps[r]<=0)errors.push('هدف یا سقف پیمایش '+names[r]+' معتبر نیست.');if(o.past[r]>o.targets[r]+o.tolerance+.001)errors.push('پیمایش ثبت‌شده '+names[r]+' از هدف این فاز بیشتر است.');}
  o.required=[...new Set((o.required||kinds.filter(r=>o.targets[r]>0)).filter(r=>kinds.includes(r)))];
  for(const r of o.required)if(o.targets[r]===0)errors.push('پوشش '+names[r]+' لازم است، ولی سهم آن در تنظیمات صفر است.');
  const active=(o.catalog||[]).filter(e=>e.active!==false&&kinds.includes(e.routeId)&&o.targets[e.routeId]>0);
@@ -51,11 +51,11 @@ function prepare(input){
  o.arcs.forEach((a,i)=>{a.index=i;a.from=o.nodes.indexOf(a.origin);a.to=o.nodes.indexOf(a.destination);});
  o.originIndex=o.nodes.indexOf(o.origin);o.startIndex=o.nodes.indexOf(o.start);
  o.curbKm=Number(o.curbKm??o.arcs.find(a=>a.origin===o.origin&&a.destination===o.origin&&a.routeId==='urban')?.km??o.caps.urban);
- if(o.curbRemaining&&(!(o.curbKm>0)||o.curbKm>o.caps.urban))errors.push('پیمایش روز وزن خالص باید مثبت و در سقف روزانهٔ شهری باشد.');
+ if(o.curbRemaining&&(!(o.curbKm>0)||o.curbKm>o.caps.urban))errors.push('پیمایش روز وزن خالص باید مثبت و در سقف روزانه شهری باشد.');
  for(const r of o.required){
   const need=sum(o.loads.filter(b=>!curb(b)).map(b=>Math.max(0,o.minimum-(o.pastCoverage[b+'|'+r]||0))))+(r==='urban'&&o.curbRemaining?o.curbKm:0);
-  if(o.targets[r]+o.tolerance-o.past[r]+.001<need)errors.push('سهم '+names[r]+' برای حداقل پوشش همهٔ بارها کافی نیست؛ دست‌کم '+fa(round(need+o.past[r]))+' کیلومتر لازم است.');
-  if(o.targets[r]>o.past[r]&&!o.arcs.some(a=>a.routeId===r))errors.push('مسیر قابل‌استفادهٔ '+names[r]+' با امکان بازگشت به '+o.origin+' در بانک وجود ندارد.');
+  if(o.targets[r]+o.tolerance-o.past[r]+.001<need)errors.push('سهم '+names[r]+' برای حداقل پوشش همه بارها کافی نیست؛ دست‌کم '+fa(round(need+o.past[r]))+' کیلومتر لازم است.');
+  if(o.targets[r]>o.past[r]&&!o.arcs.some(a=>a.routeId===r))errors.push('مسیر قابل‌استفاده '+names[r]+' با امکان بازگشت به '+o.origin+' در بانک وجود ندارد.');
  }
  if(o.curbRemaining&&!o.arcs.some(a=>a.origin===o.origin&&a.destination===o.origin&&a.routeId==='urban'))errors.push('مسیر شهری برای روز وزن خالص در '+o.origin+' موجود نیست.');
  o.remaining=round(sum(kinds.map(r=>o.targets[r]-o.past[r])));
@@ -202,7 +202,7 @@ function pack(built,result){
    if(count>20000)throw Error('تعداد تکرار مسیرها بیش از ظرفیت نمایش است.');
    const priorities=o.arcs.map(()=>random());
    while(stack.length){const top=stack.at(-1),choices=o.arcs.filter(a=>a.origin===top.node&&counts[a.index]>0).sort((a,b)=>priorities[a.index]-priorities[b.index]),a=choices[0];if(a){counts[a.index]--;stack.push({node:a.destination,arc:a});}else{const done=stack.pop();if(done.arc)path.push(done.arc);}}
-   if(path.length!==count||sum(counts))throw Error('حلقهٔ بار پیوسته نیست.');path.reverse();let current=null,usage=0;
+   if(path.length!==count||sum(counts))throw Error('حلقه بار پیوسته نیست.');path.reverse();let current=null,usage=0;
    for(const a of path){let left=a.flex?get('z_'+b+'_'+a.index):a.km;
     while(left>.0001){if(!current||usage>=1-1e-8||!a.flex&&usage+left/o.caps[a.routeId]>1+1e-8){current={id:'packed-'+o.phase+'-'+days.length,load:o.loads[b],legs:[]};days.push(current);usage=0;}
      const km=round(a.flex?Math.min(left,Math.max(0,Math.floor(((1-usage)*o.caps[a.routeId]+1e-8)*1000)/1000)):left);if(km<=0){current=null;continue;}
@@ -212,7 +212,7 @@ function pack(built,result){
   }
   const issues=validate(o,days);lastIssue=days.length>o.maxDays?'تعداد روزها از حد جستجو بیشتر شد.':issues[0];if(days.length<=o.maxDays&&(!best||days.length<best.length)&&!issues.length)best=days;
  }
- if(!best)throw Error('برنامهٔ روزانهٔ معتبر از پاسخ اولیه ساخته نشد. '+(lastIssue||''));
+ if(!best)throw Error('برنامه روزانه معتبر از پاسخ اولیه ساخته نشد. '+(lastIssue||''));
  const lower=result.Status==='Optimal'?Math.ceil(result.ObjectiveValue-1e-6):o.lowerBound;
  return {days:best,dayCount:best.length+o.prefix.length,remainingDays:best.length,km:sum(Object.values(o.targets)),status:best.length===lower?'Optimal':'Feasible',optimal:best.length===lower,lowerBound:lower+o.prefix.length,warnings:o.warnings,options:{minimum:o.minimum,tolerance:o.tolerance,urbanFlexible:o.urbanFlexible,curbKm:o.curbKm,maxDays:o.maxDays}};
 }

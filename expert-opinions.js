@@ -3,10 +3,11 @@
   const app = window.BAMCO_ASSESSMENT;
   const current = () => window.BAMCO_CASES?.current?.();
   const language = () => window.BAMCO_I18N?.language || 'fa';
+  const plainHeh = text => window.BAMCO_I18N?.plainHeh?.(text) ?? text;
   const words = {
     title:['نظر نهایی خبره','Final expert opinion','专家最终意见'],
     close:['بستن','Close','关闭'],
-    placeholder:['نظر خود را دربارهٔ این خودرو بنویسید…','Write your opinion about this vehicle…','请填写对该车辆的意见…'],
+    placeholder:['نظر خود را درباره این خودرو بنویسید…','Write your opinion about this vehicle…','请填写对该车辆的意见…'],
     add:['افزودن نظر','Add opinion','添加意见'],
     previous:['نظرهای ثبت‌شده','Recorded opinions','已提交的意见'],
     loading:['در حال دریافت نظرها…','Loading opinions…','正在加载意见…'],
@@ -15,13 +16,13 @@
     empty:['هنوز نظری ثبت نشده است.','No opinions have been added.','暂无意见。'],
     readFailed:['نظرها دریافت نشدند.','Could not load opinions.','无法加载意见。'],
     failed:['ثبت نظر تأیید نشد. دوباره تلاش کنید.','Save not confirmed. Please retry.','未确认保存，请重试。'],
-    denied:['اجازهٔ ثبت نظر در این پرونده را ندارید.','You cannot add an opinion to this case.','您无权在此档案中添加意见。'],
+    denied:['اجازه ثبت نظر در این پرونده را ندارید.','You cannot add an opinion to this case.','您无权在此档案中添加意见。'],
     retry:['تلاش دوباره','Retry','重试']
   };
   const t = key => words[key][{fa:0,en:1,zh:2}[language()]] || words[key][0];
   const element = (tag,text='',cls='') => {
     const node=document.createElement(tag);
-    if (text) node.textContent=text;
+    if (text) node.textContent=plainHeh(text);
     if (cls) node.className=cls;
     return node;
   };
@@ -113,7 +114,7 @@
       panel.oncancel=event=>{if(input.disabled)event.preventDefault()};
       form.onsubmit=async event=>{
         event.preventDefault();
-        const text=input.value.trim();
+        const text=plainHeh(input.value.trim());
         if (submit.disabled || !meaningful(text) || !writable(id) || panel!==dialog) return;
         // A retry after a lost response must not create a duplicate entry.
         if (editor.attempt?.body!==text) editor.attempt={id,body:text,request_id:crypto.randomUUID()};

@@ -17,7 +17,7 @@ function mount(host,ctx){
  const advanced=el('details','','phase-optimizer-options');advanced.append(el('summary','گزینه‌های محاسبه'));
  const options=el('div','','phase-optimizer-controls');const minimum=input('حداقل پیمایش هر بار و جاده (کیلومتر)','minimum',ctx.saved?.minimum||1),tolerance=input('تلورانس سهم هر جاده (کیلومتر)','tolerance',ctx.saved?.tolerance||0),seconds=input('زمان جستجو (ثانیه)','seconds',30);
  options.append(minimum.box,tolerance.box,seconds.box);advanced.append(options);
- const flexLabel=el('label','','phase-optimizer-check'),flex=el('input');flex.type='checkbox';flex.checked=ctx.saved?.urbanFlexible===true;flex.dataset.optimizerFlexible='';flexLabel.append(flex,el('span','اجازهٔ تغییر پیمایش چرخهٔ شهری داخل همان شهر'));advanced.append(flexLabel);
+ const flexLabel=el('label','','phase-optimizer-check'),flex=el('input');flex.type='checkbox';flex.checked=ctx.saved?.urbanFlexible===true;flex.dataset.optimizerFlexible='';flexLabel.append(flex,el('span','اجازه تغییر پیمایش چرخه شهری داخل همان شهر'));advanced.append(flexLabel);
  const model=el('a','مدل ریاضی و فرضیات');model.href=asset('docs/durability-optimization.html');model.target='_blank';model.rel='noopener';advanced.append(model);section.append(advanced);
  let worker=null,disposed=false;
  const run=btn('پیشنهاد برنامه',solve,'primary'),cancel=btn('توقف محاسبه',stop);run.dataset.phaseOptimize='';cancel.hidden=true;const actions=el('div','','phase-optimizer-actions');actions.append(run,cancel);section.append(actions,output);host.append(section);run.disabled=ctx.disabled;
@@ -29,7 +29,7 @@ function mount(host,ctx){
   const input=ctx.input(config),prepared=O.prepare(input),duration=number(seconds.field.value);output.replaceChildren();
   if(prepared.errors.length){messages(prepared.errors,'phase-optimizer-errors');return;}
   if(!Number.isFinite(duration)||duration<1||duration>180){messages(['زمان جستجو باید بین ۱ تا ۱۸۰ ثانیه باشد.'],'phase-optimizer-errors');return;}
-  if(!window.Worker){messages(['مرورگر از محاسبهٔ پس‌زمینه پشتیبانی نمی‌کند.'],'phase-optimizer-errors');return;}
+  if(!window.Worker){messages(['مرورگر از محاسبه پس‌زمینه پشتیبانی نمی‌کند.'],'phase-optimizer-errors');return;}
   run.disabled=true;cancel.hidden=false;controls.inert=true;advanced.inert=true;ctx.busy(true);
   const progress=el('p','در حال آماده‌سازی محاسبه…','phase-optimizer-progress');output.append(progress);
   try{
@@ -42,8 +42,8 @@ function mount(host,ctx){
     if(data.type==='error'){messages([data.message],'phase-optimizer-errors');return;}
     const result=data.result;if(result.errors){messages(result.errors,'phase-optimizer-errors');}
     else{
-     const metrics=el('div','','phase-optimizer-metrics');for(const [a,b]of [[n(result.dayCount)+' روز','کل برنامهٔ فاز'],[n(result.km)+' کیلومتر','پیمایش کامل'],[n(prepared.loads.length),'حالت بار']]){const box=el('div');box.append(el('strong',a),el('span',b));metrics.append(box);}output.append(metrics);
-     output.append(el('p',result.optimal?'کمترین تعداد روز برای همین قیود پیدا شد.':'برنامهٔ معتبر پیدا شد؛ کمینه‌بودن تعداد روز هنوز اثبات نشده است.','phase-optimizer-verdict'));
+     const metrics=el('div','','phase-optimizer-metrics');for(const [a,b]of [[n(result.dayCount)+' روز','کل برنامه فاز'],[n(result.km)+' کیلومتر','پیمایش کامل'],[n(prepared.loads.length),'حالت بار']]){const box=el('div');box.append(el('strong',a),el('span',b));metrics.append(box);}output.append(metrics);
+     output.append(el('p',result.optimal?'کمترین تعداد روز برای همین قیود پیدا شد.':'برنامه معتبر پیدا شد؛ کمینه‌بودن تعداد روز هنوز اثبات نشده است.','phase-optimizer-verdict'));
      const table=el('div','','phase-optimizer-loads');for(const load of prepared.loads){const all=[...prepared.prefix.map(d=>({load:d.legs?.[0]?.loadCondition,legs:d.legs})),...result.days].filter(d=>d.load===load),line=el('div');line.append(el('strong',load),el('span',n(all.length)+' روز'),el('span',n(all.reduce((s,d)=>s+(d.legs||[]).reduce((a,l)=>a+l.km,0),0))+' کیلومتر'));table.append(line);}output.append(table);
      const apply=btn('قرار دادن در برنامه فاز',()=>{
       if(ctx.input(config).origin!==input.origin){output.replaceChildren();messages(['مبدأ تغییر کرده است؛ برنامه را دوباره محاسبه کنید.'],'phase-optimizer-errors');return;}

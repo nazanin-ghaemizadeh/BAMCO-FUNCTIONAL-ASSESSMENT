@@ -112,6 +112,7 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
 (async()=>{
   const editor=await open(caseA);
   await editor.show();
+  assert.equal(editor.input().placeholder,'نظر خود را درباره این خودرو بنویسید…');
   editor.type('   ');
   editor.submit().click();assert.equal(editor.adds.length,0);
   editor.type(first);editor.failNext();editor.submit().click();
@@ -127,8 +128,17 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
   editor.find(dialog+' [data-expert-close]').click();
   await editor.checkDashboard();editor.close();
 
+  // An older record may have been stored with a combining hamza.
+  const legacy=records.get(caseA)[1];
+  legacy.body=first+'\u0654';
   const reopened=await open(caseA);
-  await reopened.checkDashboard();assert(reopened.reads.length);reopened.close();
+  await reopened.show();await reopened.checkEntries(dialog);
+  assert.equal(reopened.entries(dialog)[1].querySelector('.expert-body').textContent,first);
+  reopened.find(dialog+' [data-expert-close]').click();
+  await reopened.checkDashboard();assert(reopened.reads.length);
+  assert.equal(reopened.entries(dashboard)[1].querySelector('.expert-body').textContent,first);
+  assert.equal(legacy.body,first+'\u0654');
+  reopened.close();
 
   const other=await open(caseB,{grants:['active','static']});
   other.deferList();await other.show();assert.equal(other.entries(dialog).length,0);

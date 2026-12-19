@@ -16,7 +16,22 @@ for(const mode of ['drive','durability','static','comprehensive']){
   assert.equal(d.documentElement.dir,lang==='fa'?'rtl':'ltr');
  }
 }
-const persian=/[آ-غف-يهپچژکگۀی]/;
+const persian=/[آ-غف-يهپچژکگ\u06c0ی]/;
+const legacy='پرونده\u0654 خودرو',plain='پرونده خودرو';
+assert.equal(w.BAMCO_I18N.plainHeh('\u06c0 \u0629 \u06be \u06c1 ه\u0654 تأیید سؤال'), 'ه ه ه ه ه تأیید سؤال');
+assert.equal(w.BAMCO_I18N.text(legacy,'fa'),plain);
+const exact=d.createElement('span'),custom=d.createElement('span'),draft=d.createElement('textarea');
+exact.dataset.translateExact=custom.dataset.translateExact='';
+exact.textContent=draft.value=legacy;
+custom.textContent=legacy+' آزمایشی';
+d.body.append(exact,custom,draft);
+for(const lang of ['en','zh','fa']){
+ w.BAMCO_I18N.setLanguage(lang);
+ assert.equal(exact.textContent,lang==='fa'?plain:w.BAMCO_TRANSLATIONS[lang][plain]);
+ assert.equal(custom.textContent,plain+' آزمایشی','Do not partially translate a free-form route note');
+ assert.equal(draft.value,legacy,'Do not rewrite an in-progress draft');
+}
+exact.remove();custom.remove();draft.remove();
 const fuel=d.getElementById('docFuel-urban');
 w.BAMCO_I18N.setLanguage('fa');
 for(const raw of ['9.5','۹٫۵','٩,٥']){

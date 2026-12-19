@@ -19,11 +19,11 @@ self.onmessage=async({data})=>{
   const maxDays=candidate?candidate.remainingDays-1:prepared.maxDays;
   const built=O.model({...data.input,maxDays});
   if(built.errors){if(candidate){candidate.optimal=maxDays<prepared.lowerBound;candidate.status=candidate.optimal?'Optimal':'Feasible';}self.postMessage({type:'result',result:candidate||{errors:built.errors,warnings:prepared.warnings}});return;}
-  self.postMessage({type:'progress',message:candidate?'برنامهٔ معتبر '+candidate.dayCount.toLocaleString('fa-IR')+'روزه پیدا شد؛ در حال بررسی برنامهٔ کوتاه‌تر…':'در حال بررسی مدل کامل بانک مسیر…',stats:built.stats});
+  self.postMessage({type:'progress',message:candidate?'برنامه معتبر '+candidate.dayCount.toLocaleString('fa-IR')+'روزه پیدا شد؛ در حال بررسی برنامه کوتاه‌تر…':'در حال بررسی مدل کامل بانک مسیر…',stats:built.stats});
   const solved=O.solve(runtime,built.lp,{time_limit:Math.max(1,seconds-(performance.now()-began)/1000),mip_rel_gap:0,output_flag:false,random_seed:7});
   let result;
-  if(solved.Status==='Infeasible')result=candidate?{...candidate,optimal:true,status:'Optimal'}:{errors:['در محدودهٔ '+built.input.maxDays.toLocaleString('fa-IR')+' روز باقی‌مانده، برنامه‌ای با همهٔ شروط وجود ندارد. حد روزهای جستجو، سهم جاده‌ها و مسافت مسیرهای بانک را بررسی کنید.'],warnings:built.input.warnings,status:solved.Status};
-  else{try{result=O.decode(built,solved);}catch(error){result=candidate||{errors:[solved.Status==='Time limit reached'?'زمان جستجو تمام شد و هنوز برنامهٔ معتبر پیدا نشده است؛ زمان جستجو را افزایش دهید.':'برنامهٔ معتبر پیدا نشد: '+error.message],warnings:built.input.warnings,status:solved.Status};}}
+  if(solved.Status==='Infeasible')result=candidate?{...candidate,optimal:true,status:'Optimal'}:{errors:['در محدوده '+built.input.maxDays.toLocaleString('fa-IR')+' روز باقی‌مانده، برنامه‌ای با همه شروط وجود ندارد. حد روزهای جستجو، سهم جاده‌ها و مسافت مسیرهای بانک را بررسی کنید.'],warnings:built.input.warnings,status:solved.Status};
+  else{try{result=O.decode(built,solved);}catch(error){result=candidate||{errors:[solved.Status==='Time limit reached'?'زمان جستجو تمام شد و هنوز برنامه معتبر پیدا نشده است؛ زمان جستجو را افزایش دهید.':'برنامه معتبر پیدا نشد: '+error.message],warnings:built.input.warnings,status:solved.Status};}}
   self.postMessage({type:'result',result});
  }catch(error){self.postMessage({type:'error',message:'محاسبه انجام نشد: '+error.message});}
 };

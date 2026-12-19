@@ -52,7 +52,7 @@ function render(host,screen,phase){
  function paint(){
   disposeMaps();preview=P.circuitSchedule({...snapshot,durabilitySchedule:plan},programs,rows,catalog);cards.replaceChildren();chart.replaceChildren();cards.inert=busy;start.disabled=originLocked||busy;end.disabled=originLocked||busy;save.disabled=phaseLocked||busy;
   const days=preview.filter(d=>d.phase===phase),trips=P.circuitTrips(draft),closed=trips.filter(({group,trip})=>!P.circuitIssues(draft,group,trip,rows,catalog,lockedIds).length).length;
-  summary.textContent=n(days.length)+' روز · '+n(days.reduce((sum,d)=>sum+d.km,0))+' کیلومتر';status.textContent=draft.version===5?'برنامهٔ روزانه':n(closed)+' از '+n(trips.length)+' مسیر کامل';
+  summary.textContent=n(days.length)+' روز · '+n(days.reduce((sum,d)=>sum+d.km,0))+' کیلومتر';status.textContent=draft.version===5?'برنامه روزانه':n(closed)+' از '+n(trips.length)+' مسیر کامل';
   for(const info of P.coverage(preview,phase,allocations[phase-1],snapshot.mileage?.durability)){
    const row=rows.find(r=>r.id===info.id),box=el('div','','phase-bar-row '+info.status);theme(box,info.id);box.dataset.phaseCoverage=info.id;
    const label=el('div','','phase-bar-label');label.append(icon(info.id),el('strong',row.name));
@@ -67,7 +67,7 @@ function render(host,screen,phase){
    }});
    return;
   }
-  if(legacy.length){const history=el('details','','phase-circuit-history surface panel');history.append(el('summary',n(legacy.length)+' روز ثبت‌شدهٔ قبلی'));for(const day of legacy)history.append(el('p','روز '+n(day.day)+' · '+day.route+' · '+n(day.km)+' کیلومتر'));cards.append(history);}
+  if(legacy.length){const history=el('details','','phase-circuit-history surface panel');history.append(el('summary',n(legacy.length)+' روز ثبت‌شده قبلی'));for(const day of legacy)history.append(el('p','روز '+n(day.day)+' · '+day.route+' · '+n(day.km)+' کیلومتر'));cards.append(history);}
   const shown=[...new Set([...loadOptions,...draft.groups.map(g=>g.load)])];
   if(!shown.length)cards.append(el('p','برای سؤال‌های این خودرو، حالت بار تعریف نشده است.','cr-empty'));
   for(const load of shown){

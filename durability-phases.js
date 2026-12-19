@@ -72,7 +72,7 @@ function assignDay(snapshot,plan,day,edge,km){
 }
 function validatePlan(snapshot,plan,rows=[]){
  const previous=snapshot.durabilitySchedule||[],last=protectedDay(snapshot);
- if(plan.length!==previous.length)throw Error('تعداد روزهای برنامهٔ ذخیره‌شده ثابت است.');
+ if(plan.length!==previous.length)throw Error('تعداد روزهای برنامه ذخیره‌شده ثابت است.');
  for(let i=0;i<plan.length;i++){const p=plan[i],old=previous[i];if(p.day!==i+1||p.phase!==old.phase)throw Error('شماره روزها و فازها ثابت است.');
   if(p.day<=last){if(JSON.stringify(p)!==JSON.stringify(old))throw Error('روزهای ثبت‌شده قابل تغییر نیستند.');continue}
   if(Number(snapshot.config?.durabilityPhaseVersion)>=3&&dayLegs(p).length){const issues=dayIssues(snapshot,plan,p,rows);if(issues.length)throw Error('روز '+fa(p.day)+': '+issues[0]);continue}
@@ -139,7 +139,7 @@ function dailyProgramIssues(program,rows=[],catalog=[],locked=new Set()){
   }
   if(!locked.has(day.id)&&!locked.has(day.lockedDay)&&rows.reduce((sum,r)=>sum+(totals[r.id]||0)/r.cap,0)>1.000001)issues.push('پیمایش روز '+fa(index+1)+' از ظرفیت روزانه بیشتر است.');
  }
- if(program.days?.length&&from!==programEnd(program))issues.push('پایان برنامهٔ فاز باید '+programEnd(program)+' باشد.');
+ if(program.days?.length&&from!==programEnd(program))issues.push('پایان برنامه فاز باید '+programEnd(program)+' باشد.');
  return [...new Set(issues)];
 }
 function circuitSchedule(snapshot,programs,rows=[],catalog=[],strictPhase=0){
@@ -197,7 +197,7 @@ function configure(snapshot,settings,readOnly=false){
   for(const p of updated)result.missions['durability:phase-plan-'+p.phase]=p;
   result.durabilitySchedule=circuitSchedule(snapshot,updated);
  }
- return {snapshot:result,notice:!readOnly&&settings&&requested!==phases?'تعداد فازهای این پرونده '+fa(phases)+' باقی مانده است؛ تغییر به '+fa(requested)+' فاز با سوابق یا مسیرهای ذخیره‌شدهٔ آن تداخل دارد.':''};
+ return {snapshot:result,notice:!readOnly&&settings&&requested!==phases?'تعداد فازهای این پرونده '+fa(phases)+' باقی مانده است؛ تغییر به '+fa(requested)+' فاز با سوابق یا مسیرهای ذخیره‌شده آن تداخل دارد.':''};
 }
 
 const api={count,configure,circuitPrograms,circuitTrips,programEnd,tripEnd,dailyProgramIssues,circuitIssues,circuitSchedule,ids,precision,targets,daysPerPhase,phaseOf,normalize,coverage,protectedDay,manualPlan,replacePhase,leg,emptyDay,assigned,originForDay,optionsFrom,assignDay,validatePlan,dayLegs,phaseStart,dayOrigin,buildDay,dayIssues};

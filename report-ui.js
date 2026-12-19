@@ -7,7 +7,8 @@ const lang=()=>window.BAMCO_I18N?.language||'fa',t=key=>window.BAMCO_DASHBOARD_T
 const phaseLabel=()=>({fa:'فاز',en:'Phase',zh:'阶段'}[lang()]);
 const period=e=>e.phase?phaseLabel()+' '+n(e.phase):e.day?t('day')+' '+n(e.day):'';
 const testName=test=>/^(CUSTOM-|custom-)/.test(test.id)?test.name:tx(test.name);
-const tx=value=>lang()==='fa'?String(value??'').replace(/[\u0629\u06c0]/g,'ه').replace(/\u064a/g,'ی').replace(/\u0643/g,'ک'):window.BAMCO_I18N?.text(value)||value,esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plainHeh=value=>window.BAMCO_I18N?.plainHeh?.(value)??String(value??'').replace(/[\u0629\u06c0]/g,'ه');
+const tx=value=>lang()==='fa'?plainHeh(value).replace(/\u064a/g,'ی').replace(/\u0643/g,'ک'):window.BAMCO_I18N?.text(value)||value,esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const n=(v,d=1)=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString(lang()==='fa'?'fa-IR':lang()==='zh'?'zh-CN':'en-US',{maximumFractionDigits:d});
 const stateKey=()=>window.BAMCO_CASES?.current()?.id||'local';
 const empty=(key='empty')=>'<p class="report-empty">'+esc(t(key))+'</p>';
@@ -199,8 +200,8 @@ const card=(label,body,illustration='',cls='',symbol)=>{
 };
 const pct=()=>lang()==='fa'?'٪':'%';
 const signed=value=>value==null?'—':(value>0?'+':'')+n(value,2);
-const comment=s=>s?'<span class="report-user-text" data-local-comment dir="auto">'+esc(s)+'</span>':'—';
-const user=s=>/[آ-غف-يهپچژکگۀی]/.test(s||'')?comment(s):'<span class="report-user-text" dir="auto">'+esc(s||'—')+'</span>';
+const comment=s=>s?'<span class="report-user-text" data-local-comment dir="auto">'+esc(plainHeh(s))+'</span>':'—';
+const user=s=>/[آ-غف-يهپچژکگ\u06c0ی]/.test(plainHeh(s))?comment(s):'<span class="report-user-text" dir="auto">'+esc(s||'—')+'</span>';
 const dayKey=e=>e.phase?'p'+e.phase:e.day?String(e.day):'general';
 const roadKeys=e=>(e.kinds||[e.routeId]).filter(k=>k&& (k!=='mixed'||e.kinds?.length===1));
 const roadNames=e=>roadKeys(e).map(k=>t(k)).join(' / ');

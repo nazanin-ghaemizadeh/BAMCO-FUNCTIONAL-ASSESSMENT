@@ -5,6 +5,9 @@ const nodeSources=new WeakMap(),attributeSources=new WeakMap(),reverse=new Map()
 const indexes=new Map();
 let language='fa';try{const saved=localStorage.getItem('bamco-assessment-language');if(['en','zh'].includes(saved))language=saved}catch{}
 const digits=s=>String(s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+// Match older route descriptions before looking up their translations.
+// Only remove combining hamza attached to heh, never other Persian letters.
+const plainHeh=value=>String(value??'').replace(/ه[\u0654\u0655]+|[\u0629\u06be\u06c0-\u06c3\u06d5\u06ff\ufba4-\ufbad\ufe93\ufe94\ufee9-\ufeec][\u0654\u0655]*/g,'ه');
 const canonical=s=>reverse.get(s.trim())||s;
 const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function indexFor(lang){
@@ -40,7 +43,7 @@ function message(source,lang){
   .replace(/فاز\s+([0-9۰-۹]+)/g,zh?'第$1阶段':'Phase $1');
 }
 function text(value,lang=language){
- const source=String(value??'');if(lang==='fa')return source;
+ const source=plainHeh(value);if(lang==='fa')return source;
  const {table,fragments}=indexFor(lang),trim=source.trim();
  if(!/[\u0600-\u06ff←]/.test(source)&&!Object.hasOwn(table,trim))return source;
  const translated=Object.hasOwn(table,trim)?source.replace(trim,()=>table[trim]):
@@ -71,7 +74,7 @@ function localizeNumericInputs(){
 // Keep unresolved case text linked to its original node across language changes.
 function localizeRemaining(node,state,result){
  const lang=language,service=window.BAMCO_COMMENTS;
- if(lang==='fa'||!service||!/[آ-غف-يهپچژکگۀی]/.test(result)||!node.parentElement.closest('#assessmentDashboard,#workPanel,#frReview,.bamco-summary-grid,.report-dialog,#equipmentPanel,#vehicleForm'))return result;
+ if(lang==='fa'||!service||!/[آ-غف-يهپچژکگ\u06c0ی]/.test(result)||!node.parentElement.closest('#assessmentDashboard,#workPanel,#frReview,.bamco-summary-grid,.report-dialog,#equipmentPanel,#vehicleForm'))return result;
  if(state.remote?.lang===lang)return state.remote.value;
  const request=state.remote={lang,value:lang==='zh'?'翻译中…':'Translating…'};
  service.translate(state.source,lang).catch(()=>lang==='zh'?'翻译暂不可用':'Translation unavailable').then(value=>{
@@ -100,8 +103,12 @@ function apply(rootNode=document.body){
  select('select option').forEach(o=>{if(!o.hasAttribute('value'))o.setAttribute('value',canonical(o.textContent))});
  const walker=document.createTreeWalker(rootNode,NodeFilter.SHOW_TEXT);let node;
  while(node=walker.nextNode()){
-  if(node.parentElement?.closest(excluded))continue;
-  let state=nodeSources.get(node);if(!state||node.nodeValue!==state.last)state={source:canonical(node.nodeValue),last:null};
+  if(node.parentElement?.closest(excluded)){
+   const display=plainHeh(node.nodeValue);
+   if(display!==node.nodeValue&&!node.parentElement.closest('script,style,textarea,input,code,[contenteditable]'))node.nodeValue=display;
+   continue;
+  }
+  let state=nodeSources.get(node);if(!state||node.nodeValue!==state.last)state={source:plainHeh(canonical(node.nodeValue)),last:null};
   // Only localize built-in descriptions. Never replace fragments of a free-form route note.
   const exact=node.parentElement?.hasAttribute('data-translate-exact');
   const local=exact&&!Object.hasOwn(catalogs[language]||{},state.source.trim())?state.source:text(state.source);
@@ -131,7 +138,7 @@ function searchable(values){
  const raw=values.join(' ');
  return language==='fa'?raw:raw+' '+values.map(value=>text(value)).join(' ');
 }
-window.BAMCO_I18N={text,apply,formatDigits,searchable,get language(){return language},setLanguage(value){language=['fa','en','zh'].includes(value)?value:'fa';apply()}};
+window.BAMCO_I18N={text,plainHeh,apply,formatDigits,searchable,get language(){return language},setLanguage(value){language=['fa','en','zh'].includes(value)?value:'fa';apply()}};
 observer=new MutationObserver(records=>{
  const roots=new Set();
  for(const record of records){

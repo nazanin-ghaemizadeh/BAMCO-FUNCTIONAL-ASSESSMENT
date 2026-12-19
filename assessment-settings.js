@@ -345,20 +345,31 @@ function userText(value){
  span.dataset.noTranslate='';
  return span;
 }
-function activityName(item){
- const sections={case:'پرونده',home:'صفحه اصلی',active:'ارزیابی‌های فعال',history:'تاریخچه',observer:'نظارت موقعیت',
+const activitySections={
+  case:'پرونده',home:'صفحه اصلی',active:'ارزیابی‌های فعال',history:'تاریخچه',observer:'نظارت موقعیت',
   weighting:'وزن‌دهی',questions:'بانک سؤالات',routes:'بانک مسیرها',prompts:'بانک پرامپت‌ها',
-  settings:'تنظیمات','settings-drive':titles.drive,'settings-durability':titles.durability,logs:titles.logs,users:'مدیریت کاربران',
+  settings:'تنظیمات','settings-drive':titles.drive,'settings-durability':titles.durability,'settings-weighting':'تنظیمات وزن‌دهی',
+  logs:titles.logs,users:'مدیریت کاربران',saved:'ذخیره تنظیمات',
   specifications:'مشخصات خودرو',equipment:'آپشن‌ها و اکسسوری‌ها',types:'انواع ارزیابی',drive:'قابلیت رانندگی',durability:'دوام',
-  comprehensive:'ارزیابی جامع',static:'بررسی استاتیک',results:'نتایج',calendar:'تقویم',form:'فرم',route:'مسیر',
-  scores:'امتیازها',phases:'فازها',days:'روزها',saved:'ذخیره تنظیمات'};
- return item.section.split('/').filter(Boolean).map(part=>sections[part]||(/^\d+$/.test(part)?number.format(part):part)).join(' / ');
+  comprehensive:'ارزیابی جامع',static:'بررسی استاتیک',supplementary:'بررسی استاتیک',results:'نتایج',dashboard:'داشبورد نتایج',
+  start:'شروع ارزیابی',forms:'فرم ارزیابی',routing:'مسیریابی',calendar:'تقویم',form:'فرم',route:'مسیر',
+  scores:'امتیازها',phases:'فازها',days:'روزها'
+};
+function activityName(item){
+ return (item.section||'').split('/').filter(Boolean).map(part=>{
+  if(/^\d+$/.test(part))return number.format(part);
+  return Object.hasOwn(activitySections,part)?activitySections[part]:'بخش نامشخص';
+ }).join(' / ');
 }
-const localTime=value=>new Date(value).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'});
+function localTime(value){
+ const date=new Date(value);
+ return value&&!Number.isNaN(date.getTime())?date.toLocaleString('fa-IR',{timeZone:'Asia/Tehran'}):'زمان نامشخص';
+}
 const activityAction={login:'ورود',logout:'خروج',visit:'بازدید'};
+const logLoadError='دریافت لاگ‌ها انجام نشد.';
 async function sessions(args){
  const {data,error}=await portal.rpc('bamco_functional_sessions',args);
- if(error||!data)throw Error('دریافت لاگ‌ها انجام نشد.');
+ if(error||!data)throw Error(logLoadError);
  return data;
 }
 async function showSession(host,row){
@@ -380,7 +391,7 @@ async function showSession(host,row){
    item.dataset.action=event.action;
    const dot=text('span',number.format(index+1),'activity-dot');dot.setAttribute('aria-hidden','true');
    const description=text('div','','activity-event-content');
-   const heading=text('strong',activityAction[event.action]||event.action);
+   const heading=text('strong',Object.hasOwn(activityAction,event.action)?activityAction[event.action]:'رویداد نامشخص');
    const time=text('time',localTime(event.occurred_at));time.dateTime=event.occurred_at;
    description.append(heading,time);
    const location=activityName(event);
@@ -391,7 +402,7 @@ async function showSession(host,row){
   }
   if(events.length&&!events.some(event=>event.action==='logout'))content.replaceChildren(list,text('p','خروج ثبت نشده است.'));
   else content.replaceChildren(list);
- }catch(error){status.textContent=error.message}
+ }catch{status.textContent=logLoadError}
 }
 const persianPartsFormat=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
 const persianDateFormat=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'UTC'});
@@ -502,7 +513,7 @@ async function logs(host){
     const next=button('بعدی',()=>load(page+1));next.disabled=page>=totalPages;
     pagination.append(previous,text('span','صفحه '+number.format(page)+' از '+number.format(totalPages)),next);
    }
-  }catch(error){if(request===generation)status.textContent=error.message}
+  }catch{if(request===generation)status.textContent=logLoadError}
  }
  await load(1);
 }

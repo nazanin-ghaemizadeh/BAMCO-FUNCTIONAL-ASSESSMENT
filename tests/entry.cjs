@@ -96,6 +96,15 @@ function visit(path,url,reply,options={}){
   bank.close();
 
   let savedSettings={},finishRouteBank,exportFails=false,exportedPrograms=[];
+  const loggedVisits=[
+    ['settings-weighting','تنظیمات وزن‌دهی'],
+    ['types/supplementary/dashboard','انواع ارزیابی / بررسی استاتیک / داشبورد نتایج'],
+    ['types/comprehensive/start','انواع ارزیابی / ارزیابی جامع / شروع ارزیابی'],
+    ['types/comprehensive/forms/12','انواع ارزیابی / ارزیابی جامع / فرم ارزیابی / ۱۲'],
+    ['types/comprehensive/routing','انواع ارزیابی / ارزیابی جامع / مسیریابی'],
+    ['case/unknown-section','پرونده / بخش نامشخص'],
+    ['equipment','آپشن‌ها و اکسسوری‌ها']
+  ];
   const settingsPage=visit('index.html','https://example.test/?view=settings',()=>[],{
     beforeStart(w){
       w.BAMCO_ROUTE_BANK_TOOLS={downloadDriveExcel:async days=>{if(exportFails)throw Error('offline');exportedPrograms.push(structuredClone(days))}};
@@ -106,8 +115,8 @@ function visit(path,url,reply,options={}){
           const occurred_at='2026-12-05T07:00:00Z';
           if(args.session_login)return {data:[
             {occurred_at,action:'login',section:''},{occurred_at,action:'visit',section:'settings/routes',assessment_id:'fixture-id',assessment_title:'پرونده آزمایشی'},
-            {occurred_at,action:'visit',section:'equipment'},
-            {occurred_at,action:'logout',section:'equipment'}
+            ...loggedVisits.map(([section])=>({occurred_at,action:'visit',section})),
+            {occurred_at,action:'logout',section:'equipment',assessment_title:'A5 PRO'}
           ]};
           return {data:{total:16,rows:[{id:args.page_number,occurred_at,actor_name:args.user_filter||'کاربر آزمایشی'}]}};
         }
@@ -290,10 +299,12 @@ function visit(path,url,reply,options={}){
   await until(()=>settingsPage.d.querySelector('.functional-settings tbody button'));
   const logPage=settingsPage.d;
   logPage.querySelector('.functional-settings tbody button').click();
-  await until(()=>logPage.querySelectorAll('.activity-timeline li').length===4);
-  assert.deepEqual([...logPage.querySelectorAll('.activity-event strong')].map(e=>e.textContent),['ورود','بازدید','بازدید','خروج']);
+  await until(()=>logPage.querySelectorAll('.activity-timeline li').length===loggedVisits.length+3);
+  assert.deepEqual([...logPage.querySelectorAll('.activity-event strong')].map(e=>e.textContent),
+    ['ورود','بازدید',...loggedVisits.map(()=>'بازدید'),'خروج']);
   assert.deepEqual([...logPage.querySelectorAll('.activity-event p')].map(e=>e.textContent),
-    ['تنظیمات / بانک مسیرها','آپشن‌ها و اکسسوری‌ها','آپشن‌ها و اکسسوری‌ها']);
+    ['تنظیمات / بانک مسیرها',...loggedVisits.map(([,label])=>label),'آپشن‌ها و اکسسوری‌ها']);
+  assert.equal(logPage.querySelector('.activity-event[data-action="logout"] small').textContent,'پرونده A5 PRO');
   assert.match(logPage.querySelector('.activity-timeline').textContent,/پرونده آزمایشی/);
   assert(!logPage.querySelector('.activity-timeline').textContent.includes('fixture-id'));
   logPage.querySelector('.activity-dialog button').click();

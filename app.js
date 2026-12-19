@@ -1221,7 +1221,7 @@ function activatePage(page){
  dayScreen=page.tab==='comprehensive'?'menu':phases&&page.tab==='durability'?'phases':'days';if(!keepFilters){state.query='';state.category='همه';Object.assign(state,questionDefaults)}state.page=0;
 }
 function renderResults(){
- byId('resultsPanel').innerHTML='<div class="toolbar"><button type="button" class="secondary" data-dashboard-pdf>گزارش ارزیابی</button></div><div id="assessmentDashboard"></div>';
+ byId('resultsPanel').innerHTML='<div class="toolbar"><button type="button" class="secondary" data-dashboard-pdf>گزارش ارزیابی</button><button type="button" class="secondary" data-dashboard-excel>خروجی اکسل</button></div><div id="assessmentDashboard"></div>';
  window.BAMCO_DASHBOARD?.render();
 }
 

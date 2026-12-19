@@ -1,0 +1,171 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {JSDOM} = require('jsdom');
+const ExcelJS = require('exceljs');
+
+(async()=>{
+  const w = new JSDOM('<main/>',{runScripts:'outside-only',url:'https://example.test/'}).window;
+  Object.assign(w,{structuredClone,TextEncoder,TextDecoder});
+  w.eval(fs.readFileSync('vendor/exceljs.min.js','utf8'));
+  for(const name of ['weighting-policy','weighting-catalog','durability-planner','data','workbook-metadata',
+    'review-contract','report-model','dashboard-export']) w.eval(fs.readFileSync(name+'.js','utf8'));
+  const R=w.BAMCO_REPORT,policy=w.BAMCO_WEIGHTING_POLICY,catalog=w.BAMCO_WEIGHTING_CATALOG;
+  const bank=w.BAMCO_DATA.tests;
+  const question=(id,c=11,s=0,scope=['supplementary'],days=[])=>({
+    id,name:'Question '+id,cat:R.criteria[c-1].name,sub:catalog[c-1].items[s][0],scope,days,routeIds:['urban']
+  });
+  const val=cell=>cell.formula?cell.result:cell.value;
+  const near=(a,b)=>assert(typeof a==='number'&&Math.abs(a-b)<1e-8,'Expected '+b+', got '+a);
+  const blank=x=>assert(x==null||x==='','Expected a blank, got '+x);
+  function find(sheet,id){
+    const hits=sheet.getRows(6,sheet.rowCount-5).filter(r=>r.getCell(1).text===id);
+    assert.equal(hits.length,1,'One row per question '+id);
+    return hits[0];
+  }
+  async function audit(model,expected,language='en'){
+    if(expected===null)assert.equal(model.final,null);
+    else near(model.final,expected);
+    const book=await w.BAMCO_DASHBOARD_EXPORT.build(w.ExcelJS,model,{title:'A5 PRO',language});
+    const bytes=Buffer.from(await book.xlsx.writeBuffer());
+    const loaded=new ExcelJS.Workbook();
+    await loaded.xlsx.load(bytes);
+    const [main,subs,questions,occurrences]=loaded.worksheets;
+    if(language==='en')assert.deepEqual(loaded.worksheets.map(s=>s.name),['Summary','Subcriteria','Questions','Occurrences']);
+    for(const sheet of loaded.worksheets){
+      assert(sheet.getRow(5).actualCellCount>1,'Expected column headers in '+sheet.name);
+      sheet.eachRow(row=>row.eachCell(cell=>{
+        assert(!cell.formula?.includes('#REF!'),'Broken link in '+sheet.name+' '+cell.address);
+        assert(!val(cell)?.error,'Formula error in '+sheet.name+' '+cell.address);
+      }));
+    }
+    const computed=main.getCell('B3'),dashboard=main.getCell('D3'),difference=main.getCell('F3');
+    if(expected!==null){
+      assert(computed.formula&&difference.formula);
+      near(val(computed),expected);near(val(dashboard),model.final);near(val(difference),0);
+    }else{
+      blank(val(computed));blank(val(dashboard));
+    }
+    for(const criterion of model.rows){
+      const exported=find(main,criterion.id);
+      near(val(exported.getCell('E')),criterion.rawWeight);
+      near(val(exported.getCell('F')),criterion.weight);
+      if(criterion.avg===null){
+        blank(val(exported.getCell('D')));
+      }else{
+        near(val(exported.getCell('D')),criterion.avg);
+        near(val(exported.getCell('I')),criterion.contribution);
+        near(val(exported.getCell('J')),criterion.visual);
+        near(val(exported.getCell('L')),0);
+      }
+    }
+    return {main,subs,questions,occurrences};
+  }
+
+  // A has two driving days and three durability scores. The last checkpoint
+  // repeats an earlier route/quarter key on a different day. Both scores count.
+  bank.length=0;
+  bank.push(question('A',11,0,['drive','durability'],[1,2]),question('B'),question('C',11,1),
+    question('D',11,1),question('E',1),question('F',2),question('G',3));
+  const snapshot={records:{
+    'drive:1:A':{score:2},'drive:2:A':{score:4},
+    'durability:1:A@urban-1':{score:8},'durability:1:A@urban-2':{score:8},'durability:2:A@urban-1':{score:8},
+    'supplementary:general:B':{score:2},'supplementary:general:C':{score:10},
+    'supplementary:general:D':{note:'Unrated'},'supplementary:general:E':{score:8},'supplementary:general:G':{score:1}
+  }};
+  policy.active={mode:'aggregate',weights:{0:R.criteria.map(r=>({C1:.2,C2:.2,C11:.6})[r.id]||0),11:[.75,.25]}};
+  // Subcriteria means (6+2)/2 and 10 give 5.5. C2 is unrated, C3 has
+  // zero weight. C1 and C11 contribute 80*.25 and 55*.75 respectively.
+  const mixed=R.build(snapshot);
+  const {main,subs,questions,occurrences}=await audit(mixed,61.25);
+  const row=find(questions,'A'),unrated=find(questions,'D');
+  near(val(row.getCell('F')),6);
+  near(val(row.getCell('G')),5);
+  near(val(unrated.getCell('G')),0);
+  const firstScore=8,avg=questions.columnCount-3;
+  const scores=r=>Array.from({length:avg-firstScore},(_,i)=>val(r.getCell(firstScore+i)));
+  assert.deepEqual(scores(row).filter(Number.isFinite).sort((a,b)=>a-b),[2,4,8,8,8]);
+  scores(unrated).forEach(blank);
+  assert(row.getCell(avg).formula?.includes('AVERAGE'));
+  near(val(row.getCell(avg)),6);
+  blank(val(unrated.getCell(avg)));
+  assert.equal(val(row.getCell(avg+1)),val(find(questions,'B').getCell(avg+1)));
+  assert.notEqual(val(row.getCell(avg+1)),val(find(questions,'C').getCell(avg+1)));
+  assert.equal(avg-firstScore,7,'Two blank quarters and five distinct recorded scores');
+  const firstGroup=find(subs,String(val(row.getCell(avg+1))));
+  near(val(firstGroup.getCell('G')),4);
+  near(val(firstGroup.getCell('J')),.75);
+  near(val(firstGroup.getCell('K')),3);
+  near(val(find(main,'C1').getCell('H')),.25);
+  near(val(find(main,'C11').getCell('H')),.75);
+  near(val(find(main,'C2').getCell('H')),0);
+  assert(occurrences.rowCount>=5+mixed.entries.length);
+  const trace=occurrences.getRows(6,occurrences.rowCount-5);
+  for(const entry of mixed.entries){
+    const occurrence=trace.find(r=>r.getCell('K').text===entry.recordKey);
+    assert(occurrence,'A lookup row for '+entry.recordKey);
+    assert.equal(occurrence.getCell('A').text,entry.baseId);
+    near(val(occurrence.getCell('C')),entry.score);
+    near(val(find(questions,entry.baseId).getCell(firstScore+val(occurrence.getCell('B'))-1)),entry.score);
+  }
+  assert(subs.rowCount>5&&main.rowCount>5);
+  for(const sheet of [main,subs]){
+    const formulas=[];
+    sheet.eachRow((r,i)=>{if(i>=6)r.eachCell(c=>{if(c.formula)formulas.push(c.formula)})});
+    assert(formulas.length,'Expected editable calculations on '+sheet.name);
+  }
+
+  // An equal policy gives each rated subcriterion an equal share. With
+  // no saved policy the legacy calculation gives each question equal weight.
+  bank.splice(3);
+  policy.active={mode:'equal',weights:{}};
+  await audit(R.build(snapshot),70);
+  policy.active=null;
+  await audit(R.build(snapshot),60);
+  policy.active={mode:'expert',weights:{11:[0,1]}};
+  await audit(R.build(snapshot),100);
+  await audit(R.build({}),null);
+
+  // Current phases replace older daily scores per question. If the question
+  // has no phase scores yet, its legacy score remains in the dashboard.
+  bank.length=0;
+  bank.push(question('P',11,0,['durability']),question('Q',11,0,['durability']));
+  policy.active={mode:'equal',weights:{}};
+  const phases=R.build({config:{durabilityPhaseVersion:1,durabilityPhaseCount:4},records:{
+    'durability:1:P@urban-1':{score:1},'durability:phase-1:P':{score:8},
+    'durability:phase-2:P':{score:10},'durability:1:Q@urban-1':{score:5}
+  }},{mode:'durability'});
+  const {questions:phaseSheet,occurrences:phaseTrace}=await audit(phases,70);
+  const old=phaseTrace.getRows(6,phaseTrace.rowCount-5).find(r=>r.getCell('K').text==='durability:1:P@urban-1');
+  assert(old,'A superseded score remains available for review');
+  near(val(old.getCell('C')),1);
+  const phaseMean=phaseSheet.columnCount-3;
+  near(val(find(phaseSheet,'P').getCell(phaseMean)),9);
+  near(val(find(phaseSheet,'Q').getCell(phaseMean)),5);
+
+  // Make the last planned slot land past Z, with only two actual answers.
+  const days=Array.from({length:28},(_,i)=>i+1);
+  bank.length=0;
+  bank.push(question('Long',11,0,['drive'],days));
+  const drive=R.build({config:{driveDays:days.map(day=>({day}))},missions:{'excluded:general':{'drive:3:Long':true}},
+    records:{'drive:1:Long':{score:4},'drive:3:Long':{score:1},'drive:28:Long':{score:10}}},{mode:'drive'});
+  const longSheet=(await audit(drive,70,'fa')).questions;
+  assert.equal(longSheet.columnCount,7+27+4);
+  assert(longSheet.views[0].rightToLeft);
+  const longRow=find(longSheet,'Long');
+  near(val(longRow.getCell('F')),27);near(val(longRow.getCell('G')),2);
+  near(val(longRow.getCell(8+27)),7);
+  assert(longRow.getCell(8+27).formula.includes('AH'),'Average should span the last planned slot');
+
+  // Comprehensive records share one general slot. Excluded questions
+  // and scores entered in another module cannot change this result.
+  bank.push(question('Removed'));
+  const comprehensive=R.build({records:{'comprehensive:general:Long':{score:9},'drive:1:Long':{score:1},
+    'comprehensive:general:Removed':{score:2}},missions:{'excluded:general':{'comprehensive:general:Removed':true}}},
+    {mode:'comprehensive'});
+  const single=(await audit(comprehensive,90,'zh')).questions;
+  assert.equal(single.columnCount,7+1+4);
+  assert.equal(single.rowCount,6);
+  near(val(find(single,'Long').getCell('H')),9);
+  w.close();
+  console.log('PASS dashboard Excel: real XLSX, repeated scores, active and fallback weights, blank slots, phase precedence, exclusions and wide columns.');
+})().catch(err=>{console.error(err);process.exit(1)});

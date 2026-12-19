@@ -8,25 +8,40 @@ const numeric=v=>v!==null&&v!==undefined&&Number.isFinite(Number(v));
 function lines(text,width=16){const words=String(text).match(/\S+\s*|./gu)||[],out=[];let line='';for(const word of words){if(line.length+word.length>width&&line){out.push(line.trim());line=''}if(word.length>width){if(line)out.push(line.trim());line='';for(let i=0;i<word.length;i+=width)out.push(word.slice(i,i+width).trim())}else line+=word}if(line.trim())out.push(line.trim());return out.filter(Boolean)}
 function textLines(label,x,y,{width=17,size=14,color='#244d70',anchor='middle',dir='rtl'}={}){const chunks=Array.isArray(label)?label:lines(label,width);return '<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" direction="'+dir+'" fill="'+color+'" font-size="'+size+'">'+chunks.map((line,i)=>'<tspan x="'+x+'" dy="'+(i?size*1.5:0)+'">'+escape(line)+'</tspan>').join('')+'</text>'}
 function svg(body,width,height,label,kind){return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+escape(label)+'" data-report-chart="'+kind+'" style="font-family:inherit;direction:ltr">'+body+'</svg>'}
+// Both on-screen SVGs use the same vertical scale at one CSS pixel per unit.
+const columnTicks=[0,20,40,60,80,100],columnBase=300,columnHeight=260;
+function columnAxis(n){
+ const ticks=columnTicks.map(v=>{
+  const y=columnBase-v/100*columnHeight;
+  return `<path d="M43 ${y}H52" stroke="#92b6ac"/><text x="34" y="${y+5}" text-anchor="end" fill="#46675f" font-size="17">${n(v)}</text>`;
+ }).join('');
+ return `<svg class="rd-column-axis" aria-hidden="true" width="52" height="320" viewBox="0 0 52 320">
+  <path d="M51.5 ${columnBase-columnHeight}V${columnBase}" stroke="#c6dad4"/>${ticks}
+ </svg>`;
+}
 function columns(rows,{label,n,tx,dir='rtl',screenWidth=0}){
- // Only the scrollable dashboard has a fixed pixel scale. Keep print geometry independent.
- const width=screenWidth||Math.max(720,rows.length*100+80),gap=(width-90)/Math.max(1,rows.length);
- const size=screenWidth?16:13,baseline=screenWidth?300:328,plotHeight=screenWidth?260:280;
- const names=rows.map(r=>screenWidth?axisLines(tx(r.name),(gap-12)/size):lines(tx(r.name),12));
+ // The printable chart includes its own axis. On screen, only the plot scrolls.
+ const width=screenWidth||Math.max(720,rows.length*100+80),gap=(width-(screenWidth?24:90))/Math.max(1,rows.length);
+ const size=screenWidth?(dir==='rtl'?18:16):13,baseline=screenWidth?columnBase:328,plotHeight=screenWidth?columnHeight:280;
+ // Nazanin's narrower Persian glyphs leave room for full words at the larger size.
+ const names=rows.map(r=>screenWidth?axisLines(tx(r.name),(gap-12)/16):lines(tx(r.name),12));
  const height=screenWidth?baseline+48+(Math.max(1,...names.map(a=>a.length))-1)*size*1.5:510;
  let body='';
- for(let v=0;v<=100;v+=20){
+ for(const v of columnTicks){
   const y=baseline-v/100*plotHeight;
-  body+='<path d="M55 '+y+' H'+(width-15)+'" stroke="#dfe8ee" stroke-dasharray="4 4"/><text x="38" y="'+(y+5)+'" text-anchor="middle" fill="#718293" font-size="'+(screenWidth?15:13)+'">'+n(v)+'</text>';
+  body+='<path d="M'+(screenWidth?0:55)+' '+y+' H'+(width-15)+'" stroke="#dfe8ee" stroke-dasharray="4 4"/>';
+  if(!screenWidth)body+='<text x="38" y="'+(y+5)+'" text-anchor="middle" fill="#718293" font-size="13">'+n(v)+'</text>';
  }
  rows.forEach((r,i)=>{
-  const x=65+i*gap+gap/2,color=colors[Number(r.id.slice(1))-1]||colors[i%colors.length],value=r.visual;
-  body+='<g data-report-detail="'+escape(r.id)+'" role="button" tabindex="0" aria-label="'+escape(tx(r.name))+'" class="report-chart-target">';
+  const x=(screenWidth?12:65)+i*gap+gap/2,color=colors[Number(r.id.slice(1))-1]||colors[i%colors.length],value=r.visual;
+  const accessibleName=tx(r.name)+(screenWidth&&numeric(value)?' · '+n(value)+' / '+n(100):'');
+  body+='<g data-report-detail="'+escape(r.id)+'" role="button" tabindex="0" aria-label="'+escape(accessibleName)+'" class="report-chart-target">';
   if(numeric(value))body+='<rect x="'+(x-19)+'" y="'+(baseline-value/100*plotHeight)+'" width="38" height="'+Math.max(1,value/100*plotHeight)+'" rx="7" fill="'+color+'"/><text x="'+x+'" y="'+(baseline-value/100*plotHeight-12)+'" text-anchor="middle" fill="'+color+'" font-size="'+(screenWidth?19:17)+'">'+n(value)+'</text>';
   else body+='<text x="'+x+'" y="'+(baseline-12)+'" text-anchor="middle" fill="#98a8b4">—</text>';
   body+=textLines(names[i],x,baseline+28,{size,color,dir})+'</g>';
  });
- return svg(body,width,height,label,'weighted-columns');
+ const chart=svg(body,width,height,label,'weighted-columns');
+ return screenWidth?chart.replace('role="img"','role="group"'):chart;
 }
 function qualityRows(counts,labels){
  const max=Math.max(1,...counts);
@@ -169,5 +184,5 @@ function subRadar(rows,{label,n,dir='rtl',overview=false}){
  }).join('');
  return result(areas+rings+shape+labels,width,height);
 }
-window.BAMCO_REPORT_CHARTS={columns,quality,qualityRows,radar,subRadar,grouped,colors,radarColors,seriesColors,gradeColors};
+window.BAMCO_REPORT_CHARTS={columns,columnAxis,quality,qualityRows,radar,subRadar,grouped,colors,radarColors,seriesColors,gradeColors};
 })();

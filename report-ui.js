@@ -29,9 +29,12 @@ const chartOptions=label=>({label,n,tx,dir:lang()==='fa'?'rtl':'ltr'});
 function chartFrame(svg,kind){return '<div class="reference-chart-scroll" data-chart-container="'+kind+'">'+svg+'</div>'}
 function gradeLabels(){return Array.from({length:10},(_,i)=>t('grade'+(i+1)))}
 function bars(rows){
- const label=t('performance'),screenWidth=Math.max(350,90+rows.length*(lang()==='en'?144:120));
- return `<div class="reference-chart-scroll" data-chart-container="weighted-columns" role="region" aria-label="${esc(label)}" tabindex="0" dir="ltr" style="--column-width:${screenWidth}px">
-  ${Charts.columns(rows,{...chartOptions(label),screenWidth})}
+ const label=t('performance'),screenWidth=Math.max(298,24+rows.length*(lang()==='en'?144:120));
+ return `<div class="rd-columns" dir="ltr">
+  ${Charts.columnAxis(n)}
+  <div class="reference-chart-scroll" data-chart-container="weighted-columns" role="region" aria-label="${esc(label)}" tabindex="0" dir="ltr" style="--column-width:${screenWidth}px">
+   ${Charts.columns(rows,{...chartOptions(label),screenWidth})}
+  </div>
  </div>`;
 }
 function histogram(){
@@ -376,6 +379,7 @@ function render(){
  data();
  const pdf=document.querySelector('[data-dashboard-pdf]');
  if(pdf){pdf.setAttribute('aria-haspopup','dialog');pdf.innerHTML=icon('pdf')+t(view.pdf?'pdfWait':'pdf');pdf.disabled=!!view.pdf}
+ excelButton();
  const previousScroll=host.querySelector('.report-tabs')?.scrollLeft||0;
  const visibleTabs=tabs.filter(k=>(k!=='bed'||api.hasBed(model.snapshot.config||{}))&&(k!=='opinions'||hasExpertOpinions()));
  if(!visibleTabs.includes(view.tab))view.tab='overview';
@@ -1418,6 +1422,30 @@ async function pdf(locale,sections,active){
  const blob=await window.BAMCO_REPORT_PDF.create(source,active);
  if(active())api.exportFile(blob,source.subtitle+' - '+source.title.replace(/[\\/:*?"<>|]/g,'-').slice(0,60)+'.pdf','application/pdf');
 }
+function excelButton(){
+ const btn=document.querySelector('[data-dashboard-excel]');
+ if(btn){btn.disabled=!!view.excel;btn.innerHTML=icon('summaryNav')+t(view.excel?'scoreExcelWait':'scoreExcel')}
+}
+async function exportScores(){
+ const v=view,locale=lang();
+ const active=()=>current(v)&&document.body.dataset.view==='results'&&v.mode===(api.reportMode()||'all')&&lang()===locale;
+ if(!v||v.excel||!active())return;
+ v.excel=true;excelButton();
+ const status=()=>document.querySelector('#assessmentDashboard .rd-status');
+ if(status()?.textContent===t('scoreExcelFailed'))status().textContent='';
+ try{
+  const Excel=await window.BAMCO_EXCEL.load();
+  if(!active())return;
+  const name=title(),book=window.BAMCO_DASHBOARD_EXPORT.build(Excel,model,{title:name,language:locale});
+  const buffer=await book.xlsx.writeBuffer();
+  if(active())api.exportFile(buffer,name.replace(/[\\/:*?"<>|]/g,'-').slice(0,100)+' - '+t('scoreExcelTitle')+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+ }catch(error){
+  if(active()&&status())status().textContent=t('scoreExcelFailed');
+ }finally{
+  v.excel=false;
+  if(current(v))excelButton();
+ }
+}
 function changeTab(tab,extra={}){
  view.tab=tab;view.detail='';view.filters=resetFilters();Object.assign(view,extra);
  render();
@@ -1432,6 +1460,7 @@ document.addEventListener('click',async event=>{
  if(!b)return;
  const d=b.dataset;
  if(d.dashboardPdf!==undefined)return reportOptions();
+ if(d.dashboardExcel!==undefined)return exportScores();
  if(!b.closest('#assessmentDashboard'))return;
  if('radarCriterion' in d||'radarStep' in d)return navigateRadar(d,!event.detail);
  if(d.bedPin||d.bedTarget){

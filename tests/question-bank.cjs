@@ -32,6 +32,8 @@ async function until(condition) {
   }};
   for (const file of ['data.js','workbook-metadata.js','dropdowns.js','question-bank.js']) w.eval(fs.readFileSync(file,'utf8'));
   const bank = w.BAMCO_QUESTION_BANK, original = structuredClone(w.BAMCO_DATA.tests[0]);
+  let download;
+  w.BAMCO_QUESTION_EXPORT = {download:async (tests, options)=>{ download = {tests, options}; }};
   const host = d.createElement('section'); d.body.append(host);
   bank.mount(host, {home() {}});
   await until(() => host.querySelector('.qb-question'));
@@ -44,6 +46,54 @@ async function until(condition) {
     control.dispatchEvent(new w.Event(control.type === 'search' ? 'input' : 'change', {bubbles: true}));
   };
   const firstEdit = () => host.querySelector('.qb-question .qb-actions button').click();
+  const firstReview = () => host.querySelector('.qb-question button.qb-review');
+  const excel = () => host.querySelector('[data-qb-action=export]');
+  const reset = () => host.querySelector('[data-qb-action=clearFilters]').click();
+  const first = host.querySelector('.qb-question');
+  assert(!first.querySelector('details'));
+  assert.equal(first.querySelector('.qb-profile p').textContent,original.profile);
+  assert.equal(first.querySelector('.qb-measure p').textContent,original.measure);
+  assert.match(first.querySelector('.qb-condition-body dd').textContent,/پیکاپ/);
+  assert.equal(first.querySelector('.qb-condition-loads dd').textContent,bank.loads(original)[0]);
+  assert.equal(firstReview().getAttribute('aria-pressed'),'false');
+  await excel().onclick();
+  assert.equal(download.tests.length,w.BAMCO_DATA.tests.length,'All pages are exported');
+  assert.equal(download.options.language,'fa');
+  assert.equal(download.options.driveDays.length,w.BAMCO_DATA.driveDays.length);
+  assert.deepEqual([...download.tests[0].loadConditions],[...bank.loads(original)]);
+  assert(download.tests.every(row=>row.approved===false));
+  const filters = {
+    category:original.cat,sub:original.sub,placement:'durability',review:'pending',state:'active',
+    days:'__unspecified__',roads:'stationary',loads:bank.loads(original)[0],freq:original.freq,
+    cls:'M1',body:'Pickup',power:'ICE',gear:'Manual',vehicleDrive:'FWD',query:original.sourceId
+  };
+  for (const [key,value] of Object.entries(filters)) {
+    const selector = '[data-filter='+key+']';
+    change(selector,value);
+    assert.equal(host.querySelector(selector).value,value);
+  }
+  assert.equal(host.querySelector('.qb-question').dataset.question,original.id);
+  await excel().onclick();
+  assert(download.tests.length>0 && download.tests.length<12);
+  assert.equal(download.tests[0].id,original.id);
+  change('[data-filter=review]','approved');
+  assert(!host.querySelector('.qb-question')); assert(excel().disabled);
+  reset();
+  assert.equal(host.querySelectorAll('.qb-question').length,12);
+  change('[data-filter=body]','Pickup');
+  await excel().onclick();
+  const pickup = w.BAMCO_DATA.tests.filter(test=>test.vehicle.body.includes('Pickup'));
+  assert.equal(download.tests.length,pickup.length);
+  assert(pickup.length > 12 && pickup.length < w.BAMCO_DATA.tests.length);
+  assert(pickup.some(test=>test.vehicle.body.length===1) && pickup.some(test=>test.vehicle.body.length>1));
+  assert.deepEqual(Array.from(download.tests,t=>t.id),Array.from(pickup,t=>t.id),'Include both specific and multi-body matches');
+  change('[data-filter=body]','');
+  change('[data-filter=loads]','__unspecified__');
+  await excel().onclick();
+  assert(download.tests.length > 0);
+  assert.deepEqual(Array.from(download.tests,t=>t.id),
+    Array.from(w.BAMCO_DATA.tests.filter(test=>!bank.loads(test).length),t=>t.id));
+  reset();
   firstEdit();
   change('[name=name]', 'Discarded draft');
   host.querySelector('.qb-dialog [data-qb-action=cancel]').click();
@@ -70,6 +120,43 @@ async function until(condition) {
   assert(!bank.matches(edited, 'وزن خالص خودرو', 'stationary'));
   assert(!bank.matches(edited, 'بار کامل', 'rural'));
   await bank.load(); assert.equal(w.BAMCO_DATA.tests[0].name, edited.name);
+
+  offline = true;
+  firstReview().click();
+  await until(()=>host.querySelector('.qb-inline-error').textContent);
+  assert(!firstReview().disabled); assert.equal(firstReview().dataset.review,'pending');
+  assert.equal(rows.get(original.id).definition.approved,false);
+  offline = false;
+  firstReview().click();
+  await until(()=>firstReview().dataset.review==='approved');
+  assert.equal(rows.get(original.id).definition.approved,true);
+  const saved = w.BAMCO_DATA.tests[0];
+  assert.deepEqual(structuredClone(saved),{...structuredClone(edited),approved:true});
+  await bank.load();
+  assert.equal(w.BAMCO_DATA.tests[0].approved,true);
+  change('[data-filter=review]','approved');
+  assert.equal(host.querySelectorAll('.qb-question').length,1);
+  await excel().onclick();
+  assert.equal(download.tests.length,1); assert.equal(download.tests[0].approved,true);
+  firstReview().click();
+  await until(()=>!host.querySelector('.qb-question'));
+  assert.equal(rows.get(original.id).definition.approved,false);
+  reset();
+  rows.get(original.id).revision++;
+  firstReview().click();
+  await until(()=>host.querySelector('.qb-status').textContent.includes('نسخه تازه'));
+  assert.equal(firstReview().dataset.review,'pending','A stale approval cannot overwrite a newer revision');
+  firstReview().click();
+  await until(()=>firstReview().dataset.review==='approved');
+  firstEdit();
+  assert(host.querySelector('.qb-review-reset'));
+  change('[name=profile]','Edited procedure'); submit();
+  await until(()=>!host.querySelector('.qb-dialog'));
+  assert.equal(rows.get(original.id).definition.approved,false,'Edited content requires a new review');
+  change('[data-filter=days]','26');
+  assert(host.querySelector('[data-question="'+original.id+'"] .qb-day-list'));
+  change('[data-filter=query]','Edited procedure');
+  assert.equal(host.querySelectorAll('.qb-question').length,1);
 
   bank.mount(host,{home(){},driveDays:w.BAMCO_DATA.driveDays.slice(0,5)});
   await until(()=>host.querySelector('.qb-question'));
@@ -105,11 +192,13 @@ async function until(condition) {
   change('[name=roads][value=rural]', true); change('[name=loadConditions][value="نیمه بار"]', true);
   submit(); await until(() => !host.querySelector('.qb-dialog'));
   const added = w.BAMCO_DATA.tests.find(test => test.name === 'New fixture test');
+  assert.equal(added.approved,false);
   assert(added && added.id.startsWith('QB-')); assert.equal(added.sub, 'زیرشاخص آزمایشی'); assert.equal(w.BAMCO_DATA.tests.length,1027);
   change('[data-filter=query]', added.name); assert.equal(host.querySelectorAll('.qb-question').length,1);
   editable = false; bank.mount(host, {home() {}});
   await until(() => host.querySelector('.qb-question'));
   assert(!host.querySelector('.qb-question .qb-actions')); assert(!host.querySelector('.qb-header [data-qb-action=create]'));
+  assert(!firstReview()); assert(host.querySelector('.qb-question span.qb-review[data-review=pending]'));
 
   for (const file of ['durability-planner.js','legacy-planner.js','route-map.js','review-contract.js','report-charts.js','report-model.js','app.js']) w.eval(fs.readFileSync(file,'utf8'));
   const app = w.BAMCO_ASSESSMENT;
@@ -132,5 +221,5 @@ async function until(condition) {
   assert(app.eligibleTests('drive').some(test => test.id === added.id));
   assert.equal(app.snapshot().records['drive:1:' + original.id].score,8);
   dom.window.close();
-  console.log('PASS question bank: explicit saves, retry, conflicts, activation, new tests, shared reload, permissions, load/road filters, assigned drive days and preserved scores.');
+  console.log('PASS question bank: complete cards, field filters, all matching rows exported, review and edit conflicts, persisted approvals, activation, retries, permissions, assigned days and preserved scores.');
 })().catch(error => {console.error(error); process.exit(1)});

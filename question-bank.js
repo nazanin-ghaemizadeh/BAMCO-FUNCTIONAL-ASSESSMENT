@@ -13,12 +13,22 @@
     title: ['بانک سؤالات', 'Question bank', '题库'], back: ['بازگشت', 'Back', '返回'],
     create: ['تعریف سؤال / آزمون', 'Add question / test', '新增问题 / 测试'],
     edit: ['ویرایش', 'Edit', '编辑'], save: ['ذخیره تغییرات', 'Save changes', '保存更改'],
-    cancel: ['انصراف', 'Cancel', '取消'], close: ['بستن', 'Close', '关闭'], search: ['جست‌وجوی سؤال یا کد آزمون', 'Search questions or test IDs', '搜索问题或测试编号'],
+    cancel: ['انصراف', 'Cancel', '取消'], close: ['بستن', 'Close', '关闭'], search: ['جست‌وجو در همه مشخصات', 'Search all fields', '搜索全部字段'],
     category: ['شاخص', 'Criterion', '指标'], sub: ['زیرشاخص', 'Subcriterion', '子指标'],
     newSub: ['زیرشاخص جدید…', 'New subcriterion…', '新增子指标…'],
     subName: ['نام زیرشاخص جدید', 'New subcriterion name', '新子指标名称'],
     all: ['همه', 'All', '全部'], state: ['وضعیت', 'Status', '状态'],
     active: ['فعال', 'Active', '启用'], inactive: ['غیرفعال', 'Inactive', '停用'],
+    review: ['وضعیت تأیید', 'Review status', '审核状态'],
+    approved: ['تأیید نهایی', 'Approved', '已确认'],
+    pending: ['در انتظار تأیید', 'Pending review', '待审核'],
+    approve: ['تأیید نهایی سؤال', 'Approve question', '确认问题'],
+    revoke: ['بازگرداندن به وضعیت در انتظار تأیید', 'Return to pending review', '恢复待审核状态'],
+    reviewReset: ['پس از ذخیره ویرایش، سؤال دوباره در انتظار تأیید قرار می‌گیرد.', 'Saving edits returns this question to pending review.', '保存编辑后，此问题将重新进入待审核状态。'],
+    export: ['خروجی اکسل', 'Export to Excel', '导出 Excel'],
+    exporting: ['در حال ساخت فایل اکسل…', 'Preparing workbook…', '正在生成工作簿…'],
+    exportError: ['فایل اکسل ساخته نشد. دوباره تلاش کنید.', 'Could not create the workbook. Please retry.', '无法生成工作簿，请重试。'],
+    exportHint: ['دانلود همه سؤال‌های مطابق فیلتر در تمام صفحات', 'Download all matching questions across all pages', '下载所有页面中符合筛选条件的问题'],
     enable: ['فعال‌سازی', 'Activate', '启用'], disable: ['غیرفعال‌سازی', 'Deactivate', '停用'],
     name: ['عنوان سؤال / آزمون', 'Question / test title', '问题 / 测试标题'],
     profile: ['شرایط و روش اجرای آزمون', 'Test conditions and procedure', '测试条件和方法'],
@@ -39,6 +49,10 @@
     cls: ['کلاس خودرو', 'Vehicle class', '车辆类别'], body: ['نوع بدنه', 'Body', '车身'],
     power: ['قوای محرکه', 'Powertrain', '动力系统'], gear: ['گیربکس', 'Transmission', '变速箱'],
     vehicleDrive: ['سیستم انتقال قدرت', 'Drive system', '驱动系统'],
+    driveDay: ['روز قابلیت رانندگی', 'Drivability day', '驾驶性能测试日'],
+    stopped: ['حین توقف', 'At rest', '停车时'],
+    moving: ['حین حرکت', 'In motion', '行驶中'],
+    outdated: ['سؤال تغییر کرده است. نسخه تازه را بررسی کنید.', 'Question updated elsewhere. Review the latest version.', '问题已被修改，请查看最新版本。'],
     freq: ['تناوب اجرا در دوام', 'Durability frequency', '耐久性测试频率'],
     durabilityHint: ['در دوام، هر سؤال یک‌بار در هر فاز و در مجموع چهار مرتبه ارزیابی می‌شود.', 'Each durability question is assessed once per phase, four times in total.', '每个耐久性问题在每个阶段评估一次，共四次。'],
     error: ['ذخیره انجام نشد. دوباره تلاش کنید.', 'Could not save. Please retry.', '保存失败，请重试。'],
@@ -54,6 +68,23 @@
     count: ['سؤال', 'questions', '个问题'], page: ['صفحه', 'Page', '页'],
     unspecified: ['تعیین‌نشده', 'Unspecified', '未指定']
   };
+  // The stored labels and filter values stay stable across language changes.
+  const captions = {
+    'وزن خالص خودرو': ['وزن خالص خودرو','Curb weight','整备质量'],
+    'سرنشینان کامل': ['سرنشینان کامل','All seats occupied','满员'],
+    'فقط راننده': ['فقط راننده','Driver only','仅驾驶员'],
+    'بار کامل': ['بار کامل','Full load','满载'],
+    'نیمه بار': ['نیمه بار','Half load','半载'],
+    'بدون بار صندوق': ['بدون بار صندوق','Empty luggage compartment','行李厢空载'],
+    'بار کامل صندوق': ['بار کامل صندوق','Fully loaded luggage compartment','行李厢满载'],
+    'بار یدک': ['بار یدک','Towing load','牵引载荷'],
+    Sedan: ['سدان','Sedan','轿车'], Pickup: ['پیکاپ','Pickup','皮卡'],
+    Station: ['استیشن','Station wagon','旅行车'], Hatchback: ['هاچ‌بک','Hatchback','掀背车'],
+    Crossover: ['کراس‌اوور','Crossover','跨界车'], SUV: ['شاسی‌بلند','SUV','运动型多用途车'],
+    Manual: ['دستی','Manual','手动'], Automatic: ['اتوماتیک','Automatic','自动']
+  };
+  const vehicleFields = ['cls','body','power','gear','vehicleDrive'];
+  const vehicleKey = key => key === 'vehicleDrive' ? 'drive' : key;
   const loads = test => test.loadConditions ?? window.BAMCO_WORKBOOK?.tests[test.sourceId]?.loads ?? [];
   const roads = test => [...(test.routeIds || []), ...(test.stationary ? ['stationary'] : [])];
   const matches = (test, load, road) => (!load || loads(test).includes(load)) && (!road || roads(test).includes(road));
@@ -87,13 +118,15 @@
     if (error || !data) throw error || new Error('Empty save response');
     if (data.conflict) { await load(); throw Object.assign(new Error('Conflict'), {conflict: true}); }
     if (data.id !== id || !data.definition || !Number.isInteger(data.revision)) throw new Error('Invalid save response');
+    if ((data.definition.approved === true) !== (definition.approved === true)) throw new Error('Review status was not saved');
     const rows = new Map(revisions);
     rows.set(id, data);
     applyRows([...rows.values()]);
   }
 
   function complete(test) {
-    return {...test, active: test.active !== false, loadConditions: [...loads(test)],
+    return {...test, approved: test.approved === true,
+      active: test.active !== false, loadConditions: [...loads(test)],
       profile: test.profile || '', measure: test.measure || '', route: test.route || '', freq: test.freq || '',
       days: test.days || [], routeIds: test.routeIds || [], stationary: Boolean(test.stationary)};
   }
@@ -102,9 +135,13 @@
     const languageIndex = ['fa','en','zh'].indexOf(language);
     const text = key => (words[key] || routeNames[key] || [key])[languageIndex] || key;
     const number = value => Number(value).toLocaleString(language === 'fa' ? 'fa-IR' : language);
-    const filters = {category: '', sub: '', query: '', state: '', placement: ''};
+    const filterKeys = ['category','sub','state','review','placement','days','roads','loads','freq',...vehicleFields];
+    const filters = Object.fromEntries(['query',...filterKeys].map(key => [key, '']));
+    const missing = '__unspecified__';
+    const searchIndex = new WeakMap();
+    let filteredTests = [], exporting = false;
     let page = 0;
-    host.classList.add('question-bank');
+    host.classList.add('question-bank','qb-bank');
     const element = (tag, value, className) => {
       const node = document.createElement(tag);
       if (value) node.textContent = value;
@@ -113,15 +150,14 @@
     };
     const icon = name => {
       const paths = {
-        test: ['M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3', 'M9 2h6v4H9z', 'm8 12 2 2 5-5', 'M8 18h8'],
-        calendar: ['M8 2v4M16 2v4M3 10h18', 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2', 'M8 14h2M14 14h2M8 18h2'],
         procedure: ['M8 6h13M8 12h13M8 18h13', 'm2 6 1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2'],
         measure: ['M12 3a9 9 0 1 0 9 9', 'M12 7a5 5 0 1 0 5 5', 'm12 12 9-9m-5 0h5v5'],
-        loads: ['M5 9h14l2 12H3L5 9Z', 'M9 9V6a3 3 0 0 1 6 0v3', 'M9 15h6'],
-        roads: ['M7 3 3 21M17 3l4 18M12 3v3m0 4v4m0 4v3'],
         edit: ['m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15l-1 6Z'],
         disable: ['M8 5v14M16 5v14'],
-        enable: ['m8 5 11 7-11 7V5Z']
+        enable: ['m8 5 11 7-11 7V5Z'],
+        approved: ['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0','m8 12 3 3 5-6'],
+        pending: ['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0','M12 7v5l3 2'],
+        export: ['M4 3h16v18H4zM4 9h16M4 15h16M10 9v12M15 9v12']
       };
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       for (const [key, value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.65','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false',class:'qb-icon'})) svg.setAttribute(key, value);
@@ -139,6 +175,20 @@
     divider.append(element('i'), element('i'), element('i'));
     const navigation = element('div', '', 'assessment-page-toolbar');
     const back = button('back', home); back.classList.add('assessment-back-action'); navigation.append(back);
+    const excel = button('export', async () => {
+      if (exporting || !filteredTests.length) return;
+      exporting = true; excel.disabled = true; status.textContent = text('exporting');
+      try {
+        await window.BAMCO_QUESTION_EXPORT.download(filteredTests.map(complete), {language,driveDays});
+        status.textContent = '';
+      } catch {
+        status.textContent = text('exportError');
+      } finally {
+        exporting = false; excel.disabled = !filteredTests.length;
+      }
+    });
+    excel.title = text('exportHint'); excel.disabled = true;
+    excel.prepend(icon('export')); navigation.append(excel);
     if (canEdit()) navigation.append(button('create', () => edit(), true));
     header.append(heading, divider, navigation);
     const status = element('p', '', 'qb-status'); status.setAttribute('role', 'status');
@@ -159,6 +209,40 @@
       };
       wrapper.append(control); toolbar.append(wrapper);
     }
+    const normalize = value => String(value).toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک')
+      .replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .replace(/[\s\u200c]+/g,' ').trim();
+    const local = value => window.BAMCO_I18N?.text(value) || value;
+    function caption(key, value, compact = false) {
+      if (value === missing) return text('unspecified');
+      if (key === 'roads') return text(value);
+      if (key === 'days') return text('day') + ' ' + number(value);
+      if (key === 'freq' && /حین (توقف|حرکت)/.test(value)) {
+        const mode = value.includes('توقف') ? 'stopped' : 'moving';
+        if (compact) return text(mode);
+        if (language === 'en') return text(mode) + ' at 25%, 50%, 75% and 100% of planned route mileage';
+        if (language === 'zh') return '在计划路线里程的 25%、50%、75% 和 100% 处' + text(mode) + '进行';
+      }
+      return captions[value]?.[languageIndex] || local(value);
+    }
+    const fieldValues = (test,key) => {
+      if (key === 'category') return [test.cat];
+      if (key === 'state') return [test.active ? 'active' : 'inactive'];
+      if (key === 'review') return [test.approved ? 'approved' : 'pending'];
+      if (key === 'placement') return ['comprehensive',...test.scope];
+      if (key === 'loads') return test.loadConditions;
+      if (key === 'roads') return roads(test);
+      if (key === 'days') return test.days.map(String);
+      if (vehicleFields.includes(key)) return test.vehicle[vehicleKey(key)];
+      return test[key] == null || test[key] === '' ? [] : [String(test[key])];
+    };
+    const catalog = new WeakMap();
+    function currentTests() {
+      return database.tests.map(test=>{
+        if (!catalog.has(test)) catalog.set(test,complete(test));
+        return catalog.get(test);
+      });
+    }
     function renderFilters() {
       toolbar.replaceChildren();
       const searchLabel = element('label', text('search'));
@@ -166,78 +250,152 @@
       search.dataset.filter = 'query';
       search.oninput = () => { filters.query = search.value; page = 0; renderResults(); };
       searchLabel.append(search); toolbar.append(searchLabel);
-      const unique = field => [...new Set(database.tests.filter(test => !filters.category || field === 'cat' || test.cat === filters.category).map(test => test[field]))];
-      select('category', 'category', unique('cat').map(value => [value, value]));
-      select('sub', 'sub', unique('sub').map(value => [value, value]));
-      select('placement', 'placement', ['comprehensive','drive','durability','supplementary'].map(key => [key, text(key)]));
-      select('state', 'state', ['active','inactive'].map(key => [key, text(key)]));
-      const reset = button('clearFilters', () => { Object.keys(filters).forEach(key => { filters[key] = ''; }); page = 0; renderFilters(); renderResults(); });
-      toolbar.append(reset);
+      const tests = currentTests();
+      const fixed = {
+        state:['active','inactive'], review:['pending','approved'],
+        placement:['comprehensive','drive','durability','supplementary']
+      };
+      for (const key of filterKeys) {
+        if (fixed[key]) {
+          select(key,key,fixed[key].map(value=>[value,text(value)]));
+          continue;
+        }
+        const values = new Set();
+        if (key === 'days') driveDays.forEach((_,i)=>values.add(String(i+1)));
+        let blank = false;
+        for (const test of tests) {
+          if (key === 'sub' && filters.category && test.cat !== filters.category) continue;
+          const items = fieldValues(test,key);
+          if (!items.length) blank = true;
+          for (const value of items) values.add(value);
+        }
+        const list = [...values];
+        if (key === 'days') list.sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+        if (blank) list.push(missing);
+        if (filters[key] && !list.includes(filters[key])) filters[key] = '';
+        select(key, key === 'days' ? 'driveDay' : key, list.map(value=>[value,caption(key,value,true)]));
+      }
       window.BAMCO_DROPDOWNS?.(toolbar);
     }
-    const normalize = value => value.toLowerCase().replace(/ي/g, 'ی').replace(/ك/g, 'ک');
+    function searchable(test) {
+      if (!searchIndex.has(test)) {
+        const values = [test.id,test.sourceId,test.name,test.profile,test.measure,test.route];
+        for (const key of filterKeys) {
+          for (const value of fieldValues(test,key)) values.push(value,
+            ['state','review','placement'].includes(key) ? text(value) : caption(key,value));
+        }
+        for (const value of [test.name,test.profile,test.measure]) values.push(local(value));
+        searchIndex.set(test,normalize(values.join(' ')));
+      }
+      return searchIndex.get(test);
+    }
     function renderResults() {
-      const searchText=window.BAMCO_I18N?.searchable || (values=>values.join(' '));
-      const query = normalize(filters.query.trim());
-      const tests = database.tests.filter(test =>
-        (!filters.category || test.cat === filters.category) && (!filters.sub || test.sub === filters.sub) &&
-        (!filters.placement || filters.placement === 'comprehensive' || test.scope.includes(filters.placement)) &&
-        (!filters.state || (test.active !== false) === (filters.state === 'active')) &&
-        (!query || normalize(searchText([test.id, test.sourceId, test.cat, test.sub, test.name])).includes(query)));
-      const pages = Math.max(1, Math.ceil(tests.length / 12));
+      const query = normalize(filters.query);
+      const activeFilters = filterKeys.filter(key=>filters[key]);
+      filteredTests = currentTests().filter(test =>
+        activeFilters.every(key=>{
+          const values = fieldValues(test,key);
+          return filters[key] === missing ? values.length === 0 : values.includes(filters[key]);
+        }) && (!query || searchable(test).includes(query)));
+      excel.disabled = exporting || !filteredTests.length;
+      const pages = Math.max(1, Math.ceil(filteredTests.length / 12));
       page = Math.min(page, pages - 1);
-      results.replaceChildren(element('p', number(tests.length) + ' ' + text('count'), 'qb-count'));
+      const counts = element('div','','qb-result-tools');
+      const count = element('p',number(filteredTests.length)+' '+text('count'),'qb-count');
+      count.setAttribute('aria-live','polite');
+      const approved = filteredTests.filter(test=>test.approved).length;
+      const reset = button('clearFilters', () => {
+        Object.keys(filters).forEach(key => { filters[key] = ''; });
+        page = 0; renderFilters(); renderResults();
+      });
+      reset.disabled = !query && !activeFilters.length;
+      counts.append(count,element('span',number(approved)+' '+text('approved'),'qb-total-approved'),
+        element('span',number(filteredTests.length-approved)+' '+text('pending'),'qb-total-pending'),reset);
+      results.replaceChildren(counts);
       const cards = element('div', '', 'qb-card-grid'); results.append(cards);
-      if (!tests.length) results.append(element('p', text('empty')));
-      for (const test of tests.slice(page * 12, (page + 1) * 12)) {
+      if (!filteredTests.length) results.append(element('p', text('empty')));
+      for (const test of filteredTests.slice(page * 12, (page + 1) * 12)) {
         const card = element('article', '', 'qb-question'); card.dataset.question = test.id;
+        const revision = revisions.get(test.id)?.revision || 0;
         const intro = element('div', '', 'qb-card-intro');
         const heading = element('div', '', 'qb-question-heading');
-        const symbol = element('span', '', 'qb-card-symbol'); symbol.append(icon('test'));
         const category = element('div', '', 'qb-taxonomy');
-        category.append(element('span', test.cat), element('span', test.sub));
-        heading.append(symbol, category, element('span', text(test.active === false ? 'inactive' : 'active'), 'qb-badge ' + (test.active === false ? 'inactive' : '')));
-        const placements = element('div', '', 'qb-placement');
-        for (const key of ['comprehensive', ...test.scope]) placements.append(element('span', text(key), 'qb-chip qb-chip-' + key));
-        intro.append(heading, element('h2', test.name), placements); card.append(intro);
-        if (test.scope.includes('drive')) {
-          const days = element('div', '', 'qb-day-summary');
-          const title = element('div', '', 'qb-day-label'); title.append(icon('calendar'), element('span', text('days')));
-          const list = element('div', '', 'qb-day-list');
-          for (const day of test.days) { const chip = element('span', number(day)); chip.setAttribute('aria-label', text('day') + ' ' + number(day)); list.append(chip); }
-          days.append(title, list); card.append(days);
-        }
-        const details = element('details', '', 'qb-test-details'); details.open = true;
-        const summary = element('summary'); summary.append(icon('procedure'), element('span', text('profile'))); details.append(summary);
-        const content = element('div', '', 'qb-detail-content');
-        content.append(element('p', test.profile, 'qb-procedure'));
-        const measurement = element('section', '', 'qb-measure');
-        const measureTitle = element('h3'); measureTitle.append(icon('measure'), element('span', text('measure')));
-        measurement.append(measureTitle, element('p', test.measure));
-        const conditions = element('dl', '', 'qb-conditions');
-        for (const [key, values] of [['loads', loads(test)], ['roads', roads(test).map(text)]]) {
-          const condition = element('div', '', 'qb-condition qb-condition-' + key);
-          const value = element('dd');
-          for (const name of values.length ? values : [text('unspecified')]) value.append(element('span', name));
-          const title = element('dt'); title.append(icon(key), element('span', text(key)));
-          condition.append(title, value); conditions.append(condition);
-        }
-        content.append(measurement, conditions); details.append(content);
-        card.append(details);
+        category.append(element('span',test.cat),element('span',test.sub));
+        const code = element('bdi',[test.sourceId,test.id].filter(Boolean).join(' · '),'qb-code');
+        code.dir = 'ltr'; code.dataset.noTranslate = '';
+        const enabled = element('span',text(test.active ? 'active' : 'inactive'),'qb-badge'+(test.active ? '' : ' inactive'));
+        const review = element(canEdit()?'button':'span',text(test.approved?'approved':'pending'),'qb-review');
+        review.dataset.review = test.approved?'approved':'pending';
+        review.prepend(icon(review.dataset.review));
+        const actions = element('div','','qb-actions');
+        const errorMessage = element('p','','qb-inline-error');
+        errorMessage.setAttribute('role','alert');
+
+        // Use the revision the reviewer actually saw, not a later in-memory copy.
+        const update = async (control,patch) => {
+          if (!canEdit() || control.disabled) return;
+          const controls = [...card.querySelectorAll('button')];
+          controls.forEach(item=>{item.disabled=true});
+          errorMessage.textContent=''; status.textContent='';
+          try {
+            await save({...test,...patch},revision);
+            status.textContent = text('saved');
+            renderResults();
+            const updated = [...results.querySelectorAll('[data-question]')].find(item=>item.dataset.question===test.id);
+            (updated?.querySelector('[data-qb-action="'+control.dataset.qbAction+'"]') || updated?.querySelector('.qb-review'))?.focus({preventScroll:true});
+          } catch (error) {
+            if (error.conflict) {
+              renderFilters(); renderResults();
+              status.textContent = text('outdated');
+              status.scrollIntoView({block:'nearest'});
+            } else {
+              errorMessage.textContent = text('error');
+              controls.forEach(item=>{item.disabled=false});
+            }
+          }
+        };
         if (canEdit()) {
-          const actions = element('div', '', 'qb-actions');
-          const editButton = button('edit', () => edit(test)); editButton.prepend(icon('edit')); actions.append(editButton);
-          const toggle = button(test.active === false ? 'enable' : 'disable', async () => {
-            toggle.disabled = true; status.textContent = '';
-            try {
-              const current = database.tests.find(item => item.id === test.id);
-              await save({...complete(current), active: current.active === false}, revisions.get(test.id)?.revision || 0);
-              status.textContent = text('saved'); renderResults();
-        } catch (error) { status.textContent = text(error.conflict ? 'conflict' : 'error'); toggle.disabled = false; if(error.conflict) renderResults(); }
-          });
-          toggle.prepend(icon(test.active === false ? 'enable' : 'disable'));
-          actions.append(toggle); card.append(actions);
+          review.type = 'button'; review.dataset.qbAction = 'review';
+          review.title = text(test.approved?'revoke':'approve');
+          review.setAttribute('aria-label',review.title+' · '+local(test.name));
+          review.setAttribute('aria-pressed',String(test.approved));
+          review.onclick = () => update(review,{approved:!test.approved});
+          const editButton = button('edit',()=>edit(test,revision)); editButton.prepend(icon('edit'));
+          const toggle = button(test.active?'disable':'enable',()=>update(toggle,{active:!test.active}));
+          toggle.prepend(icon(test.active?'disable':'enable')); actions.append(editButton,toggle);
         }
+        heading.append(category,code,enabled,review);
+        intro.append(heading,element('h2',test.name));
+        const placements = element('div','','qb-placement');
+        for (const key of fieldValues(test,'placement')) placements.append(element('span',text(key),'qb-chip qb-chip-'+key));
+        intro.append(placements);
+        if (canEdit()) intro.append(actions);
+        card.append(intro,errorMessage);
+        const details = element('div','','qb-test-details');
+        const content = element('div','','qb-detail-content');
+        for (const [field,symbol] of [['profile','procedure'],['measure','measure']]) {
+          const group = element('section','','qb-'+field);
+          const title = element('h3');
+          title.append(icon(symbol),element('span',text(field)));
+          group.append(title,element('p',test[field]||text('unspecified')));
+          content.append(group);
+        }
+        const facts = element('dl','','qb-conditions');
+        for (const key of ['cls','vehicleDrive','body','power','gear','loads','roads','days','freq']) {
+          const fact = element('div','','qb-condition qb-condition-'+key);
+          const values = fieldValues(test,key);
+          const value = element('dd');
+          if (!values.length) value.classList.add('qb-missing');
+          if (key === 'days' && values.length) value.classList.add('qb-day-list');
+          for (const item of values.length ? values : [missing]) {
+            const label = caption(key,item);
+            const chip = element('bdi',key==='days' && item!==missing ? number(item) : label);
+            if (key === 'days' && item!==missing) chip.setAttribute('aria-label',label);
+            value.append(chip);
+          }
+          fact.append(element('dt',text(key==='days'?'driveDay':key)),value); facts.append(fact);
+        }
+        details.append(content,facts); card.append(details);
         cards.append(card);
       }
       const pager = element('div', '', 'qb-pagination');
@@ -248,15 +406,14 @@
       results.append(pager);
     }
 
-    function edit(existing) {
+    function edit(existing, revision = 0) {
       const vehicleValues = Object.fromEntries(['cls','body','power','gear','drive'].map(key =>
-        [key, [...new Set(originals.flatMap(test => test.vehicle[key]))]]));
+        [key, [...new Set([...originals.flatMap(test => test.vehicle[key]),...(existing?.vehicle?.[key]||[])])]]));
       const test = existing ? complete(existing) : {
         id: 'QB-' + crypto.randomUUID(), active: true, name: '', cat: originals[0].cat, sub: '',
         profile: '', measure: '', scope: [], days: [], routeIds: [], loadConditions: [],
         stationary: false, route: '', freq: '', vehicle: vehicleValues
       };
-      const revision = revisions.get(test.id)?.revision || 0;
       const dialog = element('dialog', '', 'qb-dialog portal-dialog');
       const form = element('form', '', 'portal-dialog-body portal-editor'); const fields = element('fieldset', '', 'portal-section');
       const controls = {};
@@ -277,6 +434,7 @@
         wrapper.append(control); fields.append(wrapper); controls[key] = control;
         return control;
       }
+      if (test.approved) fields.append(element('p',text('reviewReset'),'qb-help qb-review-reset'));
       input('cat', 'category');
       const sub = input('sub', 'sub');
       const customSubLabel = element('label', text('subName'), 'qb-field qb-wide');
@@ -339,11 +497,11 @@
       choices('roads', 'roads', Object.keys(routeNames).map(key => [key,text(key)]), roads(test));
       fields.append(element('p', text('durabilityHint'), 'qb-help'));
       const loadOptions = [...new Set([...originals.flatMap(loads), ...database.tests.flatMap(loads)])];
-      choices('loads', 'loadConditions', loadOptions.map(value => [value,value]), loads(test));
+      choices('loads', 'loadConditions', loadOptions.map(value => [value,caption('loads',value)]), loads(test));
       const vehicles = element('details', '', 'qb-vehicle-details'); vehicles.open = true;
       vehicles.append(element('summary', text('vehicles')));
       for (const [key, values] of Object.entries(vehicleValues)) {
-        choices(key === 'drive' ? 'vehicleDrive' : key, 'vehicle-' + key, values.map(value => [value,value]), test.vehicle[key], vehicles);
+        choices(key === 'drive' ? 'vehicleDrive' : key, 'vehicle-' + key, values.map(value => [value,caption(key,value)]), test.vehicle[key], vehicles);
       }
       fields.append(vehicles);
       const errorMessage = element('p', '', 'qb-error'); errorMessage.setAttribute('role', 'alert');
@@ -355,7 +513,7 @@
       window.BAMCO_DROPDOWNS?.(dialog); dialog.showModal();
       const selected = key => [...form.querySelectorAll('input[name="' + key + '"]:checked')].map(control => control.value);
       form.onsubmit = async event => {
-        event.preventDefault(); if (submit.disabled) return;
+        event.preventDefault(); if (submit.disabled || !canEdit()) return;
         const scopes = selected('scope'), chosenDays = selected('days').map(Number), chosenRoads = selected('roads');
         const vehicle = Object.fromEntries(Object.keys(vehicleValues).map(key => [key, selected('vehicle-' + key)]));
         if (scopes.includes('drive') && !chosenDays.length) { errorMessage.textContent = text('selectDays'); return; }
@@ -363,7 +521,7 @@
         if (Object.values(vehicle).some(values => !values.length)) { errorMessage.textContent = text('selectVehicle'); return; }
         const next = {...test, ...Object.fromEntries(Object.entries(controls).map(([key, control]) => [key, control.value.trim()])),
           sub: sub.value === '__new__' ? customSub.value.trim() : sub.value,
-          active: active.querySelector('input').checked, scope: scopes, days: chosenDays, vehicle,
+          active: active.querySelector('input').checked, approved: false, scope: scopes, days: chosenDays, vehicle,
           routeIds: chosenRoads.filter(key => key !== 'stationary'), stationary: chosenRoads.includes('stationary'),
           loadConditions: selected('loadConditions'), route: chosenRoads.map(key => routeNames[key][0]).join(' / ')};
         fields.disabled = true; submit.disabled = true; errorMessage.textContent = '';

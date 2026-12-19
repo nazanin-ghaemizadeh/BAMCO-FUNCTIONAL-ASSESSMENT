@@ -113,7 +113,9 @@ Object.assign(source.missions['drive:'+day1],{startKm:1000,endKm:1100,fuelOdomet
 source.missions['drive:'+day2]={...source.missions['drive:'+day2],startKm:1400,endKm:1600,fuelOdometer:1300,fuelLiters:24};
 const comparison=structuredClone(source);comparison.records[`drive:${day1}:${drive.id}`].score=10;comparison.records[`drive:${day2}:${drive.id}`].score=8;
 api.open(source,v=>{saved=structuredClone(v);writes++},false);click('[data-open="results"]');await tick();assert(d.querySelector('.reference-score'));assert(d.querySelectorAll('.report-tabs [data-report-tab]').length===11);
-assert.equal(d.querySelectorAll('#assessmentTabActions button').length,1);assert.equal(d.querySelector('[data-dashboard-pdf]').textContent.trim(),'گزارش ارزیابی');
+assert.equal(d.querySelectorAll('#assessmentTabActions button').length,2);
+assert.equal(d.querySelector('#assessmentTabActions [data-dashboard-excel]').textContent.trim(),'خروجی اکسل');
+assert.equal(d.querySelector('[data-dashboard-pdf]').textContent.trim(),'گزارش ارزیابی');
 assert.equal(d.querySelectorAll('[data-report-photo]').length,1);
 assert(d.querySelector('[data-dashboard-pdf]').classList.contains('secondary'));assert(!d.querySelector('[data-dashboard-pdf]').classList.contains('primary'));
 assert.equal(d.querySelector('.rd-preview img').src,oldPhoto);
@@ -132,6 +134,10 @@ const columnsFrame=()=>d.querySelector('[data-chart-container="weighted-columns"
 assert.equal(columnsFrame().dir,'ltr','Start at the vertical scale even in Persian');
 assert.equal(columnsFrame().tabIndex,0);
 const onScreen=columnsFrame().querySelector('svg');
+const fixedAxis=columnsFrame().parentElement.querySelector('.rd-column-axis');
+assert(fixedAxis&&!columnsFrame().contains(fixedAxis));
+assert.equal(fixedAxis.querySelectorAll('text').length,6);
+assert.equal(onScreen.querySelectorAll(':scope > text').length,0);
 const chartWidth=Number(onScreen.getAttribute('viewBox').split(' ')[2]);
 assert.equal(columnsFrame().style.getPropertyValue('--column-width'),chartWidth+'px');
 assert(chartWidth>=onScreen.querySelectorAll('[data-report-detail]').length*110);

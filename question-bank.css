@@ -36,35 +36,12 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 .qb-chip-drive {background:#edf3ff;border-color:#d3def3;color:#496b9d}
 .qb-chip-durability {background:#fff3e3;border-color:#efdabd;color:#89602f}
 .qb-chip-supplementary {background:#f3edfa;border-color:#e1d5ef;color:#795697}
-.qb-day-summary {display:grid;gap:10px;margin:0 24px;padding:18px 0;border-bottom:1px dashed #dce6e5;font-size:.9em;color:#536f80}
-.qb-day-label {display:flex;align-items:center;gap:8px;line-height:1.6}
-.qb-day-label .qb-icon {color:#7493b2}
-.qb-day-list {display:flex;flex-wrap:wrap;gap:6px}
-.qb-day-list span {display:grid;place-items:center;min-width:30px;min-height:30px;padding:1px 5px;border-radius:9px;background:#f0f5fb;border:1px solid #dce7f2;color:#496d91;font-size:15px;line-height:1.3;font-variant-numeric:tabular-nums}
-.qb-question summary,.qb-dialog summary {cursor:pointer;color:#527562;padding:12px 0;font-weight:bold}
-.qb-question .qb-test-details {margin:20px 24px 22px;border:0;border-radius:0;background:none}
-.qb-test-details>summary,.qb-vehicle-details>summary {display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;padding:12px 16px;background:#eff7f2;color:#3d7057}
-.qb-test-details>summary {justify-content:flex-start;gap:10px;padding:0 0 14px;background:none;color:#2b6650;line-height:1.6}
-.qb-test-details>summary>.qb-icon {width:32px;height:32px;padding:6px;box-sizing:border-box;background:#eaf5ee;border-radius:10px}
-.qb-test-details>summary::after {margin-inline-start:auto}
-.qb-test-details>summary::-webkit-details-marker,.qb-vehicle-details>summary::-webkit-details-marker {display:none}
-.qb-test-details>summary::after,.qb-vehicle-details>summary::after {content:'';flex:none;width:7px;height:7px;border:solid #739c87;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .18s}
-.qb-test-details[open]>summary::after,.qb-vehicle-details[open]>summary::after {transform:rotate(225deg)}
-.qb-test-details>summary:focus-visible,.qb-vehicle-details>summary:focus-visible {outline:2px solid #68af95;outline-offset:-3px}
-.qb-test-details[open]>summary {border-bottom:1px solid #e5ede8}
-.qb-detail-content {padding:16px 0 0;display:grid;gap:18px}
-.qb-question .qb-detail-content p {margin:0;font-size:1em;line-height:1.9;overflow-wrap:anywhere;color:#3f5d51}
-.qb-procedure {padding-inline-start:14px;border-inline-start:3px solid #b8dac9}
-.qb-measure {padding:16px 18px;background:linear-gradient(120deg,#faf8fd,#f3eff9);border:1px solid #e7def0;border-radius:16px}
-.qb-question .qb-measure h3 {display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:1em;font-weight:bold;line-height:1.6;color:#785891}
-.qb-question .qb-conditions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:0;background:none;border:0;border-radius:0}
-.qb-condition {padding:14px;border:1px solid #dcebe2;border-radius:16px;background:#f1f8f4;min-width:0}
-.qb-condition-roads {border-color:#efe1cc;background:#fff8ed}
-.qb-conditions dt {display:flex;align-items:center;gap:7px;margin:0 0 10px;font-size:.95em;color:#47735a;font-weight:bold}
-.qb-condition-roads dt {color:#93703d}
-.qb-conditions dd {display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:0;font-size:.92em;line-height:1.6}
-.qb-conditions dd span {padding:2px 7px;border:1px solid #ffffff;border-radius:7px;background:#ffffffb3;color:#496754}
-.qb-condition-roads dd span {color:#866b48}
+.qb-dialog summary {cursor:pointer;font-weight:bold}
+.qb-vehicle-details>summary {display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;padding:12px 16px;background:#eff7f2;color:#3d7057}
+.qb-vehicle-details>summary::-webkit-details-marker {display:none}
+.qb-vehicle-details>summary::after {content:'';flex:none;width:7px;height:7px;border:solid #739c87;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .18s}
+.qb-vehicle-details[open]>summary::after {transform:rotate(225deg)}
+.qb-vehicle-details>summary:focus-visible {outline:2px solid #68af95;outline-offset:-3px}
 .qb-dialog .qb-vehicle-details {border:1px solid #d9e8df;border-radius:18px;padding:0 14px 14px;background:#f8fcfa}
 .qb-vehicle-details>summary {margin:0 -14px;border-radius:18px;padding:14px 16px}
 .qb-vehicle-details[open]>summary {border-radius:18px 18px 0 0;border-bottom:1px solid #dfece4;margin-bottom:4px}
@@ -107,10 +84,78 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 .qb-dialog form>.qb-actions {margin-top:0;box-shadow:none}
 .question-bank [hidden] {display:none!important}
 @media(max-width:850px){.qb-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.qb-card-grid{grid-template-columns:1fr}}
-@media(max-width:540px){.qb-filters{padding:16px;gap:12px}.qb-filters>label{grid-column:1/-1}.qb-card-grid{gap:18px}.qb-question{border-radius:22px}.qb-card-intro{padding:20px;min-height:0;gap:14px}.qb-question-heading{gap:9px;align-items:flex-start}.qb-card-symbol{width:40px;height:40px;border-radius:13px}.qb-card-symbol .qb-icon{width:24px;height:24px}.qb-question h2{font-size:1.2em}.qb-badge{padding:3px 8px}.qb-day-summary{margin-inline:18px}.qb-question .qb-test-details{margin:18px}.qb-question>.qb-actions{padding:14px 18px}.qb-header [data-qb-action=create]{flex:1}.qb-dialog form>fieldset{grid-template-columns:1fr;gap:14px;padding:12px}.qb-actions>.assessment-action{flex:1 1 auto}.qb-choice-group{padding:12px}}
+@media(max-width:540px){.qb-filters{padding:16px;gap:12px}.qb-filters>label{grid-column:1/-1}.qb-card-grid{gap:18px}.qb-question{border-radius:22px}.qb-card-intro{padding:20px;min-height:0;gap:14px}.qb-question-heading{gap:9px;align-items:flex-start}.qb-card-symbol{width:40px;height:40px;border-radius:13px}.qb-card-symbol .qb-icon{width:24px;height:24px}.qb-question h2{font-size:1.2em}.qb-badge{padding:3px 8px}.qb-question>.qb-actions{padding:14px 18px}.qb-header [data-qb-action=create]{flex:1}.qb-dialog form>fieldset{grid-template-columns:1fr;gap:14px;padding:12px}.qb-actions>.assessment-action{flex:1 1 auto}.qb-choice-group{padding:12px}}
 
-@media(max-width:420px){.qb-question .qb-conditions{grid-template-columns:1fr}.qb-detail-content{padding-top:14px;gap:14px}.qb-measure{padding:14px}.qb-taxonomy{font-size:.86em}}
+@media(max-width:420px){.qb-taxonomy{font-size:.86em}}
 @media(prefers-reduced-motion:reduce){.qb-question{transition:none}}
+
+/* Question bank */
+#assessmentHub .qb-bank [data-qb-action=export] {display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.qb-bank .qb-filters {grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:12px 16px;padding:18px 20px}
+.qb-bank .qb-filters>label,.qb-bank .qb-filters>label:first-child {grid-column:auto;gap:4px;font-size:16px;line-height:1.55}
+.qb-bank .qb-filters :is(input,.vehicle-dropdown-trigger) {min-height:42px;padding:7px 12px;font-size:16px}
+.qb-bank .qb-filters label:has(select option:checked:not([value=""])) .vehicle-dropdown-trigger {background:#e8f4ed;border-color:#94c2ae}
+.qb-bank .qb-results {margin-top:16px}
+.qb-result-tools {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.qb-result-tools [data-qb-action=clearFilters] {margin-inline-start:auto}
+.qb-total-approved,.qb-total-pending,.qb-review {border:1px solid transparent;border-radius:20px;padding:3px 12px;font-size:.92em;line-height:1.65}
+.qb-total-approved,.qb-review[data-review=approved] {color:#116246;background:#e2f5eb;border-color:#a6d8bf}
+.qb-total-pending,.qb-review[data-review=pending] {color:#815218;background:#fff3dc;border-color:#e8c994}
+.qb-bank .qb-card-grid {grid-template-columns:minmax(0,1fr);grid-auto-rows:auto;gap:18px;margin-block:14px 24px}
+.qb-bank .qb-question {border-radius:18px}
+.qb-bank .qb-card-intro {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:0;gap:9px 16px;padding:16px 20px}
+.qb-bank .qb-question-heading,.qb-bank .qb-question h2 {grid-column:1/-1}
+.qb-bank .qb-question-heading {flex-wrap:wrap;align-items:center;gap:8px 12px}
+.qb-bank .qb-taxonomy {flex:1 1 270px;flex-direction:row;align-items:center;gap:10px;font-size:1em;overflow-wrap:anywhere}
+.qb-bank .qb-taxonomy span+span {padding-inline-start:10px;border-inline-start:1px solid #bdcec8}
+.qb-code {color:#536761;font-size:.84em;overflow-wrap:anywhere;unicode-bidi:isolate}
+.qb-bank .qb-badge {align-self:center}
+.qb-bank .qb-review {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;font-family:inherit;font-weight:bold}
+.qb-bank button.qb-review {cursor:pointer}
+.qb-bank button.qb-review:disabled {opacity:.65;cursor:progress}
+.qb-bank button.qb-review:hover:not(:disabled) {border-color:currentColor}
+.qb-bank button.qb-review:focus-visible {outline:2px solid currentColor;outline-offset:3px}
+.qb-bank .qb-question h2 {min-height:0;font-size:1.17em;line-height:1.6}
+.qb-bank .qb-placement {margin:0;gap:6px}
+#assessmentHub .qb-bank .qb-question .qb-actions .assessment-action {min-height:38px;padding:5px 14px}
+.qb-inline-error:empty {display:none}
+.qb-bank .qb-inline-error {margin:10px 20px 0;color:#a1374b}
+.qb-test-details {display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);align-items:start;gap:20px;padding:18px 20px;overflow-wrap:anywhere}
+.qb-detail-content {display:grid;gap:16px}
+.qb-detail-content h3 {display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:1em;line-height:1.55;color:#226c54}
+.qb-question .qb-detail-content p {margin:0;font-size:.97em;line-height:1.85;white-space:pre-line;color:#3f5d51}
+.qb-measure {padding-top:14px;border-top:1px dashed #dce5df}
+.qb-measure h3 {color:#6d5784}
+.qb-conditions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin:0;padding:0;background:#dfece6;border:1px solid #dfece6;border-radius:12px;overflow:hidden}
+.qb-condition {display:flex;align-items:baseline;gap:5px 12px;padding:8px 12px;background:#f7fbf9;line-height:1.65;font-size:.91em}
+.qb-condition-body,.qb-condition-days,.qb-condition-freq {grid-column:1/-1}
+.qb-condition dt {flex:none;max-width:45%;font-weight:bold;color:#436458}
+.qb-condition dd {display:flex;flex-wrap:wrap;gap:3px 8px;align-items:center;margin:0;min-width:0}
+.qb-condition .qb-missing {color:#697e76}
+.qb-day-list bdi {padding:0 5px;min-width:18px;background:#e6effc;border-radius:6px;color:#355679;text-align:center}
+.qb-dialog .qb-review-reset {color:#815218}
+@media(max-width:1100px){
+  .qb-bank .qb-filters {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .qb-bank .qb-filters>label:first-child {grid-column:span 2}
+  .qb-test-details {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:750px){
+  .qb-bank .qb-filters {grid-template-columns:repeat(2,minmax(0,1fr));padding:14px;gap:10px}
+  .qb-bank .qb-card-intro {grid-template-columns:minmax(0,1fr);padding:16px}
+  .qb-bank .qb-taxonomy,.qb-bank .qb-code {flex-basis:100%}
+  .qb-bank .qb-code {font-size:.9em}
+  .qb-bank .qb-chip {padding:3px 8px}
+  .qb-test-details {padding:16px;gap:16px}
+}
+@media(max-width:620px){
+  .qb-conditions {grid-template-columns:minmax(0,1fr)}
+  .qb-result-tools {gap:6px}
+  .qb-total-approved,.qb-total-pending {padding-inline:7px}
+}
+@media(max-width:380px){
+  .qb-bank .qb-filters {grid-template-columns:minmax(0,1fr)}
+  .qb-bank .qb-filters>label:first-child {grid-column:auto}
+}
 
 /* Options and accessories */
 .equipment-bank .qb-header [data-eb-action=create] {margin-inline-start:auto}

@@ -1,5 +1,9 @@
 (function(){
 const text={
+ scoreExcel:['خروجی اکسل','Export scores to Excel','导出评分表'],
+ scoreExcelWait:['در حال ساخت اکسل…','Preparing workbook…','正在生成表格…'],
+ scoreExcelFailed:['ساخت فایل اکسل انجام نشد. دوباره تلاش کنید.','Could not create the workbook. Please retry.','无法生成表格，请重试。'],
+ scoreExcelTitle:['نمرات و محاسبات','Scores and calculations','评分与计算'],
  radarExplore:['برای دیدن زیرشاخص‌ها، روی نام یا نقطه هر شاخص بزنید.','Select a criterion name or point to see its subcriteria.','点击指标名称或数据点，查看子指标。'],
  radarInspect:['برای دیدن جزئیات امتیازدهی، روی نام یا نقطه هر زیرشاخص بزنید.','Select a subcriterion name or point to see its scores.','点击子指标名称或数据点，查看评分详情。'],
  radarPrev:['قبلی','Previous','上一项'],

@@ -7,8 +7,8 @@
 
 #assessmentPageActions #caseProgress[hidden],
 body[data-view=results] #assessmentPageActions>:not(#backModulesBtn,#assessmentTabActions),
-body[data-view=results] #assessmentTabActions>:not([data-dashboard-pdf]){display:none!important}
-#assessmentPageActions [data-dashboard-pdf]{display:inline-flex;align-items:center;gap:8px}
+body[data-view=results] #assessmentTabActions>:not([data-dashboard-pdf],[data-dashboard-excel]){display:none!important}
+#assessmentPageActions :is([data-dashboard-pdf],[data-dashboard-excel]){display:inline-flex;align-items:center;gap:8px}
 #resultsPanel{padding:0;background:transparent;box-shadow:none;border:0;overflow:visible}
 #assessmentDashboard{--edge:1px solid #dce8e2;--ink:#193f3c;--soft:#f4f9f6;--teal:#226c54;font-size:17px;line-height:1.55;scroll-margin-top:14px}
 .rd-layout{display:grid;grid-template-columns:215px minmax(0,1fr);align-items:start;gap:22px}
@@ -105,13 +105,28 @@ html[dir] body #assessmentDashboard .rd-specs :is(td,th,span,bdi){vertical-align
 .report-empty{text-align:center;color:#6a8179;font-size:16px;padding:16px}
 .reference-chart-scroll,.report-line-chart,.report-table-scroll{max-width:100%;overflow:auto;scrollbar-width:thin}
 .reference-chart-scroll svg,.report-line-chart svg{display:block;width:100%;margin:auto;font-family:inherit}
-.reference-chart-scroll[data-chart-container=weighted-columns]{
- width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;
- scrollbar-width:auto;scrollbar-color:#49927e #e5f0ec;padding-bottom:6px
+.rd-columns{display:flex;align-items:flex-start;justify-content:center;direction:ltr;min-width:0}
+.rd-columns .rd-column-axis{display:block;flex:none;width:52px;height:320px}
+html[lang=fa] #assessmentDashboard :is(.rd-columns,.rd-columns text,.rd-columns tspan,.report-card:has(.rd-columns) h2){
+ font-family:"B Nazanin",BNazanin,"Daily Mileage Nazanin",serif!important
 }
-.reference-chart-scroll[data-chart-container=weighted-columns]:focus-visible{outline:2px solid #38836e;outline-offset:3px}
-.reference-chart-scroll[data-chart-container=weighted-columns] svg{
- min-width:var(--column-width);max-width:calc(var(--column-width) * 1.15);height:auto
+.rd-columns .report-chart-target>rect+text{font-weight:bold}
+.reference-chart-scroll[data-chart-container=weighted-columns]{
+ flex:0 1 var(--column-width);min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;
+ scrollbar-width:thin;scrollbar-color:#368371 #e6f0ed;padding-bottom:6px
+}
+.reference-chart-scroll[data-chart-container=weighted-columns]:focus-visible{outline:2px solid #38836e;outline-offset:2px;border-radius:8px}
+.reference-chart-scroll[data-chart-container=weighted-columns] svg{width:var(--column-width);max-width:none;height:auto}
+/* Preserve native dragging, keyboard scrolling and OS high-contrast controls. */
+@supports selector(::-webkit-scrollbar){
+ @media (forced-colors:none){
+  .rd-columns .reference-chart-scroll[data-chart-container=weighted-columns]{scrollbar-width:auto;scrollbar-color:auto}
+  .rd-columns ::-webkit-scrollbar{height:16px}
+  .rd-columns ::-webkit-scrollbar-button{display:none;width:0}
+  .rd-columns ::-webkit-scrollbar-track{background:#e6f0ed;border-radius:12px;border-block:4px solid white}
+  .rd-columns ::-webkit-scrollbar-thumb{background:linear-gradient(90deg,#267663,#479881);border-radius:12px;border-block:3px solid white;min-width:44px}
+  .rd-columns ::-webkit-scrollbar-thumb:hover{background:#246854}
+ }
 }
 .rd-quality{direction:ltr;width:100%;display:grid;grid-template-columns:fit-content(39%) minmax(0,1fr) max-content;gap:15px clamp(8px,1.3vw,20px);align-items:center;color:var(--ink);font-size:17px}
 .rd-quality>[role=listitem]{display:contents}

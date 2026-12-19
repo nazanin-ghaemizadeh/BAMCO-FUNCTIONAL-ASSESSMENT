@@ -26,6 +26,8 @@ const text={
  shahdadKalut:['کلوت شهداد','Shahdad Kaluts','沙赫达德雅丹地貌'],
  kalutRoute:['شهداد — کلوت شهداد','Shahdad — Shahdad Kaluts','沙赫达德 — 沙赫达德雅丹地貌'],
  saveEquipment:['ذخیره آپشن‌ها','Save equipment','保存配置'],
+ equipmentBackup:['دریافت پشتیبان آپشن‌ها','Download equipment backup','下载配置备份'],
+ equipmentNoChoices:['هنوز وضعیتی برای تجهیزات انتخاب نشده است.','No equipment status has been selected yet.','尚未选择任何配置状态。'],
  savingEquipment:['در حال ذخیره آپشن‌ها…','Saving equipment…','正在保存配置…'],
  equipmentSaved:['آپشن‌ها ذخیره شدند.','Equipment saved.','配置已保存。'],
  equipmentFailed:['ذخیره آپشن‌ها تأیید نشد.','Equipment save not confirmed.','未能确认配置已保存。'],

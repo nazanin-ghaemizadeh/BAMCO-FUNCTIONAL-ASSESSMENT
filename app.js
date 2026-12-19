@@ -919,14 +919,14 @@ const pages=new Map();
 let dashboardModule=null;
 let hasPermission=()=>true;
 function equipmentPermission(){
- return hasPermission('setup')||(caseType?hasPermission(caseType):['drive','durability','static','comprehensive'].some(key=>hasPermission(key)));
+ return hasPermission('setup')||hasPermission('results')||(caseType?hasPermission(caseType):['drive','durability','static','comprehensive'].some(key=>hasPermission(key)));
 }
 function pageAllowed(page){
  if(!page)return false;
  if(page.tab==='modules')return true;
  if(page.tab==='results')return hasPermission('results');
  if(page.tab==='setup')return hasPermission('setup');
- if(page.tab==='equipment')return equipmentPermission()||hasPermission('results');
+ if(page.tab==='equipment')return equipmentPermission();
  if(caseType){
    const mode=caseMode();
    if(page.scope)return page.scope===mode&&hasPermission('results');
@@ -1113,12 +1113,30 @@ if(state.tab==='equipment'&&!readOnly&&equipmentPermission()){
  button.textContent=label('ذخیره آپشن‌ها');
  button.onclick=async()=>{
   if(button.disabled||generation!==caseGeneration||state.tab!=='equipment'||readOnly||!equipmentPermission())return;
+  if(!Object.keys(mission('equipment:general')).length&&!window.BAMCO_CASES?.saveStatus?.()){
+   toast(label('هنوز وضعیتی برای تجهیزات انتخاب نشده است.'));
+   return;
+  }
   button.disabled=true;button.textContent=label('در حال ذخیره آپشن‌ها…');
   let ok=false;
-  try{ok=cloudSave&&window.BAMCO_CASES?.confirmSave?await window.BAMCO_CASES.confirmSave():save()}
+  try{ok=cloudSave?await window.BAMCO_CASES?.confirmSave?.():save()}
   catch{ok=false}
-  if(generation!==caseGeneration||!button.isConnected)return;
+  if(generation!==caseGeneration||state.tab!=='equipment'||readOnly||!equipmentPermission())return;
   button.disabled=false;button.textContent=label('ذخیره آپشن‌ها');
+  // A conflict retry can replace the original button while the request is in flight.
+  byId('equipmentBackup')?.remove();
+  if(!ok){
+   const backup=document.createElement('button');
+   backup.id='equipmentBackup';backup.type='button';backup.className='secondary';
+   backup.textContent=label('دریافت پشتیبان آپشن‌ها');
+   backup.onclick=()=>{
+    if(generation!==caseGeneration||state.tab!=='equipment')return;
+    const data={title:window.BAMCO_CASES?.current()?.title,assessmentType:caseType,
+     savedAt:new Date().toISOString(),missions:{'equipment:general':mission('equipment:general')}};
+    exportFile(JSON.stringify(data,null,2),'BAMCO-equipment.json','application/json;charset=utf-8');
+   };
+   actions.append(backup);
+  }
   toast(label(ok?'آپشن‌ها ذخیره شدند.':'ذخیره آپشن‌ها تأیید نشد.'));
  };
  actions.append(button);

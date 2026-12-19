@@ -840,7 +840,8 @@ async function flush(decision) {
       if(!server || server.id!==row.id || server.status!=='active' || !server.snapshot || !Number.isInteger(server.revision)){
         syncState='unavailable';return;
       }
-      const merged=window.BAMCO_RECONCILE(row.snapshot||{},pending,server.snapshot,decision?.choice==='theirs');
+      const submitted=pending;
+      const merged=window.BAMCO_RECONCILE(row.snapshot||{},submitted,server.snapshot,decision?.choice==='theirs');
       if(merged.conflicts.length){
         const approved=decision?.choice && decision.row===row && decision.revision===server.revision &&
           JSON.stringify(decision.conflicts)===JSON.stringify(merged.conflicts);
@@ -854,6 +855,11 @@ async function flush(decision) {
       row.snapshot=server.snapshot;
       row.revision=server.revision;
       pending=structuredClone(merged.snapshot);
+      // The next checkbox click must start from the merged list, even during the retry.
+      if(document.body.dataset.view==='equipment'){
+        app.applyReconciledSnapshot(structuredClone(pending),submitted);
+        recovery=null;
+      }
     }
   })();
   try{await saving}finally{saving=null;render()}
@@ -1119,7 +1125,23 @@ window.BAMCO_CASES={
   if(!row||row.status!=='active'||app.isReadOnly())return false;
   // Drain the existing autosave queue, including retries, without replacing conflict data.
   if(pending||saving)await flush();
-  return current===row&&!pending&&!saving&&(!syncState||syncState==='saved');
+  if(current!==row||pending||saving||(syncState&&syncState!=='saved'))return false;
+  // A revision can advance even when the server filters a field out of a save.
+  const key='equipment:general', expected=app.mission(key), revision=row.revision;
+  const {data,error}=await ownerRequest('open',{id:row.id});
+  if(error||current!==row||pending||saving||row.revision!==revision||data?.id!==row.id||
+     data.status!=='active'||!Number.isInteger(data.revision)||data.revision<revision)return false;
+  const stored=data.snapshot?.missions?.[key];
+  if(stored&&Object.keys(stored).length===Object.keys(expected).length&&
+     Object.keys(expected).every(id=>stored[id]===expected[id]))return true;
+  // Keep the user's choices available for a retry without overwriting a newer revision.
+  if(data.revision===revision){
+    pending=structuredClone(row.snapshot);
+    pending.missions={...pending.missions,[key]:structuredClone(expected)};
+    syncState='unsaved';
+    render();
+  }
+  return false;
  },
  async saveNow(snapshot){
   if(!current||current.status!=='active'||app.isReadOnly())return false;

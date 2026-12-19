@@ -258,6 +258,12 @@
   new MutationObserver(()=>{trigger.textContent=t('title')}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   window.BAMCO_EXPERT_OPINIONS={
     title:()=>t('title'),load,
+    async forReport(id) {
+      if (!id || id!==current()?.id || !app.canCheckProgress()) throw Error('Unavailable case');
+      const entries=await request('list',{id});
+      if (id!==current()?.id || !app.canCheckProgress()) throw Error('Case changed');
+      return entries.map(({author,body,created_at})=>({author:plainHeh(author),body:plainHeh(body),created_at}));
+    },
     hasDraft:()=>Boolean(dialog?.dataset.editing || (draft && draft.id===current()?.id && meaningful(draft.text)))
   };
   sync();

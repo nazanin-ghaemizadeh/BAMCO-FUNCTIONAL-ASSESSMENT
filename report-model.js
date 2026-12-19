@@ -38,9 +38,25 @@ function questionMeans(rated){
  }
  return Array.from(questions,([key,q])=>({key,sub:q.sub,value:mean(q.values)}));
 }
+const criterionMeans=rated=>questionMeans(rated).map(q=>({sub:q.sub||q.key,value:q.value}));
 function criterionAverage(rated,id){
- const means=questionMeans(rated).map(q=>({sub:q.sub||q.key,value:q.value}));
+ const means=criterionMeans(rated);
  return window.BAMCO_WEIGHTING_POLICY?.score(means,Number(id.slice(1)))||{avg:mean(means.map(q=>q.value)),fallback:false};
+}
+function radarSubcriteria(model,criterionId){
+ const row=model.rows.find(r=>r.id===criterionId);
+ if(!row)return [];
+ const rated=row.units.filter(unit=>unit.avg!==null),group=Number(criterionId.slice(1));
+ const {groups}=window.BAMCO_WEIGHTING_POLICY.subcriterionGroups(criterionMeans(rated),group,model.weighting);
+ const items=groups.filter(g=>Number.isFinite(g.weight)&&g.weight>0);
+ const total=items.reduce((sum,g)=>sum+g.weight,0),max=Math.max(0,...items.map(g=>g.weight));
+ // Keep the overview's 0–100 scale, relative to the strongest weight within this criterion.
+ const order=g=>g.index<0?Number.MAX_SAFE_INTEGER:g.index;
+ return items.sort((a,b)=>order(a)-order(b)).map(g=>{
+  const avg=g.sum/g.count,labels=window.BAMCO_WEIGHTING_CATALOG?.[group-1]?.items[g.index];
+  const name=labels?.[0]||rated.find(u=>!u.test.sub&&u.test.id===g.name)?.test.name||g.name;
+  return {name,labels,avg,weight:g.weight/total,visual:avg*10*(g.weight/max)};
+ });
 }
 function build(snapshot={},filter={}){
  const excluded=snapshot.missions?.['excluded:general']||{};
@@ -239,5 +255,5 @@ function parseWeightRows(data,aliases={}){
  for(const values of data){let found=false;for(let i=0;i<values.length;i++){const id=names.get(norm(values[i]));if(!id)continue;const candidates=values.slice(i+1).filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='');const weight=candidates.find(x=>Number.isFinite(num(x)));rows.push({id,weight:weight??NaN});found=true;break}if(!found&&values.some(x=>/^C\d+$/i.test(String(x).trim())))rows.push({id:String(values.find(x=>/^C\d+$/i.test(String(x).trim()))),weight:NaN});}
  return validateWeights(rows);
 }
-window.BAMCO_REPORT={build,journey,fuelSummary,pointSummary,pointDetails,qualityEntries,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,grades,routeKind,validateWeights,parseWeightRows,num,mean,valid};
+window.BAMCO_REPORT={build,journey,fuelSummary,pointSummary,pointDetails,qualityEntries,radarSubcriteria,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,grades,routeKind,validateWeights,parseWeightRows,num,mean,valid};
 })();

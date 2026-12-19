@@ -1145,6 +1145,11 @@ window.addEventListener('beforeunload',event => {
 });
 
 window.BAMCO_CASES={
+ async prepareReportLanguage(locale){
+  if(!['fa','en','zh'].includes(locale))throw Error('Unsupported report language');
+  if(locale==='zh')loadStyles('zh').catch(()=>{});
+  await loadDictionary(locale);
+ },
  hasUnsaved(){return Boolean(pending||saving||window.BAMCO_EXPERT_OPINIONS?.hasDraft())},
  async confirmSave(){
   const row=current;

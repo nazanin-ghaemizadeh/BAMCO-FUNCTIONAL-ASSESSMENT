@@ -16,20 +16,28 @@ function aggregate(experts,coefficients={}){
  }
  return Object.fromEntries(Object.entries(groups).map(([key,g])=>[key,g.sum.map(w=>w/g.factors)]));
 }
-function score(entries,group){
- const active=window.BAMCO_WEIGHTING_POLICY.active;
- if(!active)return {avg:entries.length?entries.reduce((sum,e)=>sum+e.value,0)/entries.length:null,fallback:false};
+// Dashboard axes and criterion scores must use exactly the same group weights.
+function subcriterionGroups(entries,group,active){
  const canonical=s=>String(s||'').replace(/ي/g,'ی').replace(/ك/g,'ک').trim();
- const catalog=window.BAMCO_WEIGHTING_CATALOG?.[group-1],weights=active.mode==='equal'?null:active.weights?.[group];
- const subgroups=new Map();let fallback=active.mode!=='equal'&&!weights;
+ const catalog=window.BAMCO_WEIGHTING_CATALOG?.[group-1],weights=active?.mode==='equal'?null:active?.weights?.[group];
+ const subgroups=new Map();let fallback=!!active&&active.mode!=='equal'&&!weights;
  for(const entry of entries){
   const index=catalog?.items.findIndex(item=>canonical(item[0])===canonical(entry.sub))??-1;
   const key=index>=0?String(index):'custom:'+canonical(entry.sub);
-  if(!subgroups.has(key))subgroups.set(key,{sum:0,count:0,weight:weights&&index>=0?weights[index]:1/(catalog?.items.length||1)});
+  if(!subgroups.has(key))subgroups.set(key,{name:canonical(entry.sub),index,sum:0,count:0,weight:weights&&index>=0?weights[index]:1/(catalog?.items.length||1)});
   if(weights&&index<0)fallback=true;
   const row=subgroups.get(key);row.sum+=entry.value;row.count++;
  }
- const groups=[...subgroups.values()],sum=groups.reduce((total,row)=>total+row.weight,0);
+ const groups=[...subgroups.values()];
+ // Legacy assessments without a policy give each rated question an equal share.
+ if(!active)for(const row of groups)row.weight=row.count;
+ return {groups,fallback};
+}
+function score(entries,group){
+ const active=window.BAMCO_WEIGHTING_POLICY.active;
+ if(!active)return {avg:entries.length?entries.reduce((sum,e)=>sum+e.value,0)/entries.length:null,fallback:false};
+ const {groups,fallback}=subcriterionGroups(entries,group,active);
+ const sum=groups.reduce((total,row)=>total+row.weight,0);
  return {avg:sum?groups.reduce((total,row)=>total+row.sum/row.count*row.weight,0)/sum:null,fallback};
 }
 async function request(rpc,args={}){const {data,error}=await rpc('bamco_weighting_policy',args);if(error)throw error;if(!data)throw Object.assign(new Error('Conflict'),{code:'conflict'});return data}
@@ -249,5 +257,5 @@ function mount(host,{language,requestRpc,credentials,groupTitle,items,weightChar
   }
   load();
 }
-window.BAMCO_WEIGHTING_POLICY={aggregate,score,number,request,mount,selection,remember,active:null};
+window.BAMCO_WEIGHTING_POLICY={aggregate,score,subcriterionGroups,number,request,mount,selection,remember,active:null};
 })();

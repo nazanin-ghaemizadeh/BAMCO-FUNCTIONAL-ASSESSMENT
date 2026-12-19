@@ -138,7 +138,13 @@ function searchable(values){
  const raw=values.join(' ');
  return language==='fa'?raw:raw+' '+values.map(value=>text(value)).join(' ');
 }
-window.BAMCO_I18N={text,plainHeh,apply,formatDigits,searchable,get language(){return language},setLanguage(value){language=['fa','en','zh'].includes(value)?value:'fa';apply()}};
+// Build a localized export synchronously, without changing the open page or its preferences.
+function withLanguage(locale,build){
+ if(!['fa','en','zh'].includes(locale))throw Error('Unsupported language');
+ const previous=language;
+ try{language=locale;return build()}finally{language=previous}
+}
+window.BAMCO_I18N={text,plainHeh,apply,formatDigits,searchable,withLanguage,get language(){return language},setLanguage(value){language=['fa','en','zh'].includes(value)?value:'fa';apply()}};
 observer=new MutationObserver(records=>{
  const roots=new Set();
  for(const record of records){

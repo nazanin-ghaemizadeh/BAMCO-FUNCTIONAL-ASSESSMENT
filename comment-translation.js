@@ -112,10 +112,19 @@ async function translateReport(source){
   const raw=row[index];
   if(typeof raw!=='string'||(!freeText&&!/[\u0600-\u06ff]/.test(raw)))return;
   const lines=raw.split('\n');
-  jobs.push(Promise.all(lines.map(s=>/^https?:\/\//i.test(s.trim())?s:translate(s,lang))).then(parts=>{row[index]=parts.join('\n')}));
+  jobs.push(Promise.all(lines.map(async s=>{
+   const prefix=s.match(/^\s*•\s*/)?.[0]||'',value=s.slice(prefix.length);
+   if(/^https?:\/\//i.test(value.trim())||!value.trim())return s;
+   return prefix+await translate(value,lang);
+  })).then(parts=>{row[index]=parts.join('\n')}));
  };
  localize(source,'title');
+ for(const pair of source.specs||[])localize(pair,1);
+ for(const row of source.executive?.attention||[]){localize(row,0);localize(row,1)}
  for(const block of source.blocks){
+  if(block.kind==='opinions')for(const entry of block.items){
+   localize(entry,'author');localize(entry,'body',true);
+  }
   for(const row of block.rows||[]){
    if(!Array.isArray(row))continue;
    row.forEach((_,i)=>localize(row,i,row.length>1&&(block.kind==='analysis'||i===block.commentColumn||(block.kind==='notes'&&i===row.length-1))));

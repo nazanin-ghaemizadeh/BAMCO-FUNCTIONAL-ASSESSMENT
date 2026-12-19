@@ -1,5 +1,10 @@
 (function(){
 const text={
+ subRadar:['نمودار وزن‌دار زیرشاخص‌ها','Weighted subcriteria','子指标加权图'],
+ radarValue:['مقدار نمودار','Chart value','图表数值'],
+ radarScale:['نمره هر زیرشاخص در مقیاس ۱۰۰ در نسبت وزن آن به بیشترین وزن بین زیرشاخص‌های ارزیابی‌شده ضرب می‌شود.','Each score out of 100 is multiplied by its weight divided by the largest weight among scored subcriteria.','各子指标的百分制得分乘以其权重与已评分子指标中最大权重的比值。'],
+ radarFew:['برای کمتر از سه زیرشاخص، مقادیر به صورت میله‌ای نمایش داده می‌شوند.','With fewer than three subcriteria, values are displayed as bars.','已评分的子指标不足三项，改用条形图显示。'],
+ radarEmpty:['برای این شاخص هنوز زیرشاخصی با نمره و وزن مثبت وجود ندارد.','This criterion has no scored subcriteria with positive weights yet.','该指标暂无已评分且权重大于零的子指标。'],
  bed:['ابعاد اتاق بار','Cargo bed dimensions','货箱尺寸'],
  bedBefore:['قبل از پیمایش','Before driving','行驶前'],
  bedAfter:['بعد از پیمایش','After driving','行驶后'],
@@ -108,6 +113,20 @@ Object.assign(text,{
  standardUnverified:['نیازمند تطبیق با متن رسمی استاندارد','Requires verification against the official standard','需与官方标准核实'],
  source:['منبع','Source','来源'],
  analysisLarge:['حجم داده برای تحلیل بیش از حد مجاز است.','The report exceeds the analysis limit.','报告超出分析限制。']
+});
+Object.assign(text,{
+ opinions:['نظر نهایی خبره','Final expert opinion','专家最终意见'],
+ reportOptions:['تنظیمات گزارش نهایی','Final report settings','最终报告设置'],
+ reportLanguage:['زبان گزارش','Report language','报告语言'],
+ reportSections:['بخش‌های گزارش','Report sections','报告章节'],
+ reportCover:['روی جلد','On the cover','封面内容'],
+ selectChapters:['انتخاب همه','Select all','全选'],
+ clearChapters:['برداشتن همه','Clear all','取消全选'],
+ selectOneChapter:['حداقل یک بخش گزارش را انتخاب کنید.','Select at least one report section.','请至少选择一个报告章节。'],
+ createPDF:['دریافت گزارش PDF','Download PDF','下载 PDF'],
+ reportCancel:['انصراف','Cancel','取消'],
+ reportOpinionsFailed:['نظرهای خبره دریافت نشد. دوباره تلاش کنید.','Could not load expert opinions. Please retry.','无法加载专家意见，请重试。'],
+ reportTranslationFailed:['ترجمه گزارش کامل نشد. دوباره تلاش کنید.','Translation failed. Please retry.','报告翻译失败，请重试。']
 });
 window.BAMCO_DASHBOARD_TEXT=text;
 for(const values of Object.values(text))for(const [i,lang] of [[1,'en'],[2,'zh']])window.BAMCO_TRANSLATIONS[lang][values[0]]=values[i];

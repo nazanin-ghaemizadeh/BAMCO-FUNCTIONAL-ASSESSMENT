@@ -42,5 +42,32 @@ function radar(criteria,series,{label,n,tx,dir='rtl',compare=false}){
 }
 function grouped(items,series,{label,n,dir='rtl',detail=false}){const gap=Math.max(135,series.length*27+40),width=Math.max(740,items.length*gap+70),height=550,base=320,plotHeight=270;let body='';for(let v=0;v<=10;v+=2){const y=base-v/10*plotHeight;body+='<path d="M48 '+y+' H'+(width-10)+'" stroke="#dce7ee" stroke-dasharray="4 4"/><text x="25" y="'+(y+5)+'" text-anchor="middle" fill="#6c8192" font-size="14">'+n(v)+'</text>';}
  items.forEach((item,i)=>{const cx=60+gap*i+gap/2,groupWidth=series.length*27;series.forEach((s,j)=>{const v=s.values[item.id],x=cx-groupWidth/2+j*27,color=s.color||seriesColors[j%seriesColors.length];if(numeric(v))body+='<rect x="'+x+'" y="'+(base-v/10*plotHeight)+'" width="20" height="'+Math.max(1,v/10*plotHeight)+'" rx="4" fill="'+color+'"><title>'+escape(s.title)+' · '+escape(item.name)+' · '+n(v)+'</title></rect><text x="'+(x+10)+'" y="'+(base-v/10*plotHeight-9)+'" text-anchor="middle" fill="'+color+'" font-size="13">'+n(v)+'</text>';else body+='<text x="'+(x+10)+'" y="'+(base-9)+'" text-anchor="middle" fill="#8e9da6">—</text>'});body+='<g '+(!detail?'data-compare-detail="'+escape(item.id)+'" role="button" tabindex="0" class="report-chart-target"':'')+'>'+textLines(item.name,cx,base+31,{width:detail?20:16,size:14,dir})+'</g>';});return svg(body,width,height,label,detail?'comparison-test-columns':'comparison-criterion-columns').replace('style="','style="min-width:'+width+'px;')}
-window.BAMCO_REPORT_CHARTS={columns,quality,qualityRows,radar,grouped,colors,seriesColors,gradeColors};
+// Numbered axes leave room for the full localized names in the adjacent key.
+function subRadar(rows,{label,n}){
+ const count=rows.length,color='#1b7064',grid='#cfdfdc';
+ const title=r=>'<title>'+escape(r.name)+' · '+n(r.visual,2)+' / '+n(100)+'</title>';
+ const badge=(i,x,y)=>`<circle cx="${x}" cy="${y}" r="16" fill="#e4f3ef" stroke="#abd3c6"/>
+  <text x="${x}" y="${y+6}" fill="#185549" text-anchor="middle" font-size="18" font-weight="bold">${n(i+1)}</text>`;
+ const dot=(x,y)=>`<circle cx="${x}" cy="${y}" r="5.5" stroke="white" stroke-width="2" fill="${color}"/>`;
+ const scales=[20,40,60,80,100];
+ // A polygon would need invented axes when only one or two subscores are available.
+ if(count<3){
+  const tracks=rows.map((r,i)=>{
+   const y=25+i*48,x=60+4*r.visual;
+   return `<g>${title(r)}${badge(i,25,y)}<path d="M60 ${y}H460" stroke="#e5eeec" stroke-width="10" stroke-linecap="round"/>
+    <path d="M60 ${y}H${x}" stroke="${color}" stroke-width="10" stroke-linecap="round"/>${dot(x,y)}</g>`;
+  }).join('');
+  const scale=[0,...scales].map(v=>`<text x="${60+4*v}" y="${count*48+18}" fill="#526f68" font-size="16" text-anchor="middle">${n(v)}</text>`).join('');
+  return svg(tracks+scale,490,count*48+28,label,'weighted-subcriteria-bars');
+ }
+ const center=Math.max(254,Math.ceil(count*6.2)+28),radius=center-48;
+ const point=(i,r)=>[center+Math.sin(2*Math.PI*i/count)*r,center-Math.cos(2*Math.PI*i/count)*r];
+ const vertices=fn=>rows.map((r,i)=>point(i,radius*fn(r)/100).join(',')).join(' ');
+ const rings=scales.map(v=>`<polygon points="${vertices(()=>v)}" stroke="${grid}" fill="${v===100?'#f5faf9':'none'}"/>`).reverse().join('');
+ const axes=rows.map((r,i)=>`<g>${title(r)}<path d="M${center} ${center}L${point(i,radius).join(' ')}" stroke="${grid}"/>${badge(i,...point(i,radius+25))}</g>`).join('');
+ const shape=`<polygon points="${vertices(r=>r.visual)}" stroke="${color}" stroke-width="3" stroke-linejoin="round" fill="${color}" fill-opacity=".15"/>`;
+ const markers=rows.map((r,i)=>`<g>${title(r)}${dot(...point(i,radius*r.visual/100))}</g>`).join('');
+ return svg(rings+axes+shape+markers,center*2,center*2,label,'weighted-subcriteria-radar');
+}
+window.BAMCO_REPORT_CHARTS={columns,quality,qualityRows,radar,subRadar,grouped,colors,seriesColors,gradeColors};
 })();

@@ -39,6 +39,29 @@ function histogram(){
  </div>`;
 }
 function radar(rows,compare=false,titleText='',color){return chartFrame(Charts.radar(R.criteria,[{title:titleText,rows,color}],{...chartOptions(t('radar')),compare}),compare?'comparison-radar-separate':'weighted-radar')}
+function radarContent(){
+ const criterion=R.criteria.find(c=>c.id===view.radarCriterion);
+ if(!criterion)return model.rows.some(r=>r.visual>0)?radar(model.rows):empty();
+ const axes=R.radarSubcriteria(model,criterion.id);
+ if(!axes.length)return empty('radarEmpty');
+ const locale={fa:0,en:1,zh:2}[lang()];
+ const rows=axes.map(r=>({...r,name:r.labels?.[locale]||tx(r.name)}));
+ const heading=t('subRadar')+' · '+tx(criterion.name);
+ view.pointGroups=axes.map((r,i)=>({criterion:criterion.id,subs:[r.name],label:rows[i].name}));
+ const key=rows.map((r,i)=>`<li><button type="button" aria-haspopup="dialog" data-point-group="${i}">
+   <b>${n(i+1)}</b><span>${esc(r.name)}<small>${t('average')} <bdi>${n(r.avg,2)} / ${n(10)}</bdi> · ${t('weight')} <bdi>${n(r.weight*100,2)}${pct()}</bdi></small></span>
+   <strong>${n(r.visual,2)}<small>${t('out100')}</small></strong></button></li>`).join('');
+ return `<div class="rd-sub-radar"><h3>${esc(heading)}</h3><div>
+   <figure>${Charts.subRadar(rows,chartOptions(heading))}
+    <figcaption>${rows.length<3?t('radarFew')+' ':''}${t('radarScale')}</figcaption></figure>
+   <div class="rd-axis-key"><header><span>${t('sub')}</span><span>${t('radarValue')}</span></header>
+   <ol>${key}</ol></div></div></div>`;
+}
+function overviewRadar(){
+ const choices=[['',t('allCriteria')],...R.criteria.map(c=>[c.id,tx(c.name)])];
+ const picker='<div class="rd-detail-filter">'+selector('reportRadarCriterion',t('criterion'),choices,view.radarCriterion||'')+'</div>';
+ return card(t('radar'),picker+'<div id="reportRadarContent" aria-live="polite">'+radarContent()+'</div>','','rd-radar-card','radar');
+}
 
 const meterColors={
  red:['#bc394f','#e55e69','#9e3046','#ffedf0'],
@@ -121,8 +144,9 @@ function details(){
 }
 
 let view,model,caseKey,journeys,notes,sequence=0,activePromptRow,lastLanguage=lang();
-const tabs=['overview','equipment','bed','summaryNav','details','trends','pointSummary','feedback','technical','compare','fuel','routes'];
+const tabs=['overview','opinions','equipment','bed','summaryNav','details','trends','pointSummary','feedback','technical','compare','fuel','routes'];
 const icons={
+ opinions:'M5 3h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-9l-6 3v-3H3V5a2 2 0 0 1 2-2ZM8 11l3 3 6-7',
  bed:'M3 16 16 3l5 5L8 21zM7 12l3 3m0-6 2 2m1-5 3 3',
  equipment:'M4 7h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2 12h20m-12-1v3h4v-3',
  driver:'M12 3a4 4 0 1 1-.01 0M4 21v-2a8 6 0 0 1 16 0v2Z',
@@ -305,12 +329,12 @@ function render(){
  if(!view||!current(view)||view.mode!==(api.reportMode()||'all')){reset();refreshWeights(view)}
  data();
  const pdf=document.querySelector('[data-dashboard-pdf]');
- if(pdf){pdf.innerHTML=icon('pdf')+t(view.pdf?'pdfWait':'pdf');pdf.disabled=!!view.pdf}
+ if(pdf){pdf.setAttribute('aria-haspopup','dialog');pdf.innerHTML=icon('pdf')+t(view.pdf?'pdfWait':'pdf');pdf.disabled=!!view.pdf}
  const previousScroll=host.querySelector('.report-tabs')?.scrollLeft||0;
- const visibleTabs=tabs.filter(k=>k!=='bed'||api.hasBed(model.snapshot.config||{}));
+ const visibleTabs=tabs.filter(k=>(k!=='bed'||api.hasBed(model.snapshot.config||{}))&&(k!=='opinions'||hasExpertOpinions()));
  if(!visibleTabs.includes(view.tab))view.tab='overview';
  const nav=visibleTabs.map(k=>`<button type="button" class="rd-nav-${k}" data-report-tab="${k}" aria-current="${view.tab===k?'page':'false'}">${icon(k)}<span>${t(k)}</span></button>`).join('');
- const pages={overview,bed:bedPanel,equipment:()=>card(t('equipment'),window.BAMCO_EQUIPMENT.dashboard()),summaryNav:()=>card(t('summary'),summaryTable(model)),details:()=>details()+evidence(),trends:trendView,pointSummary:pointsView,feedback:feedbackView,technical,compare:comparison,fuel:()=>roadView(true),routes:()=>roadView(false)};
+ const pages={overview,opinions:expertOpinions,bed:bedPanel,equipment:()=>card(t('equipment'),window.BAMCO_EQUIPMENT.dashboard()),summaryNav:()=>card(t('summary'),summaryTable(model)),details:()=>details()+evidence(),trends:trendView,pointSummary:pointsView,feedback:feedbackView,technical,compare:comparison,fuel:()=>roadView(true),routes:()=>roadView(false)};
  host.innerHTML=`<div class="rd-layout"><nav class="report-tabs" aria-label="${t('title')}">${nav}</nav><div class="report-content"><div class="rd-status" role="status">${esc(view.saveStatus||view.error||'')}${view.retry?button(t('retry'),'data-retry-save'):''}</div>${pages[view.tab]()}</div></div>`;
  host.querySelector('.report-tabs').scrollLeft=previousScroll;
  const opinions=host.querySelector('[data-expert-opinions]');
@@ -385,10 +409,13 @@ function vehicleSpecs(){
    ${values.map(([k,v],i)=>`<td headers="rdSpec${i}"><span aria-hidden="true">${icon(keys[i])}${esc(k)}</span><bdi>${esc(v)}</bdi></td>`).join('')}
   </tr></tbody></table></section>`;
 }
+function hasExpertOpinions(){
+ return Boolean(window.BAMCO_EXPERT_OPINIONS && window.BAMCO_CASES?.current?.()?.id && api.canCheckProgress());
+}
 function expertOpinions(){
- const opinions=window.BAMCO_EXPERT_OPINIONS;
- if(!opinions||!window.BAMCO_CASES?.current?.()?.id||!api.canCheckProgress())return '';
- return card(opinions.title(),'<div data-expert-opinions data-no-translate></div>','feedback','rd-expert-opinions');
+ if(!hasExpertOpinions())return '';
+ return card(t('opinions'),'<div data-expert-opinions data-no-translate></div>','feedback',
+  'rd-expert-opinions'+(view.tab==='opinions'?' rd-all-opinions':''));
 }
 function overview(){
  const photo=vehiclePhoto();
@@ -406,7 +433,7 @@ function overview(){
   </div>
   ${completionMeter(model)}
  </section>`;
- return hero+vehicleSpecs()+expertOpinions()+window.BAMCO_EQUIPMENT.overview()+card(t('performance'),bars(model.rows),'','','performance')+card(t('distribution'),histogram(),'','','distribution')+card(t('radar'),model.rows.some(r=>r.visual>0)?radar(model.rows):empty(),'','','radar');
+ return hero+vehicleSpecs()+expertOpinions()+window.BAMCO_EQUIPMENT.overview()+card(t('performance'),bars(model.rows),'','','performance')+card(t('distribution'),histogram(),'','','distribution')+overviewRadar();
 }
 
 function evidence(){
@@ -581,7 +608,7 @@ function popup(label,body,extra='',symbol='trends'){
  dialog.innerHTML=`<header>${art(symbol)}<h2>${esc(label)}</h2><button type="button" class="secondary" aria-label="${t('close')}">×</button></header><div class="rd-dialog-body">${body}</div>`;
  document.body.append(dialog);dialog.querySelector('button').onclick=()=>dialog.close();
  dialog.onclose=()=>dialog.remove();dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
- dialog.showModal();
+ dialog.showModal();return dialog;
 }
 function showPoint(e){
  if(!e)return;
@@ -1068,19 +1095,22 @@ function saveMessage(ok){
  return (ok?['داشبورد ذخیره شد.','Dashboard saved.','仪表板已保存。']:['ذخیره تأیید نشد. دوباره تلاش کنید.','Save failed. Try again.','保存失败，请重试。'])[index];
 }
 
-function pdfData(){
+function pdfData({sections,opinions,stale}={}){
+ const include=key=>!sections||sections.has(key);
  const s=settings(),blocks=[];
  const heading=label=>blocks.push({label});
  const section=(section,label)=>blocks.push({section,label});
  const grid=(heads,rows,widths,options)=>blocks.push({heads,rows:rows.length?rows:[[t('noData')]],widths,...options});
  const chart=(label,svg,height)=>blocks.push({label,svg,height});
- const pictures=[[t('vehiclePhoto'),coverPhoto(s.photos)]];
- const initial=exportCharts(false);
- section('overview',t('overview'));
- chart(initial[0].name,initial[0].svg,473);
- chart(initial[1].name,initial[1].svg,385);
- if(model.rows.some(r=>r.visual>0))chart(initial[2].name,initial[2].svg,550);
- const equipment=window.BAMCO_EQUIPMENT.report();
+ const pictures=include('vehiclePhoto')?[[t('vehiclePhoto'),coverPhoto(s.photos)]]:[];
+ if(include('overview')){
+  const initial=exportCharts(false);
+  section('overview',t('overview'));
+  chart(initial[0].name,initial[0].svg,473);
+  chart(initial[1].name,initial[1].svg,385);
+  if(model.rows.some(r=>r.visual>0))chart(initial[2].name,initial[2].svg,550);
+ }
+ const equipment=include('equipment')?window.BAMCO_EQUIPMENT.report():[];
  if(equipment.length){
   section('equipment',t('equipment'));
   for(const group of equipment){
@@ -1088,47 +1118,63 @@ function pdfData(){
    grid([...group.heads.slice(0,2),group.label],group.rows,[22,27,51],{equipmentState:group.state});
   }
  }
- if(api.hasBed(model.snapshot.config||{})){
+ if(include('bed')&&api.hasBed(model.snapshot.config||{})){
   const {heads,values,prior}=bedReport();
   section('bed',t('bed'));
   heading(t('bedTitle')+' · '+t('bedUnit'));
   grid(heads,values,prior?[36,16,16,14,18]:[46,18,18,18]);
  }
- section('summary',t('summary'));
- const leaders=highlights(model.rows);
- if(leaders.length)blocks.push({kind:'highlights',items:leaders});
- grid([t('criterion'),t('average'),t('weight'),t('contribution'),t('completion')],model.rows.map(r=>[tx(r.name),n(r.avg,2),n(r.weight*100,3)+pct(),n(r.contribution,2),ratio(r.answered,r.total)]),[31,13,16,17,23],{kind:'criteria',meters:model.rows.map(answerProgress),criteria:model.rows.map(r=>criterionArt(r.id)),grades:model.rows.map(r=>Contract.band(r.avg)),gradeColumn:1});
- section('points',t('pointSummary'));
+ if(include('summary')){
+  section('summary',t('summary'));
+  const leaders=highlights(model.rows);
+  if(leaders.length)blocks.push({kind:'highlights',items:leaders});
+  grid([t('criterion'),t('average'),t('weight'),t('contribution'),t('completion')],model.rows.map(r=>[tx(r.name),n(r.avg,2),n(r.weight*100,3)+pct(),n(r.contribution,2),ratio(r.answered,r.total)]),[31,13,16,17,23],{kind:'criteria',meters:model.rows.map(answerProgress),criteria:model.rows.map(r=>criterionArt(r.id)),grades:model.rows.map(r=>Contract.band(r.avg)),gradeColumn:1});
+ }
  const summary=R.pointSummary(model),groupsByBand=bandCounts(summary);
- if(groupsByBand.some(g=>g.count))blocks.push({kind:'bandChart',groups:groupsByBand});
- for(const [band,groups] of Object.entries(summary)){
-  const count=groups.reduce((sum,g)=>sum+g.subs.length,0);
-  const rows=groups.map(g=>[tx(g.name),g.subs.map(tx).join(' • ')]);
-  blocks.push({band,criteria:groups.map(g=>criterionArt(g.id)),heads:[t(band+'Band'),t('sub')+' · '+n(count)],rows:count?rows:[['—','—']],widths:[32,68]});
- }
- section('notes',t('feedback'));
- for(const {id,items,heads,widths} of noteGroups()){
-  heading(t(id));
-  grid(['day','route',...heads].map(t),items.map(e=>[noteContext(e),roadNames(e),...noteDetails(e)]),widths,{kind:'notes',notes:items.map(noteMeta),roadColumn:{index:1,keys:items.map(roadKeys)}});
- }
- section('technical',t('technical'));
- if(review()?.report&&review().fingerprint!==fingerprint())grid([t('analysisStale')],[[t('lastAnalysis')+' · '+formatDate(review().at)]]);
- const suggestionsTable=suggestions();grid(suggestionsTable.heads,suggestionsTable.rows);blocks.at(-1).kind='analysis';
- section('compare',t('compare'));
- if(view.comparisons.length){
-  const {series,deltas,metrics,cases,items}=comparisonData();
-  grid([t('vehicle'),t('final'),t('completion')],cases.map((c,i)=>[c.title,n(metrics[i].final,2),answerProgress(metrics[i]).percent]),[43,24,33],{meters:metrics.map(answerProgress)});
-  chart(t('comparisonRadar'),Charts.radar(R.criteria,series,{...chartOptions(t('overlap')),compare:true}),480);
-  blocks.push({legend:cases.map((c,i)=>[c.title,Charts.seriesColors[i]])});
-  heading(t('difference'));
-  grid([t('criterion'),...cases.map(c=>c.title)],deltas,[26,...cases.map(()=>74/cases.length)],{criteria:items.map(c=>criterionArt(c.id))});
-  for(let offset=0;offset<items.length;offset+=5){
-   chart(t('criterionComparison'),Charts.grouped(items.slice(offset,offset+5),series,chartOptions(t('criterionComparison'))),395);
-   blocks.push({legend:cases.map((c,i)=>[c.title,Charts.seriesColors[i]])});
+ if(include('points')){
+  section('points',t('pointSummary'));
+  if(groupsByBand.some(g=>g.count))blocks.push({kind:'bandChart',groups:groupsByBand});
+  for(const [band,groups] of Object.entries(summary)){
+   const count=groups.reduce((sum,g)=>sum+g.subs.length,0);
+   const rows=groups.map(g=>[tx(g.name),g.subs.map(tx).join(' • ')]);
+   blocks.push({band,criteria:groups.map(g=>criterionArt(g.id)),heads:[t(band+'Band'),t('sub')+' · '+n(count)],rows:count?rows:[['—','—']],widths:[32,68]});
   }
-  for(const [i,c] of series.entries())if(c.rows.some(r=>r.visual>0))chart(c.title,Charts.radar(R.criteria,[{...c,color:Charts.seriesColors[i]}],{...chartOptions(t('radar')),compare:true}),470);
- }else grid([t('closed')],[]);
+ }
+ if(include('opinions')&&opinions){
+  section('opinions',t('opinions'));
+  const format=new Intl.DateTimeFormat(lang()==='fa'?'fa-IR':lang(),{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'});
+  blocks.push({kind:'opinions',items:opinions.map(({author,body,created_at})=>({author,body,date:format.format(new Date(created_at))}))});
+ }
+ if(include('notes')){
+  section('notes',t('feedback'));
+  for(const {id,items,heads,widths} of noteGroups()){
+   heading(t(id));
+   grid(['day','route',...heads].map(t),items.map(e=>[noteContext(e),roadNames(e),...noteDetails(e)]),widths,{kind:'notes',notes:items.map(noteMeta),roadColumn:{index:1,keys:items.map(roadKeys)}});
+  }
+ }
+ if(include('technical')){
+  section('technical',t('technical'));
+  if(stale??(review()?.report&&review().fingerprint!==fingerprint()))grid([t('analysisStale')],[[t('lastAnalysis')+' · '+formatDate(review().at)]]);
+  const suggestionsTable=suggestions();grid(suggestionsTable.heads,suggestionsTable.rows);blocks.at(-1).kind='analysis';
+ }
+ if(include('compare')){
+  section('compare',t('compare'));
+  if(view.comparisons.length){
+   const {series,deltas,metrics,cases,items}=comparisonData();
+   grid([t('vehicle'),t('final'),t('completion')],cases.map((c,i)=>[c.title,n(metrics[i].final,2),answerProgress(metrics[i]).percent]),[43,24,33],{meters:metrics.map(answerProgress)});
+   chart(t('comparisonRadar'),Charts.radar(R.criteria,series,{...chartOptions(t('overlap')),compare:true}),480);
+   blocks.push({legend:cases.map((c,i)=>[c.title,Charts.seriesColors[i]])});
+   heading(t('difference'));
+   grid([t('criterion'),...cases.map(c=>c.title)],deltas,[26,...cases.map(()=>74/cases.length)],{criteria:items.map(c=>criterionArt(c.id))});
+   for(let offset=0;offset<items.length;offset+=5){
+    chart(t('criterionComparison'),Charts.grouped(items.slice(offset,offset+5),series,chartOptions(t('criterionComparison'))),395);
+    blocks.push({legend:cases.map((c,i)=>[c.title,Charts.seriesColors[i]])});
+   }
+   for(const [i,c] of series.entries())if(c.rows.some(r=>r.visual>0))chart(c.title,Charts.radar(R.criteria,[{...c,color:Charts.seriesColors[i]}],{...chartOptions(t('radar')),compare:true}),470);
+  }else grid([t('closed')],[]);
+ }
  for(const fuel of [true,false]){
+  if(!include(fuel?'fuel':'routes'))continue;
   section(fuel?'fuel':'routes',t(fuel?'fuel':'routes'));
   const showDocument=()=>{
    const pairs=documentedFuel();
@@ -1157,47 +1203,151 @@ function pdfData(){
    }
   }
  }
- section('details',t('details')+' · '+t('trends'));
- for(const r of model.rows){
-  blocks.push({label:tx(r.name),art:criterionArt(r.id)});
-  grid([t('sub'),t('test'),t('average'),t('completion'),t('trends')],r.units.map(u=>[tx(u.test.sub),testName(u.test),n(u.avg,2),ratio(u.answered,u.total),{values:u.entries.map(e=>e.score)}]),[23,34,11,14,18],{grades:r.units.map(u=>Contract.band(u.avg)),gradeColumn:2});
+ if(include('details')){
+  section('details',t('details')+' · '+t('trends'));
+  for(const r of model.rows){
+   blocks.push({label:tx(r.name),art:criterionArt(r.id)});
+   grid([t('sub'),t('test'),t('average'),t('completion'),t('trends')],r.units.map(u=>[tx(u.test.sub),testName(u.test),n(u.avg,2),ratio(u.answered,u.total),{values:u.entries.map(e=>e.score)}]),[23,34,11,14,18],{grades:r.units.map(u=>Contract.band(u.avg)),gradeColumn:2});
+  }
  }
- section('quality',t('qualityTests'));
- grid(['qualityGrade','section','criterion','test','recordCount'].map(t),qualitySummaryRows(),[18,12,19,43,8]);
- section('records',t('records'));
- const records=model.observations.slice().sort(order);
- grid([t('section'),t('day'),t('date'),t('route'),t('test'),t('score'),t('distance'),t('note')],records.map(e=>[t(e.tab),period(e)||'—',e.date||'—',[roadNames(e),e.quarter?n(e.quarter*25)+pct():''].filter(Boolean).join(' · '),testName(e.test),n(e.score),n(e.distance),e.note||'—']),[11,7,11,12,24,7,10,18],{roadColumn:{index:3,keys:records.map(roadKeys)},commentColumn:7,grades:records.map(e=>Contract.band(e.score)),gradeColumn:5});
- const evidence=model.observations.filter(e=>safeImage(e.photo)).map(e=>[testName(e.test)+' · '+period(e),e.photo]);
- if(evidence.length){section('photos',t('photos'));blocks.push({pictures:evidence})}
+ if(include('quality')){
+  section('quality',t('qualityTests'));
+  grid(['qualityGrade','section','criterion','test','recordCount'].map(t),qualitySummaryRows(),[18,12,19,43,8]);
+ }
+ if(include('records')){
+  section('records',t('records'));
+  const records=model.observations.slice().sort(order);
+  grid([t('section'),t('day'),t('date'),t('route'),t('test'),t('score'),t('distance'),t('note')],records.map(e=>[t(e.tab),period(e)||'—',e.date||'—',[roadNames(e),e.quarter?n(e.quarter*25)+pct():''].filter(Boolean).join(' · '),testName(e.test),n(e.score),n(e.distance),e.note||'—']),[11,7,11,12,24,7,10,18],{roadColumn:{index:3,keys:records.map(roadKeys)},commentColumn:7,grades:records.map(e=>Contract.band(e.score)),gradeColumn:5});
+ }
+ if(include('photos')){
+  const evidence=model.observations.filter(e=>safeImage(e.photo)).map(e=>[testName(e.test)+' · '+period(e),e.photo]);
+  if(evidence.length){section('photos',t('photos'));blocks.push({pictures:evidence})}
+ }
  const attention=[];
  for(const band of ['weakness','review'])for(const group of summary[band])for(const sub of group.subs)attention.push({criterion:tx(group.name),name:tx(sub),score:R.pointDetails(model,group.id,[sub]).average});
  attention.sort((a,b)=>a.score-b.score);
  const meter=answerProgress(model);
- const executive={meter,metrics:[[t('completion'),meter.percent],[t('recordCount'),n(model.entries.length)],[t('ratedCriteria'),n(model.rows.filter(r=>r.avg!==null).length)]],groups:groupsByBand,attention:attention.slice(0,5).map(a=>[a.criterion,a.name,n(a.score,2)]),attentionHeads:[t('criterion'),t('sub'),t('average')+' / '+n(10)]};
+ const executive=!include('executive')?null:{meter,metrics:[[t('completion'),meter.percent],[t('recordCount'),n(model.entries.length)],[t('ratedCriteria'),n(model.rows.filter(r=>r.avg!==null).length)]],groups:groupsByBand,attention:attention.slice(0,5).map(a=>[a.criterion,a.name,n(a.score,2)]),attentionHeads:[t('criterion'),t('sub'),t('average')+' / '+n(10)]};
  const reportLabels=Object.fromEntries(['contents','executiveSummary','executiveEdition','reportDate','reportPages','backContents','priorityScores','classification','noData','scoredSubs'].map(k=>[k,t(k)]));
- const chapterIcons={executive:'award',summary:'summaryNav',points:'pointSummary',notes:'feedback',records:'dailyNotes',quality:'distribution',photos:'camera'};
- const chapterArt=Object.fromEntries(['executive',...blocks.filter(b=>b.section).map(b=>b.section)].map(key=>{
-  const {ink,wash}=Art.get(key);
+ const chapterIcons={opinions:'feedback',executive:'award',summary:'summaryNav',points:'pointSummary',notes:'feedback',records:'dailyNotes',quality:'distribution',photos:'camera'};
+ const chapterArt=Object.fromEntries([...(executive?['executive']:[]),...blocks.filter(b=>b.section).map(b=>b.section)].map(key=>{
+  const {ink,wash}=Art.get(key==='opinions'?'feedback':key);
   return [key,{ink,wash,path:icons[chapterIcons[key]||key]}];
  }));
  const artKeys=new Set([...Object.keys(chapterArt),...R.criteria.map(r=>r.id),...fuelArt,'car3','award','focus','share','strength','review','weakness','dailyNotes']);
- const artwork=Object.fromEntries([...artKeys].map(key=>[key,Art.svg(key)]));
- return {executive,reportLabels,chapterArt,artwork,roads,specIcons:specIcons.map(k=>icons[k]),quoteIcon:icons.quote,lang:lang(),title:title(),font:getComputedStyle(document.body).fontFamily,rtl:lang()==='fa',brand:$('brandName')?.textContent||'BAMCO',subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:s.date||formatDate(new Date()),score:n(model.final,2),result:decisionLabel(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:meter.percent,specs:specs(),bands:bands.map(([range,k])=>[t(range),decisionLabel(k),k]),pictures,blocks};
+ const artwork=Object.fromEntries([...artKeys].map(key=>[key,Art.svg(key==='opinions'?'feedback':key)]));
+ const brand={fa:'خودروسازان بم',en:'Bam Automobile Company',zh:'巴姆汽车公司'}[lang()];
+ const font={fa:'"Assessment Latin","B Nazanin",BNazanin,"Daily Mileage Nazanin",Tahoma,"Noto Naskh Arabic","DejaVu Sans",serif',en:'"Times New Roman",Times,serif',zh:'"Assessment Latin","Ma Shan Zheng",KaiTi,STKaiti,"Microsoft YaHei","Noto Sans CJK SC","Noto Sans CJK JP",sans-serif'}[lang()];
+ return {executive,reportLabels,chapterArt,artwork,roads,specIcons:specIcons.map(k=>icons[k]),quoteIcon:icons.quote,lang:lang(),title:title(),font,rtl:lang()==='fa',brand,subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:s.date||formatDate(new Date()),score:n(model.final,2),result:decisionLabel(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:meter.percent,specs:include('specs')?specs():[],bands:bands.map(([range,k])=>[t(range),decisionLabel(k),k]),pictures,blocks};
 }
-async function pdf(){
- const v=view;if(v.pdf)return;
- v.pdf=true;v.error='';const btn=document.querySelector('[data-dashboard-pdf]');btn.disabled=true;btn.textContent=t('pdfWait');
- try{
-  await api.waitForImages();if(!current(v))return;
-  data();const source=pdfData();
-  if(source.lang!=='fa'&&window.BAMCO_COMMENTS){
-   await window.BAMCO_COMMENTS.translateReport(source);
-   if(!current(v)||source.lang!==lang())return;
+const coverKeys=new Set(['specs','vehiclePhoto']);
+function reportOptions(){
+ const v=view;
+ if(!v||v.pdf||!current(v)||document.querySelector('.rd-report-options'))return;
+ const choices=[
+  ['executive','executiveSummary'],['overview','overview'],
+  ['equipment','equipment',window.BAMCO_EQUIPMENT.report().length>0],
+  ['bed','bed',api.hasBed(model.snapshot.config||{})],['summary','summary'],
+  ['points','pointSummary'],['opinions','opinions',hasExpertOpinions()],['notes','feedback'],
+  ['technical','technical'],['compare','compare',v.comparisons.length>0],
+  ['fuel','fuel'],['routes','routes'],['details','details'],['quality','qualityTests'],
+  ['records','records'],['photos','photos',model.observations.some(e=>safeImage(e.photo))],
+  ['specs','specs'],['vehiclePhoto','vehiclePhoto',!!coverPhoto(settings().photos)]
+ ].filter(([, ,available=true])=>available);
+ const locale=v.pdfConfig?.locale||lang();
+ const fields=cover=>choices.filter(([key])=>coverKeys.has(key)===cover).map(([key,label])=>{
+  const checked=!v.pdfConfig?.excluded.has(key);
+  const title=key==='details'?t('details')+' · '+t('trends'):t(label);
+  return '<label><input type="checkbox" data-pdf-section value="'+key+'" '+(checked?'checked':'')+'><span>'+esc(title)+'</span></label>';
+ }).join('');
+ const body=`<form id="rdReportForm" data-no-translate>
+  <div class="rd-pdf-language">
+   <label for="rdReportLanguage">${t('reportLanguage')}</label>
+   <select id="rdReportLanguage">${[['fa','فارسی'],['en','English'],['zh','中文']].map(([value,label])=>option(value,label,locale)).join('')}</select>
+  </div>
+  <div class="rd-pdf-heading"><strong id="rdReportSections">${t('reportSections')}</strong>
+   <button type="button" class="report-text-button" data-pdf-toggle></button></div>
+  <div class="rd-pdf-fields" role="group" aria-labelledby="rdReportSections">${fields(false)}</div>
+  <div class="rd-pdf-heading"><strong id="rdReportCover">${t('reportCover')}</strong></div>
+  <div class="rd-pdf-fields" role="group" aria-labelledby="rdReportCover">${fields(true)}</div>
+ </form>`;
+ const dialog=popup(t('reportOptions'),body,'rd-report-options','summaryNav');
+ dialog.dataset.noTranslate='';
+ const footer=document.createElement('footer');
+ footer.innerHTML='<span role="status" aria-live="polite"></span>'+button(t('reportCancel'),'data-pdf-cancel')+
+   '<button type="submit" form="rdReportForm" class="primary" data-pdf-create>'+t('createPDF')+'</button>';
+ dialog.append(footer);
+ const form=dialog.querySelector('form'),fieldsList=[...form.querySelectorAll('[data-pdf-section]')];
+ const toggle=form.querySelector('[data-pdf-toggle]'),create=footer.querySelector('[data-pdf-create]'),status=footer.querySelector('[role=status]');
+ const selected=()=>new Set(fieldsList.filter(field=>field.checked).map(field=>field.value));
+ const sync=()=>{
+  const keys=selected(),valid=[...keys].some(key=>!coverKeys.has(key));
+  create.disabled=!valid;
+  toggle.textContent=t(keys.size===fieldsList.length?'clearChapters':'selectChapters');
+  status.textContent=valid?'':t('selectOneChapter');
+ };
+ toggle.onclick=()=>{
+  const check=fieldsList.some(field=>!field.checked);
+  for(const field of fieldsList)field.checked=check;
+  sync();
+ };
+ footer.querySelector('[data-pdf-cancel]').onclick=()=>dialog.close();
+ form.onchange=sync;
+ sync();
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(!current(v)||create.disabled||v.pdf)return;
+  const locale=form.querySelector('#rdReportLanguage').value,sections=selected();
+  v.pdfConfig={locale,excluded:new Set(fieldsList.filter(field=>!field.checked).map(field=>field.value))};
+  const active=()=>current(v)&&dialog.isConnected&&dialog.open&&document.body.dataset.view==='results';
+  const controls=[...form.elements,create];
+  controls.forEach(c=>c.disabled=true);
+  v.pdf=true;v.error='';create.textContent=t('pdfWait');status.textContent='';
+  const btn=document.querySelector('[data-dashboard-pdf]');
+  if(btn)btn.disabled=true;
+  try{
+   await pdf(locale,sections,active);
+   if(active())dialog.close();
+  }catch(error){
+   if(active())status.textContent=t(error.reportMessage||'pdfError');
+  }finally{
+   v.pdf=false;
+   if(active()){
+    controls.forEach(c=>c.disabled=false);
+    create.textContent=t('createPDF');
+   }
+   if(current(v)){
+    const launch=document.querySelector('[data-dashboard-pdf]');
+    if(launch){launch.disabled=false;launch.innerHTML=icon('pdf')+t('pdf')}
+   }
   }
-  const blob=await window.BAMCO_REPORT_PDF.create(source,()=>current(v));
-  if(current(v))api.exportFile(blob,source.subtitle+' - '+source.title.replace(/[\\/:*?"<>|]/g,'-').slice(0,60)+'.pdf','application/pdf');
- }catch(error){if(current(v)){console.error(error);v.error=t('pdfError')}}
- finally{v.pdf=false;if(current(v))render()}
+ };
+}
+async function pdf(locale,sections,active){
+ const id=stateKey();
+ await Promise.all([api.waitForImages(),window.BAMCO_CASES?.prepareReportLanguage?.(locale)]);
+ if(!active())return;
+ let opinions;
+ if(sections.has('opinions')){
+  try{opinions=await window.BAMCO_EXPERT_OPINIONS.forReport(id)}
+  catch{throw {reportMessage:'reportOpinionsFailed'}}
+  if(!active())return;
+ }
+ const previous={model,journeys,notes};
+ const stale=!!(sections.has('technical')&&review()?.report&&review().fingerprint!==fingerprint());
+ // Build the export in isolation. No language event or dashboard update is triggered.
+ const source=window.BAMCO_I18N.withLanguage(locale,()=>{
+  try{data();return pdfData({sections,opinions,stale})}
+  finally{({model,journeys,notes}=previous)}
+ });
+ if(!source.executive&&!source.blocks.length)throw {reportMessage:'selectOneChapter'};
+ if(locale!=='fa'){
+  try{await window.BAMCO_COMMENTS.translateReport(source)}
+  catch{throw {reportMessage:'reportTranslationFailed'}}
+  if(!active())return;
+ }
+ const blob=await window.BAMCO_REPORT_PDF.create(source,active);
+ if(active())api.exportFile(blob,source.subtitle+' - '+source.title.replace(/[\\/:*?"<>|]/g,'-').slice(0,60)+'.pdf','application/pdf');
 }
 function changeTab(tab,extra={}){
  view.tab=tab;view.detail='';view.filters=resetFilters();Object.assign(view,extra);
@@ -1212,7 +1362,7 @@ document.addEventListener('click',async event=>{
  const b=event.target.closest('button,[data-point],svg [data-report-detail],svg [data-compare-detail],svg [data-mileage]');
  if(!b)return;
  const d=b.dataset;
- if(d.dashboardPdf!==undefined)return pdf();
+ if(d.dashboardPdf!==undefined)return reportOptions();
  if(!b.closest('#assessmentDashboard'))return;
  if(d.bedPin){$('rd-bed-'+d.bedPin)?.focus();return}
  if(d.mileage)return showMileage(d.mileage,d.trip);
@@ -1235,6 +1385,11 @@ document.addEventListener('click',async event=>{
 });
 document.addEventListener('change',event=>{
  const el=event.target;if(!el.closest('#assessmentDashboard'))return;
+ if(el.id==='reportRadarCriterion'){
+  view.radarCriterion=el.value;
+  $('reportRadarContent').innerHTML=radarContent();
+  return;
+ }
  if(el.id==='reportDetailCriterion'){
   view.detail=el.value;render();
   $('reportDetailCriterion')?.closest('.vehicle-dropdown')?.querySelector('.vehicle-dropdown-trigger')?.focus({preventScroll:true});

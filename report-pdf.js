@@ -447,6 +447,47 @@ async function create(d,valid=()=>true){
    }
   }
  }
+ async function opinions(items){
+  if(!items.length){text(label('noData','No data'),pos(0),y+18,17,muted,start);return}
+  const step=28,frame=72,full=Math.floor((B-104-frame)/step);
+  for(const item of items){
+   // Keep the body as plain text. Wrap each item independently so continuation
+   // lines keep the hanging indent, without repeating a bullet on a page break.
+   const paragraphs=String(item.body).split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+   const lines=[];
+   paragraphs.forEach((value,i)=>{
+    const bullet=/^•\s*/.test(value),heading=!bullet&&paragraphs[i+1]?.startsWith('•');
+    const indent=bullet?46:22,width=A-indent-22;
+    const parts=wrap(value.replace(/^•\s*/,''),width,17,heading);
+    parts.forEach((s,j)=>lines.push({s,indent,width,heading,first:!j,bullet:bullet&&!j,more:j<parts.length-1}));
+   });
+   for(let i=0;i<lines.length;){
+    const left=lines.length-i;
+    const needed=!i&&item!==items[0]&&left<=full?left:Math.min(left,3);
+    await space(frame+step*needed);
+    let stop=i+Math.min(left,Math.floor((B-y-frame)/step));
+    // Move a short, split item and its heading together to the next page.
+    if(stop<lines.length){
+     let keep=stop;
+     while(keep>i&&(!lines[keep].first||lines[keep-1].heading))keep--;
+     if(keep>i&&stop-keep<=5)stop=keep;
+    }
+    const h=frame+(stop-i)*step;
+    rect(M,y,A,h,line,14);rect(M+1,y+1,A-2,h-2,'#fff',14);
+    rect(M+8,y+8,A-16,40,pale,10);
+    symbol(d.quoteIcon,pos(30),y+28,18,teal);
+    text(item.author,pos(51),y+28,16,teal,start,true,A-337);
+    text(item.date,pos(A-22),y+28,14,muted,end,false,242);
+    for(let j=i;j<stop;j++){
+     const {s,indent,width,heading,bullet,more}=lines[j],cy=y+60+(j-i+.5)*step;
+     if(bullet)rect(pos(25,7),cy-3.5,7,7,teal,3.5);
+     if(heading)text(s,pos(indent),cy,17,navy,start,true,width);
+     else proseLine(s,pos(indent),cy,width,17,more&&!(rtl&&/[a-z]/i.test(s)));
+    }
+    y+=h+16;i=stop;
+   }
+  }
+ }
  async function analysis(block){
   if(block.rows[0]?.length!==block.heads.length){await table(block);return}
   for(const [i,row] of block.rows.entries()){
@@ -503,12 +544,19 @@ async function create(d,valid=()=>true){
    for(let i=0;i<5;i++){ctx.beginPath();ctx.ellipse(W/2,638,320-i*35,72-i*7,0,0,Math.PI*2);ctx.stroke()}ctx.restore();
    text('BAMCO',W/2,538,58,teal,'center',true,A-60);text(label('executiveEdition','Vehicle assessment'),W/2,606,20,muted);
   }
-  rect(M,774,A,118,resultTint,16);text(d.score,pos(90),824,38,resultInk,'center',true,130);text(d.out,pos(90),860,14,muted);
-  text(d.result,pos(190),815,25,resultInk,start,true,A-214);text(d.provisional||d.weight,pos(190),855,16,muted,start,false,A-214);
-  const top=932,cellW=A/3;
-  [[label('reportDate','Report date'),d.date],[label('reportPages','Page count'),number(total)],[d.executive?.metrics?.[0]?.[0]||d.final,d.pct||d.score]].forEach(([name,value],i)=>{
+  const details=[[label('reportDate','Report date'),d.date],[label('reportPages','Page count'),number(total)]];
+  if(d.executive){
+   rect(M,774,A,118,resultTint,16);text(d.score,pos(90),824,38,resultInk,'center',true,130);text(d.out,pos(90),860,14,muted);
+   text(d.result,pos(190),815,25,resultInk,start,true,A-214);text(d.provisional||d.weight,pos(190),855,16,muted,start,false,A-214);
+   details.push([d.executive.metrics?.[0]?.[0]||d.final,d.pct||d.score]);
+  }else{
+   rect(M,792,A,123,pale,16);rect(W/2,814,1,79,line);
+  }
+  const top=d.executive?932:837,cellW=A/details.length;
+  details.forEach(([name,value],i)=>{
    text(name,pos(cellW*(i+.5)),top,14,muted);text(value,pos(cellW*(i+.5)),top+33,20,navy,'center',true,cellW-18);
   });
+  if(!d.specs?.length)return finish();
   y=1012;text(d.specTitle,pos(0),y,18,navy,start,true);y+=24;
   const specs=d.specs||[],sw=A/Math.max(1,specs.length);rect(M,y,A,138,pale,12);
   specs.forEach(([name,value],i)=>{const center=pos(sw*(i+.5));symbol(d.specIcons?.[i],center,y+26,23,teal);text(name,center,y+56,14,muted,'center',false,sw-12);paragraph(value,center,y+87,sw-14,16,ink,true,'center')});
@@ -527,7 +575,7 @@ async function create(d,valid=()=>true){
    links.push({page:chapter.page,rect:[M,y,A,rowH-8]});y+=rowH;
   }await finish();
  }
- await executive();
+ if(d.executive)await executive();
  let omit=false;
  for(const [index,b] of d.blocks.entries()){
   if(b.section)omit=b.section==='prompt';
@@ -545,6 +593,7 @@ async function create(d,valid=()=>true){
   else if(b.kind==='bandChart')await bandChart(b.groups);
   else if(b.kind==='roadPanels')await roadPanels(b);
   else if(b.kind==='notes')await notes(b);
+  else if(b.kind==='opinions')await opinions(b.items);
   else if(b.heads)await (b.kind==='analysis'?analysis(b):table(b));
   if(b.svg)await chart(b);
   if(b.pictures)await pictures(b.pictures);
@@ -553,7 +602,8 @@ async function create(d,valid=()=>true){
    b.legend.forEach(([name,color],i)=>{const dx=(i%3)*A/3,top=y+12+Math.floor(i/3)*28;rect(pos(dx+4,10),top-5,10,10,color,5);text(name,pos(dx+24),top,14,ink,start,false,A/3-38)});y+=height;
   }
  }
- await finish();pages=frontPages;offset=0;await cover(bodyPages.length+2);await contents();
+ if(current)await finish();
+ pages=frontPages;offset=0;await cover(bodyPages.length+2);await contents();
  return pdfBlob([...frontPages,...bodyPages],canvas.width,canvas.height,chapters,d.subtitle+' - '+d.title);
 }
 window.BAMCO_REPORT_PDF={create};

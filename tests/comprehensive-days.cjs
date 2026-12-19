@@ -36,10 +36,13 @@ const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('node:fs'),assert=requi
  click('#assessmentTabActions button');click('[data-comprehensive-section="scores"]');assert.equal(w.location.hash,'#types/comprehensive/scores');assert.equal(app.scoreContext().key,'comprehensive:general');assert.equal(app.dayContext(),null);assert.equal(d.querySelector('#dayQuestionsPdf'),null);assert(d.getElementById('dayFormActions').hidden);assert(!d.getElementById('dayProgressRoad').hidden);
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
  w.HTMLDialogElement.prototype.close=function(){this.remove()};
+ assert(find('#caseProgress').hidden);
+ open(stored);
  click('#caseProgress');assert.equal(d.querySelectorAll('tr[data-day-progress]').length,2);
  assert.equal(find('tr[data-day-progress="1"] .cp-badge').dataset.state,'complete');
  assert.equal(find('tr[data-day-progress="2"] .cp-badge').dataset.state,'draft');
  assert.equal(find('.cp-groups progress').value,1);click('#caseProgressDialog button');
+ open(stored,false,'#types/comprehensive/scores');
  const pages=find('#questionPage').options.length;assert(pages>5);
  click('.case-page-picker .vehicle-dropdown-trigger');
  click('.case-page-picker [data-value="'+(pages-1)+'"]');

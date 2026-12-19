@@ -30,12 +30,14 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
   function inspect(state,checks){
     const before=writes;
+    assert(id('caseProgress').hidden);
     click('#caseProgress');
-    const row=find('[data-progress-tab=drive] tr[data-day-progress="1"]');
-    assert.equal(row.querySelector('.cp-badge').dataset.state,state);
-    assert.equal(row.querySelector('progress').value,checks);
-    assert.equal(row.querySelector('progress').max,d.querySelectorAll('[data-inspection]').length);
-    click('#caseProgressDialog header button');assert.equal(writes,before);
+    assert(!id('caseProgressDialog'));
+    const row=app.progressSections().find(g=>g.tab==='drive').days.find(day=>day.day===1);
+    assert.equal(row.report,state);
+    assert.equal(row.check.answered,checks);
+    assert.equal(row.check.total,d.querySelectorAll('[data-inspection]').length);
+    assert.equal(writes,before);
   }
   km('startKm','7788');click('[data-inspection="engine-oil-level"]');
   inspect('unsaved',1);

@@ -634,8 +634,9 @@ html[dir] body .drive-day-number {margin:0;display:grid;place-items:center;gap:2
 
 /* Vehicle file progress and question navigation */
 #assessmentPageActions .case-inner-back {order:-1}
-#assessmentPageActions #caseProgress[hidden] {display:none!important}
-#assessmentPageActions :is(#caseProgress,#expertOpinion) {
+body:not([data-view="modules"]) #assessmentPageActions :is(#caseProgress,#expertOpinion),
+#assessmentPageActions :is(#caseProgress,#expertOpinion)[hidden] {display:none!important}
+#assessmentPageActions :is(#caseProgress,#expertOpinion):not([hidden]) {
  display:inline-flex;align-items:center;justify-content:center;gap:8px;
  border:1px solid #bfdccc;color:#1b604a;background:#edf7f1;
 }
@@ -857,6 +858,17 @@ html[lang=fa] body #vehicleForm :is([data-bed-field],.bed-pin,.bed-line>b){font-
 .expert-entries .expert-meta bdi {font-size:17px;font-weight:bold;overflow-wrap:anywhere}
 .expert-entries .expert-meta time {margin-inline-start:auto;color:#557369;font-size:15px}
 .expert-entries .expert-body {font-size:17px;color:#203e35;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0}
+.expert-entries .expert-body[hidden] {display:none!important}
+.expert-entries .expert-body strong {display:block;margin-block:12px 4px;color:#165540;font-size:18px}
+.expert-entries .expert-body ul {display:block;list-style:disc outside;margin:0;padding:0;padding-inline-start:1.3em}
+.expert-entries .expert-body li {display:list-item;padding-inline-start:.2em;margin-block:5px;text-align:start}
+.expert-entries .expert-body li::marker {color:#23735a}
+#expertOpinionDialog .expert-row-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid #e0ede7}
+#expertOpinionDialog .expert-row-actions :is(small,textarea) {flex:1 0 100%;min-width:0}
+#expertOpinionDialog .expert-row-actions small {font-size:16px;color:#42675b}
+#expertOpinionDialog .expert-row-actions [role=status] {flex:1 1 7rem}
+#expertOpinionDialog .expert-row-actions button {margin:0;min-height:38px;padding:5px 17px;border-radius:10px}
+#expertOpinionDialog [data-expert-delete] {color:#932f36;border-color:#e4c3c4;background:#fffafa}
 .expert-entries .expert-empty {font-size:16px;line-height:1.6;color:#536c62;margin:0}
 .expert-entries>button {justify-self:start}
 #assessmentDashboard .rd-expert-opinions .expert-entries {max-height:24rem;overflow:auto;overscroll-behavior:contain}

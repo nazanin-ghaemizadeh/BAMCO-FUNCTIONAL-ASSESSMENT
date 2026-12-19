@@ -2,7 +2,7 @@
 'use strict';
 const app=window.BAMCO_ASSESSMENT;
 const trigger=document.createElement('button');
-trigger.id='caseProgress';trigger.type='button';trigger.className='secondary';
+trigger.id='caseProgress';trigger.type='button';trigger.className='secondary';trigger.hidden=true;
 trigger.setAttribute('aria-haspopup','dialog');
 trigger.appendChild(document.createElement('span'));
 document.getElementById('assessmentTabActions').before(trigger);
@@ -59,7 +59,12 @@ function section(group){
  return summary+groups+'<table><thead><tr>'+headers.map(key=>'<th scope="col">'+t(key)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table>';
 }
 function dismiss(){dialog?.remove();dialog=null}
+function available(){
+ return document.body.dataset.view==='modules'&&Boolean(window.BAMCO_CASES?.current?.()?.id)&&
+  !document.getElementById('moduleLanding').classList.contains('hidden')&&app.canCheckProgress();
+}
 trigger.onclick=()=>{
+ if(trigger.hidden||!available())return;
  dismiss();
  const groups=app.progressSections();
  dialog=document.createElement('dialog');
@@ -80,10 +85,12 @@ trigger.onclick=()=>{
  dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
  document.body.append(dialog);dialog.showModal();
 };
-document.addEventListener('bamco:assessment-close',dismiss);
+function reset(){dismiss();trigger.hidden=true}
+document.addEventListener('bamco:assessment-close',reset);
+document.addEventListener('bamco:session-expired',reset);
 function sync(){
  dismiss();
- trigger.hidden=document.body.dataset.view!=='modules'||app.canCheckProgress?.()===false;
+ trigger.hidden=!available();
 }
 document.addEventListener('bamco:render',sync);
 sync();

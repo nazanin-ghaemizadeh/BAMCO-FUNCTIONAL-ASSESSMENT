@@ -38,6 +38,16 @@ function visit(path,url,reply,options={}){
   for(const script of [...d.scripts])if(script.id!=='portal-runtime')w.eval(script.textContent);
   return {w,d,fetched,close:()=>w.close()};
 }
+function caseActions(doc,visible){
+  for(const id of ['caseProgress','expertOpinion']){
+    const button=doc.getElementById(id);
+    assert.equal(button.hidden,!visible,id+' in '+doc.body.dataset.view);
+    if(!visible){
+      button.click();
+      assert(!doc.getElementById(id+'Dialog'));
+    }
+  }
+}
 (async()=>{
   const row={id:'vehicle',title:'QA',status:'active',revision:5};
   const operations=[];
@@ -427,6 +437,7 @@ function visit(path,url,reply,options={}){
     const doc=typed.d;
     await until(()=>!doc.getElementById('caseView').hidden);
     assert.equal(typed.w.location.hash,'');
+    caseActions(doc,true);
     const progress=()=>{
       assert.equal(doc.querySelectorAll('#assessmentPageActions #caseProgress').length,1);
       doc.getElementById('caseProgress').click();
@@ -441,6 +452,7 @@ function visit(path,url,reply,options={}){
     const gates=[...doc.querySelectorAll('#moduleLanding button')];
     assert.deepEqual(gates.map(b=>b.dataset.open),['setup','equipment',mode,undefined]);assert.equal(gates[3].dataset.moduleDashboard,mode);
     gates[2].click();assert.equal(doc.body.dataset.view,'setup');
+    caseActions(doc,false);
     assert.equal(doc.querySelectorAll('#vehicleForm > .formgrid > .field:not([hidden])').length,kind==='drive'||kind==='durability'?7:6);
     assert.equal(doc.getElementById('driveKm').closest('.field').hidden,kind!=='drive');
     assert.equal(doc.querySelector('.durability-planner-setup').hidden,kind!=='durability');
@@ -472,7 +484,7 @@ function visit(path,url,reply,options={}){
       assert.equal(typed.w.BAMCO_ASSESSMENT.drivePlan().length,1);
     }
     assert.deepEqual(stored.config.documentFuel,{urban:9,nonUrban:8,combined:7});
-    assert(stored.setupComplete);assert(doc.getElementById('caseProgress').hidden);assert(doc.querySelector('#finalReview'));
+    assert(stored.setupComplete);caseActions(doc,false);assert(doc.querySelector('#finalReview'));
     if(kind==='durability'){assert.equal(stored.durabilitySchedule.length,84);assert.equal(doc.querySelectorAll('.phase-card').length,4)}
     else assert.equal(stored.durabilitySchedule,undefined);
     assert.equal(doc.getElementById('backModulesBtn').dataset.open,'modules');
@@ -492,7 +504,13 @@ function visit(path,url,reply,options={}){
   const choices=()=>[...d.querySelectorAll('#moduleLanding button')].map(b=>b.dataset.open||b.dataset.moduleDashboard);
   assert.deepEqual(choices(),['setup','equipment','assessmentTypes','results']);
   const click=s=>d.querySelector(s).click();
+  caseActions(d,true);
+  click('[data-open="equipment"]');
+  assert.equal(d.body.dataset.view,'equipment');caseActions(d,false);
+  w.history.back();await until(()=>d.body.dataset.view==='modules');
+  caseActions(d,true);
   click('[data-open="assessmentTypes"]');
+  caseActions(d,false);
   assert.deepEqual(choices(),['driveMenu','durabilityMenu','supplementaryMenu','comprehensiveMenu']);
   for(const mode of ['drive','durability','supplementary','comprehensive']){
     click('[data-open="'+mode+'Menu"]');
@@ -500,7 +518,7 @@ function visit(path,url,reply,options={}){
     assert(d.querySelector('[data-open="'+mode+'"]'));
     click('[data-module-dashboard="'+mode+'"]');
     assert.equal(w.location.hash,'#types/'+mode+'/dashboard');
-    assert(d.getElementById('caseProgress').hidden,mode);
+    caseActions(d,false);
     if(mode==='comprehensive'){
       assert(!d.getElementById('resultsPanel').classList.contains('hidden'));
       assert.equal(w.BAMCO_ASSESSMENT.reportMode(),'comprehensive');
@@ -510,7 +528,7 @@ function visit(path,url,reply,options={}){
     }
     w.history.back();await until(()=>w.location.hash==='#types/'+mode&&choices().length===2);
     assert(d.getElementById('comprehensiveDashboard').hidden);
-    assert(d.getElementById('caseProgress').hidden,mode);
+    caseActions(d,false);
     click('#backModulesBtn');await until(()=>w.location.hash==='#types');
   }
   click('[data-open="comprehensiveMenu"]');
@@ -535,6 +553,7 @@ function visit(path,url,reply,options={}){
   await until(()=>!deepScore.d.getElementById('caseView').hidden);
   assert.equal(deepScore.w.BAMCO_ASSESSMENT.dayContext().section,'scores');
   assert.equal(deepScore.w.BAMCO_ASSESSMENT.dayContext().day,1);
+  caseActions(deepScore.d,false);
   deepScore.close();
   snapshot={};
   const draft=visit('case.html',url,reply);

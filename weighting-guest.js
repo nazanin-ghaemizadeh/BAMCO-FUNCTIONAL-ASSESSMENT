@@ -16,7 +16,7 @@
     note: ['پس از پاسخ به هر بخش، «ذخیره» را بزنید. برای ادامه، همین لینک را در همین مرورگر باز کنید.','Save each section before leaving. To continue, open this link in the same browser.','完成每个部分后请点击“保存”。如需继续，请在同一浏览器中打开此链接。']
   };
   const id = '[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}';
-  const pattern = new RegExp('^#invite/('+id+')/([0-9a-f]{64})(?:/(?:forms|new|e/'+id+'(?:/profile|/g/(?:[0-9]|1[0-5]))?)?)?$');
+  const pattern = new RegExp('^#invite/('+id+')/([0-9a-f]{64})(?:/(?:forms|new|e/'+id+'(?:/profile|/g/(?:[0-9]|1[0-5]))?))?/?$');
   let active, verified = false, generation = 0, language;
   const text = key => labels[key][languages.indexOf(language)];
 
@@ -36,7 +36,7 @@
         if (btn.dataset.language === language) return;
         const url = new URL(location.href);
         url.searchParams.set('lang',btn.dataset.language);
-        history.replaceState(null,'',url);
+        history.replaceState(history.state,'',url);
         boot();
       };
     }
@@ -92,6 +92,7 @@
     localize();
     const match = pattern.exec(location.hash);
     if (!match) { showState('denied'); return; }
+    if (location.hash.endsWith('/')) history.replaceState(history.state,'',location.hash.slice(0,-1));
     const guest = {panel:match[1],invite:match[2]};
     if (active && (active.panel !== guest.panel || active.invite !== guest.invite)) {
       // Reset all in-memory drafts before switching invitation contexts.
@@ -104,16 +105,22 @@
       return;
     }
     const requestRpc = rpcFor(guest);
-    if (!verified) {
+    // A denied response can mean a revoked link or an obsolete browser edit key.
+    // Recheck the invitation itself before offering a fresh form.
+    async function checkInvite(stillCurrent) {
+      verified = false;
       showState('loading');
       const {data,error} = await requestRpc(null,{operation:'check'});
-      if (current !== generation) return;
-      if (error?.code === '42501' || data?.active === false) { showState('denied'); return; }
-      if (!data?.active) { showState('failed',boot); return; }
+      if (current !== generation || !stillCurrent()) return false;
+      if (error?.code === '42501' || data?.active === false) { showState('denied'); return false; }
+      if (data?.active !== true) { showState('failed',boot); return false; }
       verified = true;
+      hint.hidden = false;
+      return true;
     }
+    if (!verified && !await checkInvite(()=>true)) return;
     hint.hidden = false;
-    window.BAMCO_WEIGHTING.mount(host,{language,guest,requestRpc,home:boot});
+    window.BAMCO_WEIGHTING.mount(host,{language,guest,requestRpc,home:boot,checkInvite});
   }
 
   window.addEventListener('popstate',boot);

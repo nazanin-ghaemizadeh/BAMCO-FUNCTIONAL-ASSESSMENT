@@ -19,7 +19,9 @@ async function until(check){
 async function open(id, {history=false,grants=[history?'history':'active','results']}={}){
   const url='https://example.test/case.html?id='+id+(history?'&from=history':'');
   const w=new JSDOM(read('case.html'),{url,runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:new VirtualConsole()}).window;
-  const d=w.document, find=s=>d.querySelector(s), adds=[], reads=[];
+  const d=w.document, find=s=>d.querySelector(s), adds=[], reads=[], changes=[];
+  let confirmed=false, confirmations=0;
+  w.confirm=()=>{confirmations++;return confirmed};
   const row={id,title:'QA',assessment_type:id===caseA?'drive':'static',status:history?'completed':'active',
     revision:1,snapshot:{setupComplete:true,missions:{},records:{}}};
   w.structuredClone=structuredClone;
@@ -57,6 +59,14 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
         return new Promise(resolve=>{resolveList=()=>resolve({data:snapshot})});
       }
     }
+    else if(operation==='update'||operation==='delete'){
+      const entry=entries.find(e=>e.id===args.request_id);
+      assert(entry?.can_edit&&!history);
+      changes.push(operation);
+      if(entry.revision!==args.revision)return {error:{code:'40001',status:409}};
+      if(operation==='delete')entries.splice(entries.indexOf(entry),1);
+      else {assert(args.body.trim());entry.body=args.body;entry.revision++}
+    }
     else {
       adds.push(structuredClone(args));
       assert.equal(operation,'add');
@@ -64,7 +74,7 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
       assert.match(args.request_id,/^[0-9a-f-]{36}$/i);
       assert(args.body.trim());
       if(!entries.some(entry=>entry.id===args.request_id)){
-        entries.unshift({id:args.request_id,body:args.body,author,created_at:new Date(Date.UTC(2026,11,19,7,entries.length)).toISOString()});
+        entries.unshift({id:args.request_id,body:args.body,author,can_edit:true,revision:1,created_at:new Date(Date.UTC(2026,11,19,7,entries.length)).toISOString()});
       }
       // The write committed, but this tab never received its confirmation.
       if(loseReply){loseReply=false;return {error:Error('Lost response')}}
@@ -85,9 +95,9 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
     await until(()=>find(dialog)&&reads.length);
     if(!history)await until(()=>input()&&!input().disabled);
   }
-  function type(text){
-    input().value=text;
-    input().dispatchEvent(new w.Event('input',{bubbles:true}));
+  function type(text,field=input()){
+    field.value=text;
+    field.dispatchEvent(new w.Event('input',{bubbles:true}));
   }
   async function checkEntries(selector){
     await until(()=>entries(selector).length===2);
@@ -100,12 +110,15 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
   }
   async function checkDashboard(){
     find('[data-module-dashboard]').click();
-    assert(button.hidden);
+    assert(button.hidden&&find('#caseProgress').hidden);
     await checkEntries(dashboard);
+    assert(!find('#assessmentDashboard :is([data-expert-edit],[data-expert-delete])'));
     find('[data-report-tab=feedback]').click();
     await checkEntries(dashboard);
+    assert(!find('#assessmentDashboard :is([data-expert-edit],[data-expert-delete])'));
   }
-  return {find,button,input,submit,adds,reads,show,type,entries,checkEntries,checkDashboard,
+  return {find,button,input,submit,adds,reads,changes,show,type,entries,checkEntries,checkDashboard,
+    confirmDelete:()=>{confirmed=true},confirmations:()=>confirmations,
     failNext:()=>{loseReply=true},deferList:()=>{delayList=true},finishList:()=>resolveList(),close:()=>w.close()};
 }
 
@@ -126,14 +139,19 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
   assert.notEqual(editor.adds[1].request_id,editor.adds[2].request_id);
   assert.equal(records.get(caseA).length,2);
   editor.find(dialog+' [data-expert-close]').click();
-  await editor.checkDashboard();editor.close();
+  await editor.checkDashboard();
+  editor.find('#backModulesBtn').click();
+  await until(()=>!editor.button.hidden&&!editor.find('#caseProgress').hidden);
+  editor.close();
 
   // An older record may have been stored with a combining hamza.
   const legacy=records.get(caseA)[1];
   legacy.body=first+'\u0654';
+  legacy.can_edit=false;
   const reopened=await open(caseA);
   await reopened.show();await reopened.checkEntries(dialog);
   assert.equal(reopened.entries(dialog)[1].querySelector('.expert-body').textContent,first);
+  assert(!reopened.entries(dialog)[1].querySelector('[data-expert-edit],[data-expert-delete]'));
   reopened.find(dialog+' [data-expert-close]').click();
   await reopened.checkDashboard();assert(reopened.reads.length);
   assert.equal(reopened.entries(dashboard)[1].querySelector('.expert-body').textContent,first);
@@ -150,15 +168,52 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
   await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(other.entries(dialog).length,1,'Late list response replaced the new opinion');
   assert.equal(records.get(caseA).length,2);
+  const item=s=>other.entries(dialog)[0]?.querySelector(s);
+  const note=records.get(caseB)[0], original=note.body;
+  const bullets='نقاط قوت\n• فرمان نرم\n• ترمز مناسب\nنقاط ضعف\n• لرزش';
+  item('[data-expert-edit]').click();
+  assert.equal(item('textarea').value,original);
+  other.type(bullets,item('textarea'));item('[data-expert-cancel]').click();
+  assert.equal(note.body,original);assert.deepEqual(other.changes,[]);
+  item('[data-expert-edit]').click();
+  other.type(bullets,item('textarea'));item('[data-expert-save]').click();
+  await until(()=>item('li')&&!item('textarea'));
+  assert.equal(note.body,bullets);assert.equal(note.revision,2);
+  assert.deepEqual([...other.entries(dialog)[0].querySelectorAll('li')].map(li=>li.textContent),['فرمان نرم','ترمز مناسب','لرزش']);
+  item('[data-expert-delete]').click();
+  assert.equal(other.confirmations(),1);assert.deepEqual(other.changes,['update']);
+
+  // Another editor saved after this tab loaded. Preserve the unsaved draft.
+  item('[data-expert-edit]').click();
+  const draft='یادداشت جدید';
+  other.type(draft,item('textarea'));note.revision++;
+  item('[data-expert-save]').click();
+  await until(()=>other.changes.length===2&&item('textarea')&&!item('textarea').disabled);
+  assert.equal(item('textarea').value,draft);assert.equal(note.body,bullets);
   other.close();
+
+  const refreshed=await open(caseB,{grants:['active','static','results']});
+  refreshed.find('[data-module-dashboard]').click();
+  await until(()=>refreshed.entries(dashboard).length===1);
+  assert.equal(refreshed.entries(dashboard)[0].querySelectorAll('li').length,3);
+  refreshed.find('#backModulesBtn').click();
+  await until(()=>!refreshed.button.hidden);
+  await refreshed.show();
+  await until(()=>refreshed.find(dialog+' [data-expert-delete]'));
+  refreshed.confirmDelete();refreshed.find(dialog+' [data-expert-delete]').click();
+  await until(()=>!refreshed.entries(dialog).length);
+  assert.equal(refreshed.confirmations(),1);assert.deepEqual(refreshed.changes,['delete']);
+  assert.equal(records.get(caseB).length,0);assert.equal(records.get(caseA).length,2);
+  refreshed.close();
 
   const archived=await open(caseA,{history:true});
   await archived.show();await archived.checkEntries(dialog);
+  assert(!archived.find(dialog+' :is([data-expert-edit],[data-expert-delete])'));
   assert(!archived.input()||archived.input().disabled||archived.input().readOnly);
   assert(!archived.submit()||archived.submit().disabled||archived.submit().hidden);
   assert.equal(archived.adds.length,0);archived.close();
 
   const limited=await open(caseA,{grants:['active','equipment','equipment-custom']});
   assert(limited.button.hidden);assert.equal(limited.reads.length,0);limited.close();
-  console.log('PASS expert opinions: retry, multiple entries, safe text, dashboard, reload, case isolation, history and permissions.');
+  console.log('PASS expert opinions: retry, edit conflicts, delete, lists, safe text, dashboard, navigation, case isolation, history and permissions.');
 })().catch(error=>{console.error(error);process.exit(1)});

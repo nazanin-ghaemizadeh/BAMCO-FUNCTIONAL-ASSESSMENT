@@ -2,6 +2,82 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {JSDOM} = require('jsdom');
 
+async function guestTests(){
+  const panel='11111111-1111-4111-8111-111111111111',id='22222222-2222-4222-8222-222222222222';
+  const prefix='bamco-bwm-guest:'+panel+':',edit='a'.repeat(64),root='#invite/'+panel+'/'+'b'.repeat(64);
+  const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+  async function guest({path='',language='fa',respondent=JSON.stringify(id),key=JSON.stringify(edit),
+    checks=[true,true],open='42501'}={}){
+    const w=new JSDOM(fs.readFileSync('expert.html','utf8'),{
+      url:'https://example.test/assessment/expert.html?lang='+language+root+path,runScripts:'outside-only'
+    }).window;
+    const get=selector=>w.document.querySelector(selector),calls=[];
+    w.scrollTo=()=>{};
+    if(respondent!==null)w.localStorage.setItem(prefix+'respondent',respondent);
+    if(key!==null)w.localStorage.setItem(prefix+'edit/'+id,key);
+    w.fetch=async(url,options)=>{
+      const {operation,args}=JSON.parse(options.body);
+      calls.push(operation);
+      if(operation==='check'){
+        const active=checks.shift();
+        if(active==='offline')throw Error('offline');
+        return {ok:true,json:async()=>({active})};
+      }
+      if(operation==='open'&&args.id===id&&args.key===edit&&open==='ok')
+        return {ok:true,json:async()=>({id,profile:{name:'Example'},forms:{},weights:{}})};
+      return {ok:false,json:async()=>({code:open})};
+    };
+    for(const file of ['weighting-catalog.js','weighting-content.js','weighting.js','weighting-guest.js'])
+      w.eval(fs.readFileSync(file,'utf8'));
+    await tick();
+    return {get,calls,w,click:async selector=>{get(selector).click();await tick()}};
+  }
+  const active=await guest({path:'/'});
+  assert.deepEqual(active.calls,['check','open','check']);
+  assert.match(active.get('[role=alert]').textContent,/لینک فعال است/);
+  assert.equal(active.w.location.hash,root);
+  await active.click('.bw-guest-home .bw-new-form');
+  assert(active.get('.bw-fields input'));
+  await active.click('[data-language=en]');
+  assert(active.get('.bw-fields input'));
+  assert.deepEqual(active.calls,['check','open','check'],'Do not submit a profile or repeat open on a language change');
+  assert.equal(active.w.localStorage.getItem(prefix+'edit/'+id),JSON.stringify(edit));
+  assert.equal(active.w.localStorage.getItem(prefix+'respondent'),JSON.stringify(id));
+  active.w.close();
+  for(const settings of [{key:null},{key:'{'},{respondent:'{'},{respondent:'"bad-id"'}]){
+    const page=await guest({...settings,language:'zh'});
+    assert.match(page.get('[role=alert]').textContent,/链接有效/);
+    await page.click('.bw-new-form');
+    assert(page.get('.bw-fields input'));
+    assert.deepEqual(page.calls,['check']);
+    page.w.close();
+  }
+  const revoked=await guest({checks:[true,false]});
+  assert.match(revoked.get('[role=alert]').textContent,/غیرفعال/);
+  assert(!revoked.get('.bw-new-form'));
+  revoked.w.close();
+  const offline=await guest({checks:[true,'offline',true,true],language:'en'});
+  assert.match(offline.get('[role=alert]').textContent,/connection/);
+  assert(!offline.get('.bw-new-form'));
+  await offline.click('.guest-state button');
+  assert.match(offline.get('[role=alert]').textContent,/link is active/);
+  offline.w.close();
+  const network=await guest({open:'network'});
+  assert(!network.get('.bw-new-form'));
+  await network.click('.assessment-back-action');
+  assert.equal(network.w.location.hash,root+'/forms');
+  assert.deepEqual(network.calls,['check','open']);
+  network.w.close();
+  const existing=await guest({open:'ok',path:'/new'});
+  assert(existing.get('.bw-main-tile'));
+  assert.deepEqual(existing.calls,['check','open']);
+  existing.w.close();
+  const fresh=await guest({respondent:null,key:null});
+  assert(fresh.get('.bw-fields input'));
+  assert.deepEqual(fresh.calls,['check']);
+  fresh.w.close();
+}
+
 (async () => {
   const w = new JSDOM('<main></main>', {
     url:'https://example.test/assessment/?view=weighting#forms',runScripts:'outside-only'
@@ -83,5 +159,6 @@ const {JSDOM} = require('jsdom');
   assert(!get('.bw-copy-invite'));
   assert.equal(issued.length,2);
   w.close();
-  console.log('PASS invitation dialog, copy, reopen, second invitation and scoped revocation.');
+  await guestTests();
+  console.log('PASS invitation dialog, copy, scoped revocation, guest resume, recovery and retry.');
 })().catch(error=>{console.error(error);process.exitCode=1});

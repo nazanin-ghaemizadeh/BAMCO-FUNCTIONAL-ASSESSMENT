@@ -75,12 +75,12 @@ function known(type) {
 function secret() {return Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('')}
 function link(path) {
   const url=new URL(location.href);
-  if(service.guest)url.hash='invite/'+service.guest.panel+'/'+service.guest.invite+'/'+path;
+  if(service.guest)url.hash='invite/'+service.guest.panel+'/'+service.guest.invite+(path?'/'+path:'');
   else{url.searchParams.set('view','weighting');url.hash=path}
   return url.href;
 }
-function go(path,replace=false) {
-  history[replace?'replaceState':'pushState'](null,'',link(path));
+function go(path,replace=false,state=null) {
+  history[replace?'replaceState':'pushState'](state,'',link(path));
   draw();window.scrollTo({top:0,behavior:'instant'});
 }
 function panel() { const id=stored('active');return id?stored('panel/'+id):null }
@@ -332,8 +332,33 @@ function invitationBox(v,toolbar){
     content.querySelector('.bw-copy-invite,.bw-add-invite')?.focus({preventScroll:true});
   }
 }
-function guestHome(){
-  const id=stored('respondent');
+// Never infer a respondent or an edit credential from a shared link.
+function guestAccess(){
+  try{
+    const id=stored('respondent');
+    if(id===null)return {};
+    if(typeof id==='string'&&uuid.test(id)){
+      const key=stored('edit/'+id);
+      if(typeof key==='string'&&token.test(key))return {id,key};
+    }
+  }catch(error){if(error.name!=='SyntaxError')throw error}
+  return null;
+}
+function guestRecovery(){
+  const section=el('section',null,'surface bw-card bw-guest-home');
+  const message=el('p',text(
+    'لینک فعال است، اما پاسخ قبلی در این مرورگر باز نشد. دوباره تلاش کنید یا یک پرسش‌نامه جدید باز کنید. پاسخ‌های قبلی حذف نمی‌شوند.',
+    'This link is active, but this browser could not reopen your previous response. Try again or open a new questionnaire. Previous answers will not be deleted.',
+    '链接有效，但此浏览器无法重新打开之前的答卷。请重试或打开新问卷。之前的回答不会被删除。'));
+  message.setAttribute('role','alert');
+  // The choice applies only to this history entry. Keep the old edit key and
+  // respondent pointer until the user actually submits a new profile.
+  const start=action(text('باز کردن پرسش‌نامه جدید','Open a new questionnaire','打开新问卷'),
+    ()=>go('new',false,{newResponse:true}),'assessment-action assessment-create-action bw-new-form');
+  section.append(message,action(tr('retry'),()=>draw()),start);
+  host.replaceChildren(el('h1',tr('forms'),'gate-title welcome-title'),section);
+}
+function guestHome(id){
   if(!id)return go('new',true);
   const section=el('section',null,'surface bw-card bw-guest-home');
   const resume=action(text('ادامه‌ی پرسش‌نامه','Resume questionnaire','继续填写'),()=>go('e/'+id),'assessment-action assessment-create-action');
@@ -691,30 +716,42 @@ function consume(route) {
 async function draw(){
   const v=++version;
   try{
-    let route;
+    let route,access;
     if(service.guest){
       const guestPrefix='#invite/'+service.guest.panel+'/'+service.guest.invite;
       if(!location.hash.startsWith(guestPrefix))throw Object.assign(new Error(),{code:'42501'});
       route=location.hash.slice(guestPrefix.length+1);
-      const current=stored('respondent');
-      if(!route||(route==='new'&&current))route=current?'e/'+current:'new';
-      if(route!=='new'&&route!=='forms'&&(!current||route.split('/')[0]!=='e'||route.split('/')[1]!==current))return go('forms',true);
+      if(route!=='new'||!history.state?.newResponse){
+        access=guestAccess();
+        if(!access)return guestRecovery();
+        const current=access.id;
+        if(!route||(route==='new'&&current))route=current?'e/'+current:'new';
+        if(route!=='new'&&route!=='forms'&&(!current||route.split('/')[0]!=='e'||route.split('/')[1]!==current))return go('forms',true);
+      }
     }else route=consume(location.hash.slice(1));
     if(route!==activeRoute){editing=null;pendingNew=null;activeRoute=route}
     if(!route)return overview();
-    if(route==='forms')return service.guest?guestHome():await listForms(v);
+    if(route==='forms')return service.guest?guestHome(access.id):await listForms(v);
     if(route==='new')return profileUI(null);
     if(route==='results')return await results(v);
     if(route==='classic'||route==='sample')return go('results',true);
     const [kind,id,section,index]=route.split('/');
     if(kind!=='e'||!uuid.test(id))return go('',true);
     header(tr('forms'),()=>go('forms'));reportStatus(host,tr('load'));
-    const rec=await rpc('open',auth(id));if(v!==version||!host.isConnected)return;
+    let rec;
+    try{rec=await rpc('open',access||auth(id))}
+    catch(error){
+      if(!service.guest||error.code!=='42501')throw error;
+      const current=()=>v===version&&host.isConnected;
+      if(current()&&await service.checkInvite(current)&&current())guestRecovery();
+      return;
+    }
+    if(v!==version||!host.isConnected)return;
     if(section==='profile'&&!rec.readOnly)profileUI(rec);
     else if(section==='g'&&/^(?:0|[1-9]\d*)$/.test(index)&&+index<=groupCount())groupForm(rec,+index);
     else if(section==='sub'||section==='g')return go('e/'+id,true);
     else dossier(rec);
-  }catch(e){if(v===version&&host.isConnected){header(tr(activeRoute==='results'?'results':'forms'),()=>go(''));errorBox(host,e,()=>{editing=null;draw()})}}
+  }catch(e){if(v===version&&host.isConnected){header(tr(activeRoute==='results'?'results':'forms'),()=>go(service.guest?'forms':''));errorBox(host,e,()=>{editing=null;draw()})}}
 }
 window.BAMCO_WEIGHTING={mount(container,options){
   host=container;service=options;language=options.language;li=['fa','en','zh'].indexOf(language);

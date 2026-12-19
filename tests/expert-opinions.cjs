@@ -5,7 +5,7 @@ const read = file=>fs.readFileSync(file,'utf8');
 const caseA='11111111-1111-4111-a111-111111111111', caseB='22222222-2222-4222-a222-222222222222';
 const author='کارشناس نمونه';
 const first='بررسی در مسیر کوهستانی\nمتن <em>آزمایشی</em> & نتیجه';
-const second='تکمیل آزمایش رانندگی';
+const second='تکمیل آزمایش رانندگی · ۲\nبررسی حالت 4L';
 const records=new Map([[caseA,[]],[caseB,[]]]);
 const dialog='#expertOpinionDialog[open]', dashboard='#assessmentDashboard [data-expert-opinions]';
 async function until(check){

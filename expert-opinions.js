@@ -54,7 +54,8 @@
       const author=element('bdi',entry.author),at=element('time',dateFormat.format(new Date(entry.created_at)));
       at.dateTime=entry.created_at;
       meta.append(author,at);
-      const note=element('p',entry.body,'expert-body');note.dir='auto';
+      // Preserve the author's numbering even when a model code contains Latin letters.
+      const note=element('p',entry.body,'expert-body report-user-text');note.dir='auto';
       row.append(meta,note);host.append(row);
     }
     host.scrollTop=0;

@@ -32,13 +32,15 @@ function normalizeConfig(config={},complete=false){
  return result;
 }
 function twoDifferentials(){return conf().twoDiff==='yes'}
-const state={config:{...defaultConfig},tab:'setup',driveDay:1,durDay:1,category:'همه',query:'',loadFilter:'',roadFilter:'',page:0,records:{},mileage:{drive:{},durability:{}},setupComplete:false};
+const questionDefaults={questionStatus:'all',scoreFilter:'',evidenceFilter:''};
+const state={config:{...defaultConfig},tab:'setup',driveDay:1,durDay:1,category:'همه',query:'',loadFilter:'',roadFilter:'',...questionDefaults,page:0,records:{},mileage:{drive:{},durability:{}},setupComplete:false};
 function sourceFields(t){return {load:(t.loadConditions??window.BAMCO_WORKBOOK?.tests[t.sourceId]?.loads??[]).join(" / ")}}
 const categories=[...new Set(DB.tests.map(x=>x.cat))];
 const testById=new Map(DB.tests.map(x=>[x.id,x]));
 const lookupTest=testById.get.bind(testById);testById.get=id=>lookupTest(id)||lookupTest(String(id).split('@')[0])||staticCustomTests().find(t=>t.id===id);
 const byId=id=>document.getElementById(id);
 const num=v=>Number(typeof v==='string'?v.replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,]/g,'').replace('٫','.'):v);
+const validScore=value=>num(value)>=1&&num(value)<=10;
 const numberFormats={fa:new Intl.NumberFormat('fa-IR',{maximumFractionDigits:3}),en:new Intl.NumberFormat('en-US',{maximumFractionDigits:3})};
 const number=n=>numberFormats[window.BAMCO_I18N?.language==='fa'||!window.BAMCO_I18N?'fa':'en'].format(num(n||0)).replace(/٫/g,'.').replace(/٬/g,',');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -574,9 +576,10 @@ document.addEventListener('submit',e=>{if(e.target.id!=='routeEditor')return;e.p
  }catch(error){toast(error.message)}
 });
 
-function renderCategories(items){
+function renderCategories(items,available=items){
+const visible=new Set(available.map(t=>t.cat));
 const grouped=new Map();items.forEach(t=>grouped.set(t.cat,(grouped.get(t.cat)||0)+1));
-byId('categories').innerHTML=['<button class="cat-item '+(state.category==='همه'?'active':'')+'" data-category="همه"><span>همه شاخص‌ها</span><span>'+number(items.length)+'</span></button>'].concat([...new Set([...categories,...grouped.keys()])].filter(c=>grouped.has(c)).map(c=>'<button class="cat-item '+(state.category===c?'active':'')+'" data-category="'+esc(c)+'"><span>'+esc(c)+'</span><span>'+number(grouped.get(c))+'</span></button>')).join('')
+byId('categories').innerHTML=['<button class="cat-item '+(state.category==='همه'?'active':'')+'" data-category="همه"><span>همه شاخص‌ها</span><span>'+numberFormats.fa.format(items.length)+'</span></button>'].concat([...new Set([...categories,...visible])].filter(c=>visible.has(c)).map(c=>'<button class="cat-item '+(state.category===c?'active':'')+'" data-category="'+esc(c)+'"><span>'+esc(c)+'</span><span>'+numberFormats.fa.format(grouped.get(c)||0)+'</span></button>')).join('')
 }
 
 function comprehensiveDays(){
@@ -802,12 +805,19 @@ function reviewContext(){
   }
  };
 }
-function questionCard(t,compact=false,print=false){
+function questionCard(t,compact=false,print=false,removed=false){
 let html='';
 const rec=record(t),colors=scoreColors;
-if(!compact)html+='<article class="question '+(t.id.startsWith('CUSTOM-')?'user-authored':'')+'" id="q-'+esc(t.id)+'"><div class="question-head"><div><div class="test-hierarchy"><span>شاخص: '+esc(fa(t.cat))+'</span><span>زیرشاخص: '+esc(fa(t.sub))+'</span></div><h3>'+esc(fa(t.name))+'</h3></div>'+(!print?excludeButton(t):'')+'</div>';
+if(!compact)html+='<article class="question '+(t.id.startsWith('CUSTOM-')?'user-authored':'')+'" id="q-'+esc(t.id)+'"><div class="question-head"><div><div class="test-hierarchy"><span>شاخص: '+esc(fa(t.cat))+'</span><span>زیرشاخص: '+esc(fa(t.sub))+'</span></div><h3>'+esc(fa(t.name))+'</h3></div>'+(removed&&!readOnly?'<button type="button" class="secondary" data-restore-test="'+esc(t.id)+'">بازگردانی</button>':!removed&&!print?excludeButton(t):'')+'</div>';
 const extra=sourceFields(t);const details=[['شرایط آزمون',t.profile],...(['durability','comprehensive'].includes(state.tab)?[['حالت بار',extra.load]]:[]),['روش سنجش',t.measure]];
 html+='<dl class="test-conditions">'+details.filter(([label,value])=>value!==undefined&&value!==null&&String(value).trim()!=='').map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(fa(value))+'</dd></div>').join('')+'</dl>';
+if(removed){
+ const previous=validScore(rec.score)?'<span>نمره پیش از حذف</span> <b>'+numberFormats.fa.format(num(rec.score))+'</b>':'<span>بدون پاسخ</span>';
+ const picture=typeof rec.photo==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(rec.photo);
+ return html+'<div class="removed-answer"><div>'+previous+'</div>'+
+  (rec.note?'<p class="report-user-text" dir="auto">'+esc(fa(rec.note))+'</p>':'')+
+  (picture?'<img loading="lazy" src="'+esc(rec.photo)+'" alt="تصویر آزمون">':'')+'</div></article>';
+}
 html+='<div class="scores" role="group" aria-label="نمره آزمون از ۱ تا ۱۰">';
 for(let i=1;i<=10;i++){let c=colors[i];html+='<button class="score '+(num(rec.score)===i?'selected':'')+'" data-score="'+i+'" data-test="'+esc(t.id)+'" title="'+esc(scoreWords[i])+'" style="--score-bg:'+c[0]+';--score-border:'+c[1]+';--score-text:'+c[2]+'"><strong>'+number(i)+'</strong><small>'+esc(scoreWords[i])+'</small></button>'}
 html+='</div><details class="assessment-attachment" '+(rec.note||rec.photo?'open':'')+'><summary><span class="attachment-plus" aria-hidden="true">+</span>افزودن یادداشت یا تصویر</summary><div class="note-wrap"><div class="note-actions"><label class="label-block" for="note-'+esc(t.id)+'">یادداشت ارزیاب</label><span class="tiny">در صورت نیاز تصویر هم پیوست کنید.</span></div><textarea id="note-'+esc(t.id)+'" data-note="'+esc(t.id)+'" placeholder="مشاهده، ایراد یا نکته قابل پیگیری را ثبت کنید...">'+esc(rec.note||'')+'</textarea><div class="note-actions"><label class="photo-picker"><input class="photo-input" type="file" accept="image/*" data-photo="'+esc(t.id)+'" aria-label="انتخاب تصویر آزمون"><span class="photo-picker-button">انتخاب تصویر</span><span class="photo-file-name">'+(rec.photo?'تصویر ثبت شده است':'تصویری انتخاب نشده است')+'</span></label>'+(rec.photo?'<img src="'+rec.photo+'" alt="تصویر ثبت‌شده برای آزمون">':'')+'</div></div></details>'
@@ -818,12 +828,11 @@ return compact?html:html+'</article>';
 function progressSections(){
  const groups=[];
  const data=workingSnapshot(),records=data.records;
- const valid=value=>num(value)>=1&&num(value)<=10;
  const count=(key,items,extra=[])=>{
   items=items.filter(t=>!excluded(key,t.id));extra=extra.filter(t=>!excluded(key,t.id));
   return {
   total:items.length+extra.length,
-  answered:items.filter(t=>valid(records[key+':'+t.id]?.score)).length+extra.filter(t=>valid(t.score)).length,
+  answered:items.filter(t=>validScore(records[key+':'+t.id]?.score)).length+extra.filter(t=>validScore(t.score)).length,
   draft:draft?.key===key&&Boolean(Object.keys(draft.records).length||Object.keys(draft.missions).length||draft.pictures.size)
   };
  };
@@ -884,28 +893,106 @@ function questionPager(page,pages){
 function jumpToQuestions(page){
  state.page=page;renderQuestions();byId('questionsPanel').scrollIntoView({behavior:'smooth',block:'start'});
 }
+const filterLabels={
+ 'وضعیت پاسخ':['Response status','作答状态'],'سوالات فعال':['Active questions','有效问题'],
+ 'پاسخ‌داده‌شده':['Answered','已作答'],'بدون پاسخ':['Unanswered','未作答'],'حذف‌شده‌ها':['Excluded','已排除'],
+ 'بازگردانی':['Restore','恢复'],'نمره پیش از حذف':['Previous score','排除前评分'],'تصویر آزمون':['Test photo','测试照片'],
+ 'نمره':['Score','评分'],'همه نمره‌ها':['All scores','全部评分'],
+ 'نقطه ضعف (۱ تا ۳)':['Weakness (1–3)','弱项（1–3）'],
+ 'نیازمند بهبود (۴ تا ۷)':['Needs improvement (4–7)','需改进（4–7）'],
+ 'نقطه قوت (۸ تا ۱۰)':['Strength (8–10)','优势（8–10）'],
+ 'یادداشت و تصویر':['Notes and photos','备注与图片'],'همه موارد':['All items','全部'],
+ 'دارای یادداشت':['With note','有备注'],'دارای تصویر':['With photo','有图片'],
+ 'بدون یادداشت و تصویر':['No note or photo','无备注和图片'],'پاک کردن فیلترها':['Clear filters','清除筛选']
+};
+for(const [source,[en,zh]] of Object.entries(filterLabels)){
+ const catalogs=window.BAMCO_TRANSLATIONS;
+ if(catalogs?.en)catalogs.en[source]??=en;
+ if(catalogs?.zh)catalogs.zh[source]??=zh;
+}
+const option=(value,label,selected)=>'<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(label)+'</option>';
+function scoreOptions(selected='',translate=value=>value){
+ const items=[['','همه نمره‌ها'],['weakness','نقطه ضعف (۱ تا ۳)'],['review','نیازمند بهبود (۴ تا ۷)'],['strength','نقطه قوت (۸ تا ۱۰)']];
+ for(let i=1;i<=10;i++)items.push([String(i),numberFormats.fa.format(i)]);
+ return items.map(([value,label])=>option(value,translate(label),selected)).join('');
+}
+// Keep the unanswered count available even with a score selected. Opening it clears the score.
+function questionGroups(rows,score){
+ const groups={all:[],answered:[],open:[],removed:[]};
+ const exact=Number(score);
+ for(const row of rows){
+  const answered=validScore(row.score);
+  if(!row.excluded&&!answered)groups.open.push(row);
+  if(score){
+   if(!answered)continue;
+   const value=num(row.score);
+   if(exact?value!==exact:window.BAMCO_REVIEW_CONTRACT.band(value)!==score)continue;
+  }
+  if(row.excluded)groups.removed.push(row);
+  else{
+   groups.all.push(row);
+   if(answered)groups.answered.push(row);
+  }
+ }
+ return groups;
+}
+function matchesEvidence(rec){
+ const note=!!String(rec.note??'').trim(),photo=!!rec.photo;
+ switch(state.evidenceFilter){
+  case 'note':return note;
+  case 'photo':return photo;
+  case 'none':return !note&&!photo;
+  default:return true;
+ }
+}
+function comprehensiveFilters(all,counts,bank){
+ const statuses={all:'سوالات فعال',answered:'پاسخ‌داده‌شده',open:'بدون پاسخ',removed:'حذف‌شده‌ها'};
+ const evidence=[['','همه موارد'],['note','دارای یادداشت'],['photo','دارای تصویر'],['none','بدون یادداشت و تصویر']];
+ let html='<div class="comprehensive-filters question-filters"><div class="question-status" role="group" aria-label="وضعیت پاسخ">'+
+  Object.entries(statuses).map(([key,label])=>'<button type="button" data-question-status="'+key+'" aria-pressed="'+(state.questionStatus===key)+'"><span>'+label+'</span> <b>'+numberFormats.fa.format(counts[key])+'</b></button>').join('')+'</div>'+
+  '<label for="comprehensiveScore">نمره<select id="comprehensiveScore">'+scoreOptions(state.scoreFilter)+'</select></label>'+
+  '<label for="comprehensiveEvidence">یادداشت و تصویر<select id="comprehensiveEvidence">'+evidence.map(([value,label])=>option(value,label,state.evidenceFilter)).join('')+'</select></label>';
+ if(bank){
+  const loads=[...new Set(all.flatMap(bank.loads))];
+  const roads=Object.entries(bank.routeNames).filter(([id])=>all.some(test=>bank.roads(test).includes(id)));
+  html+='<label for="comprehensiveLoad">'+bank.label('loads')+'<select id="comprehensiveLoad">'+option('',bank.label('allLoads'),state.loadFilter)+loads.map(value=>option(value,value,state.loadFilter)).join('')+'</select></label>'+
+   '<label for="comprehensiveRoad">'+bank.label('roads')+'<select id="comprehensiveRoad">'+option('',bank.label('allRoads'),state.roadFilter)+roads.map(([id])=>option(id,bank.label(id),state.roadFilter)).join('')+'</select></label>';
+ }
+ return html+'<button type="button" class="secondary" data-clear-question-filters>پاک کردن فیلترها</button></div>';
+}
 function renderQuestions(){
-const all=dayItems();
+const comprehensive=state.tab==='comprehensive',all=comprehensive?scheduledItems():dayItems();
 if(state.category!=='همه'&&!all.some(t=>t.cat===state.category))state.category='همه';
-renderCategories(all);
 const searchText=window.BAMCO_I18N?.searchable || (values=>values.join(' '));
 const q=fa(state.query).toLowerCase();
 const bank=window.BAMCO_QUESTION_BANK;
-const filtered=all.filter(t=>(state.category==='همه'||t.cat===state.category)&&(!q||fa(searchText([t.id,t.cat,t.sub,t.name])).toLowerCase().includes(q))&&(state.tab!=='comprehensive'||!bank||bank.matches(t,state.loadFilter,state.roadFilter)));
+const inCategory=t=>state.category==='همه'||t.cat===state.category;
+const found=all.filter(t=>!q||fa(searchText([t.id,t.cat,t.sub,t.name])).toLowerCase().includes(q));
+let matching=found,controls='';
+if(comprehensive){
+ const key=scoreContext().key,rows=[];
+ for(const test of found){
+  if(bank&&!bank.matches(test,state.loadFilter,state.roadFilter))continue;
+  const rec=record(test);
+  if(matchesEvidence(rec))rows.push({test,score:rec.score,excluded:excluded(key,test.id)});
+ }
+ const groups=questionGroups(rows,state.scoreFilter);
+ matching=groups[state.questionStatus].map(row=>row.test);
+ const counts=Object.fromEntries(Object.entries(groups).map(([status,items])=>[status,items.filter(row=>inCategory(row.test)).length]));
+ controls=comprehensiveFilters(all,counts,bank);
+}
+renderCategories(comprehensive?matching:all,all);
+const filtered=matching.filter(inCategory);
 const size=12,pages=Math.max(1,Math.ceil(filtered.length/size)),page=Math.min(state.page,pages-1);state.page=page;
 const select=filtered.slice(page*size,(page+1)*size);
 let html='<div class="section-heading"><div><h2>فهرست آزمون‌های '+(state.tab==='drive'?'قابلیت رانندگی':state.tab==='durability'?'دوام عملکردی':state.tab==='comprehensive'?'ارزیابی جامع خودرو':'استاتیک')+'</h2><p>'+number(all.length)+' آزمون در این بخش · '+number(filtered.length)+' مورد مطابق فیلتر</p></div><input class="search" id="questionSearch" placeholder="جست‌وجوی شاخص یا عنوان آزمون" value="'+esc(state.query)+'"></div>';
-if(state.tab==='comprehensive'&&bank){
- const loads=[...new Set(all.flatMap(bank.loads))];
- const roads=Object.entries(bank.routeNames).filter(([id])=>all.some(test=>bank.roads(test).includes(id)));
- const option=(value,label,selected)=>'<option value="'+esc(value)+'" '+(value===selected?'selected':'')+'>'+esc(label)+'</option>';
- html+='<div class="comprehensive-filters"><label for="comprehensiveLoad">'+bank.label('loads')+'<select id="comprehensiveLoad">'+option('',bank.label('allLoads'),state.loadFilter)+loads.map(value=>option(value,value,state.loadFilter)).join('')+'</select></label><label for="comprehensiveRoad">'+bank.label('roads')+'<select id="comprehensiveRoad">'+option('',bank.label('allRoads'),state.roadFilter)+roads.map(([id])=>option(id,bank.label(id),state.roadFilter)).join('')+'</select></label><button type="button" class="secondary" data-clear-question-filters>'+bank.label('clearFilters')+'</button></div>';
-}
+html+=controls;
 if(state.tab==='durability'&&dayScreen!=='phaseScores'&&!Object.hasOwn(state.mileage.durability,state.durDay))html+='<p class="notice">پیش‌نمایش آزمون‌ها بر اساس برنامه است؛ برای ثبت نمره ابتدا پیمایش واقعی روز را ذخیره کنید.</p>';
 if(!select.length)html+='<div class="empty">آزمونی مطابق فیلتر یا روز انتخاب‌شده پیدا نشد.</div>';
-for(const t of select)html+=questionCard(t);
+for(const t of select)html+=questionCard(t,false,false,comprehensive&&state.questionStatus==='removed');
 html+='<div class="toolbar"><button class="secondary" data-pagejump="'+(page-1)+'" '+(page===0?'disabled':'')+'>صفحه قبل</button>'+questionPager(page,pages)+'<button class="secondary" data-pagejump="'+(page+1)+'" '+(page>=pages-1?'disabled':'')+'>صفحه بعد</button></div>';
 byId('questionsPanel').innerHTML=html+(state.tab==='supplementary'?staticTestForm():'');
+if(readOnly)byId('questionsPanel').querySelectorAll('[data-score],[data-note],[data-photo]').forEach(el=>el.disabled=true);
 window.BAMCO_DROPDOWNS?.(byId('questionsPanel'))
 }
 
@@ -1039,7 +1126,7 @@ function activatePage(page){
  const keepFilters=state.tab==='comprehensive'&&page.tab==='comprehensive';
  dashboardModule=page.scope;
  state.tab=page.scope?'results':page.tab;
- dayScreen=page.tab==='comprehensive'?'menu':phases&&page.tab==='durability'?'phases':'days';if(!keepFilters){state.query='';state.category='همه';}state.page=0;
+ dayScreen=page.tab==='comprehensive'?'menu':phases&&page.tab==='durability'?'phases':'days';if(!keepFilters){state.query='';state.category='همه';Object.assign(state,questionDefaults)}state.page=0;
 }
 function renderResults(){
  byId('resultsPanel').innerHTML='<div class="toolbar"><button type="button" class="secondary" data-dashboard-pdf>گزارش ارزیابی</button></div><div id="assessmentDashboard"></div>';
@@ -1361,6 +1448,16 @@ if(el.dataset.day){
  if(state.tab==='drive')state.driveDay=day;else state.durDay=day;
  state.page=0;state.category='همه';state.query='';navigateDay('menu');return;
 }
+if(el.dataset.questionStatus&&state.tab==='comprehensive'&&dayScreen==='scores'){
+ state.questionStatus=el.dataset.questionStatus;
+ if(state.questionStatus==='open')state.scoreFilter='';
+ state.page=0;renderQuestions();byId('questionsPanel').querySelector('[data-question-status][aria-pressed=true]')?.focus({preventScroll:true});return;
+}
+if(el.dataset.restoreTest&&state.tab==='comprehensive'&&dayScreen==='scores'&&!readOnly){
+ const ctx=reviewContext(),row=ctx.rows().find(r=>r.key==='comprehensive:general'&&r.test.id===el.dataset.restoreTest&&r.excluded);
+ if(row&&ctx.setExcluded(row,false))render();
+ return;
+}
 if(el.dataset.category){state.category=el.dataset.category;state.page=0;render();return}
 if(el.dataset.score){if(!readOnly)updateRating(el);return}
 if(el.dataset.pagejump){jumpToQuestions(num(el.dataset.pagejump));return}
@@ -1372,12 +1469,18 @@ document.addEventListener('input',e=>{const el=e.target;if(readOnly||scoreContex
 document.addEventListener('change',e=>{const el=e.target;if(readOnly||scoreContext()?.section!=='scores')return;if(el.dataset.note){const t=testById.get(el.dataset.note);if(!t)return;if(record(t).note!==el.value)edit('records',ratedKey(t),{...record(t),note:el.value,updatedAt:new Date().toISOString()});return}if(el.dataset.photo){uploadPicture(el.files?.[0],el.dataset.photo);return}});
 document.addEventListener('change',e=>{
  if(e.target.id==='questionPage'){jumpToQuestions(e.target.selectedIndex);return}
- const key={comprehensiveLoad:'loadFilter',comprehensiveRoad:'roadFilter'}[e.target.id];
- if(key){state[key]=e.target.value;state.page=0;renderQuestions()}
+ const key={comprehensiveLoad:'loadFilter',comprehensiveRoad:'roadFilter',comprehensiveScore:'scoreFilter',comprehensiveEvidence:'evidenceFilter'}[e.target.id];
+ if(key){
+  state[key]=e.target.value;
+  if(key==='scoreFilter'&&state.scoreFilter&&state.questionStatus==='open')state.questionStatus='answered';
+  state.page=0;renderQuestions();
+  const select=byId(e.target.id);
+  (select?.closest('.vehicle-dropdown')?.querySelector('.vehicle-dropdown-trigger')||select)?.focus({preventScroll:true});
+ }
 });
 document.addEventListener('click',e=>{
  if(e.target.closest('[data-clear-question-filters]')){
-  Object.assign(state,{loadFilter:'',roadFilter:'',query:'',category:'همه',page:0});renderQuestions();
+  Object.assign(state,{...questionDefaults,loadFilter:'',roadFilter:'',query:'',category:'همه',page:0});renderQuestions();
  }
 });
 document.addEventListener('input',e=>{if(e.target.id==='questionSearch'){state.query=e.target.value;state.page=0;const field=e.target;const pos=field.selectionStart;renderQuestions();const newField=byId('questionSearch');newField.focus();newField.setSelectionRange(pos,pos)}});
@@ -1393,7 +1496,7 @@ window.BAMCO_ASSESSMENT={
       config:normalizeConfig(data.config||{},Boolean(data.setupComplete)),
       records:data.records||{},mileage:data.mileage||{drive:{},durability:{}},durabilitySchedule:data.durabilitySchedule,checkpointAssignments:data.checkpointAssignments||{},
       setupComplete:Boolean(data.setupComplete),missions:data.missions||{},driveDay:1,durDay:1,durPhase:1,comprehensiveDay:1,
-      category:'همه',query:'',loadFilter:'',roadFilter:'',page:0,tab:'modules'
+      category:'همه',query:'',loadFilter:'',roadFilter:'',...questionDefaults,page:0,tab:'modules'
     });
     syncPhaseSettings();
     if(phases&&hasDurabilitySetup()){state.durabilitySchedule=phases.manualPlan(snapshot(),readOnly,targetRows());state.config.durabilityPhaseVersion=Math.max(2,Number(state.config.durabilityPhaseVersion)||0);}
@@ -1450,6 +1553,7 @@ window.BAMCO_ASSESSMENT={
   },
   criterionNames(){return categories.slice()},
   canCheckProgress(){return hasPermission('results')||(caseType?hasPermission(caseType):['drive','durability','static','comprehensive'].some(key=>hasPermission(key)))},
+  questionFilters:{scoreOptions,groups:questionGroups},
   progressSections,excluded,excludeButton,reviewContext,snapshot:workingSnapshot,sourceFields,buildExcelReport,exportFile,reportContext(){return {snapshot:snapshot(),drivePlan:driveProgram(),durabilityPlan:dayCategoryPlan(),categories}},eligibleTests:candidates,currentTests:dayItems,dayQuestionCards(){return scoreContext()?.section==='scores'?dayItems().map(t=>({id:t.id,html:questionCard(t,false,true)})):[]},drivePlan:driveProgram,refresh:render,
   durabilityPlan(){return dayCategoryPlan()},
   phaseState(){return {settingsNotice:phaseSettingsNotice,origins:originOptions(),destinations:destinationOptions(),phaseCount:phaseCount(),active:state.tab==='durability'&&dayScreen==='phase',generation:caseGeneration,snapshot:workingSnapshot(),plan:dayCategoryPlan(),rows:targetRows(),phase:state.durPhase,tests:candidates('durability'),catalog:DB.roadCatalog,readOnly:readOnly||!hasPermission('durability')}},
@@ -1514,7 +1618,7 @@ window.BAMCO_ASSESSMENT={
     }
     return ok;
   },
-  dayProgress(){const items=dayItems(),scored=items.filter(t=>num(record(t).score)>=1&&num(record(t).score)<=10).length;return {total:items.length,scored,remaining:Math.max(0,items.length-scored),complete:items.length===0||scored===items.length}},
+  dayProgress(){const items=dayItems(),scored=items.filter(t=>validScore(record(t).score)).length;return {total:items.length,scored,remaining:Math.max(0,items.length-scored),complete:items.length===0||scored===items.length}},
   isReadOnly(){return readOnly},
   home(){caseGeneration++;document.dispatchEvent(new Event('bamco:assessment-close'));cloudSave=null;readOnly=false;state.tab='home';render()},
   legacy(){try{

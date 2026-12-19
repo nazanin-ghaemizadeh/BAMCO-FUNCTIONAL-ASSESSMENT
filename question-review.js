@@ -86,6 +86,7 @@ function openReview(){
    <input type="search" aria-label="${t('find')}" placeholder="${t('find')}" autofocus>
    ${ctx.tabs.length>1?filter('section','modes',rows.map(r=>r.section)):''}
    ${filter('cat','criteria',rows.map(r=>r.cat))}${filter('period','periods',rows.map(r=>r.period))}
+   ${ctx.tabs.includes('comprehensive')?`<select data-fr-filter="score" aria-label="${t('score')}">${app.questionFilters.scoreOptions('',tr)}</select>`:''}
   </div>
   <div class="fr-tabs"></div>
   <div class="fr-items"></div>
@@ -98,6 +99,7 @@ function openReview(){
   dlg.statusObserver=new MutationObserver(showStatus);
   dlg.statusObserver.observe(saved,{childList:true});
  }
+ const scoreFilter=$('[data-fr-filter="score"]');
  let status='all',page=0;
  function card(r){
   const editable=!ctx.readOnly&&!r.excluded;
@@ -141,10 +143,9 @@ function openReview(){
  function draw(reset=false){
   flushNote();
   if(reset)page=0;
-  const q=textKey($('input').value),filters=[...dlg.querySelectorAll('[data-fr-filter]')].filter(s=>s.value);
+  const q=textKey($('input').value),filters=[...dlg.querySelectorAll('[data-fr-filter]')].filter(s=>s!==scoreFilter&&s.value);
   const matches=rows.filter(r=>(!q||r.search.includes(q))&&filters.every(s=>r[s.dataset.frFilter]===s.value));
-  const all=matches.filter(r=>!r.excluded);
-  const groups={all,answered:all.filter(r=>r.score),open:all.filter(r=>!r.score),removed:matches.filter(r=>r.excluded)};
+  const groups=app.questionFilters.groups(matches,scoreFilter?.value);
   tabs.innerHTML=Object.entries(groups).map(([key,items])=>`<button type="button" data-fr-status="${key}" aria-pressed="${status===key}">${t(key)} <b>${number(items.length)}</b></button>`).join('');
   const selected=groups[status],total=Math.max(1,Math.ceil(selected.length/size));
   page=Math.min(total-1,Math.max(page,0));
@@ -163,6 +164,7 @@ function openReview(){
  }
  $('input').oninput=()=>draw(true);
  dlg.onchange=e=>{
+  if(e.target===scoreFilter&&scoreFilter.value&&status==='open')status='answered';
   if(e.target.matches('[data-fr-filter]'))draw(true);
   if(e.target.matches('[data-fr-page]')){page=Number(e.target.value);list.scrollTop=0;draw()}
  };
@@ -171,7 +173,11 @@ function openReview(){
   if(!btn||!context?.valid())return;
   flushNote();
   if(btn.hasAttribute('data-fr-close'))return dlg.close();
-  if(btn.dataset.frStatus){status=btn.dataset.frStatus;draw(true);$('[data-fr-status="'+status+'"]').focus();return}
+  if(btn.dataset.frStatus){
+   status=btn.dataset.frStatus;
+   if(status==='open'&&scoreFilter){scoreFilter.value='';window.BAMCO_DROPDOWNS?.(scoreFilter)}
+   draw(true);$('[data-fr-status="'+status+'"]').focus();return;
+  }
   if(btn.matches('[data-fr-prev],[data-fr-next]')){page+=btn.hasAttribute('data-fr-prev')?-1:1;list.scrollTop=0;draw();return}
   const index=btn.closest('[data-fr-row]')?.dataset.frRow,r=rows[index];
   if(!r||ctx.readOnly)return;

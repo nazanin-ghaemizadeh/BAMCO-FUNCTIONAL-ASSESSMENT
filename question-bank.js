@@ -9,6 +9,20 @@
     hot: ['گرمسیری', 'Hot climate', '高温'], mountain: ['کوهستانی', 'Mountain', '山区'],
     offroad: ['خارج‌جاده / خاکی', 'Off-road', '越野'], stationary: ['ایستا / کارگاهی', 'Stationary / workshop', '静态 / 车间']
   };
+  const criterionColors = [
+    ['315F9A','EAF1FB'],['9B456A','FBEAF1'],['1B786A','E4F5EF'],
+    ['986510','FFF3D8'],['7250A6','F1EAFB'],['AF5934','FFF0E5'],
+    ['41813D','EAF5E4'],['965B91','F7EBF5'],['287B91','E4F4F8'],
+    ['8B703B','F6F0E0'],['526CB0','EDF0FC'],['AE514B','FCECE9'],
+    ['35877D','E5F5F2'],['85546C','F4EAF0'],['657C36','F1F5E4']
+  ];
+  function criterionTheme(name) {
+    const names = [...new Set([...(window.BAMCO_WORKBOOK?.criteria || []).map(c=>c.name), ...database.tests.map(t=>t.cat)])];
+    let index = names.indexOf(name);
+    if (index < 0) index = Array.from(name || '').reduce((n,c)=>(n+c.charCodeAt(0)) % criterionColors.length,0);
+    const [ink, tint] = criterionColors[index % criterionColors.length];
+    return {ink,tint};
+  }
   const words = {
     title: ['بانک سؤالات', 'Question bank', '题库'], back: ['بازگشت', 'Back', '返回'],
     create: ['تعریف سؤال / آزمون', 'Add question / test', '新增问题 / 测试'],
@@ -322,6 +336,9 @@
       if (!filteredTests.length) results.append(element('p', text('empty')));
       for (const test of filteredTests.slice(page * 12, (page + 1) * 12)) {
         const card = element('article', '', 'qb-question'); card.dataset.question = test.id;
+        const theme = criterionTheme(test.cat);
+        card.style.setProperty('--qb-accent','#'+theme.ink);
+        card.style.setProperty('--qb-tint','#'+theme.tint);
         const revision = revisions.get(test.id)?.revision || 0;
         const intro = element('div', '', 'qb-card-intro');
         const heading = element('div', '', 'qb-question-heading');
@@ -556,5 +573,5 @@
     }
     refresh();
   }
-  window.BAMCO_QUESTION_BANK = {load, mount, loads, roads, matches, routeNames, label};
+  window.BAMCO_QUESTION_BANK = {load, mount, loads, roads, matches, routeNames, label, criterionTheme};
 })();

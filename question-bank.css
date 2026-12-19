@@ -176,6 +176,41 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
   .qb-bank .qb-conditions {grid-template-columns:minmax(0,1fr)}
 }
 
+/* A single criterion color connects the heading and the specification panel. */
+.qb-bank .qb-question {border:1px solid #dce5e4;border-inline-start:5px solid var(--qb-accent);border-radius:22px;box-shadow:0 8px 28px #183d3210}
+.qb-bank .qb-card-intro {background:linear-gradient(115deg,#fff 12%,var(--qb-tint));padding:22px 26px;gap:14px 20px;border-bottom:1px solid #e4eae8}
+.qb-bank .qb-card-intro::before {display:none}
+.qb-bank .qb-taxonomy span:first-child {background:var(--qb-accent);color:#fff;border:0;padding:5px 15px;border-radius:9px}
+.qb-bank .qb-taxonomy span+span {border:0;padding-inline-start:0;color:#53665f}
+.qb-bank .qb-question h2 {font-size:1.45em;line-height:1.65;color:#203d36;padding-block:3px 7px}
+.qb-bank .qb-code {font-family:"Times New Roman",serif;color:#6b7c77}
+.qb-bank .qb-test-details {gap:20px;padding:22px 26px 26px}
+.qb-bank .qb-detail-content {gap:20px;align-items:stretch}
+.qb-bank .qb-detail-content section {border:0;border-radius:16px;background:#f5f8f7;padding:18px 20px}
+.qb-bank .qb-detail-content .qb-measure {background:#f7f5fb;border:0}
+.qb-bank .qb-detail-content h3 {margin-bottom:12px;font-size:1.08em}
+.qb-bank .qb-detail-content h3 .qb-icon {box-sizing:content-box;padding:7px;background:#fff;border-radius:10px;flex:none}
+.qb-bank .qb-detail-content p {line-height:1.95;color:#465b54}
+.qb-bank .qb-conditions {grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;padding:8px 20px;background:#fff;border:1px solid #e1e8e5;border-radius:16px}
+.qb-bank .qb-condition {display:grid;grid-template-columns:110px minmax(0,1fr);align-items:start;gap:12px;background:transparent;border:0;border-bottom:1px solid #edf0ef;border-radius:0;padding:14px 0;font-size:1em}
+.qb-bank .qb-condition-body,.qb-bank .qb-condition-gear {background:transparent;border-color:#edf0ef;grid-column:auto}
+.qb-bank .qb-condition-body,.qb-bank .qb-condition-days {grid-column:1/-1}
+.qb-bank .qb-condition-days {border-bottom:0}
+.qb-bank .qb-condition dt {font-size:.95em;color:#708079;padding-block:3px}
+.qb-bank .qb-condition dd bdi,.qb-bank .qb-condition-body dd bdi,.qb-bank .qb-condition-gear dd bdi {border:0;background:var(--qb-tint);color:var(--qb-accent);padding:4px 9px;border-radius:7px}
+.qb-bank .qb-condition-freq dd bdi {background:transparent;color:#40584e;padding:0}
+.qb-bank .qb-condition .qb-missing bdi {background:#f3f5f4;color:#8a9791}
+@media(max-width:750px){
+ .qb-bank .qb-card-intro {padding:18px;gap:12px}
+ .qb-bank .qb-question h2 {font-size:1.3em}
+ .qb-bank .qb-taxonomy {flex-direction:column;align-items:flex-start;gap:7px}
+ .qb-bank .qb-test-details {padding:16px;gap:16px}
+ .qb-bank .qb-detail-content {gap:12px}
+ .qb-bank .qb-detail-content section {padding:15px}
+ .qb-bank .qb-conditions {grid-template-columns:minmax(0,1fr);padding:4px 14px}
+ .qb-bank .qb-condition {grid-template-columns:95px minmax(0,1fr);gap:8px;padding:12px 0}
+}
+
 /* Options and accessories */
 .equipment-bank .qb-header [data-eb-action=create] {margin-inline-start:auto}
 .equipment-bank .qb-filters {align-items:end}

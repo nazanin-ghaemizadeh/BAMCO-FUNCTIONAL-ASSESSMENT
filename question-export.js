@@ -46,6 +46,25 @@
     return row;
   }
 
+  function colorRow(row, cat) {
+    const theme = window.BAMCO_QUESTION_BANK?.criterionTheme(cat) || {ink:'315F9A',tint:'EAF1FB'};
+    row.eachCell({includeEmpty:true},cell=>{
+      cell.fill = fill('FF'+theme.tint);
+      cell.font = {...cell.font,color:{argb:'FF'+theme.ink}};
+      cell.border = {bottom:{style:'hair',color:{argb:'FFD7E0E5'}}};
+    });
+    row.getCell(1).border = {right:{style:'medium',color:{argb:'FF'+theme.ink}},bottom:{style:'hair',color:{argb:'FFD7E0E5'}}};
+  }
+
+  function finishTypography(book) {
+    // Rich-text runs preserve both fonts inside bilingual cells without changing their text.
+    for (const ws of book.worksheets) ws.eachRow(row=>row.eachCell(cell=>{
+      if (typeof cell.value !== 'string' || !/[\u0600-\u06ff]/.test(cell.value) || !/[a-z]/i.test(cell.value)) return;
+      const parts = cell.value.split(/([A-Za-z][A-Za-z0-9 _./()+%:−–-]*)/g).filter(Boolean);
+      cell.value = {richText:parts.map(text=>({text,font:{...cell.font,name:/[a-z]/i.test(text)?'Times New Roman':'B Nazanin'}}))};
+    }));
+  }
+
   function dropdowns(list, criteria, tests, driveDays) {
     // Include each saved combination alongside the individual options.
     const cols = ['F','G','H','I','J','L','N','O'];
@@ -73,18 +92,20 @@
     // user-defined subcriteria are counted without COUNTIF wildcard expansion.
     const last = count + 1;
     for (const [cat, group] of groups) {
+      const firstRow = summary.rowCount + 1;
       for (const [sub, quantity] of group.subs) {
         const r = summary.rowCount + 1;
         const formula = `SUMPRODUCT(EXACT(Criteria!$B$2:$B$${last},B${r})*EXACT(Criteria!$C$2:$C$${last},C${r}))`;
-        append(summary, [group.number, cat, sub, {formula, result:quantity}]);
+        colorRow(append(summary, [group.number, cat, sub, {formula, result:quantity}]), cat);
       }
+      if (summary.rowCount > firstRow) summary.mergeCells(firstRow,1,summary.rowCount,1);
     }
     const end = summary.rowCount;
     for (const [cat, group] of groups) {
       const r = numbers.rowCount + 1;
-      append(numbers, [cat,
+      colorRow(append(numbers, [cat,
         {formula:`SUMPRODUCT(--EXACT(Summary!$B$2:$B$${end},A${r}))`, result:group.subs.size},
-        {formula:`SUMPRODUCT(--EXACT(Criteria!$B$2:$B$${last},A${r}))`, result:group.count}]);
+        {formula:`SUMPRODUCT(--EXACT(Criteria!$B$2:$B$${last},A${r}))`, result:group.count}]), cat);
     }
     append(numbers, ['جمع', {formula:`SUM(B2:B${numbers.rowCount})`, result:end - 1},
       {formula:`SUM(C2:C${numbers.rowCount})`, result:count}], 'total');
@@ -124,11 +145,13 @@
         join(['comprehensive', ...scope].map(key => placements[key] || key)), join(routes) || test.route,
         (test.days || []).join('، '), test.freq, test.id, test.sourceId ?? null
       ]);
-      row.getCell('N').fill = fill(test.approved === true ? 'FFDCF3E9' : 'FFFFF0D2');
+      colorRow(row, cat);
+      row.getCell('N').font = {...row.getCell('N').font,bold:true,color:{argb:test.approved === true ? 'FF116246' : 'FF875A13'}};
     }
     criteria.autoFilter = 'A1:U' + criteria.rowCount;
     dropdowns(list, criteria, tests, driveDays);
     summaries(groups, numbers, summary, tests.length);
+    finishTypography(book);
     return book;
   }
 

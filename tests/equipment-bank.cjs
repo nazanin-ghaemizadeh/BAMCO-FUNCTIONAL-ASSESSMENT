@@ -75,9 +75,23 @@ function page(caseView=false,grants=['settings-equipment','settings-custom']){
   const article=id=>find('article[data-equipment-id="'+id+'"]');
   const saved=()=>until(()=>!find('.eb-dialog[open]'));
   const filter=value=>set('[data-filter="query"]',value);
+  const checkCard=id=>{
+    assert(article(id));
+    assert(!article(id).textContent.includes(id));
+    assert(!article(id).querySelector('.eb-id'));
+  };
+  const checkFields=()=>{
+    const form=find('.eb-dialog form');
+    assert.deepEqual([...form.querySelectorAll('input[name],select[name]')].map(e=>e.name),['kind','groupId','fa']);
+    assert.doesNotMatch(form.textContent,/نام انگلیسی|نام چینی/);
+    assert(form.querySelector('[name=fa]').required);
+  };
+  checkCard('F001');
+  const translations=Array.from(store.items()[0].name).slice(1);
   action('next');assert(!article('F001'));action('previous');assert(article('F001'));
   filter('F۰۰۱');assert(article('F001'));
   action('edit',article('F001'));
+  checkFields();
   const fa='.eb-dialog [name="fa"]';
   set(fa,'نمونه ویرایش فارسی');
   simulatedFailure={data:{conflict:true}};
@@ -86,8 +100,10 @@ function page(caseView=false,grants=['settings-equipment','settings-custom']){
   set(fa,'نمونه ویرایش فارسی');action('save');await saved();
   assert.equal(bank.get('F001').revision,1);
   assert.equal(bank.get('F001').name[0],'نمونه ویرایش فارسی');
+  assert.deepEqual(bank.get('F001').name.slice(1),translations);
   action('clearFilters');
   set('[data-filter=kind]','A');action('create');
+  checkFields();
   assert.equal(find('[name=kind]').value,'A');
   assert.equal(find('[name=groupId]').value,'A001');
   const title='نمونه <i>تجهیز</i>';
@@ -97,7 +113,8 @@ function page(caseView=false,grants=['settings-equipment','settings-custom']){
   simulatedFailure={error:Error('offline')};action('save');
   await until(()=>!find('[data-eb-action="save"]').disabled);
   assert.equal(find(fa).value,title);
-  action('save');await saved();assert(article('A1000'));
+  action('save');await saved();checkCard('A1000');
+  assert.deepEqual(bank.get('A1000').name,[title,'','']);
   assert(article('A1000').textContent.includes(title));assert(!article('A1000').querySelector('i'));
   action('edit',article('A1000'));
   set('[name=kind]','F');assert.equal(find('[name=groupId]').value,'F001');

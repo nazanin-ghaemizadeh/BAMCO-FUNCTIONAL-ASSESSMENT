@@ -123,7 +123,6 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 .equipment-bank .qb-card-symbol .rd-art {width:40px;height:40px}
 .equipment-bank .qb-question h2 {min-height:0;font-size:1.13em}
 .equipment-bank .qb-question>.qb-actions {padding:12px 18px}
-.equipment-bank .eb-id {margin-inline-end:auto;min-width:0;overflow-wrap:anywhere;font-size:.92em;color:#527161;font-variant-numeric:tabular-nums}
 #assessmentHub .equipment-bank .qb-question [data-eb-action=delete] {color:#963e46;background:#fff;border-color:#e4c9cd}
 #assessmentHub .equipment-bank .qb-question [data-eb-action=delete]:hover {background:#fff3f4;border-color:#cf979e}
 #assessmentHub .equipment-bank .qb-question [data-eb-action=restore] {color:#246448;background:#eaf5ee;border-color:#bddac9}
@@ -139,6 +138,5 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
  .equipment-bank .qb-filters [data-eb-action=clearFilters] {grid-column:1/-1}
  .equipment-bank .qb-card-intro {padding:16px}
  .equipment-bank .qb-card-symbol .rd-art {width:34px;height:34px}
- .equipment-bank .eb-id {flex-basis:100%}
  .equipment-bank .eb-dialog .portal-actions button {flex:1 1 auto}
 }

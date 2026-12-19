@@ -6,7 +6,7 @@
     create: ['افزودن آپشن یا اکسسوری', 'Add option or accessory', '添加选装配置或附件'],
     edit: ['ویرایش', 'Edit', '编辑'], delete: ['حذف', 'Delete', '删除'], restore: ['بازیابی', 'Restore', '恢复'],
     save: ['ذخیره', 'Save', '保存'], cancel: ['انصراف', 'Cancel', '取消'], close: ['بستن', 'Close', '关闭'],
-    query: ['جست‌وجو با نام، شناسه یا دسته‌بندی', 'Search by name, ID or category', '搜索名称、编号或类别'],
+    query: ['جست‌وجو با نام یا دسته‌بندی', 'Search by name or category', '搜索名称或类别'],
     kind: ['نوع', 'Type', '类型'], group: ['دسته‌بندی', 'Category', '类别'],
     F: ['آپشن‌های کارخانه‌ای', 'Factory options', '原厂配置'], A: ['اکسسوری‌ها', 'Accessories', '附件'],
     state: ['وضعیت', 'Status', '状态'], all: ['همه', 'All', '全部'],
@@ -16,8 +16,6 @@
     count: ['تعداد موارد', 'Items', '项目总数'], page: ['صفحه', 'Page', '页'],
     previous: ['صفحه قبل', 'Previous', '上一页'], next: ['صفحه بعد', 'Next', '下一页'],
     fa: ['نام فارسی (الزامی)', 'Persian name (required)', '波斯语名称（必填）'],
-    en: ['نام انگلیسی', 'English name', '英语名称'], zh: ['نام چینی', 'Chinese name', '中文名称'],
-    fallback: ['اگر نام انگلیسی یا چینی را خالی بگذارید، نام فارسی نمایش داده می‌شود.', 'Leave a translation blank to display the Persian name in that language.', '如未填写英文或中文名称，将显示波斯语名称。'],
     required: ['نام فارسی را وارد کنید.', 'Enter a Persian name.', '请填写波斯语名称。'],
     deleteHint: ['این مورد از فهرست انتخاب حذف می‌شود. انتخاب‌های قبلی در پرونده‌ها حفظ می‌شوند و می‌توانید این مورد را بازیابی کنید.', 'This item will be removed from the list of choices. Existing case selections will be preserved. You can restore the item later.', '该项目将从可选列表中移除。已有档案中的选择会保留，之后可以恢复此项目。'],
     restoreHint: ['این مورد دوباره در فهرست انتخاب نمایش داده می‌شود.', 'This item will be available for selection again.', '该项目将重新出现在可选列表中。'],
@@ -130,7 +128,6 @@
       const name = element('h2'); name.append(element('bdi', local(item.name)));
       intro.append(heading, name);
       const actions = element('div', '', 'qb-actions');
-      const id = element('bdi', item.id, 'eb-id'); id.dir = 'ltr'; actions.append(id);
       for (const action of item.deleted ? ['restore'] : ['edit', 'delete']) {
         const control = button(action, () => openDialog(action, item));
         control.setAttribute('aria-label', text(action) + ' ' + local(item.name));
@@ -199,12 +196,10 @@
         type.value = groups.get(selected)?.kind || kind.value || 'F';
         setGroups(category, type.value, selected);
         type.onchange = () => setGroups(category, type.value);
-        languages.forEach((code, i) => {
-          const input = field(code); input.value = item?.name[i] || '';
-          input.maxLength = 180; input.lang = code; input.dir = i ? 'ltr' : 'rtl';
-          input.required = input.autofocus = i === 0;
-        });
-        fields.append(element('p', text('fallback'), 'qb-help'));
+        const input = field('fa');
+        input.value = item?.name[0] || '';
+        input.maxLength = 180; input.lang = 'fa'; input.dir = 'rtl';
+        input.required = input.autofocus = true;
       } else {
         const name = element('strong', '', 'qb-wide'); name.append(element('bdi', local(item.name)));
         fields.append(name, element('p', text(action + 'Hint'), 'qb-help'));
@@ -244,7 +239,9 @@
         event.preventDefault();
         if (submit.disabled || submit.hidden) return;
         if (!allowed()) { message.textContent = text('denied'); return; }
-        const name = editing ? languages.map(code => controls[code].value.trim()) : item.name;
+        // Keep existing translations when only the Persian name is edited.
+        const name = item ? [...item.name] : ['', '', ''];
+        if (editing) name[0] = controls.fa.value.trim();
         if (editing && !name[0]) { message.textContent = text('required'); controls.fa.focus(); return; }
         const groupId = editing ? groups.get(controls.group.value).id : item.groupId;
         const payload = {id: item?.id ?? null, groupId, name, revision: item?.revision ?? 0, deleted: action === 'delete'};

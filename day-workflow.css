@@ -11,6 +11,18 @@
   gap: 14px;
 }
 
+.bamco-day-workflow .daily-remaining {
+  margin: 0;
+  border: 1px solid #efdfbb;
+  border-inline-start: 4px solid #d6a048;
+  border-radius: 12px;
+  padding: 9px 15px;
+  color: #765018;
+  background: #fffaee;
+  font-size: 16px;
+  line-height: 1.8;
+}
+
 .bamco-day-block {
   background: rgba(255, 255, 255, .82);
   border: 1px solid #deebe4;

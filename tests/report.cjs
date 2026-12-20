@@ -550,7 +550,10 @@ let submitted;
 const startReview=(snap,locked=false)=>{
  api.open(structuredClone(snap),v=>{submitted=structuredClone(v)},locked,()=>true,'drive');
  assert(!d.querySelector('#finalReview'));
- click('[data-open="drive"]');click('#finalReview');
+ click('[data-open="drive"]');
+ assert(!d.querySelector('#finalReview'));
+ click('#backModulesBtn');click('#caseTools #caseReview');
+ assert(d.querySelector('#caseToolPage > section#frReview'));
 };
 const reviewSearch=value=>{
  const input=d.querySelector('#frReview input');input.value=value;input.dispatchEvent(new w.Event('input',{bubbles:true}));
@@ -568,7 +571,7 @@ assert.equal(result.total,before.total-1);assert.equal(result.answered,before.an
 assert(!result.observations.some(o=>o.recordKey===record1));assert(result.entries.some(o=>o.recordKey===record2&&o.score===4));
 assert.equal(result.units.find(u=>u.key==='drive:'+drive.id).avg,4);
 assert.equal(submitted.records[record1].note,'KEEP USER TEXT');
-click('[data-fr-close]');
+click('#backModulesBtn');
 api.openDashboard('drive');assert(!d.querySelector('#finalReview'));
 const updatedPdf=w.BAMCO_DASHBOARD.pdfData();
 assert(!JSON.stringify(updatedPdf).includes('KEEP USER TEXT'));
@@ -596,9 +599,9 @@ assert.equal(submitted.missions['drive:2'].customTests[0].note,'Edited extra');
 reviewSearch('Edited extra');
 assert.equal(submitted.missions['drive:2'].customTests[0].score,3);
 click('[data-fr-clear]');assert.equal(submitted.missions['drive:2'].customTests[0].score,null);
-click('[data-fr-close]');startReview(submitted,true);
+click('#backModulesBtn');startReview(submitted,true);
 assert(!d.querySelector('[data-fr-score],[data-fr-remove],[data-fr-undo],[data-fr-note]'));
-click('[data-fr-close]');api.home();
+click('#backModulesBtn');api.home();
 {
  const sample=structuredClone(source);
  const dailyText='مقدار 12.50 در ٣ روز، قبلاً ۲٫۴ بود.';
@@ -652,9 +655,18 @@ click('[data-fr-close]');api.home();
  const sheet=check.getWorksheet('Test records');
  const rowFor=day=>sheet.getRows(2,sheet.rowCount-1).find(r=>r.getCell(5).value===day&&r.getCell(9).value!=null);
  const km=rowFor(day1).getCell(9);
- assert.equal(km.value,100);assert(km.numFmt.includes('شبیه‌سازی'));
- assert(!rowFor(day2).getCell(9).numFmt?.includes('شبیه‌سازی'));
- assert(rowFor(day2).getCell(10).numFmt.includes('شبیه‌سازی'));
+ assert.equal(km.value,100);
+ assert.match(km.note,/شبیه‌سازی/);
+ assert.equal(rowFor(day2).getCell(9).note,undefined);
+ assert.match(rowFor(day2).getCell(10).note,/شبیه‌سازی/);
+ for(const s of [sheet,check.getWorksheet('Drive routes')]){
+  let notes=0;
+  s.eachRow(r=>r.eachCell(cell=>{
+   assert.doesNotMatch(cell.numFmt||'',/نمایشی|شبیه‌سازی/);
+   if(cell.note){assert.match(cell.note,/شبیه‌سازی/);notes++}
+  }));
+  assert(notes>0,s.name);
+ }
  api.home();
 }
 w.BAMCO_I18N.setLanguage('en');

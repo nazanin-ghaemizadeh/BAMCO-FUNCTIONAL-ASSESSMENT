@@ -88,11 +88,21 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   assert.equal(form().elements.preDriveNote,undefined);
   assert.equal(controls.previousElementSibling.id,'assessmentStop');assert.equal(controls.nextElementSibling.id,'dayFormExcel');
   form().elements.startTime.value='۰۸:۳۰';km('startKm','۱۲۰٫۵');
-  await save();assert(stored);assert.match(id('bamco-live-state').textContent,/پیش‌نویس/);
-  inspect('draft',1);
+  await save();assert(stored);assert.equal(id('bamco-live-state').textContent,'فرم روزانه ذخیره شد.');
+  inspect('saved',1);
+  const reminder=()=>form().querySelector('.daily-remaining');
+  assert.match(reminder().textContent,/ساعت پایان پیمایش/);
+  assert.doesNotMatch(reminder().textContent,/ساعت شروع پیمایش/);
   assert.equal(stored.missions['drive:1'].preDrive.reviewed['engine-oil-level'],true);
   assert.equal(stored.mileage.drive[1],undefined);assert.equal(stored.missions['drive:1'].dailyInfoSavedAt,undefined);
   app.open(stored,()=>{},false);enter();assert(find('[data-inspection="engine-oil-level"]').checked);
+  assert.match(reminder().textContent,/نام و نام خانوادگی راننده/);
+  for(const lang of ['en','zh']){
+    w.BAMCO_I18N.setLanguage(lang);await tick();
+    assert(!reminder().hidden);assert.doesNotMatch(reminder().textContent,/[آ-ی]/);
+  }
+  w.BAMCO_I18N.setLanguage('fa');await tick();
+  assert.match(reminder().textContent,/ساعت پایان پیمایش/);
   assert.equal(form().elements.startTime.value,'۰۸:۳۰');assert.equal(form().elements.endKm.value,'');
   assert.equal(form().elements.startKm.value,'۱۲۰٫۵');assert.equal(stored.missions['drive:1'].dailyFormDraft.startKm,120.5);
   assert(!engineDetails().open);toggleEngine();assert.equal(engineComment().value,'<با توضیح>');
@@ -131,6 +141,7 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   confirmed=false;await save();assert.match(id('bamco-live-state').textContent,/تأیید نشد/);
   confirmed=true;await save();assert.equal(stored.missions['drive:1'].dailyFormDraft,undefined);assert.equal(stored.mileage.drive[1],10);assert.equal(stored.missions['drive:1'].driver,'Driver A');
   inspect('complete',1);
+  assert(reminder().hidden);
   click('[data-inspection="engine-oil-level"]');find('[data-inspection-comment="engine"]').value='';await save();
   assert.equal(stored.missions['drive:1'].preDrive.reviewed['engine-oil-level'],undefined);
   assert.equal(stored.missions['drive:1'].preDrive.comments.engine,undefined);
@@ -168,9 +179,14 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   assert.deepEqual(savedDemo.preDrive.comments,demo.preDrive.comments);
   assert.equal(km('fuelLiters','٢٥٫٠٠'),'۲۵٫۰۰');assert.equal(marked('fuelLiters'),'مقدار شبیه‌سازی‌شده');
   const demoSheet=(await exportBook()).book.worksheets[0];
-  const markedValues=Object.fromEntries(demoSheet.getRows(3,demoSheet.rowCount-2).map(r=>[r.getCell(3).value,r.getCell(4).value]));
-  assert.equal(markedValues['کیلومتر طی‌شده (شبیه‌سازی)'],30);
-  assert.equal(markedValues['لیتر بنزین زده‌شده (شبیه‌سازی)'],25);
+  const cells=Object.fromEntries(demoSheet.getRows(3,demoSheet.rowCount-2).map(r=>[r.getCell(3).value,r.getCell(4)]));
+  assert.doesNotMatch(Object.keys(cells).join('\n'),/نمایشی|شبیه‌سازی/);
+  for(const [name,value] of [['کیلومتر شروع پیمایش',100],['کیلومتر پایان پیمایش',130],['کیلومتر طی‌شده',30],['لیتر بنزین زده‌شده',25]]){
+    assert.equal(cells[name].value,value);
+    assert.doesNotMatch(cells[name].numFmt||'',/نمایشی|شبیه‌سازی/);
+    assert.match(cells[name].note,/شبیه‌سازی/);
+  }
+  assert.equal(cells['کیلومتر خودرو هنگام سوخت‌گیری'].note,undefined);
   const beforeInvalid=writes;
   for(const [name,value] of [['fuelLiters','7.891'],['fuelLiters','-1'],['fuelLiters','۱۲a'],['fuelOdometer','۱۳٫۲۵'],['fuelOdometer','-۵']]){
     km(name,value);await save();assert(fields[name].validity.customError);assert.equal(writes,beforeInvalid);
@@ -218,11 +234,21 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   w.BAMCO_I18N.setLanguage('en');await tick();assert.match(summary(),/Driver A5/);
   w.BAMCO_I18N.setLanguage('fa');await tick();assert.doesNotMatch(summary(),/[0-9٠-٩]/);
   const reviewed=Object.fromEntries(w.BAMCO_PRE_DRIVE.flatMap(g=>g.items.map(i=>[i.key,true])));
-  const data={setupComplete:true,records,missions:{'drive:1':{dailyInfoSavedAt:'saved',preDrive:{reviewed},customTests:[{id:'custom',score:4}]}}};
+  const data={setupComplete:true,records,missions:{
+    'drive:1':{...demo,dailyInfoSavedAt:'saved',preDrive:{reviewed},customTests:[{id:'custom',score:4}]},
+    'drive:2':{dailyInfo:demo,dailyInfoSavedAt:'earlier',dailyFormDraft:{endTime:''}},
+    'drive:3':{dailyInfo:demo,dailyFormDraft:{temperature:0}}
+  }};
   app.open(data,()=>{},true,()=>true,'drive');
   click('#caseProgress');
   const first=find('article[data-day-progress="1"]');
   assert.equal(first.dataset.done,'true');
+  const second=find('article[data-day-progress="2"]');
+  assert.equal(second.dataset.done,'false');
+  assert.equal(second.querySelector('.cp-badge').textContent,'ذخیره شده');
+  assert.match(second.querySelector('.cp-report').textContent,/۱ مورد باقی مانده/);
+  assert.equal(find('article[data-day-progress="3"] .cp-badge').dataset.state,'complete');
+  assert.equal(find('article[data-day-progress="4"] .cp-badge').dataset.state,'empty');
   assert.equal(first.querySelector('[data-cp-open="scores"] progress').value,items.length+1);
   assert.equal(first.querySelector('[data-cp-open="check"] progress').value,71);
   assert.equal(first.querySelectorAll('button[data-cp-open]').length,4);
@@ -235,6 +261,9 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   w.HTMLElement.prototype.scrollIntoView=function(){scrolled=this};
   click('[data-day-progress="2"] [data-cp-open="check"]');
   assert.equal(app.dayContext().key,'drive:2');assert.equal(app.dayContext().section,'form');
+  assert.equal(form().elements.startTime.value,'۰۸:۳۰');
+  assert.equal(form().elements.endTime.value,'');
+  assert.match(reminder().textContent,/ساعت پایان پیمایش/);
   assert.equal(scrolled,find('#bamco-day-form #preDriveTitle'));
   for(const [action,section] of [['day','menu'],['report','form'],['scores','scores']]){
    app.open(data,()=>{},true,()=>true,'drive');click('#caseProgress');

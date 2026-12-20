@@ -1,27 +1,17 @@
 .question .question-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .question .question-head>div{min-width:0}
-#assessmentPageActions #finalReview{background:#edf8f3;border:1px solid #b6daca;color:#195642}
-#assessmentPageActions #finalReview:hover{background:#dcf4e8;border-color:#76ae97}
 .fr-dialog{padding:0;margin:auto;box-sizing:border-box;border:1px solid #cfe4dc;border-radius:24px;color:#213e37;background:#fff;box-shadow:0 18px 90px #0e413a35;font:inherit;max-height:92vh;max-height:92dvh;overscroll-behavior:contain}
 .fr-dialog::backdrop{background:#0d343857;backdrop-filter:blur(4px)}
 .fr-dialog :is(h2,h3){margin:0;color:#19483e;line-height:1.55}
 .fr-dialog button:not(.cat-item){font:inherit;cursor:pointer;line-height:1.4;margin:0}
 .fr-dialog button:disabled{opacity:.5;cursor:default}
 .fr-dialog button:focus-visible,.question button.question-exclude:focus-visible{outline:2px solid #127558;outline-offset:2px}
-.fr-dialog :is(.fr-close,.question-exclude),.question button.question-exclude{display:inline-grid;place-items:center;flex:none;margin:0;margin-inline-start:auto;border-radius:11px;width:35px;height:35px;min-height:35px;min-width:35px;padding:0;box-shadow:none;background:#fff4f3;color:#b34247;border:1px solid #f3d9d5;font:22px/1 Arial,sans-serif;cursor:pointer}
+.fr-dialog .question-exclude,.question button.question-exclude{display:inline-grid;place-items:center;flex:none;margin:0;margin-inline-start:auto;border-radius:11px;width:35px;height:35px;min-height:35px;min-width:35px;padding:0;box-shadow:none;background:#fff4f3;color:#b34247;border:1px solid #f3d9d5;font:22px/1 Arial,sans-serif;cursor:pointer}
 .fr-dialog .question-exclude:hover,.question button.question-exclude:hover{background:#ffe5e2;border-color:#e8ada5}
-#frReview{width:min(1090px,calc(100% - 24px));height:min(900px,92dvh);max-width:96vw;overflow:hidden}
-#frReview[open]{display:flex;flex-direction:column}
-#frReview>header{display:flex;align-items:center;gap:12px;padding:12px 24px;background:linear-gradient(112deg,#eff5fe,#f9fcff 39%,#ecfaf4);border-bottom:1px solid #dfece7}
-#frReview h2{font-size:1.32em}
 .fr-sync{font-size:.85em;color:#3b625a;max-width:40%;overflow-wrap:anywhere}
-.fr-icon,.fr-icon svg{display:block;width:60px;height:55px}
-#frReview .fr-close{color:#345954;background:#ffffffd9;border:1px solid #d0e3db}
-/* Use the scoring workspace for the full review and retain a compact dialog on scoring pages. */
 #caseToolPage>#frReview{background:transparent;border:0}
 .fr-content{min-width:0}
 #caseToolPage .fr-content{background:#fff;border:1px solid #dce7e1;border-radius:16px;padding:22px 24px 12px}
-#frReview[open] .fr-content{display:flex;flex-direction:column;min-height:0;flex:1}
 .fr-sidebar{display:none}
 @media(min-width:1050px){
  #caseToolPage>#frReview:has(.fr-sidebar){display:grid;grid-template-columns:clamp(235px,21vw,285px) minmax(0,1fr);gap:24px;align-items:start}
@@ -31,7 +21,6 @@
  #frReview .fr-sidebar + .fr-content .fr-cat-filter{display:none}
 }
 #frReview .fr-filters{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:14px;margin:0 0 6px;position:relative;z-index:2}
-#frReview[open] .fr-filters{margin:14px 20px 0}
 .fr-fields{display:flex;align-items:stretch;gap:12px}
 #frReview .fr-fields input,#frReview .fr-fields .vehicle-dropdown-trigger{font:inherit;font-size:.95em;color:inherit;background-color:#fff;border:1px solid #d7e6e1;box-sizing:border-box;border-radius:12px;margin:0;padding:7px 14px;height:46px;min-height:46px;line-height:1.35;gap:6px;width:100%}
 #frReview .fr-fields .vehicle-dropdown-trigger>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -47,7 +36,6 @@
 .fr-tabs button[aria-pressed=true]{color:white;background:var(--tone);border-color:var(--tone)}
 .fr-tabs button[aria-pressed=true] b{background:#ffffff30}
 .fr-items{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-color:#b2d1c5 transparent;scrollbar-width:thin}
-#frReview[open] .fr-items{padding-inline:24px}
 .fr-items .question{margin:0;overflow-wrap:anywhere}
 .fr-items .question:last-child{border-bottom:0}
 .fr-meta{align-items:center;gap:6px 20px}
@@ -88,18 +76,13 @@
 #frWarning [data-fr-confirm]:hover{background:#992e3c}
 @media(max-width:740px){
  .fr-dialog{font-size:16px;border-radius:18px}
- #frReview{height:94dvh;max-height:94dvh}
- #frReview>header{gap:7px;padding:7px 12px}
- .fr-icon,.fr-icon svg{width:42px;height:40px}
  #caseToolPage .fr-content{padding:10px 12px}
  #frReview .fr-filters{padding:9px;gap:8px;margin:0}
- #frReview[open] .fr-filters{margin:8px 10px 0}
  .fr-fields{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
  .fr-fields input:first-child:nth-last-child(odd){grid-column:1/-1}
  #frReview .fr-fields input,#frReview .fr-fields .vehicle-dropdown-trigger{padding:6px 9px;height:42px;min-height:42px}
  #frReview .fr-tabs{gap:5px}
  #frReview .fr-tabs button{font-size:.92em;min-height:38px;padding:6px 3px;gap:3px}
- #frReview[open] .fr-items{padding-inline:14px}
  .fr-items .question{padding:16px 0}
  .fr-meta{gap:5px 12px}
  #frReview .question h3{font-size:18px}
@@ -119,8 +102,4 @@
  #frReview .fr-tabs button{font-size:.85em}
  #frReview .fr-scale .score{padding-inline:1px}
 }
-@media(max-height:500px){
- #frReview[open]{display:block;overflow:auto}
- .fr-items{overflow:visible}
-}
-@media print{.question button.question-exclude,.fr-dialog,#finalReview{display:none!important}}
+@media print{.question button.question-exclude,.fr-dialog{display:none!important}}

@@ -3,7 +3,6 @@
 const app=window.BAMCO_ASSESSMENT;
 const labels={
  note:['نظر ارزیاب','Evaluator comment','评价意见'],addNote:['نظر خود را بنویسید…','Add a comment…','填写评价意见…'],
- title:['بررسی نهایی','Final review','最终复核'],close:['بستن','Close','关闭'],
  drive:['قابلیت رانندگی','Drivability','驾驶性能'],durability:['دوام','Durability','耐久性'],
  comprehensive:['ارزیابی جامع','Comprehensive assessment','综合评估'],supplementary:['ارزیابی استاتیک','Static assessment','静态评估'],
  find:['جستجوی آزمون، مسیر یا یادداشت','Search tests, routes or notes','搜索测试、路线或备注'],
@@ -33,15 +32,12 @@ const digits=value=>window.BAMCO_I18N?.displayDigits?.(value)??value;
 const location=r=>[t(r.tab),period(r),digits(r.date),digits(tr(r.route))].filter(Boolean).join(' · ');
 const textKey=value=>String(value).toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/[\s\u200c]+/g,'');
 const card=document.getElementById('caseReview');
-const trigger=document.createElement('button');
-trigger.id='finalReview';trigger.type='button';trigger.className='secondary';
-trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('data-no-translate','');
-let panel,warning,context,changed=false;
-function modal(id,label,html,alert=false){
+let panel,warning,context;
+function exclusionDialog(html){
  const el=document.createElement('dialog');
- el.id=id;el.className='fr-dialog';el.setAttribute('data-no-translate','');
- el.setAttribute('aria-labelledby',label);
- if(alert)el.setAttribute('role','alertdialog');
+ el.id='frWarning';el.className='fr-dialog';el.setAttribute('data-no-translate','');
+ el.setAttribute('aria-labelledby','frWarningTitle');
+ el.setAttribute('role','alertdialog');
  el.innerHTML=html;document.body.appendChild(el);
  if(el.showModal)el.showModal();else el.setAttribute('open','');
  el.addEventListener('click',e=>{if(e.target===el){
@@ -52,12 +48,12 @@ function modal(id,label,html,alert=false){
 }
 function confirmExclusion(row,ctx,done){
  if(warning||ctx.readOnly||!ctx.valid()||row.excluded)return;
- const box=warning=modal('frWarning','frWarningTitle',`
+ const box=warning=exclusionDialog(`
   <div class="fr-warn-symbol" aria-hidden="true">!</div>
   <h2 id="frWarningTitle">${t('warning')}</h2>
   <div class="fr-confirm-test"><small>${esc(location(row))}</small><strong>${esc(name(row))}</strong></div>
   <p>${t('detail')}</p><footer><button type="button" class="secondary" data-fr-cancel autofocus>${t('cancel')}</button>
-  <button type="button" data-fr-confirm>${t('confirm')}</button></footer>`,true);
+  <button type="button" data-fr-confirm>${t('confirm')}</button></footer>`);
  box.onclose=()=>{box.remove();if(warning===box)warning=null};
  box.querySelector('[data-fr-cancel]').onclick=()=>box.close();
  box.querySelector('[data-fr-confirm]').onclick=()=>{
@@ -75,25 +71,24 @@ function openReview(){
  if(panel)return;
  const ctx=app.reviewContext();
  if(!ctx.tabs.length)return;
- context=ctx;changed=false;
+ context=ctx;
  const rows=ctx.rows(),size=20;
  const searchKey=r=>textKey([name(r),r.cat,r.sub,r.note,location(r)].join(' '));
  rows.forEach((r,index)=>{
   r.index=index;r.cat=tr(r.test.cat);r.sub=tr(r.test.sub);r.period=period(r);r.section=t(r.tab);
   r.search=searchKey(r);
  });
- const inline=document.body.dataset.view==='caseReview';
  const catFilter=filter('cat','criteria',rows.map(r=>r.cat));
- const sidebar=inline&&Boolean(catFilter);
- const form=`
-  ${inline?'<span class="fr-sync" role="status"></span>':`<header><span class="fr-icon">${window.BAMCO_REPORT_ART?.image('focus')||''}</span><h2 id="frTitle">${t('title')}</h2><span class="fr-sync" role="status"></span>
-   <button type="button" class="fr-close" aria-label="${t('close')}" data-fr-close>×</button></header>`}
-  ${sidebar?`<aside class="surface sidebar fr-sidebar"><h3>${t('categories')}</h3><div class="fr-categories"></div></aside>`:''}
+ const dlg=panel=document.createElement('section');
+ dlg.id='frReview';dlg.className='fr-dialog';dlg.setAttribute('aria-labelledby','pageTitle');
+ dlg.innerHTML=`
+  <span class="fr-sync" role="status"></span>
+  ${catFilter?`<aside class="surface sidebar fr-sidebar"><h3>${t('categories')}</h3><div class="fr-categories"></div></aside>`:''}
   <div class="fr-content">
   <div class="fr-filters comprehensive-filters question-filters">
    <div class="fr-tabs question-status" role="group" aria-label="${t('response')}"></div>
    <div class="fr-fields">
-    <input type="search" aria-label="${t('find')}" placeholder="${t('find')}" ${inline?'':'autofocus'}>
+    <input type="search" aria-label="${t('find')}" placeholder="${t('find')}">
     ${ctx.tabs.length>1?filter('section','modes',rows.map(r=>r.section)):''}
     ${catFilter?`<div class="fr-cat-filter">${catFilter}</div>`:''}
     ${filter('period','periods',rows.map(r=>r.period))}
@@ -103,19 +98,8 @@ function openReview(){
   <div class="fr-items"></div>
   <footer><button type="button" class="secondary" data-fr-prev>${t('prev')}</button>
    <select data-fr-page aria-label="${t('page')}"></select><button type="button" class="secondary" data-fr-next>${t('next')}</button></footer></div>`;
- const dlg=panel=inline?document.createElement('section'):modal('frReview','frTitle',form);
- if(inline){
-  dlg.id='frReview';dlg.className='fr-dialog';dlg.setAttribute('aria-labelledby','pageTitle');
-  dlg.innerHTML=form;
-  document.getElementById('caseToolPage').append(dlg);
- }
+ document.getElementById('caseToolPage').append(dlg);
  const $=q=>dlg.querySelector(q),list=$('.fr-items'),tabs=$('.fr-tabs');
- const saved=document.getElementById('assessmentSync');
- if(saved&&!inline){
-  const showStatus=()=>{$('.fr-sync').textContent=saved.firstChild?.textContent||''};
-  dlg.statusObserver=new MutationObserver(showStatus);
-  dlg.statusObserver.observe(saved,{childList:true});
- }
  const scoreFilter=$('[data-fr-filter="score"]'),category=$('[data-fr-filter="cat"]');
  // The desktop sidebar and compact dropdown control one filter.
  const categoryList=$('.fr-categories');
@@ -174,9 +158,8 @@ function openReview(){
   if(row.note===value||!ctx.valid())return;
   if(!ctx.setNote(row,value)){pendingNote={row,value};$('.fr-sync').textContent=t('failed');return false}
   row.search=searchKey(row);
-  changed=true;
  }
- if(inline)dlg.savePendingNote=flushNote;
+ dlg.savePendingNote=flushNote;
  list.addEventListener('input',e=>{
   if(!e.target.matches('[data-fr-note]'))return;
   const row=rows[e.target.closest('[data-fr-row]').dataset.frRow];
@@ -210,7 +193,7 @@ function openReview(){
   $('[data-fr-prev]').disabled=page===0;$('[data-fr-next]').disabled=page>=total-1;
  }
  function scrollToList(){
-  if(inline)dlg.scrollIntoView?.({block:'start',behavior:'instant'});
+  dlg.scrollIntoView?.({block:'start',behavior:'instant'});
  }
  $('input').oninput=()=>draw(true);
  dlg.onchange=e=>{
@@ -222,7 +205,6 @@ function openReview(){
   const btn=e.target.closest('button');
   if(!btn||!context?.valid())return;
   flushNote();
-  if(btn.hasAttribute('data-fr-close'))return dlg.close();
   if(btn.hasAttribute('data-fr-category')){
    category.selectedIndex=Number(btn.dataset.frCategory);
    window.BAMCO_DROPDOWNS?.(category);
@@ -237,7 +219,7 @@ function openReview(){
   const index=btn.closest('[data-fr-row]')?.dataset.frRow,r=rows[index];
   if(!r||ctx.readOnly)return;
   function refresh(){
-   changed=true;draw();
+   draw();
    $('[data-fr-row="'+index+'"] [data-fr-score="'+(r.score||1)+'"]')?.focus({preventScroll:true});
   }
   if(btn.hasAttribute('data-fr-remove'))return confirmExclusion(r,ctx,refresh);
@@ -247,30 +229,20 @@ function openReview(){
    if(score!==r.score&&ctx.setScore(r,score))refresh();
   }
  };
- dlg.onclose=()=>{
-  flushNote();
-  dlg.statusObserver?.disconnect();dlg.remove();
-  if(panel!==dlg)return;
-  panel=context=null;
-  if(changed&&ctx.valid())app.refresh();
- };
  draw(true);
 }
 function dismiss(){
  warning?.remove();warning=null;
- panel?.statusObserver?.disconnect();panel?.remove();panel=context=null;
+ panel?.remove();panel=context=null;
 }
 function sync(){
  if(context&&!context.valid())dismiss();
- trigger.textContent=t('title');
  const inCase=document.body.dataset.view==='modules';
  const reviewing=document.body.dataset.view==='caseReview';
  const allowed=app.reviewContext().tabs.length>0;
  card.hidden=!inCase||!window.BAMCO_CASES?.current?.()?.id||!app.canCheckProgress();
  card.disabled=!allowed;
  if(reviewing&&allowed&&!panel)openReview();
- if(!inCase&&!reviewing&&allowed)document.getElementById('assessmentTabActions').append(trigger);
- else trigger.remove();
 }
 document.addEventListener('bamco:before-tool-leave',event=>{
  if(panel?.savePendingNote?.()===false)event.preventDefault();
@@ -279,7 +251,6 @@ document.addEventListener('bamco:language',()=>{
  if(!panel?.savePendingNote||panel.savePendingNote()===false)return;
  dismiss();sync();
 });
-trigger.onclick=openReview;
 document.addEventListener('click',e=>{
  const button=e.target.closest('[data-exclude-test]');
  if(!button||panel)return;
@@ -287,7 +258,7 @@ document.addEventListener('click',e=>{
  const row=ctx.rows().find(r=>r.key===key&&r.test.id===button.dataset.excludeTest);
  if(row)confirmExclusion(row,ctx,()=>app.refresh());
 });
-function reset(){dismiss();card.hidden=true;trigger.remove()}
+function reset(){dismiss();card.hidden=true}
 document.addEventListener('bamco:assessment-close',reset);
 document.addEventListener('bamco:session-expired',reset);
 document.addEventListener('bamco:render',sync);

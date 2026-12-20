@@ -13,11 +13,11 @@
   const tank=report().fuelSummary([{tab,days:entries,fuel}]);
   const rows=entries.map(d=>{
    const status=visible.get(d.day).report;
-   const draft=Boolean(d.m.dailyFormDraft)||status==='draft';
-   const noFill=!draft&&(status==='complete'||d.m.refueled===false);
+   const partial=status==='saved'||status==='draft'||(status!=='complete'&&Boolean(d.m.dailyFormDraft));
+   const noFill=!partial&&(status==='complete'||d.m.refueled===false);
    const liters=volumes.get(d.day);
    return {
-    ...d,draft,reference:d.km>0?d.km:null,
+    ...d,partial,reference:d.km>0?d.km:null,
     filled:d.hasFill?true:noFill?false:null,
     volume:liters>0&&Number.isFinite(liters)?liters:null
    };
@@ -36,15 +36,18 @@
   };
   const yes=t('بله','Yes','是'),no=t('خیر','No','否'),unknown=t('نامشخص','Unknown','未知');
   const draft=t('پیش‌نویس','Draft','草稿');
+  const savedNote=t('فرم روزانه ذخیره شده است. موارد باقی‌مانده را در فرم همان روز ببینید.',
+    'Daily form saved. Open the form for this day to see the remaining fields.','每日表单已保存。打开当天的表单可查看待填写项。');
   const headers=[
    t('روز','Day','天'),t('مسیر','Route','路线'),t('مسافت مرجع','Reference distance','参考里程'),
    t('کیلومتر شروع پیمایش','Start odometer','起始里程'),t('کیلومتر پایان پیمایش','End odometer','结束里程'),
    t('اختلاف میزان پیمایش','Daily distance','当日行驶里程'),t('سوخت‌گیری','Refueled','是否加油'),t('حجم سوخت‌گیری','Fuel added','加油量')
   ];
   const color=hex=>({argb:'FF'+hex});
-  const metric=(cell,pattern,tag)=>{
-   cell.numFmt=(fa?'[$-3020429]':'')+pattern+(tag?' " '+tag+'"':'');
-   if(tag)cell.note=tag;
+  const sourceNote=report().simulationNote(language);
+  const metric=(cell,pattern,simulated=false,status='')=>{
+   cell.numFmt=(fa?'[$-3020429]':'')+pattern+(status?' " '+status+'"':'');
+   if(simulated||status)cell.note=simulated?sourceNote:status;
   };
   function style(cell,bg,fg,bold=false,size=fa?13:11,align='center'){
    cell.fill={type:'pattern',pattern:'solid',fgColor:color(bg)};
@@ -57,7 +60,6 @@
   const km='#,##0.0##',liters='#,##0.00';
   for(const group of eligible(groups)){
    const {rows,tank}=dailyRows(group,context);
-   const simulated=report().simulationLabel(language,group.tab);
    if(!rows.length)continue;
    const name=labels[group.tab],ws=book.addWorksheet(name,{
     properties:{tabColor:color('256E62')},
@@ -95,30 +97,32 @@
     row.values=[d.day,route,d.reference,d.start,d.end,diff,d.filled===null?unknown:d.filled?yes:no,d.volume];
     const lines=route.split('\n').reduce((n,s)=>n+Math.max(1,Math.ceil(s.length/(zh?18:32))),0);
     row.height=Math.min(409,Math.max(27,lines*18+8));
-    const tags=[null,d.draft&&draft,null,null,mark.startKm&&simulated,mark.endKm&&simulated,mark.distanceKm&&simulated,null,mark.fuelLiters&&simulated];
+    const simulated={4:mark.startKm,5:mark.endKm,6:mark.distanceKm,8:mark.fuelLiters};
     for(let col=1;col<=8;col++){
-     const cell=row.getCell(col),tag=tags[col];
+     const cell=row.getCell(col),partialDay=col===1&&d.partial;
+     const status=partialDay&&group.tab!=='drive'?draft:'';
      let bg=i%2?'F4F8FA':'FFFFFF',fg='214353';
      if(col===1){bg='E8F4F1';fg='195E52'}
      if(col===6&&d.actual!==null){bg='E7F2FA';fg='235977'}
      if(col===7&&d.filled){bg='E6F5ED';fg='1C654F'}
      if((col===7&&d.filled===null)||(col===8&&d.hasFill&&d.volume===null)){bg='FFF2F1';fg='A03D41'}
-     if(tag){bg='FFF5DE';fg='85530E'}
+     if(status){bg='FFF5DE';fg='85530E'}
      style(cell,bg,fg,[1,6,7].includes(col),undefined,col===2?(fa?'right':'left'):'center');
-     if(cell.value!==null&&col!==2&&col!==7)metric(cell,col===1?'0':col===8?liters:km,tag);
+     if(cell.value!==null&&col!==2&&col!==7)metric(cell,col===1?'0':col===8?liters:km,simulated[col],status);
+     if(partialDay&&group.tab==='drive')cell.note=savedNote;
     }
    }
    const range=col=>col+first+':'+col+last;
    ws.getRow(total).height=32;
    band(total,1,2,t('جمع','Total','合计'),'D8EEE8','164F50');
    band(total,4,5,'—','E4EFF3','325D6D');
-   const sum=(col,letter,field,format,tag)=>{
+   const sum=(col,letter,field,format,simulated)=>{
     const recorded=rows.filter(d=>d[field]!==null);
     const result=recorded.reduce((acc,d)=>acc+d[field],0);
     const formula='IF(COUNT('+range(letter)+'),SUM('+range(letter)+'),"")';
     const value=recorded.length?{formula,result}:'—';
     const cell=band(total,col,col,value,'D8EEE8','164F50');
-    if(recorded.length)metric(cell,format,tag&&simulated);
+    if(recorded.length)metric(cell,format,simulated);
    };
    sum(3,'C','reference',km);
    sum(6,'F','actual',km,rows.some(d=>d.simulated.distanceKm));
@@ -135,12 +139,12 @@
    const distance=band(summary,3,4,tank.actual===null?'—':{
     formula:'IF(AND(COUNT('+start+','+end+')=2,'+end+'>='+start+'),ROUND('+end+'-'+start+',3),"")',result:tank.actual
    },'E3EFF6','194C63');
-   if(tank.actual!==null)metric(distance,km,tank.simulatedDistance&&simulated);
+   if(tank.actual!==null)metric(distance,km,tank.simulatedDistance);
    band(summary,5,7,t('مصرف سوخت (لیتر در ۱۰۰ کیلومتر)','Fuel consumption (L/100 km)','百公里油耗（升）'),'EEE9F8','514479');
    const rate=band(summary,8,8,tank.rate===null?'—':{
     formula:'IF(AND(ISNUMBER(C'+summary+'),C'+summary+'>0,H'+total+'>0),100*H'+total+'/C'+summary+',"")',result:tank.rate
    },'DCD4F2','473774',true,fa?16:13);
-   if(tank.rate!==null)metric(rate,'0.00',(tank.simulatedDistance||tank.simulatedLiters)&&simulated);
+   if(tank.rate!==null)metric(rate,'0.00',tank.simulatedDistance||tank.simulatedLiters);
    let foot=summary;
    function note(text,warning=false){
     band(++foot,1,8,text,warning?'FFF3DB':'F3F7F9',warning?'824D14':'39596A',false,fa?13:11);
@@ -153,7 +157,7 @@
     note(t('برای روزهای بدون عدد کیلومترشمار، اگر مسافت روزانه جداگانه ثبت شده باشد، همان عدد در ستون اختلاف پیمایش آمده است.',
      'Where odometer readings are absent, the daily distance column uses the recorded trip distance if available.',
      '若无里程表读数，当日行驶里程采用已记录的行驶距离（如有）。'));
-   if(rows.some(d=>d.draft))note(t('ردیف‌های دارای برچسب «پیش‌نویس» مانند داشبورد با آخرین اطلاعات ذخیره‌شده در محاسبات آمده‌اند.',
+   if(group.tab!=='drive'&&rows.some(d=>d.partial))note(t('ردیف‌های دارای برچسب «پیش‌نویس» مانند داشبورد با آخرین اطلاعات ذخیره‌شده در محاسبات آمده‌اند.',
     'As on the dashboard, draft rows use the latest saved readings.','与仪表板一致，草稿行采用最近保存的数据。'),true);
    if(rows.some(d=>d.hasFill&&d.volume===null||d.filled===null&&(d.start!==null||d.end!==null)))
     note(t('اطلاعات سوخت‌گیری بعضی روزها ناقص است. جمع سوخت و مصرف فقط بر اساس حجم‌های ثبت‌شده محاسبه شده‌اند.',

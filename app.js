@@ -63,6 +63,9 @@ function syncDraft(){
  if(key!==(draft?.key??null))draft=key?{key,records:{},missions:{},version:0,pictures:new Set()}:null;
 }
 function mission(key){return draft?.missions[key]??state.missions?.[key]??{}}
+function dailyFormValues(saved){
+ return window.BAMCO_REPORT?.dailyInfo?.(saved)??{...saved.dailyInfo,...saved,...saved.dailyFormDraft};
+}
 function workingSnapshot(){
  const data=snapshot();
  return draft?{...data,records:{...data.records,...draft.records},missions:{...data.missions,...draft.missions}}:data;
@@ -959,19 +962,28 @@ function progressSections(){
  const input=byId('bamco-day-form'),editing=dayContext();
  const checks=(window.BAMCO_PRE_DRIVE||[]).flatMap(g=>g.items.map(i=>i.key));
  function formStatus(key,hasChecklist){
-  const saved=mission(key),m={...saved.dailyInfo,...saved,...saved.dailyFormDraft};
+  const saved=mission(key),m=dailyFormValues(saved),drive=key.startsWith('drive:');
+  const live=editing?.key===key&&editing.section==='form'&&input?.dataset.progressChanged==='1';
   const fields=['date','startTime','endTime','startKm','endKm','driver','temperature','weather'];
   if(!hasChecklist)fields.push('origin','destination','roadType');
-  if(m.breakdown)fields.push('breakdownTime','breakdownCause','correctiveAction');
+  if(live?input.elements.breakdown?.checked:m.breakdown)fields.push('breakdownTime','breakdownCause','correctiveAction');
   const filled=v=>v!=null&&String(v).trim()!=='';
-  let reviewed=m.preDrive?.reviewed||{},live=editing?.key===key&&editing.section==='form'&&input?.dataset.progressChanged==='1';
+  let reviewed=m.preDrive?.reviewed||{};
   if(live){
    for(const name of fields)if(input.elements[name])m[name]=input.elements[name].value;
    reviewed=Object.fromEntries([...input.querySelectorAll('[data-inspection]:checked')].map(e=>[e.dataset.inspection,true]));
   }
-  const done=fields.filter(k=>filled(m[k])).length;
-  const report=live?'unsaved':saved.dailyFormDraft?'draft':saved.dailyInfoSavedAt||done===fields.length?'complete':done?'draft':'empty';
-  return {date:m.date,report,check:hasChecklist?{answered:checks.filter(k=>reviewed[k]===true).length,total:checks.length}:null};
+  const missing=fields.filter(k=>!filled(m[k]));
+  const recorded=saved.dailyFormDraft||saved.dailyInfoSavedAt||missing.length<fields.length;
+  // A partial daily report has been saved too. Count readiness from the latest
+  // fields, even if a previous revision of this day had been completed.
+  let report='empty';
+  if(live)report='unsaved';
+  else if(drive&&recorded)report=missing.length?'saved':'complete';
+  else if(saved.dailyFormDraft)report='draft';
+  else if(saved.dailyInfoSavedAt||!missing.length)report='complete';
+  else if(recorded)report='draft';
+  return {date:m.date,report,missing,check:hasChecklist?{answered:checks.filter(k=>reviewed[k]===true).length,total:checks.length}:null};
  }
  const types=caseType?[caseMode()]:Object.keys(modes);
  for(const tab of types){
@@ -1782,7 +1794,7 @@ window.BAMCO_ASSESSMENT={
   criterionNames(){return categories.slice()},
   canCheckProgress,
   questionFilters:{scoreOptions,groups:questionGroups},
-  progressSections,openProgressTarget,excluded,excludeButton,reviewContext,snapshot:workingSnapshot,sourceFields,buildExcelReport,exportFile,reportContext(){return {snapshot:snapshot(),drivePlan:driveProgram(),durabilityPlan:dayCategoryPlan(),categories}},eligibleTests:candidates,currentTests:dayItems,dayQuestionCards(){return scoreContext()?.section==='scores'?dayItems().map(t=>({id:t.id,html:questionCard(t,false,true)})):[]},drivePlan:driveProgram,refresh:render,
+  dailyFormValues,progressSections,openProgressTarget,excluded,excludeButton,reviewContext,snapshot:workingSnapshot,sourceFields,buildExcelReport,exportFile,reportContext(){return {snapshot:snapshot(),drivePlan:driveProgram(),durabilityPlan:dayCategoryPlan(),categories}},eligibleTests:candidates,currentTests:dayItems,dayQuestionCards(){return scoreContext()?.section==='scores'?dayItems().map(t=>({id:t.id,html:questionCard(t,false,true)})):[]},drivePlan:driveProgram,refresh:render,
   durabilityPlan(){return dayCategoryPlan()},
   phaseState(){return {settingsNotice:phaseSettingsNotice,origins:originOptions(),destinations:destinationOptions(),phaseCount:phaseCount(),active:state.tab==='durability'&&dayScreen==='phase',generation:caseGeneration,snapshot:workingSnapshot(),plan:dayCategoryPlan(),rows:targetRows(),phase:state.durPhase,tests:candidates('durability'),catalog:DB.roadCatalog,readOnly:readOnly||!hasPermission('durability')}},
   openPhase(phase,section='phase'){if(!phases||!Number.isInteger(phase)||phase<1||phase>phaseCount())return;state.durPhase=phase;dayScreen=section;state.category='همه';state.query='';state.page=0;finishNavigation()},

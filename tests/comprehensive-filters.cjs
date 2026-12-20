@@ -10,6 +10,7 @@ const w = new JSDOM(fs.readFileSync('case.html', 'utf8'), {
 }).window;
 const d = w.document;
 w.structuredClone = structuredClone;
+w.BAMCO_CASES = {current: () => ({id: 'fixture'})};
 w.scrollTo = w.HTMLElement.prototype.scrollIntoView = () => {};
 w.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
 w.HTMLDialogElement.prototype.close = function () {
@@ -74,8 +75,30 @@ let writes = 0;
 function open(locked = false) {
   w.history.replaceState(null, '', '/case.html?id=fixture');
   app.open(structuredClone(fixture), () => writes++, locked, () => true, 'comprehensive');
+  enterScores();
+}
+function enterScores() {
   click('[data-open=comprehensive]');
   click('[data-comprehensive-section=scores]');
+  assert(!d.querySelector('#finalReview'));
+}
+async function back(selector, hash) {
+  click(selector);
+  for (let i = 0; i < 50 && w.location.hash !== hash; ++i) {
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  assert.equal(w.location.hash, hash);
+}
+async function openReview() {
+  await back('#assessmentTabActions .case-inner-back', '#types/comprehensive/start');
+  await back('#backModulesBtn', '');
+  click('#caseTools #caseReview');
+  assert.equal(w.location.hash, '#review');
+  find('#caseToolPage > section#frReview');
+}
+async function returnToScores() {
+  await back('#backModulesBtn', '');
+  enterScores();
 }
 function checkScores(select, expect) {
   for (const n of scores) { select(String(n)); expect(n); }
@@ -104,15 +127,16 @@ async function checkLanguages() {
     assert.equal(find('#comprehensiveScore + button span').textContent, format(4));
     assert.equal(find('[data-question-status=answered] b').textContent, format(1));
     assert.equal(find('[data-question-status=open] b').textContent, format(3));
-    click('#finalReview');
+    const scaleLabels = [...find('#questionsPanel .question .scores').querySelectorAll('small')].map(e=>e.textContent);
+    const scoreStyle = find('#questionsPanel [data-score="4"]').style.cssText;
+    await openReview();
     await tick();
     checkOptions('#frReview [data-fr-filter=score]');
     const scale = find('#frReview .question .scores');
     assert.deepEqual([...scale.querySelectorAll('strong')].map(e=>e.textContent),scores.map(format));
-    assert.deepEqual([...scale.querySelectorAll('small')].map(e=>e.textContent),
-      [...find('#questionsPanel .question .scores').querySelectorAll('small')].map(e=>e.textContent));
+    assert.deepEqual([...scale.querySelectorAll('small')].map(e=>e.textContent),scaleLabels);
     assert.equal(scale.querySelector('.selected').dataset.frScore,'1');
-    assert.equal(scale.querySelector('[data-fr-score="4"]').style.cssText, find('#questionsPanel [data-score="4"]').style.cssText);
+    assert.equal(scale.querySelector('[data-fr-score="4"]').style.cssText, scoreStyle);
     assert(!scale.querySelector('[data-score]'),'Review controls must not also trigger the day score handler');
     assert(find('#frReview .fr-evidence[open] [data-fr-note]').value);
     assert(find('#frReview .question .test-conditions dd').textContent);
@@ -121,7 +145,7 @@ async function checkLanguages() {
     assert.equal(title(), bands[3]);
     click('[data-fr-status=open]'); rows(11, 12, 13);
     assert.equal(title(), bands[0]);
-    click('[data-fr-close]');
+    await returnToScores();
     // Rerender in this language before switching so sources survive both directions.
     score('4'); cards(4);
     await tick();
@@ -165,7 +189,7 @@ async function run() {
   assert.deepEqual(structuredClone(app.progressSections()), progress);
   assert.deepEqual(structuredClone(app.snapshot()), before);
 
-  click('#finalReview');
+  await openReview();
   click('[data-fr-status=answered]'); rows(...scores);
   checkScores(reviewScore, rows);
   reviewScore('review');
@@ -176,7 +200,7 @@ async function run() {
   reviewScore('4');
   click('[data-fr-status=open]'); rows(11, 12, 13);
   assert.equal(find('#frReview [data-fr-filter=score]').value, '');
-  click('[data-fr-close]');
+  await returnToScores();
   assert.deepEqual(structuredClone(app.snapshot()), before);
   assert.equal(writes, 0);
 
@@ -185,8 +209,8 @@ async function run() {
   click('#q-TEST-11 [data-score="6"]'); cards(12, 13);
   status('answered'); score('6'); cards(6, 11);
   assert.equal(app.snapshot().records[key(11)].note, records[key(11)].note);
-  click('#finalReview'); reviewScore('6'); rows(6, 11);
-  click('[data-fr-close]');
+  assert.deepEqual([...app.reviewContext().rows()].filter(r => r.score === 6).map(r => r.recordKey), [key(6), key(11)]);
+  assert(!d.querySelector('#finalReview'));
   click('#q-TEST-11 [data-score="6"]'); cards(6);
   assert.equal(writes, 0);
 
@@ -213,10 +237,10 @@ async function run() {
   score('');
   status('removed'); cards(14, 15);
   assert(!d.querySelector('[data-restore-test]'));
-  click('#finalReview'); click('[data-fr-status=removed]');
+  await openReview(); click('[data-fr-status=removed]');
   reviewScore('4'); rows(14);
   assert(!d.querySelector('#frReview [data-fr-undo]'));
-  click('[data-fr-close]');
+  await back('#backModulesBtn', '');
   assert.equal(writes, 2);
   assert.deepEqual(errors, []);
   console.log('Comprehensive filters, final review, draft scoring and exclusions passed.');

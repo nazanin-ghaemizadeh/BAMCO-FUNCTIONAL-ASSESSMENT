@@ -679,6 +679,7 @@ html[dir] #caseProgressDialog .cp-link :is(strong,small,.cp-info) {text-align:st
 #caseProgressDialog .cp-info small {color:#516e76;font-size:15px;font-weight:400;line-height:1.25}
 #caseProgressDialog [data-state]{--fg:#536465;--bg:#edf2f2;--bar:#99aaad}
 #caseProgressDialog [data-state=complete]{--fg:#176249;--bg:#def4e7;--bar:#299e76}
+#caseProgressDialog [data-state=saved]{--fg:#265785;--bg:#e6f2fd;--bar:#4a89bd}
 #caseProgressDialog :is([data-state=draft],[data-state=unsaved]){--fg:#875009;--bg:#fff2db;--bar:#d69939}
 #caseProgressDialog .cp-badge {display:inline-flex;align-items:center;justify-self:start;gap:7px;border-radius:24px;font-size:15px;background:var(--bg);color:var(--fg);padding:4px 12px}
 #caseProgressDialog .cp-badge:before {content:'';border-radius:100%;width:7px;height:7px;background:var(--bar)}

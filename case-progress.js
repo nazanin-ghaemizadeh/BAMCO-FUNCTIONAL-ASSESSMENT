@@ -13,6 +13,7 @@ const words={
  day:['روز','Day','天'],phase:['فاز','Phase','阶段'],scoring:['امتیازدهی','Scoring','评分'],
  report:['گزارش پیمایش روز','Daily trip report','每日行驶报告'],checks:['چک‌لیست پیش از پیمایش','Pre-drive checklist','行驶前检查'],
  scores:['امتیازدهی روز','Daily scoring','每日评分'],empty:['ثبت نشده','Not recorded','未记录'],draft:['پیش‌نویس','Draft','草稿'],
+ saved:['ذخیره شده','Saved','已保存'],missing:['مورد باقی مانده','required fields left','项待填写'],
  unsaved:['ذخیره نشده','Unsaved','未保存'],complete:['تکمیل شده','Complete','已完成'],remaining:['فقط روزهای ناقص','Incomplete days only','仅未完成日期'],
  done:['روزهای کامل','Complete days','已完成天数'],count:['پرسش‌های پاسخ‌داده‌شده','Answered questions','已答问题'],none:['موردی برای نمایش وجود ندارد.','No items to show.','暂无数据。']
 };
@@ -112,11 +113,14 @@ function section(group){
  const rows=days.map(d=>{
   const day=t('day')+' '+n(d.day)+(d.phase?' · '+t('phase')+' '+n(d.phase):'');
   const subtitle=[d.date,d.route].filter(Boolean).map(v=>'<small dir="auto">'+safe(digits(v))+'</small>').join('');
-  const report='<span class="cp-badge" data-state="'+d.report+'">'+t(d.report)+'</span>';
+  const left=d.report==='saved'&&d.missing?.length;
+  const detail=left?n(left)+' '+(left===1&&locale()==='en'?'required field left':t('missing')):'';
+  const report='<span class="cp-badge" data-state="'+d.report+'">'+t(d.report)+'</span>'+(detail?'<small>'+detail+'</small>':'');
+  const reportLabel=[t(d.report),detail].filter(Boolean).join(' · ');
   const labels=[['report','report',report]];
   if(d.check)labels.push(['check','checks',progress(d.check)]);
   if(d.scores)labels.push(['scores','scores',progress(d.scores)]);
-  const links=labels.map(([key,label,content])=>target(key,d.day,key,t(label),content,day+' · '+t(label)+' · '+(key==='report'?t(d.report):n(d[key].answered)+' / '+n(d[key].total)))).join('');
+  const links=labels.map(([key,label,content])=>target(key,d.day,key,t(label),content,day+' · '+t(label)+' · '+(key==='report'?reportLabel:n(d[key].answered)+' / '+n(d[key].total)))).join('');
   return `<article class="cp-day-row" data-day-progress="${d.day}" data-done="${ready(d)}" aria-label="${day}">
    ${target('day',d.day,'day',day,subtitle)}${links}</article>`;
  }).join('');

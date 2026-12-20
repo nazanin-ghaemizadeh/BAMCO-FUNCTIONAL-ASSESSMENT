@@ -25,7 +25,7 @@ const Excel = require('exceljs');
  };
  const context={snapshot:{missions},drivePlan,durabilityPlan:[{day:1,km:150,route:'بم'}]};
  const groups=[
-  {tab:'drive',days:['complete','draft','draft','empty'].map((report,i)=>({day:i+1,report}))},
+  {tab:'drive',days:['complete','saved','saved','empty'].map((report,i)=>({day:i+1,report}))},
   {tab:'durability',days:[{day:1,report:'complete'}]},
   {tab:'comprehensive',days:[{day:5,report:'complete'}]},
   {tab:'supplementary',days:[]}
@@ -47,11 +47,15 @@ const Excel = require('exceljs');
  assert.equal(drive.getCell('G4').value,'خیر');
  assert.equal(drive.getCell('G5').value,'بله');
  assert.equal(drive.getCell('H5').value,54);
- assert.match(drive.getCell('H5').numFmt,/شبیه‌سازی/);
- assert.doesNotMatch(drive.getCell('H5').numFmt,/نمایشی/);
- assert.match(drive.getCell('D5').numFmt,/شبیه‌سازی/);
- assert.doesNotMatch(drive.getCell('E5').numFmt,/شبیه‌سازی/);
- assert.match(drive.getCell('A5').numFmt,/پیش‌نویس/);
+ drive.eachRow(row=>row.eachCell(cell=>{
+  assert.doesNotMatch(cell.numFmt||'',/نمایشی|شبیه‌سازی|پیش‌نویس/);
+  assert.doesNotMatch(cell.text,/نمایشی|شبیه‌سازی|پیش‌نویس/);
+ }));
+ for(const addr of ['D5','F5','H5','F8','H8'])assert.match(drive.getCell(addr).note,/شبیه‌سازی/);
+ for(const addr of ['D4','E5','C8','C9'])assert.equal(drive.getCell(addr).note,undefined);
+ assert.match(drive.getCell('A5').note,/فرم روزانه ذخیره شده/);
+ assert.equal(drive.getCell('A4').note,undefined);
+ assert.equal(drive.getCell('A7').note,undefined);
  assert.equal(drive.getCell('G6').value,'نامشخص');
  assert.equal(drive.getCell('G7').value,'نامشخص');
  assert.equal(drive.getCell('F7').value,null);
@@ -63,7 +67,7 @@ const Excel = require('exceljs');
  assert.match(drive.getCell('C9').formula,/E5-D4/);
  assert.equal(drive.getCell('H9').result,9);
  assert.match(drive.getCell('H9').formula,/H8\/C9/);
- assert.match(drive.getCell('H9').numFmt,/شبیه‌سازی/);
+ assert.match(drive.getCell('H9').note,/شبیه‌سازی/);
  assert.equal(durability.getCell('D4').value,0);
  assert.equal(durability.getCell('H6').result,6.5);
  assert.equal(comprehensive.getCell('B4').value,'تهران — قم');
@@ -86,7 +90,7 @@ const Excel = require('exceljs');
  assert.equal(noFuel.getCell('G4').value,'بله');
  assert.equal(noFuel.getCell('H4').value,null);
  assert.equal(noFuel.getCell('H9').value,'—');
- assert.match(noFuel.getCell('A12').value,/ناقص/);
+ assert.match(noFuel.getColumn(1).values.slice(10).join('\n'),/اطلاعات سوخت‌گیری بعضی روزها ناقص است/);
  const legacy=build(w.ExcelJS,[groups[1]],{snapshot:{missions:{'durability:1':{distanceKm:92,refueled:false}}}}).worksheets[0];
  assert.equal(legacy.getCell('F4').value,92);
  assert.equal(legacy.getCell('H5').result,0);

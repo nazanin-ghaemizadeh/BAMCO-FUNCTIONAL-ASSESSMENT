@@ -305,6 +305,25 @@ function updateReadings(form,key){
   }
 }
 
+function missingFields(form){
+  return [...form.querySelectorAll('[required]')].filter(field=>!field.value.trim());
+}
+
+function showRemaining(form){
+  const reminder=form.querySelector('.daily-remaining');
+  if(!reminder)return;
+  const fields=missingFields(form);
+  reminder.hidden=!fields.length;
+  const lang=window.BAMCO_I18N?.language||'fa';
+  const labels=fields.map(field=>{
+    const label=field.closest('label').firstChild.textContent.trim();
+    return window.BAMCO_I18N?.text(label)||label;
+  });
+  const list=new Intl.ListFormat(lang).format(labels);
+  reminder.textContent=!list?'':lang==='fa'?'برای تکمیل فرم، '+list+' را وارد کنید.':
+    lang==='zh'?'还需填写'+list+'。':'To complete this form, enter '+list+'.';
+}
+
 function paint(){
   const c=context();
   if(!c)return;
@@ -315,26 +334,32 @@ function paint(){
   lastStamp=c.key;
   document.querySelectorAll('#bamco-day-workflow,.bamco-day-final,.bamco-day-extra').forEach(node=>node.remove());
   const saved=app.mission(c.key);
-  const meta=normalize({...saved,...saved.dailyFormDraft});
+  const meta=normalize(app.dailyFormValues(saved));
   const section=document.createElement('section');
   section.id='bamco-day-workflow';
   section.className='bamco-day-workflow';
   section.innerHTML=formMarkup(c,meta);
   host.insertAdjacentElement('afterbegin',section);
   const form=$('bamco-day-form');
-  const changed=()=>{form.dataset.progressChanged='1'};
+  const changed=event=>{
+    form.dataset.progressChanged='1';
+    if(form.dataset.saving)form.dataset.changedDuringSave='true';
+    const status=$('bamco-live-state');
+    if(status.textContent)status.textContent='';
+    if(event.target.name==='breakdown')setConditional(form,'breakdown',event.target.checked);
+    if(event.target.required||event.target.name==='breakdown')showRemaining(form);
+  };
   form.addEventListener('input',changed);
   form.addEventListener('change',changed);
   setConditional(form,'breakdown',meta.breakdown);
+  if(c.tab==='drive'){
+    form.insertAdjacentHTML('afterbegin','<p class="daily-remaining" data-no-translate hidden></p>');
+    if(saved.dailyFormDraft||saved.dailyInfoSavedAt||[...form.querySelectorAll('[required]')].some(field=>field.value.trim()))showRemaining(form);
+  }
   updateReadings(form,c.key);
   $('bamco-live-state').textContent='';
   $('bamco-day-start').disabled=app.isReadOnly();
   form.addEventListener('submit',event=>{event.preventDefault();begin(c,form)});
-  form.addEventListener('input',()=>{
-    if (form.dataset.saving) form.dataset.changedDuringSave='true';
-    const status=$('bamco-live-state');
-    if(status.textContent) status.textContent='';
-  });
   form.querySelectorAll(proseFields).forEach(displayText);
   const localizeEdit=event=>{
     const field=event.target;
@@ -403,9 +428,9 @@ async function begin(c,form){
       field.reportValidity();return;
     }
   }
-  const complete = [...form.querySelectorAll('[required]')].every(field => field.value.trim() !== '');
+  const complete = !missingFields(form).length;
   const previous = app.mission(c.key);
-  const priorValues = {...previous,...previous.dailyFormDraft};
+  const priorValues = app.dailyFormValues(previous);
   for (const name of ['date','startTime','endTime','breakdownTime','fuelType']) {
     if (typeof priorValues[name]==='string' && toLatinDigits(values[name])===toLatinDigits(priorValues[name])) values[name]=priorValues[name];
   }
@@ -432,7 +457,10 @@ async function begin(c,form){
     const ok = await app.saveDailyForm(c,mission,complete ? values.distanceKm : null);
     if (!ok) throw Error('Unconfirmed save');
     if (!form.dataset.changedDuringSave)delete form.dataset.progressChanged;
-    if (form.isConnected && !form.dataset.changedDuringSave) status.textContent = complete ? 'فرم روزانه ذخیره شد.' : 'پیش‌نویس فرم روزانه ذخیره شد.';
+    if (form.isConnected && !form.dataset.changedDuringSave) {
+      status.textContent = complete || c.tab==='drive' ? 'فرم روزانه ذخیره شد.' : 'پیش‌نویس فرم روزانه ذخیره شد.';
+      showRemaining(form);
+    }
   } catch {
     if (form.isConnected) status.textContent = 'ذخیره تأیید نشد. دوباره ذخیره را بزنید.';
   } finally {
@@ -556,7 +584,7 @@ function renderFinal(c){
   if(c.section!=='scores')return;
   const progress=app.dayProgress?.();
   renderRoad(c, progress);
-  const meta=normalize(app.mission(c.key));
+  const meta=normalize(app.dailyFormValues(app.mission(c.key)));
   const map=taxonomy(),categories=[...map.keys()].sort((a,b)=>a.localeCompare(b,'fa'));
   const tests=visibleCustom(meta,c.key);
   const questions=$('questionsPanel');
@@ -635,12 +663,13 @@ document.addEventListener('bamco:render', () => {
 document.addEventListener('bamco:language',()=>{
   const form=$('bamco-day-form');
   if(form){
+    if(form.querySelector('.daily-remaining:not([hidden])'))queueMicrotask(()=>showRemaining(form));
     form.querySelectorAll(proseFields).forEach(displayText);
     form.querySelectorAll('[data-reading-hint]').forEach(field=>setReadingHint(field,true));
     wireScriptFonts(form);
   }
   const grid=document.querySelector('.bamco-day-final .bamco-summary-grid'),c=context();
-  if(grid&&c?.section==='scores')grid.innerHTML=summaryMarkup(normalize(app.mission(c.key)),c.tab);
+  if(grid&&c?.section==='scores')grid.innerHTML=summaryMarkup(normalize(app.dailyFormValues(app.mission(c.key))),c.tab);
 });
 new MutationObserver(() => {
   renderRoad(roadContext());
@@ -666,7 +695,6 @@ document.addEventListener('click',event=>{
 
 document.addEventListener('change',event=>{
   const field=event.target;
-  if(field.matches('#bamco-day-form [name="breakdown"]'))setConditional($('bamco-day-form'),field.name,field.checked);
   if(field.dataset.customNote&&!app.isReadOnly()){
     const c=context();if(c)updateCustom(c,field.dataset.customNote,{note:field.value.trim()});
   }

@@ -47,7 +47,8 @@ function caseActions(doc,visible){
   ];
   assert.deepEqual([...doc.querySelectorAll('#caseTools button')].map(el=>el.id),cards.map(([id])=>id));
   assert(!doc.querySelector('#assessmentPageActions :is(#caseProgress,#caseReview,#expertOpinion,#caseMinutes)'));
-  if(visible)assert(!doc.querySelector('#finalReview'));
+  assert(!doc.querySelector('#finalReview'));
+  assert(!doc.querySelector('#assessmentPageActions button:not(#backModulesBtn):is([data-open="caseProgress"],[data-open="caseReview"],[data-open="caseMinutes"])'));
   for(const [id,title,dialog] of cards){
     const button=doc.getElementById(id);
     assert.equal(button.hidden,!visible,id+' in '+doc.body.dataset.view);
@@ -512,7 +513,7 @@ function caseActions(doc,visible){
       assert.equal(typed.w.BAMCO_ASSESSMENT.drivePlan().length,1);
     }
     assert.deepEqual(stored.config.documentFuel,{urban:9,nonUrban:8,combined:7});
-    assert(stored.setupComplete);caseActions(doc,false);assert(doc.querySelector('#finalReview'));
+    assert(stored.setupComplete);caseActions(doc,false);
     if(kind==='durability'){assert.equal(stored.durabilitySchedule.length,84);assert.equal(doc.querySelectorAll('.phase-card').length,4)}
     else assert.equal(stored.durabilitySchedule,undefined);
     assert.equal(doc.getElementById('backModulesBtn').dataset.open,'modules');

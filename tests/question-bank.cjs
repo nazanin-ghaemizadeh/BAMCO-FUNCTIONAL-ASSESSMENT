@@ -51,6 +51,16 @@ async function until(condition) {
   const reset = () => host.querySelector('[data-qb-action=clearFilters]').click();
   const first = host.querySelector('.qb-question');
   assert(!first.querySelector('details'));
+  for (const card of host.querySelectorAll('.qb-question')) {
+    const {id,sourceId} = w.BAMCO_DATA.tests.find(test=>test.id===card.dataset.question);
+    assert(!card.textContent.includes(id) && !card.textContent.includes(sourceId),'Keep internal codes off the card');
+  }
+  const [vehicles,conditions] = first.querySelectorAll('.qb-specs');
+  assert.equal(vehicles.querySelectorAll('dt').length,5);
+  assert.equal(conditions.querySelectorAll('dt').length,4);
+  assert.equal(vehicles.querySelector('.qb-condition-body dt').textContent,'نوع بدنه');
+  assert.equal(vehicles.querySelectorAll('.qb-condition-body bdi svg[aria-hidden="true"]').length,original.vehicle.body.length);
+  assert.equal(conditions.querySelector('.qb-condition-days dd').textContent,'تعیین‌نشده');
   assert.equal(first.querySelector('.qb-profile p').textContent,original.profile);
   assert.equal(first.querySelector('.qb-measure p').textContent,original.measure);
   assert.match(first.querySelector('.qb-condition-body dd').textContent,/Pickup/);
@@ -60,6 +70,12 @@ async function until(condition) {
   assert(host.querySelector('select[data-filter=gear]').closest('[data-no-translate]'));
   assert.equal(first.querySelector('.qb-condition-loads dd').textContent,bank.loads(original)[0]);
   assert.equal(firstReview().getAttribute('aria-pressed'),'false');
+  for (const query of ['CR-0003','T1.1.2']) {
+    change('[data-filter=query]',query);
+    const match = host.querySelector('[data-question="CR-0003"]');
+    assert(match && !match.textContent.includes(query),'Search by either hidden identifier');
+  }
+  reset();
   await excel().onclick();
   assert.equal(download.tests.length,w.BAMCO_DATA.tests.length,'All pages are exported');
   assert.equal(download.options.language,'fa');

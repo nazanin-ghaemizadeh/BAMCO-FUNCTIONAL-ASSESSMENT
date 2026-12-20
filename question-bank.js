@@ -60,6 +60,7 @@
     allRoads: ['همه انواع جاده', 'All road types', '全部道路类型'],
     clearFilters: ['پاک کردن فیلترها', 'Clear filters', '清除筛选'],
     vehicles: ['مشخصات خودروهای مشمول', 'Applicable vehicles', '适用车辆'],
+    conditions: ['شرایط و زمان‌بندی آزمون', 'Test conditions and schedule', '测试条件与安排'],
     cls: ['کلاس خودرو', 'Vehicle class', '车辆类别'], body: ['نوع بدنه', 'Body', '车身'],
     power: ['قوای محرکه', 'Powertrain', '动力系统'], gear: ['گیربکس', 'Transmission', '变速箱'],
     vehicleDrive: ['سیستم انتقال قدرت', 'Drive system', '驱动系统'],
@@ -98,6 +99,14 @@
     Manual: ['دستی','Manual','手动'], Automatic: ['اتوماتیک','Automatic','自动']
   };
   const vehicleFields = ['cls','body','power','gear','vehicleDrive'];
+  const bodyProfiles = {
+    Sedan: 'M2 16V13Q2 11 7 11L13 10L20 5H32L41 10L48 11L49 16H45 M16 10L21 6H31L37 10Z M26 6V10',
+    SUV: 'M2 16V10L12 9L18 3H44L48 10V16H45 M15 9L19 4.5H42L44 9Z M26 5V9 M35 5V9 M21 1H40',
+    Crossover: 'M2 16L3 11L13 9L20 4H33Q37 4 41 7L47 10L49 16H45 M16 9L21 5.5H33L40 9Z M27 6V9',
+    Pickup: 'M2 16V10L11 9L16 3H29L30 10H49V16H45 M14 9L17 4.5H27V9Z M22 5V9 M30 10V16',
+    Station: 'M2 16V12L13 10L20 5H43L48 11V16H45 M16 10L21 6.5H42L44 10Z M27 7V10 M35 7V10',
+    Hatchback: 'M3 16L4 12L13 10L20 5H37L45 11L46 16H45 M16 10L21 6.5H36L40 10Z M28 7V10'
+  };
   const vehicleKey = key => key === 'vehicleDrive' ? 'drive' : key;
   const englishVehicle = key => ['body','gear'].includes(key);
   const loads = test => test.loadConditions ?? window.BAMCO_WORKBOOK?.tests[test.sourceId]?.loads ?? [];
@@ -163,8 +172,10 @@
       if (className) node.className = className;
       return node;
     };
-    const icon = name => {
+    const icon = (name, body) => {
       const paths = {
+        vehicles: ['M3 10l2-5h14l2 5M3 10h18l1 2v6H2v-6l1-2Z','M5 14h2m10 0h2M4 18v2m16-2v2'],
+        conditions: ['M6 3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10M9 3h6m3 0h1a2 2 0 0 1 2 2v5M6 1v4m12-4v4M2 9h19','M22 17a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM17 14.5V17l2 1'],
         procedure: ['M8 6h13M8 12h13M8 18h13', 'm2 6 1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2'],
         measure: ['M12 3a9 9 0 1 0 9 9', 'M12 7a5 5 0 1 0 5 5', 'm12 12 9-9m-5 0h5v5'],
         edit: ['m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15l-1 6Z'],
@@ -176,7 +187,9 @@
       };
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       for (const [key, value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.65','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false',class:'qb-icon'})) svg.setAttribute(key, value);
-      for (const d of paths[name]) { const path = document.createElementNS(svg.namespaceURI, 'path'); path.setAttribute('d', d); svg.append(path); }
+      const strokes = body ? [bodyProfiles[body], 'M3 16H6M14 16H37 M14 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M45 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0'] : paths[name];
+      if (body) svg.setAttribute('viewBox','0 0 51 22');
+      for (const d of strokes) { const path = document.createElementNS(svg.namespaceURI, 'path'); path.setAttribute('d', d); svg.append(path); }
       return svg;
     };
     const button = (label, action, primary = false) => {
@@ -309,6 +322,24 @@
       }
       return searchIndex.get(test);
     }
+    function condition(test,key) {
+      const fact = element('div','','qb-condition qb-condition-'+key);
+      const values = fieldValues(test,key);
+      const value = element('dd');
+      if (englishVehicle(key) && values.length) { value.dataset.noTranslate='';value.classList.add('qb-english-values'); }
+      if (!values.length) value.classList.add('qb-missing');
+      if (key === 'days' && values.length) value.classList.add('qb-day-list');
+      for (const item of values.length ? values : [missing]) {
+        const label = caption(key,item);
+        const chip = element('bdi',key==='days' && item!==missing ? number(item) : label);
+        if (key === 'body' && Object.hasOwn(bodyProfiles,item)) chip.prepend(icon('body',item));
+        if (key === 'days' && item!==missing) chip.setAttribute('aria-label',label);
+        value.append(chip);
+      }
+      fact.append(element('dt',text(key==='days'?'driveDay':key)),value);
+      return fact;
+    }
+
     function renderResults() {
       const query = normalize(filters.query);
       const activeFilters = filterKeys.filter(key=>filters[key]);
@@ -344,8 +375,6 @@
         const heading = element('div', '', 'qb-question-heading');
         const category = element('div', '', 'qb-taxonomy');
         category.append(element('span',test.cat),element('span',test.sub));
-        const code = element('bdi',[test.sourceId,test.id].filter(Boolean).join(' · '),'qb-code');
-        code.dir = 'ltr'; code.dataset.noTranslate = '';
         const enabled = element('span',text(test.active ? 'active' : 'inactive'),'qb-badge'+(test.active ? '' : ' inactive'));
         const review = element(canEdit()?'button':'span',text(test.approved?'approved':'pending'),'qb-review');
         review.dataset.review = test.approved?'approved':'pending';
@@ -387,7 +416,7 @@
           const toggle = button(test.active?'disable':'enable',()=>update(toggle,{active:!test.active}));
           toggle.prepend(icon(test.active?'disable':'enable')); actions.append(editButton,toggle);
         }
-        heading.append(category,code,enabled,review);
+        heading.append(category,enabled,review);
         intro.append(heading,element('h2',test.name));
         const placements = element('div','','qb-placement');
         for (const key of fieldValues(test,'placement')) placements.append(element('span',text(key),'qb-chip qb-chip-'+key));
@@ -403,25 +432,23 @@
           group.append(title,element('p',test[field]||text('unspecified')));
           content.append(group);
         }
-        const facts = element('dl','','qb-conditions');
-        for (const key of ['body','gear','cls','power','vehicleDrive','loads','roads','freq','days']) {
-          const fact = element('div','','qb-condition qb-condition-'+key);
-          const values = fieldValues(test,key);
-          const value = element('dd');
-          if (englishVehicle(key)) { value.dataset.noTranslate='';value.dir='ltr';value.classList.add('qb-english-values'); }
-          if (!values.length) value.classList.add('qb-missing');
-          if (key === 'days' && values.length) value.classList.add('qb-day-list');
-          for (const item of values.length ? values : [missing]) {
-            const label = caption(key,item);
-            const chip = element('bdi',key==='days' && item!==missing ? number(item) : label);
-            if (key === 'days' && item!==missing) chip.setAttribute('aria-label',label);
-            value.append(chip);
-          }
-          fact.append(element('dt',text(key==='days'?'driveDay':key)),value); facts.append(fact);
+        const facts = element('div','','qb-conditions');
+        for (const [section, keys] of [
+          ['vehicles',['body','gear','cls','power','vehicleDrive']],
+          ['conditions',['loads','roads','freq','days']]
+        ]) {
+          const group = element('section','','qb-specs');
+          const title = element('h3');
+          title.append(icon(section), element('span',text(section)));
+          const list = element('dl');
+          for (const key of keys) list.append(condition(test,key));
+          group.append(title,list);
+          facts.append(group);
         }
         details.append(content,facts); card.append(details);
         cards.append(card);
       }
+
       const pager = element('div', '', 'qb-pagination');
       const previous = button('previous', () => { page--; renderResults(); host.scrollIntoView({block: 'start'}); });
       const next = button('next', () => { page++; renderResults(); host.scrollIntoView({block: 'start'}); });

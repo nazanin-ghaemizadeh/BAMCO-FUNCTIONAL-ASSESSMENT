@@ -111,7 +111,6 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 .qb-bank .qb-taxonomy {flex:1 1 270px;flex-direction:row;align-items:center;gap:10px;font-size:1em;overflow-wrap:anywhere}
 .qb-bank .qb-taxonomy span:first-child {display:inline-flex;padding:3px 12px;border:1px solid #d9cfe9;border-radius:8px;background:#f0eaf8;color:#654582}
 .qb-bank .qb-taxonomy span+span {padding-inline-start:10px;border-inline-start:1px solid #bdcec8;color:#527063}
-.qb-code {color:#536761;font-size:.84em;overflow-wrap:anywhere;unicode-bidi:isolate}
 .qb-bank .qb-badge {align-self:center}
 .qb-bank .qb-review {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;font-family:inherit;font-weight:bold}
 .qb-bank button.qb-review {cursor:pointer}
@@ -132,18 +131,6 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 .qb-bank .qb-measure h3 {color:#76538c}
 .qb-bank .qb-detail-content .qb-icon {width:22px;height:22px}
 .qb-bank .qb-detail-content p {margin:0;font-size:1em;line-height:1.85;white-space:pre-line;color:#405d51}
-.qb-bank .qb-conditions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;padding:0}
-.qb-bank .qb-condition {display:flex;flex-direction:column;align-items:stretch;gap:7px;padding:12px 14px;background:white;border:1px solid #e0e9e6;border-radius:11px;line-height:1.5;min-width:0;font-size:.95em}
-.qb-bank .qb-condition-body {grid-column:span 2;background:#f7fbff;border-color:#dce8f3}
-.qb-bank .qb-condition-gear {background:#f7fbff;border-color:#dce8f3}
-.qb-bank .qb-condition-days {grid-column:1/-1;flex-direction:row;align-items:baseline;gap:12px}
-.qb-bank .qb-condition dt {font-weight:bold;color:#536e64;font-size:.94em;flex:none}
-.qb-bank .qb-condition dd {display:flex;flex-wrap:wrap;gap:5px 6px;align-items:center;margin:0;min-width:0;color:#295241}
-.qb-bank .qb-condition dd bdi {display:inline-block;padding:3px 8px;border-radius:6px;background:#edf5f1;line-height:1.4}
-.qb-bank .qb-condition-body dd bdi,.qb-bank .qb-condition-gear dd bdi {background:white;border:1px solid #dbe6f3;color:#325e80}
-.qb-bank .qb-condition-freq dd bdi {background:transparent;padding:0;font-size:.95em;line-height:1.65}
-.qb-bank .qb-day-list bdi {min-width:20px;background:#edf1fa!important;color:#4d6292;text-align:center}
-.qb-bank .qb-condition .qb-missing {color:#81928a}
 .qb-bank .qb-english-values bdi,.qb-bank .qb-english-values .vehicle-dropdown-option[data-value]:not([data-value=""]),.qb-dialog span.qb-english-values {font-family:"Times New Roman",serif;font-size:17px}
 .qb-bank .qb-english-values .vehicle-dropdown-option[data-value]:not([data-value=""]) {direction:ltr;text-align:start}
 .qb-bank .qb-english-values {min-width:0}
@@ -156,24 +143,18 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 @media(max-width:750px){
   .qb-bank .qb-filters {grid-template-columns:repeat(2,minmax(0,1fr));padding:14px;gap:10px}
   .qb-bank .qb-card-intro {grid-template-columns:minmax(0,1fr);padding:16px}
-  .qb-bank .qb-taxonomy,.qb-bank .qb-code {flex-basis:100%}
-  .qb-bank .qb-code {font-size:.9em}
+  .qb-bank .qb-taxonomy {flex-basis:100%}
   .qb-bank .qb-chip {padding:3px 8px}
   .qb-bank .qb-test-details {padding:16px;gap:16px}
   .qb-bank .qb-detail-content {grid-template-columns:minmax(0,1fr)}
-  .qb-bank .qb-conditions {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .qb-bank .qb-condition-body {grid-column:1/-1}
 }
 @media(max-width:620px){
-  .qb-bank .qb-condition {padding:10px}
-  .qb-bank .qb-condition-days {flex-direction:column}
   .qb-result-tools {gap:6px}
   .qb-total-approved,.qb-total-pending {padding-inline:7px}
 }
 @media(max-width:380px){
   .qb-bank .qb-filters {grid-template-columns:minmax(0,1fr)}
   .qb-bank .qb-filters>label:first-child {grid-column:auto}
-  .qb-bank .qb-conditions {grid-template-columns:minmax(0,1fr)}
 }
 
 /* A single criterion color connects the heading and the specification panel. */
@@ -183,7 +164,6 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 .qb-bank .qb-taxonomy span:first-child {background:var(--qb-accent);color:#fff;border:0;padding:5px 15px;border-radius:9px}
 .qb-bank .qb-taxonomy span+span {border:0;padding-inline-start:0;color:#53665f}
 .qb-bank .qb-question h2 {font-size:1.45em;line-height:1.65;color:#203d36;padding-block:3px 7px}
-.qb-bank .qb-code {font-family:"Times New Roman",serif;color:#6b7c77}
 .qb-bank .qb-test-details {gap:20px;padding:22px 26px 26px}
 .qb-bank .qb-detail-content {gap:20px;align-items:stretch}
 .qb-bank .qb-detail-content section {border:0;border-radius:16px;background:#f5f8f7;padding:18px 20px}
@@ -191,15 +171,44 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 .qb-bank .qb-detail-content h3 {margin-bottom:12px;font-size:1.08em}
 .qb-bank .qb-detail-content h3 .qb-icon {box-sizing:content-box;padding:7px;background:#fff;border-radius:10px;flex:none}
 .qb-bank .qb-detail-content p {line-height:1.95;color:#465b54}
-.qb-bank .qb-conditions {grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;padding:8px 20px;background:#fff;border:1px solid #e1e8e5;border-radius:16px}
-.qb-bank .qb-condition {display:grid;grid-template-columns:110px minmax(0,1fr);align-items:start;gap:12px;background:transparent;border:0;border-bottom:1px solid #edf0ef;border-radius:0;padding:14px 0;font-size:1em}
-.qb-bank .qb-condition-body,.qb-bank .qb-condition-gear {background:transparent;border-color:#edf0ef;grid-column:auto}
-.qb-bank .qb-condition-body,.qb-bank .qb-condition-days {grid-column:1/-1}
-.qb-bank .qb-condition-days {border-bottom:0}
-.qb-bank .qb-condition dt {font-size:.95em;color:#708079;padding-block:3px}
-.qb-bank .qb-condition dd bdi,.qb-bank .qb-condition-body dd bdi,.qb-bank .qb-condition-gear dd bdi {border:0;background:var(--qb-tint);color:var(--qb-accent);padding:4px 9px;border-radius:7px}
-.qb-bank .qb-condition-freq dd bdi {background:transparent;color:#40584e;padding:0}
-.qb-bank .qb-condition .qb-missing bdi {background:#f3f5f4;color:#8a9791}
+/* Keep vehicle eligibility and test scheduling separate, with values next to their labels. */
+.qb-bank .qb-conditions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.qb-bank .qb-specs {display:grid;grid-template-rows:auto 1fr;min-width:0;border:1px solid #dfe7e5;border-radius:16px;overflow:hidden}
+.qb-bank .qb-specs h3 {display:flex;align-items:center;gap:10px;margin:0;padding:12px 18px;font-size:1.04em;line-height:1.5;color:#233f3a;background:linear-gradient(to bottom,var(--qb-tint),#fff)}
+.qb-bank .qb-specs h3 .qb-icon {width:23px;height:23px;color:var(--qb-accent)}
+.qb-bank .qb-specs dl {display:grid;grid-template-columns:minmax(0,1fr);margin:0;padding:0 18px 6px}
+.qb-bank .qb-condition {display:grid;grid-template-columns:minmax(0,8.2em) minmax(0,1fr);align-items:baseline;align-content:center;gap:8px 14px;padding:10px 0;line-height:1.55}
+.qb-bank .qb-condition + .qb-condition {border-top:1px solid #e8efec}
+.qb-bank .qb-condition dt {color:#364e48;font-weight:bold;font-size:.95em}
+.qb-bank .qb-condition dd {display:flex;flex-wrap:wrap;gap:6px;margin:0;min-width:0;align-items:center}
+.qb-bank .qb-condition bdi {max-width:100%;padding:3px 9px;border-radius:7px;background:var(--qb-tint);color:color-mix(in srgb,var(--qb-accent) 76%,#14232e);line-height:1.45}
+.qb-bank .qb-condition-body dd:has(bdi:nth-child(3)) {container-type:inline-size;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.qb-bank .qb-condition-body dd bdi {display:inline-flex;justify-content:center;align-items:center;text-align:center;gap:5px;padding:5px 6px;background:#fff;border:1px solid #dbe5e8;color:#28443e}
+.qb-bank .qb-condition-body .qb-icon {width:37px;height:17px;color:var(--qb-accent)}
+@container (max-width: 470px) {
+  .qb-bank .qb-condition-body dd bdi {flex-direction:column;gap:3px;padding:6px 2px;line-height:1.2;font-size:16px}
+  .qb-bank .qb-condition-body .qb-icon {width:45px;height:20px}
+}
+.qb-bank .qb-condition-freq bdi {padding:0;background:transparent;color:#36544b;line-height:1.75}
+.qb-bank .qb-day-list bdi {min-width:1.95em;padding:3px 5px;text-align:center;font-variant-numeric:tabular-nums}
+.qb-bank .qb-condition .qb-missing bdi {padding:0;background:none;border:0;color:#63766e;font-size:.95em}
+@media(max-width:1100px){
+  .qb-bank .qb-condition {grid-template-columns:minmax(0,6.6em) minmax(0,1fr);column-gap:10px}
+}
+@media(max-width:900px){
+  .qb-bank .qb-conditions {grid-template-columns:minmax(0,1fr);gap:14px}
+  .qb-bank .qb-condition {grid-template-columns:minmax(0,8.2em) minmax(0,1fr)}
+}
+@media(max-width:600px){
+  .qb-bank .qb-specs h3 {padding:12px 14px}
+  .qb-bank .qb-specs dl {padding:0 14px 4px}
+  .qb-bank .qb-condition {grid-template-columns:minmax(0,1fr);gap:6px;padding:8px 0}
+  .qb-bank .qb-condition:is(.qb-condition-gear,.qb-condition-cls,.qb-condition-loads,.qb-condition-roads) {grid-template-columns:minmax(0,5em) minmax(0,1fr)}
+  .qb-bank .qb-condition bdi {padding-inline:6px}
+}
+@media(max-width:370px){
+  .qb-bank .qb-condition-body dd:has(bdi:nth-child(3)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media(max-width:750px){
  .qb-bank .qb-card-intro {padding:18px;gap:12px}
  .qb-bank .qb-question h2 {font-size:1.3em}
@@ -207,8 +216,6 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
  .qb-bank .qb-test-details {padding:16px;gap:16px}
  .qb-bank .qb-detail-content {gap:12px}
  .qb-bank .qb-detail-content section {padding:15px}
- .qb-bank .qb-conditions {grid-template-columns:minmax(0,1fr);padding:4px 14px}
- .qb-bank .qb-condition {grid-template-columns:95px minmax(0,1fr);gap:8px;padding:12px 0}
 }
 
 /* Options and accessories */

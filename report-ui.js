@@ -190,8 +190,9 @@ function details(){
 }
 
 let view,model,caseKey,journeys,notes,sequence=0,activePromptRow,lastLanguage=lang();
-const tabs=['overview','opinions','equipment','bed','summaryNav','details','trends','pointSummary','feedback','technical','compare','fuel','routes'];
+const tabs=['overview','opinions','alignment','equipment','bed','summaryNav','details','trends','pointSummary','feedback','technical','compare','fuel','routes'];
 const icons={
+ alignment:'M9 3h6v4H9zM9 5H5v16h14V5h-4M8 11l2 2 5-4M8 17h8',
  opinions:'M5 3h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-9l-6 3v-3H3V5a2 2 0 0 1 2-2ZM8 11l3 3 6-7',
  bed:'M3 16 16 3l5 5L8 21zM7 12l3 3m0-6 2 2m1-5 3 3',
  equipment:'M4 7h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2 12h20m-12-1v3h4v-3',
@@ -381,15 +382,25 @@ function render(){
  if(pdf){pdf.setAttribute('aria-haspopup','dialog');pdf.innerHTML=icon('pdf')+t(view.pdf?'pdfWait':'pdf');pdf.disabled=!!view.pdf}
  excelButton();
  const previousScroll=host.querySelector('.report-tabs')?.scrollLeft||0;
- const visibleTabs=tabs.filter(k=>(k!=='bed'||api.hasBed(model.snapshot.config||{}))&&(k!=='opinions'||hasExpertOpinions()));
+ const visibleTabs=tabs.filter(k=>(k!=='bed'||api.hasBed(model.snapshot.config||{}))&&(k!=='opinions'||hasExpertOpinions())&&
+   (k!=='alignment'||(hasExpertOpinions()&&window.BAMCO_ALIGNMENT&&window.BAMCO_PORTAL?.can('results'))));
  if(!visibleTabs.includes(view.tab))view.tab='overview';
  const nav=visibleTabs.map(k=>`<button type="button" class="rd-nav-${k}" data-report-tab="${k}" aria-current="${view.tab===k?'page':'false'}">${icon(k)}<span>${t(k)}</span></button>`).join('');
- const pages={overview,opinions:expertOpinions,bed:bedPanel,equipment:()=>card(t('equipment'),window.BAMCO_EQUIPMENT.dashboard()),summaryNav:()=>card(t('summary'),summaryTable(model)),details:()=>details()+evidence(),trends:trendView,pointSummary:pointsView,feedback:feedbackView,technical,compare:comparison,fuel:()=>roadView(true),routes:()=>roadView(false)};
+ const pages={overview,opinions:expertOpinions,
+  alignment:()=>card(t('alignment'),'<div data-alignment-panel data-no-translate></div>','feedback','rd-alignment'),
+  bed:bedPanel,equipment:()=>card(t('equipment'),window.BAMCO_EQUIPMENT.dashboard()),summaryNav:()=>card(t('summary'),summaryTable(model)),details:()=>details()+evidence(),trends:trendView,pointSummary:pointsView,feedback:feedbackView,technical,compare:comparison,fuel:()=>roadView(true),routes:()=>roadView(false)};
  host.innerHTML=`<div class="rd-layout"><nav class="report-tabs" aria-label="${t('title')}">${nav}</nav><div class="report-content"><div class="rd-status" role="status">${esc(view.saveStatus||view.error||'')}${view.retry?button(t('retry'),'data-retry-save'):''}</div>${pages[view.tab]()}</div></div>`;
  host.querySelector('.report-tabs').scrollLeft=previousScroll;
  if(columnScroll&&view.tab==='overview')columns().scrollLeft=columnScroll;
  const opinions=host.querySelector('[data-expert-opinions]');
  if(opinions)window.BAMCO_EXPERT_OPINIONS.load(opinions);
+ const alignment=host.querySelector('[data-alignment-panel]');
+ if(alignment){
+  const active=view;
+  window.BAMCO_ALIGNMENT.mount(alignment,{view:active,caseId:caseKey,model,language:lang(),t,n,tx,
+   active:()=>current(active)&&active.tab==='alignment'&&document.body.dataset.view==='results'&&
+    hasExpertOpinions()&&window.BAMCO_PORTAL?.can('results')});
+ }
  window.BAMCO_DROPDOWNS?.(host);
  if(view.tab==='bed'){
   const panel=host.querySelector('.bed-report');

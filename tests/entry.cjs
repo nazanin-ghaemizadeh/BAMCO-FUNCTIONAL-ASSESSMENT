@@ -528,7 +528,8 @@ function caseActions(doc,visible){
     if(mode==='comprehensive'){
       assert(!d.getElementById('resultsPanel').classList.contains('hidden'));
       assert.equal(w.BAMCO_ASSESSMENT.reportMode(),'comprehensive');
-      assert.equal(d.querySelectorAll('[data-report-tab]').length,12);
+      assert.equal(d.querySelectorAll('[data-report-tab]').length,13);
+      assert(d.querySelector('[data-report-tab="alignment"]'));
       assert(d.querySelector('[data-report-tab="opinions"]'));
       assert(d.getElementById('workPanel').classList.contains('hidden'));
       assert.equal(w.BAMCO_ASSESSMENT.scoreContext(),null);

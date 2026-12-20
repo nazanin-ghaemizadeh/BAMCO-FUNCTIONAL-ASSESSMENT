@@ -4,8 +4,6 @@
  const states=new WeakMap();
  const verdicts=['conflict','partial','insufficient','aligned'];
  const words={
-  view:['مشاهده نظر خبره','View opinion','查看专家意见'],
-  hide:['بستن نظر','Hide opinion','收起意见'],
   heading:['نتیجه تطبیق','Review results','核对结果'],
   evidence:['شواهد آزمون‌ها','Test evidence','测试证据'],
   tests:['آزمون','tests','项测试'],
@@ -227,37 +225,23 @@
   if(!keys.includes(state.selected))state.selected=keys[0];
   const refs=references(evidence),scores=[...refs.values()].filter(r=>r.obs.score!=null);
 
-  const details=el('div',null,'ea-input');
   const select=el('select'); select.setAttribute('aria-label',w('choose'));
   const date=new Intl.DateTimeFormat(language==='fa'?'fa-IR':language,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'});
   entries.forEach((op,i)=>{
    const label=op.author+' · '+date.format(new Date(op.created_at));
    const opt=el('option',label);opt.value=String(i);select.append(opt);
   });
-  const body=el('div',null,'ea-body report-user-text');body.dir='auto';
-  const name=el('strong');
-  details.hidden=true;details.id='ea-opinion';
-  details.append(name,body,el('small',w('info'),'ea-info'));
-  const peek=action(w('view'),()=>{
-   details.hidden=!details.hidden;
-   peek.setAttribute('aria-expanded',String(!details.hidden));
-   peek.textContent=w(details.hidden?'view':'hide');
-  },'ea-preview');
-  peek.setAttribute('aria-expanded','false');
-  peek.setAttribute('aria-controls',details.id);
   if(entries.length>1)commands.insertBefore(select,run);
-  commands.insertBefore(peek,run);
   run.onclick=start;run.title=w('info');run.setAttribute('aria-describedby','ea-info');
-  details.lastElementChild.id='ea-info';
+  const info=el('span',w('info'));info.id='ea-info';info.hidden=true;
   const output=el('div');
-  footer.replaceChildren(details,status,output);
+  footer.replaceChildren(info,status,output);
   select.onchange=()=>{state.selected=keys[select.selectedIndex];state.message='';paint()};
   function paint(){
    if(!live()||states.get(view)!==state)return;
    const index=keys.indexOf(state.selected);
    if(index<0)return;
    select.selectedIndex=index;select.disabled=!!state.pending;
-   name.textContent=select.options[index].textContent;body.textContent=entries[index].body;
    const report=state.results.get(state.selected);
    run.disabled=!!state.pending||!scores.length;
    run.setAttribute('aria-busy',String(!!state.pending));

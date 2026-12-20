@@ -838,21 +838,16 @@ dialog.rd-report-options{width:min(720px,94vw);max-width:96vw;color:#224c41}
 .rd-alignment .report-actions .vehicle-dropdown{flex:1 1 190px}
 .rd-alignment .report-actions .vehicle-dropdown-trigger>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #assessmentDashboard .rd-alignment .report-actions select{flex:1;min-width:0;width:auto;max-width:100%;text-overflow:ellipsis}
-#assessmentDashboard .rd-alignment :is(.ea-preview,.ea-reset){margin-inline-end:auto;background:transparent;color:#4f476e;border:0;padding:5px 0;min-height:0;min-width:0;width:auto;box-shadow:none;font-size:15px;cursor:pointer}
-.rd-alignment .ea-preview:after{content:'';display:inline-block;width:6px;height:6px;margin-inline-start:10px;transform:translateY(-3px) rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0}
-.rd-alignment .ea-preview[aria-expanded=true]:after{transform:rotate(225deg)}
+#assessmentDashboard .rd-alignment .ea-reset{margin-inline-start:auto;margin-inline-end:0;text-decoration:underline;text-underline-offset:4px;background:transparent;color:#4f476e;border:0;padding:5px 0;min-height:0;min-width:0;width:auto;box-shadow:none;font-size:15px;cursor:pointer}
 .rd-alignment [data-alignment-output]{line-height:1.75;overflow-wrap:anywhere}
 .rd-alignment [data-alignment-output] :is(p,h3){margin:0}
-.rd-alignment .ea-input{background:#f8fafc;border:1px solid #dfe6ee;border-radius:14px;padding:12px 18px;display:grid;gap:8px;margin-block:12px}
-.rd-alignment .ea-body{white-space:pre-wrap;overflow:auto;max-height:250px;line-height:1.9}
-.rd-alignment :is(.ea-info,.ea-test small){color:#536b65;font-size:15px;line-height:1.6}
+.rd-alignment .ea-test small{color:#536b65;font-size:15px;line-height:1.6}
 .rd-alignment .ea-status{color:#8e5017;font-weight:bold}
 .rd-alignment [aria-busy=true]{cursor:progress}
 .rd-alignment .ea-results{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-block-start:18px;border-top:1px solid #e4e9ec}
 .rd-alignment .ea-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .rd-alignment .ea-title h3{font-size:21px;color:#56427f}
 .rd-alignment .ea-title>span{padding:1px 10px;color:#655780;background:#f3f0fa;border-radius:9px;font-weight:bold}
-#assessmentDashboard .rd-alignment .ea-reset{margin-inline-start:auto;margin-inline-end:0;text-decoration:underline;text-underline-offset:4px}
 .rd-alignment .ea-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-block:4px 8px}
 .rd-alignment :is(.ea-conflict,.ea-no){--ink:#963d42;--bg:#fff0f0;--accent:#d4686d}
 .rd-alignment .ea-partial{--ink:#825110;--bg:#fff6e3;--accent:#d09a42}
@@ -909,7 +904,7 @@ dialog.rd-report-options{width:min(720px,94vw);max-width:96vw;color:#224c41}
  .rd-alignment .ea-heading{display:grid;grid-template-columns:auto 1fr;padding:12px;gap:6px}
  .rd-alignment .ea-verdict{justify-self:end}
  .rd-alignment .ea-heading bdi{grid-column:1/-1;grid-row:2;font-size:17px}
- .rd-alignment :is(.ea-input,.ea-test,.ea-reason,.ea-question,.ea-other){padding:10px}
+ .rd-alignment :is(.ea-test,.ea-reason,.ea-question,.ea-other){padding:10px}
  .rd-alignment .ea-proof{margin-inline:10px}
  .rd-alignment .ea-question,.rd-alignment .ea-counts{gap:5px}
  #assessmentDashboard .ea-counts button{font-size:14px;padding:8px;gap:4px}

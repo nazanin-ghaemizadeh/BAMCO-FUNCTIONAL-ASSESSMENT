@@ -96,7 +96,7 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false}={}) {
   try{
     const {find,calls,tab}=qa;
     await until(()=>find(run)&&!find(run).disabled);
-    assert(find(panel).textContent.includes(opinion));
+    assert(!find(panel).textContent.includes(opinion));
     const prompt=read('supabase/functions/expert-alignment/prompt.ts').split('`')[1];
     const preview=find(panel+' .rd-studio textarea');
     assert(preview.readOnly);
@@ -105,9 +105,9 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false}={}) {
     assert.equal(find(panel+' .rd-studio dl').children.length,3);
     assert.equal(find(panel+' .rd-studio [data-alignment-run]').textContent,'تحلیل');
     assert(!find(panel+' .ea-scope'));
-    assert(find(panel+' .ea-input').hidden);
-    find(panel+' .ea-preview').click();
-    assert(!find(panel+' .ea-input').hidden);
+    assert(!find(panel+' .ea-preview')&&!find(panel+' .ea-input'));
+    assert(!find(panel).textContent.includes('مشاهده نظر خبره'));
+    assert.equal(find(panel+' .report-actions').querySelectorAll('button').length,1);
     assert(!find(panel+' em'));
     find(run).click();
     await until(()=>calls.length===1);
@@ -182,7 +182,8 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false}={}) {
     assert.equal(select.options.length,2);
     select.selectedIndex=1;
     select.dispatchEvent(new select.ownerDocument.defaultView.Event('change',{bubbles:true}));
-    assert(changed.find(panel).textContent.includes(other.body));
+    assert(!changed.find(panel).textContent.includes(other.body));
+    assert(!changed.find(panel+' .ea-preview'));
     assert.equal(changed.calls.length,0);
     changed.find(run).click();
     await until(()=>changed.calls.length===1);

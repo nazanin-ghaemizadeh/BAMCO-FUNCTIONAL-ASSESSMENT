@@ -148,14 +148,15 @@
     const dateFormat=new Intl.DateTimeFormat(language()==='fa'?'fa-IR':language(),{
       year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Tehran'
     });
+    const display=host.closest('.rd-feedback')?window.BAMCO_I18N?.displayDigits:null;
     for (const entry of entries) {
       const row=element('article'),meta=element('div','','expert-meta');
       row.dataset.expertEntry='';
-      const author=element('bdi',entry.author),at=element('time',dateFormat.format(new Date(entry.created_at)));
+      const author=element('bdi',display?.(entry.author)??entry.author),at=element('time',dateFormat.format(new Date(entry.created_at)));
       at.dateTime=entry.created_at;
       meta.append(author,at);
-      // Preserve the author's numbering even when a model code contains Latin letters.
-      const note=noteBody(entry.body);
+      // A localized feedback card must never change the editable opinion.
+      const note=noteBody(display?.(entry.body)??entry.body);
       row.append(meta,note);host.append(row);
       if (dialog?.contains(host) && entry.can_edit===true && writable(current().id)) manageRow(host,row,note,entry,dialog);
     }

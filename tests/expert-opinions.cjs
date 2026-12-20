@@ -99,10 +99,10 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
     field.value=text;
     field.dispatchEvent(new w.Event('input',{bubbles:true}));
   }
-  async function checkEntries(selector){
+  async function checkEntries(selector, expected=second){
     await until(()=>entries(selector).length===2);
     const [latest,earlier]=entries(selector);
-    assert(latest.textContent.includes(second));
+    assert(latest.textContent.includes(expected));
     assert(earlier.textContent.includes(first));
     assert(earlier.textContent.includes(author));
     assert.equal(earlier.querySelector('time').dateTime,records.get(id)[1].created_at);
@@ -114,7 +114,7 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
     await checkEntries(dashboard);
     assert(!find('#assessmentDashboard :is([data-expert-edit],[data-expert-delete])'));
     find('[data-report-tab=feedback]').click();
-    await checkEntries(dashboard);
+    await checkEntries(dashboard,second.replace('4L','۴L'));
     assert(!find('#assessmentDashboard :is([data-expert-edit],[data-expert-delete])'));
   }
   return {find,button,input,submit,adds,reads,changes,show,type,entries,checkEntries,checkDashboard,

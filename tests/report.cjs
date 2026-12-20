@@ -601,6 +601,11 @@ assert(!d.querySelector('[data-fr-score],[data-fr-remove],[data-fr-undo],[data-f
 click('[data-fr-close]');api.home();
 {
  const sample=structuredClone(source);
+ const dailyText='مقدار 12.50 در ٣ روز، قبلاً ۲٫۴ بود.';
+ const testText='آزمون 4 در سرعت ٨٠ و 1٬000 دور';
+ const itemKey='drive:'+day1+':'+drive.id;
+ sample.records[itemKey].note=testText;
+ Object.assign(sample.missions['drive:'+day1].dailyFormDraft,{driver:'ارزیاب 25',date:'1405/08/01',otherNotes:dailyText});
  sample.missions['drive:'+day1].simulatedReadings={startKm:'1000',endKm:1100,fuelLiters:30};
  w.BAMCO_I18N.setLanguage('fa');
  api.open(sample,()=>{},false);click('[data-open="results"]');await tick();
@@ -611,7 +616,25 @@ click('[data-fr-close]');api.home();
  assert.equal(d.querySelector('.rd-fuel-log .simulated-reading').textContent,'نمایشی');
  assert.equal(d.querySelector('.rd-fuel-log .simulated-reading').closest('td').cellIndex,4);
  const dashboard=w.BAMCO_DASHBOARD;
+ click('[data-report-tab="feedback"]');
+ const checkPersian=()=>{
+  assert(dailyNotes().includes('مقدار ۱۲٫۵۰ در ۳ روز، قبلاً ۲٫۴ بود.'));
+  assert(testNotes().includes('آزمون ۴ در سرعت ۸۰ و ۱٬۰۰۰ دور'));
+  assert(testNotes().includes('ارزیاب ۲۵'));assert(testNotes().includes('۱۴۰۵/۰۸/۰۱'));
+  assert(!/[0-9٠-٩]/.test(d.querySelector('.rd-comments').textContent));
+ };
+ checkPersian();
+ change('reportDay',String(day1));checkPersian();change('reportDay','');
+ w.BAMCO_I18N.setLanguage('en');await tick();
+ assert(testNotes().includes(testText));assert(dailyNotes().includes(dailyText));
+ w.BAMCO_I18N.setLanguage('fa');await tick();checkPersian();
+ const noteBlocks=dashboard.pdfData().blocks.filter(b=>b.kind==='notes');
+ assert(noteBlocks.some(b=>b.rows.some(r=>r.at(-1).includes('آزمون ۴ در سرعت ۸۰'))));
+ assert(noteBlocks.some(b=>b.rows.some(r=>r.at(-1).includes('۱۲٫۵۰ در ۳ روز'))));
+ assert.equal(api.snapshot().records[itemKey].note,testText);
  const forms=dashboard.analysisPayload().dailyForms;
+ assert(forms.some(f=>f.fields.some(row=>row.value===dailyText)));
+
  const flagged=day=>forms.find(f=>f.day===day).fields.filter(f=>f.name.includes('نمایشی'));
  assert(flagged(day1).some(f=>f.value==='30'));assert(!flagged(day2).length);
  const pdf=dashboard.pdfData().blocks;
@@ -624,6 +647,7 @@ click('[data-fr-close]');api.home();
  const sheets=dashboard.reportSheets();
  const bytes=await w.BAMCO_REPORT_EXPORT.build(Excel,JSON.parse(JSON.stringify(sheets)),[],{rtl:true});
  const check=new Excel.Workbook();await check.xlsx.load(await bytes.arrayBuffer());
+ for(const name of ['Daily notes','Test notes'])assert.equal(check.getWorksheet(name).getCell('A2').font.name,'B Nazanin');
  const sheet=check.getWorksheet('Test records');
  const rowFor=day=>sheet.getRows(2,sheet.rowCount-1).find(r=>r.getCell(5).value===day&&r.getCell(9).value!=null);
  const km=rowFor(day1).getCell(9);

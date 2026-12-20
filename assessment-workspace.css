@@ -382,7 +382,7 @@ html[dir] body :is(#moduleLanding .gate-card strong,#moduleLanding .gate-cta,.da
 html[dir] body .scores button.score {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center!important}
 html[dir] body .scores button.score :is(strong,small,span) {display:block;width:100%;margin-inline:0;text-align:center!important;text-justify:auto!important}
 
-/* The bundled faces keep Persian mileage legible on devices without B Nazanin. */
+/* Use the bundled B Nazanin faces even on devices without local Persian fonts. */
 @font-face {
   font-family:"Daily Mileage Nazanin";
   src:url("./assets/fonts/BNazanin.woff2") format("woff2");
@@ -399,6 +399,25 @@ html[dir] body #bamco-day-form input[data-numeric="mileage"],
 html[dir] body #bamco-day-form input[data-numeric="mileage"]::placeholder {text-align:center!important;text-justify:auto!important}
 html[lang="fa"] body #vehicleForm input[data-doc-fuel],
 html[lang="fa"] body #bamco-day-form input[data-numeric="mileage"] {font-family:"B Nazanin","BNazanin","Daily Mileage Nazanin",serif!important}
+
+/* Numeric inputs and scores keep their LTR direction without switching fonts. */
+html[lang=fa] body :is(
+  #caseView:has(#dayFormExcel:not([hidden])) > :is(#innerHero,#assessmentEditorBar),
+  #bamco-day-workflow, #bamco-time-picker, #dayFormActions, .bamco-day-final,
+  [data-daysection="form"], #assessmentDashboard .rd-nav-feedback,
+  #assessmentDashboard .rd-feedback,
+  .rd-point-note, .rd-history-grid [data-local-comment], .rd-dialog [data-local-comment]
+) {
+  --assessment-fa:"B Nazanin",BNazanin,"Daily Mileage Nazanin","Assessment Latin",serif;
+  font-family:var(--assessment-fa)!important;
+}
+html[lang=fa] body :is(
+  #caseView:has(#dayFormExcel:not([hidden])) > :is(#innerHero,#assessmentEditorBar),
+  #bamco-day-workflow, #bamco-time-picker, #dayFormActions, .bamco-day-final,
+  #assessmentDashboard .rd-feedback
+) :is(input,textarea,button,select,option,[dir=ltr],.report-user-text) {
+  font-family:var(--assessment-fa)!important;
+}
 
 body[data-view="comprehensive"] #kpis {grid-template-columns:repeat(3,minmax(0,1fr))}
 .comprehensive-question {border:1px solid #d5e5dc;border-radius:12px;margin-block:8px;background:#fff}

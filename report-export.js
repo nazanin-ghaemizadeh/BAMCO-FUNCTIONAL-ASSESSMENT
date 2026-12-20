@@ -10,7 +10,7 @@ async function png(svg,font){
 }
 async function build(Excel,sheets,charts,{rtl=false,font='serif'}={}){
  const book=new Excel.Workbook();book.creator='BAMCO';book.created=new Date();
- for(const data of sheets){const sheet=book.addWorksheet(data.name,{views:[{rightToLeft:rtl,state:'frozen',ySplit:1}]});sheet.columns=(data.widths||data.rows[0].map(()=>24)).map(width=>({width}));sheet.addRows(data.rows);sheet.eachRow((row,index)=>{row.height=index===1?34:42;row.eachCell(cell=>{cell.font={name:'Times New Roman',size:12,color:{argb:index===1?'FFFFFFFF':'FF173E62'}};cell.alignment={horizontal:'center',vertical:'middle',wrapText:true};cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:index===1?'FF204E70':index%2?'FFF4F8FB':'FFFFFFFF'}};cell.border={bottom:{style:'thin',color:{argb:'FFDCE7EE'}}}})});for(const col of data.percentCols||[])sheet.getColumn(col+1).numFmt='0.0%';
+ for(const data of sheets){const sheet=book.addWorksheet(data.name,{views:[{rightToLeft:rtl,state:'frozen',ySplit:1}]});sheet.columns=(data.widths||data.rows[0].map(()=>24)).map(width=>({width}));sheet.addRows(data.rows);sheet.eachRow((row,index)=>{row.height=index===1?34:42;row.eachCell(cell=>{cell.font={name:data.font||'Times New Roman',size:12,color:{argb:index===1?'FFFFFFFF':'FF173E62'}};cell.alignment={horizontal:'center',vertical:'middle',wrapText:true};cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:index===1?'FF204E70':index%2?'FFF4F8FB':'FFFFFFFF'}};cell.border={bottom:{style:'thin',color:{argb:'FFDCE7EE'}}}})});for(const col of data.percentCols||[])sheet.getColumn(col+1).numFmt='0.0%';
   // A number format keeps the original distance available to Excel formulas.
   for(const [row,col,label] of data.readingLabels||[]){
    const cell=sheet.getCell(row,col);

@@ -62,6 +62,14 @@ function formatDigits(value,lang=language,kind){
  if(kind==='decimal')return localized.replace(/[.,]/g,'٫');
  return kind==='mileage'?localized.replace(/\./g,'٫').replace(/,/g,'٬'):localized;
 }
+// Prose can contain model names, dates and existing Persian punctuation.
+// Only change the displayed digits and decimal points between digits.
+function displayDigits(value){
+ const source=String(value??'');
+ return language==='fa'?source.replace(/[0-9٠-٩]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d.charCodeAt(0)%16])
+  .replace(/([۰-۹])\.(?=[۰-۹])/g,'$1٫'):source;
+}
+const localizedDigitScope='#bamco-day-workflow,#bamco-time-picker,.bamco-day-final,.rd-feedback';
 function localizeNumericInputs(){
  if(panelOnly&&!document.querySelector('#functional-settings-form'))return;
  document.querySelectorAll('input[data-numeric],input.functional-number,#durDays,#bamco-day-form input[name="date"],#bamco-day-form input[name="startTime"],#bamco-day-form input[name="endTime"],#bamco-day-form input[name="breakdownTime"]').forEach(input=>{
@@ -112,7 +120,8 @@ function apply(rootNode=document.body){
   // Only localize built-in descriptions. Never replace fragments of a free-form route note.
   const exact=node.parentElement?.hasAttribute('data-translate-exact');
   const local=exact&&!Object.hasOwn(catalogs[language]||{},state.source.trim())?state.source:text(state.source);
-  const result=localizeRemaining(node,state,local);
+  const result=language==='fa'&&/[0-9٠-٩]/.test(local)&&node.parentElement.closest(localizedDigitScope)?
+   displayDigits(local):localizeRemaining(node,state,local);
   if(node.nodeValue!==result)node.nodeValue=result;state.last=result;nodeSources.set(node,state);
  }
  localizeNumericInputs();
@@ -144,7 +153,14 @@ function withLanguage(locale,build){
  const previous=language;
  try{language=locale;return build()}finally{language=previous}
 }
-window.BAMCO_I18N={text,plainHeh,apply,formatDigits,searchable,withLanguage,get language(){return language},setLanguage(value){language=['fa','en','zh'].includes(value)?value:'fa';apply()}};
+window.BAMCO_I18N={text,plainHeh,apply,formatDigits,displayDigits,searchable,withLanguage,get language(){return language},setLanguage(value){
+ const next=['fa','en','zh'].includes(value)?value:'fa';
+ if(next!==language){
+  language=next;
+  document.dispatchEvent(new CustomEvent('bamco:language',{detail:{language}}));
+ }
+ apply();
+}};
 observer=new MutationObserver(records=>{
  const roots=new Set();
  for(const record of records){

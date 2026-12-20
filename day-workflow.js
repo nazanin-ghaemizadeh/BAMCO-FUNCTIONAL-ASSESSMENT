@@ -9,12 +9,45 @@ let lastStamp='';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const numberFormats={fa:new Intl.NumberFormat('fa-IR',{maximumFractionDigits:2}),en:new Intl.NumberFormat('en-US',{maximumFractionDigits:2})};
-const number=value=>numberFormats[window.BAMCO_I18N?.language==='fa'||!window.BAMCO_I18N?'fa':'en'].format(Number(value||0));
 const faDigits='۰۱۲۳۴۵۶۷۸۹';
-const toFaDigits=value=>window.BAMCO_I18N?.formatDigits(value)??String(value??'').replace(/\d/g,digit=>faDigits[Number(digit)]);
-const toLatinDigits=value=>String(value??'').replace(/[۰-۹]/g,digit=>String(faDigits.indexOf(digit)));
+const toLatinDigits=value=>String(value??'').replace(/[۰-۹٠-٩]/g,digit=>String(digit.charCodeAt(0)%16));
+const toFaDigits=value=>window.BAMCO_I18N?.formatDigits(value)??toLatinDigits(value).replace(/\d/g,digit=>faDigits[Number(digit)]);
+const displayDigits=value=>window.BAMCO_I18N?.displayDigits(value)??toFaDigits(value);
+const latinNumber=value=>window.BAMCO_I18N?.formatDigits(value,'en')??toLatinDigits(value).replace(/٫/g,'.').replace(/٬/g,',');
+const number=value=>numberFormats[window.BAMCO_I18N?.language==='fa'||!window.BAMCO_I18N?'fa':'en'].format(Number(latinNumber(value||0).replace(/,/g,'')));
 const formatMileage=value=>window.BAMCO_I18N?.formatDigits(value,undefined,'mileage')??toFaDigits(value).replace(/\./g,'٫');
+const formatLiters=value=>window.BAMCO_I18N?.formatDigits(value,undefined,'decimal')??formatMileage(value).replace(/[٬,]/g,'٫');
 const persianTime=value=>toFaDigits(String(value??'').trim().replace(/[٫.]/g,':'));
+
+// Keep the source text separate from the localized input. Only the edited
+// range changes, so a displayed A۵ keeps its original spelling in the file.
+const proseFields='input:is([name=origin],[name=destination],[name=driver],[name^=passenger],[name=fuelStation]),textarea';
+const proseSources=new WeakMap();
+function sourceText(field){
+  const saved=proseSources.get(field),value=field.value;
+  if(!saved)return value;
+  const {source,display}=saved;
+  if(value===display)return source;
+  let start=0,end=0;
+  while(start<value.length&&value[start]===display[start])start++;
+  while(end<Math.min(value.length,display.length)-start&&value.at(-1-end)===display.at(-1-end))end++;
+  return source.slice(0,start)+value.slice(start,value.length-end)+source.slice(source.length-end);
+}
+function setDisplay(field,display){
+  if(display===field.value)return;
+  const {selectionStart,selectionEnd,selectionDirection}=field;
+  field.value=display;
+  if(selectionStart!==null)field.setSelectionRange(selectionStart,selectionEnd,selectionDirection);
+}
+function displayText(field){
+  const source=sourceText(field),display=displayDigits(source);
+  proseSources.set(field,{source,display});
+  setDisplay(field,display);
+}
+function fieldText(field){
+  const source=sourceText(field);
+  return source===field.defaultValue?source:source.trim();
+}
 // Keep the stored HH:mm contract; use explicit controls on mobile instead of a numeric keyboard.
 function openTimePicker(field){
   if(app.isReadOnly()||field.disabled)return;
@@ -114,8 +147,9 @@ function passengerField(index,value=''){
 
 function temperatureOptions(value){
  const values=Array.from({length:111},(_,i)=>i-50);
- if(value!==''&&Number.isFinite(Number(value))&&!values.includes(Number(value)))values.push(Number(value));
- return values.sort((a,b)=>a-b).map(n=>'<option value="'+n+'" '+(value!==''&&Number(value)===n?'selected':'')+'>'+number(n)+' درجه سانتی‌گراد</option>').join('');
+ const selected=value===''?NaN:Number(latinNumber(value));
+ if(Number.isFinite(selected)&&!values.includes(selected))values.push(selected);
+ return values.sort((a,b)=>a-b).map(n=>'<option value="'+n+'" '+(selected===n?'selected':'')+'>'+number(n)+' درجه سانتی‌گراد</option>').join('');
 }
 
 function checklistMarkup(check = {}) {
@@ -137,18 +171,17 @@ function checklistMarkup(check = {}) {
 
 function formData(form) {
   const fields = form.elements;
-  const numeric = name => fields[name].value === '' ? '' : Number(fields[name].value);
-  const text = name => fields[name].value.trim();
+  const text = name => fieldText(fields[name]);
   const breakdown = fields.breakdown.checked;
-  const fuelType=text('fuelType'), fuelStation=text('fuelStation'), fuelLiters=numeric('fuelLiters'), fuelOdometer=numeric('fuelOdometer');
+  const fuelType=text('fuelType'), fuelStation=text('fuelStation'), fuelLiters=readReading(fields.fuelLiters), fuelOdometer=readReading(fields.fuelOdometer);
   const reviewed = {}, comments = {};
   for (const item of form.querySelectorAll('[data-inspection]:checked')) reviewed[item.dataset.inspection] = true;
   for (const field of form.querySelectorAll('[data-inspection-comment]')) {
-    if (field.value.trim()) comments[field.dataset.inspectionComment] = field.value.trim();
+    if (field.value.trim()) comments[field.dataset.inspectionComment] = fieldText(field);
   }
   const mileage = updateDistance(form);
   const fieldsByRoute=[...form.querySelectorAll('[data-leg-key]')];
-  const legMileage=fieldsByRoute.map(field=>({key:field.dataset.legKey,km:readMileage(field)}));
+  const legMileage=fieldsByRoute.map(field=>({key:field.dataset.legKey,km:readReading(field)}));
   if(fieldsByRoute.length&&legMileage.some(l=>l.km!=='')){
     if(legMileage.some(l=>l.km==='')||mileage.distanceKm!==''&&Math.abs(legMileage.reduce((s,l)=>s+l.km,0)-mileage.distanceKm)>.01)
       fieldsByRoute[0].setCustomValidity('جمع پیمایش مسیرها باید با پیمایش روز برابر باشد.');
@@ -156,8 +189,8 @@ function formData(form) {
   return {
     date:toFaDigits(text('date')), startTime:persianTime(text('startTime')), endTime:persianTime(text('endTime')),
     ...mileage,...(fieldsByRoute.length?{legMileage}:{}),
-    driver:text('driver'), passengers:[...form.querySelectorAll('[name^="passenger"]')].map(field=>field.value.trim()).filter(Boolean),
-    temperature:numeric('temperature'), weather:text('weather'),
+    driver:text('driver'), passengers:[...form.querySelectorAll('[name^="passenger"]')].map(fieldText).filter(Boolean),
+    temperature:fields.temperature.value===''?'':Number(fields.temperature.value), weather:text('weather'),
     refueled:Boolean(fuelType || fuelStation || fuelLiters!=='' || fuelOdometer!==''), fuelType, fuelStation, fuelLiters, fuelOdometer,
     breakdown, breakdownCause:breakdown?text('breakdownCause'):'', correctiveAction:breakdown?text('correctiveAction'):'',
     breakdownTime:breakdown?persianTime(text('breakdownTime')):'', otherNotes:text('otherNotes'),
@@ -194,7 +227,7 @@ function formMarkup(c,meta){
     '</div></div>'+routeFields+allocation+
     '<div class="bamco-day-block"><div class="bamco-block-heading"><h3>افراد حاضر در خودرو</h3><div class="bamco-inline-actions"><button type="button" class="secondary" data-add-passenger="1">+ افزودن سرنشین</button><button type="button" class="secondary" data-remove-passenger="1">حذف آخرین سرنشین</button></div></div><div class="bamco-day-fields"><label>نام و نام خانوادگی راننده<input name="driver" required autocomplete="name" value="'+esc(meta.driver)+'"></label><div id="bamco-passenger-fields" class="bamco-passenger-grid">'+Array.from({length:passengerCount},(_,index)=>passengerField(index,meta.passengers[index])).join('')+'</div></div></div>'+
     '<div class="bamco-day-block"><h3>شرایط محیطی</h3><div class="bamco-day-fields"><label>دمای هوا (درجه سانتی‌گراد)<select name="temperature" required><option value="">انتخاب دما</option>'+temperatureOptions(meta.temperature)+'</select></label><label>نوع آب‌وهوا<select name="weather" required><option value="">انتخاب کنید</option>'+['آفتابی','نیمه‌ابری','ابری','بارانی','برفی','مه‌آلود','باد شدید','گرد و غبار'].map(item=>'<option '+(meta.weather===item?'selected':'')+'>'+item+'</option>').join('')+'</select></label></div></div>'+
-    '<details class="bamco-day-block bamco-optional-section"><summary>سوخت‌گیری</summary><div class="bamco-day-fields"><label>نوع بنزین<select name="fuelType"><option value="">انتخاب کنید</option>'+['معمولی','سوپر','یورو ۴','یورو ۵','سایر'].map(item=>'<option '+(meta.fuelType===item?'selected':'')+'>'+item+'</option>').join('')+'</select></label><label>جایگاه سوخت<input name="fuelStation" value="'+esc(meta.fuelStation)+'" placeholder="نام یا محل جایگاه"></label><label><span>لیتر بنزین زده‌شده</span><input name="fuelLiters" type="number" min="0" step="0.01" value="'+esc(meta.fuelLiters)+'"></label><label>کیلومتر خودرو هنگام سوخت‌گیری<input name="fuelOdometer" type="number" min="0" step="0.1" value="'+esc(meta.fuelOdometer)+'"></label></div></details>'+
+    '<details class="bamco-day-block bamco-optional-section"><summary>سوخت‌گیری</summary><div class="bamco-day-fields"><label>نوع بنزین<select name="fuelType"><option value="">انتخاب کنید</option>'+['معمولی','سوپر','یورو ۴','یورو ۵','سایر'].map(item=>'<option '+(toLatinDigits(meta.fuelType)===toLatinDigits(item)?'selected':'')+'>'+item+'</option>').join('')+'</select></label><label>جایگاه سوخت<input name="fuelStation" value="'+esc(meta.fuelStation)+'" placeholder="نام یا محل جایگاه"></label><label><span>لیتر بنزین زده‌شده</span><input name="fuelLiters" type="text" inputmode="decimal" dir="ltr" data-numeric="decimal" value="'+esc(formatLiters(meta.fuelLiters))+'"></label><label>کیلومتر خودرو هنگام سوخت‌گیری<input name="fuelOdometer" type="text" inputmode="decimal" dir="ltr" data-numeric="mileage" value="'+esc(formatMileage(meta.fuelOdometer))+'"></label></div></details>'+
     '<details class="bamco-day-block bamco-optional-section"><summary>خرابی خودرو</summary><label class="bamco-switch bamco-switch-alert"><input name="breakdown" type="checkbox" '+(meta.breakdown?'checked':'')+'><span>در این روز خرابی خودرو رخ داده است</span></label><div class="bamco-day-fields bamco-conditional" data-condition="breakdown" '+(meta.breakdown?'':'hidden')+'><label class="bamco-span-2">علت خرابی<textarea name="breakdownCause" rows="3" placeholder="شرح علت یا نشانه خرابی">'+esc(meta.breakdownCause)+'</textarea></label><label class="bamco-span-2">اقدام اصلاحی صورت‌گرفته<textarea name="correctiveAction" rows="3" placeholder="اقدام انجام‌شده یا تصمیم پیگیری">'+esc(meta.correctiveAction)+'</textarea></label><label>ساعت رخداد<input name="breakdownTime" type="text" inputmode="numeric" dir="ltr" value="'+esc(meta.breakdownTime)+'" placeholder="۱۴:۳۰"></label></div></details>'+
     '<div class="bamco-day-block"><label class="bamco-full-label">سایر توضیحات<textarea name="otherNotes" rows="4" placeholder="هر توضیح دیگری که باید در گزارش این روز ثبت شود...">'+esc(meta.otherNotes)+'</textarea></label></div>'+
     (comprehensive?'':checklistMarkup(meta.preDrive))+'</form>';
@@ -207,21 +240,28 @@ function setConditional(form,name,active){
   section.querySelectorAll('input,select,textarea').forEach(field=>field.required=active);
 }
 
-function readMileage(field) {
-  const input = field.value;
-  const normalized = window.BAMCO_I18N?.formatDigits(input, 'en') ??
-    toLatinDigits(input).replace(/[٠-٩]/g, digit => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit)).replace(/٫/g, '.').replace(/٬/g, ',');
-  const text = normalized.trim();
-  const validNumber = /^(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)$/.test(text);
-  const value = Number(text.replace(/,/g, ''));
-  const valid = validNumber && Number.isSafeInteger(value * 10);
-  field.setCustomValidity(input && !valid ? 'کیلومتر را با عدد مثبت یا صفر و حداکثر یک رقم اعشار وارد کنید.' : '');
+function readReading(field) {
+  const liters=field.name==='fuelLiters', places=liters?2:1;
+  const normalized=latinNumber(field.value).trim();
+  const text=liters?normalized.replace(/,/g,'.'):normalized;
+  const validNumber=/^(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)$/.test(text);
+  const value=Number(text.replace(/,/g,''));
+  // Check the step as text. Valid hundredths such as 0.29 do not always
+  // produce an exact integer when multiplied by 100 in floating point.
+  const fraction=text.split('.')[1]||'';
+  const valid=validNumber&&!/[1-9]/.test(fraction.slice(places))&&value<=Number.MAX_SAFE_INTEGER/(10**places);
+  const messages={
+    fa:liters?'حجم سوخت را با عدد مثبت یا صفر و حداکثر دو رقم اعشار وارد کنید.':'کیلومتر را با عدد مثبت یا صفر و حداکثر یک رقم اعشار وارد کنید.',
+    en:liters?'Enter zero or a positive fuel volume with up to two decimal places.':'Enter zero or a positive distance with up to one decimal place.',
+    zh:liters?'请填写非负加油量，最多保留两位小数。':'请填写非负里程，最多保留一位小数。'
+  };
+  field.setCustomValidity(field.value&&!valid?messages[window.BAMCO_I18N?.language||'fa']:'');
   return valid ? value : '';
 }
 
 function updateDistance(form) {
   const {startKm, endKm, distanceKm} = form.elements;
-  const start = readMileage(startKm), end = readMileage(endKm);
+  const start = readReading(startKm), end = readReading(endKm);
   let distance = '';
   if (start !== '' && end !== '') {
     if (end < start) endKm.setCustomValidity('کیلومتر پایان نمی‌تواند کمتر از کیلومتر شروع باشد.');
@@ -238,7 +278,7 @@ function readingFlags(meta,values=meta){
 }
 
 function updateReadings(form,key){
-  const values={...updateDistance(form),fuelLiters:form.elements.fuelLiters.value};
+  const values={...updateDistance(form),fuelLiters:readReading(form.elements.fuelLiters)};
   const simulated=readingFlags(app.mission(key),values);
   for(const name of Object.keys(values)){
     const caption=form.elements[name].parentElement.firstElementChild;
@@ -278,10 +318,24 @@ function paint(){
     const status=$('bamco-live-state');
     if(status.textContent) status.textContent='';
   });
-  for(const name of ['startKm','endKm','fuelLiters']){
-    form.elements[name].addEventListener('input',()=>updateReadings(form,c.key));
-  }
-  for(const name of ['date','startTime','endTime','breakdownTime'])form.elements[name]?.addEventListener('input',event=>{event.target.value=toFaDigits(event.target.value);event.target.setCustomValidity('')});
+  form.querySelectorAll(proseFields).forEach(displayText);
+  const localizeEdit=event=>{
+    const field=event.target;
+    if(event.isComposing)return;
+    if(field.matches(proseFields))displayText(field);
+    if(field.dataset.numeric){
+      setDisplay(field,field.name==='fuelLiters'?formatLiters(field.value):formatMileage(field.value));
+      if(['startKm','endKm','fuelLiters'].includes(field.name))updateReadings(form,c.key);
+      else readReading(field);
+    }
+    if(['date','startTime','endTime','breakdownTime'].includes(field.name)){
+      setDisplay(field,toFaDigits(field.value));
+      field.setCustomValidity('');
+    }
+  };
+  form.addEventListener('input',localizeEdit);
+  form.addEventListener('change',localizeEdit);
+  form.addEventListener('compositionend',localizeEdit);
   wireTimePickers(form);
   wireScriptFonts(section);
   if(app.isReadOnly())form.querySelectorAll('input,select,textarea,button').forEach(element=>element.disabled=true);
@@ -326,10 +380,18 @@ async function begin(c,form){
   // A pre-drive inspection can be saved before end time and final mileage exist.
   // Still reject malformed entries instead of accepting an invalid reading as a draft.
   for (const field of form.querySelectorAll('input,select,textarea')) {
-    if (!field.validity.valid && !field.validity.valueMissing) {field.reportValidity();return}
+    if (!field.validity.valid && !field.validity.valueMissing) {
+      const section=field.closest('details');
+      if(section)section.open=true;
+      field.reportValidity();return;
+    }
   }
   const complete = [...form.querySelectorAll('[required]')].every(field => field.value.trim() !== '');
   const previous = app.mission(c.key);
+  const priorValues = {...previous,...previous.dailyFormDraft};
+  for (const name of ['date','startTime','endTime','breakdownTime','fuelType']) {
+    if (typeof priorValues[name]==='string' && toLatinDigits(values[name])===toLatinDigits(priorValues[name])) values[name]=priorValues[name];
+  }
   const now = new Date().toISOString();
   const mission = {...previous, ...(preDrive?{preDrive:{...previous.preDrive, ...preDrive}}:{}), updatedAt:now};
   if (complete) {
@@ -467,6 +529,10 @@ function renderRoad(c, scheduled) {
   meter.setAttribute('aria-valuetext', count);
 }
 
+function summaryMarkup(meta){
+  return summaryItems(meta).map(([label,value,simulated])=>'<div class="bamco-summary-item"><span>'+esc(label)+(simulated?simulationBadge():'')+'</span><strong'+(['خرابی','سایر توضیحات'].includes(label)?' class="report-user-text" data-local-comment':'')+(['تاریخ','ساعت پیمایش','کیلومتر شروع','کیلومتر پایان','مسافت طی‌شده','دمای هوا','نوع آب‌وهوا'].includes(label)?' data-i18n-static="true"':'')+'>'+esc(displayDigits(value))+'</strong></div>').join('');
+}
+
 function renderFinal(c){
   document.querySelectorAll('.bamco-day-final,.bamco-day-extra').forEach(node=>node.remove());
   if(c.section!=='scores')return;
@@ -481,7 +547,7 @@ function renderFinal(c){
   if(progress?.complete){
     const finalPanel=document.createElement('section');
     finalPanel.className='surface panel bamco-day-final';
-    finalPanel.innerHTML='<div class="bamco-final-heading"><div><span class="bamco-final-check">✓</span><div><h2>جمع‌بندی روز '+number(c.day)+'</h2><p>تمام '+number(progress.total)+' آزمون برنامه این روز پاسخ داده شده‌اند.</p></div></div><span class="chip">تکمیل آزمون‌ها</span></div><div class="bamco-summary-grid">'+summaryItems(meta).map(([label,value,simulated])=>'<div class="bamco-summary-item"><span>'+esc(label)+(simulated?simulationBadge():'')+'</span><strong'+(['خرابی','سایر توضیحات'].includes(label)?' class="report-user-text" data-local-comment':'')+(['تاریخ','ساعت پیمایش','کیلومتر شروع','کیلومتر پایان','مسافت طی‌شده','دمای هوا','نوع آب‌وهوا'].includes(label)?' data-i18n-static="true"':'')+'>'+esc(value)+'</strong></div>').join('')+'</div>';
+    finalPanel.innerHTML='<div class="bamco-final-heading"><div><span class="bamco-final-check">✓</span><div><h2>جمع‌بندی روز '+number(c.day)+'</h2><p>تمام '+number(progress.total)+' آزمون برنامه این روز پاسخ داده شده‌اند.</p></div></div><span class="chip">تکمیل آزمون‌ها</span></div><div class="bamco-summary-grid">'+summaryMarkup(meta)+'</div>';
     questions.insertAdjacentElement('afterend',finalPanel);
     anchor=finalPanel;
   }
@@ -547,6 +613,15 @@ document.addEventListener('bamco:render', () => {
   syncFormActions();
   const c = roadContext();
   if (!c?.day || c.section !== 'scores') renderRoad(c);
+});
+document.addEventListener('bamco:language',()=>{
+  const form=$('bamco-day-form');
+  if(form){
+    form.querySelectorAll(proseFields).forEach(displayText);
+    wireScriptFonts(form);
+  }
+  const grid=document.querySelector('.bamco-day-final .bamco-summary-grid'),c=context();
+  if(grid&&c?.section==='scores')grid.innerHTML=summaryMarkup(normalize(app.mission(c.key)));
 });
 new MutationObserver(() => {
   renderRoad(roadContext());

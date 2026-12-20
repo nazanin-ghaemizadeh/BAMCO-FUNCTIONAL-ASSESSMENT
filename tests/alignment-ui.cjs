@@ -215,6 +215,34 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     assert.equal(saves.length,0);
   }finally{reopened.close()}
 
+  // Longer saved reviews used to collapse every evidence section except
+  // the first. Neither headings nor verdict filters may collapse a section.
+  const longer=structuredClone(first);
+  const report=Object.values(settings(longer).alignmentReviews)[0].report;
+  const claim=report.claims[0];
+  report.claims=Array.from({length:5},(_,i)=>({...claim,quote:'گزاره '+(i+1)}));
+  const expanded=await open({snapshot:longer});
+  try{
+    const {find,calls,saves}=expanded;
+    await until(()=>find('.ea-list')?.children.length===5);
+    const list=find('.ea-list');
+    const proofs=list.querySelectorAll('section.ea-proof');
+    assert.equal(proofs.length,5);
+    assert(!list.querySelector('summary,details,[aria-expanded]'));
+    assert.equal(new Set([...proofs].map(p=>p.getAttribute('aria-labelledby'))).size,5);
+    for(const proof of proofs){
+      const heading=proof.querySelector('h4.ea-proof-title');
+      assert.equal(heading.id,proof.getAttribute('aria-labelledby'));
+      assert.match(heading.textContent,/شواهد آزمون‌ها/);
+      heading.click();
+      assert(!proof.querySelector('.ea-chip').closest('[hidden]'));
+    }
+    find('.ea-counts .ea-conflict').click();
+    find('.ea-reset').click();
+    for(const proof of proofs)assert(!proof.querySelector('.ea-chip').closest('[hidden]'));
+    assert.equal(calls.length+saves.length,0);
+  }finally{expanded.close()}
+
   const edited=await open({snapshot:first,opinions:[{...entry,body:'نظر ویرایش شده'}]});
   try{
     await until(()=>edited.find(run)&&!edited.find(run).disabled);
@@ -307,6 +335,8 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     assert.equal(calls.length,1,'Retry saving a review without calling AI again');
     const card=find('[data-verdict=partial]');
     assert.equal(card.querySelectorAll('.ea-test').length,2);
+    assert.equal(card.querySelector('.ea-proof-title span').textContent,'۲ آزمون');
+    assert(!find('[data-verdict=insufficient] .ea-proof'),'Do not show an empty evidence box');
     assert.equal(card.querySelectorAll('.ea-line').length,3);
     const metrics=card.querySelector('.ea-stats');
     assert.match(metrics.textContent,/میانگین ۶/,'Only the two cited scores 3 and 9 belong to this claim');

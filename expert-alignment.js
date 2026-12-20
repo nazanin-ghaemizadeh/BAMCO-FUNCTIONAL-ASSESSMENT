@@ -155,7 +155,11 @@
     obs.checkpoint&&display(n(obs.checkpoint)+'%'),obs.road&&tx(obs.road)].filter(Boolean).join(' · ');
    if(!badges.has(side)){
     const line=el('div',null,'ea-line ea-'+side);
-    if(side)line.append(el('strong',w(side)));
+    if(side){
+     const label=el('strong',w(side));
+     label.prepend(mark(side==='yes'?'aligned':'conflict'));
+     line.append(label);
+    }
     const chips=el('div',null,'ea-chips');
     line.append(chips);scores.append(line);badges.set(side,chips);
    }
@@ -173,6 +177,7 @@
   return box;
  }
  const markPaths={
+  evidence:'M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3M9 3h6v4H9zM8 17v-2m4 2v-6m4 6v-4',
   aligned:'M5 12l5 5 9-10',partial:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18v18',
   insufficient:'M8 9a4 4 0 1 1 6 3.5q-2 1-2 3M12 19h.01',
   conflict:'M6 6l12 12M6 18 18 6'
@@ -196,10 +201,6 @@
   function filter(key){
    for(const [v,b] of buttons)b.setAttribute('aria-pressed',String(key===v));
    for(const card of listing.children)card.hidden=!!key&&card.dataset.verdict!==key;
-   if(key){
-    const first=listing.querySelector('article:not([hidden]) .ea-proof');
-    if(first)first.open=true;
-   }
    reset.hidden=!key;
   }
   for(const v of verdicts){
@@ -219,10 +220,13 @@
    card.append(header,el('p',display(claim.reason),'ea-reason'));
    const groups=evidenceGroups(refs,[['no',claim.opposes],['yes',claim.supports]]);
    if(groups.size){
-    const proof=el('details',null,'ea-proof');
-    proof.open=listing.childElementCount===0||report.claims.length<=3;
-    const toggle=el('summary',w('evidence'));
-    toggle.append(el('span',n(groups.size)+' '+w('tests')));proof.append(toggle);
+    const proof=el('section',null,'ea-proof');
+    const heading=el('h4',null,'ea-proof-title');
+    heading.id='ea-proof-title-'+index;
+    proof.setAttribute('aria-labelledby',heading.id);
+    const unit=groups.size===1&&ctx.language==='en'?'test':w('tests');
+    heading.append(mark('evidence'),w('evidence'),el('span',n(groups.size)+' '+unit));
+    proof.append(heading);
     for(const [test,rows] of groups)proof.append(testEvidence(test,rows,ctx));
     card.append(proof);
    }

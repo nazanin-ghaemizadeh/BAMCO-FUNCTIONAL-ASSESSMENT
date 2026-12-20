@@ -4,7 +4,8 @@ const words = {
   hub:['وزن‌دهی','Weighting','权重设置'], forms:['پرسش‌نامه','Questionnaires','问卷'],
   results:['نتایج وزن‌دهی','Weighting results','权重结果'], back:['بازگشت','Back','返回'],
   consistency:['سازگاری نظرات خبرگان','Expert consistency','专家判断一致性'],
-  consistencyAction:['بررسی مقایسه‌ها و جزئیات ناسازگاری','Review comparisons and inconsistencies','检查比较与不一致项'],
+  consistencyTile:['سازگاری خبرگان','Expert consistency','专家一致性'],
+  consistencyAction:['مدال‌ها و بررسی پاسخ‌ها','Medals and answer review','奖牌与答卷检查'],
   create:['ایجاد پرسش‌نامه','Create questionnaire','创建问卷'], save:['ذخیره','Save','保存'],
   saved:['ذخیره شد.','Saved.','已保存。'], retry:['تلاش مجدد','Retry','重试'],
   load:['در حال دریافت…','Loading…','正在加载…'], fail:['ارتباط با سامانه برقرار نشد. دوباره تلاش کنید.','Could not reach the service. Please try again.','无法连接服务，请重试。'],
@@ -158,9 +159,13 @@ function overview() {
 
     const illustration=el('span',null,'gate-illustration');
     illustration.setAttribute('aria-hidden','true');
-    illustration.append(icon(page,'0 0 160 128'));
+    if(page==='consistency'){
+      const mascot=el('img',null,'bw-cute-icon');mascot.alt='';
+      mascot.src=window.BAMCO_RELEASE?.asset('./assets/consistency-mascot.webp')||'./assets/consistency-mascot.webp';
+      illustration.append(mascot);card.classList.add('bw-consistency-tile');
+    }else illustration.append(icon(page,'0 0 160 128'));
     card.setAttribute('aria-label',tr(page));
-    card.append(illustration,el('strong',tr(page)),el('span',tr(page+'Action'),'gate-cta'));
+    card.append(illustration,el('strong',tr(page==='consistency'?'consistencyTile':page)),el('span',tr(page+'Action'),'gate-cta'));
     grid.append(card);
   }
   host.append(grid);

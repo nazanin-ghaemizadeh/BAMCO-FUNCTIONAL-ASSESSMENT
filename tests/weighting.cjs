@@ -63,6 +63,8 @@ require('../bayes-bwm.js');
   const sprite = new w.DOMParser().parseFromString(fs.readFileSync('assets/weighting-sections.svg','utf8'),'image/svg+xml');
   assert(!sprite.querySelector('parsererror'));
   const artwork = selector=>[...d.querySelectorAll(selector)].map(card=>{
+    const image=card.querySelector('.gate-illustration img');
+    if(image){const url=new URL(image.src);assert.equal(url.pathname,'/assets/consistency-mascot.webp');assert.equal(url.searchParams.get('v'),'qa');assert.equal(image.alt,'');return 'consistency'}
     const ref=card.querySelector('.gate-illustration svg use').getAttribute('href');
     const url=new URL(ref,w.location.href),symbol=sprite.getElementById(url.hash.slice(1));
     assert.equal(url.pathname,'/assets/weighting-sections.svg');

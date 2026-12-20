@@ -47,11 +47,14 @@ const groupCount = () => window.BAMCO_WEIGHTING_CATALOG.length;
 const groupTitle = i => i===0 ? text('شاخص‌های اصلی','Main criteria','主指标') : window.BAMCO_WEIGHTING_CATALOG[i-1].title[li];
 const items = i => i===0 ? window.BAMCO_WEIGHTING_CATALOG.map(c=>c.title[li]) : window.BAMCO_WEIGHTING_CATALOG[i-1].items.map(c=>c[li]);
 const groupIcons=['layers','shield','lock','seat','wind','wheel','bolt','leaf','sound','chip','sun','balance','tool','cycle','gem','wallet'];
-const tones=['mint','violet','apricot','blue','rose'];
+const artAsset = name => {
+  const path='./assets/'+name+'.svg';
+  return window.BAMCO_RELEASE?.asset(path)||path;
+};
 function icon(name,viewBox='0 0 24 24') {
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
   svg.setAttribute('viewBox',viewBox);svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
-  const use=document.createElementNS(ns,'use');use.setAttribute('href','./assets/weighting-sections.svg?v=2#'+name);
+  const use=document.createElementNS(ns,'use');use.setAttribute('href',artAsset('weighting-sections')+'#'+name);
   svg.append(use);return svg;
 }
 function stamp(name,tone='mint'){
@@ -186,7 +189,7 @@ function invitationBox(v,toolbar){
   launcher.setAttribute('aria-haspopup','dialog');toolbar.append(launcher);
   const dialog=el('dialog',null,'bw-links');
   const close=control(text('بستن','Close','关闭'),'close',()=>dialog.close(),'bw-close-invite',true);
-  const art=el('img',null,'bw-invite-art');art.src='./assets/expert-invite.svg';art.alt='';
+  const art=el('img',null,'bw-invite-art');art.src=artAsset('expert-invite');art.alt='';
   const title=el('h2'),description=el('p',null,'bw-invite-description');
   title.id='bw-invite-heading';description.id='bw-invite-description';
   dialog.setAttribute('aria-labelledby',title.id);dialog.setAttribute('aria-describedby',description.id);
@@ -562,7 +565,7 @@ function dossier(rec) {
   const grid=el('div',null,'gate-grid three bw-groups');
   for(let g=1;g<=groupCount();g++){
     const card=action('',()=>go('e/'+rec.id+'/g/'+g),'gate-card bw-group-tile');
-    const art=el('span',null,'gate-illustration');art.append(stamp(groupIcons[g],tones[(g-1)%tones.length]));
+    const art=el('span',null,'gate-illustration');art.setAttribute('aria-hidden','true');art.append(icon(groupIcons[g],'0 0 160 128'));
     card.append(art,el('strong',groupTitle(g)),el('span',tr(mark(g,rec)),'gate-cta'));grid.append(card);
   }
   section.append(heading,grid);host.append(main,el('hr',null,'bw-level-divider'),section,guide());

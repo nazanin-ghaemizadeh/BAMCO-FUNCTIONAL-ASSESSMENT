@@ -18,8 +18,14 @@
     <g transform="rotate(-7 140 65)">
       <rect x="106" y="16" width="72" height="76" rx="9" fill="#deeee9" stroke="#6ea89d" stroke-width="1.5"/>
       <rect x="106" y="13" width="72" height="76" rx="9" fill="#fff" stroke="#99c6b8" stroke-width="1.7"/>
-      <path d="M118 30l3 3 6-7m-9 20 3 3 6-7m-9 20 3 3 6-7" stroke="#429f81" stroke-width="2.8"/>
-      <path d="M135 30h29m-29 16h24m-24 16h17" stroke="#b1bfd6" stroke-width="3.6"/>
+      <g fill="#29485c">
+        <ellipse cx="129" cy="27" rx="3" ry="3.9"/><ellipse cx="155" cy="27" rx="3" ry="3.9"/>
+        <circle cx="128" cy="26" r="1.15" fill="white"/><circle cx="154" cy="26" r="1.15" fill="white"/>
+        <path d="M138 30q4 6 8 0" fill="none" stroke="#29485c" stroke-width="2.7"/>
+        <ellipse cx="123" cy="33" rx="5" ry="2.6" fill="#ffa1ad"/><ellipse cx="161" cy="33" rx="5" ry="2.6" fill="#ffa1ad"/>
+      </g>
+      <path d="M118 46l3 3 6-7m-9 20 3 3 6-7" stroke="#429f81" stroke-width="2.8"/>
+      <path d="M135 46h29m-29 16h18" stroke="#b1bfd6" stroke-width="3.6"/>
     </g>
     <path d="M94 51l46 32 46-32v48q0 9-9 9h-74q-9 0-9-9Z" fill="url(#pocket)" stroke="#398f7b" stroke-width="1.8"/>
     <path d="M96 105l36-28q8-6 16 0l36 28q-2 3-7 3h-74q-5 0-7-3Z" fill="url(#pocket)" stroke="#398f7b" stroke-width="1.8"/>

@@ -60,12 +60,26 @@ require('../bayes-bwm.js');
   const mount=()=>w.BAMCO_WEIGHTING.mount(d.querySelector('main'),{language:'fa',requestRpc,home(){}});
   const byText=(sel,t)=>[...d.querySelectorAll(sel)].find(b=>b.textContent===t);
   const wait=()=>new Promise(resolve=>setTimeout(resolve,0));
+  const sprite = new w.DOMParser().parseFromString(fs.readFileSync('assets/weighting-sections.svg','utf8'),'image/svg+xml');
+  assert(!sprite.querySelector('parsererror'));
+  const artwork = selector=>[...d.querySelectorAll(selector)].map(card=>{
+    const ref=card.querySelector('.gate-illustration svg use').getAttribute('href');
+    const url=new URL(ref,w.location.href),symbol=sprite.getElementById(url.hash.slice(1));
+    assert.equal(url.pathname,'/assets/weighting-sections.svg');
+    assert.equal(url.searchParams.get('v'),'qa');
+    assert.equal(symbol?.getAttribute('viewBox'),'0 0 160 128');
+    return symbol.id;
+  });
+  w.BAMCO_RELEASE={asset:file=>file+'?v=qa'};
   mount();assert.equal(d.querySelectorAll('.bw-tile').length,2);
+  assert.deepEqual(artwork('.bw-tile'),['forms','results']);
   d.querySelector('.bw-tile').click();await wait();d.querySelector('.assessment-page-toolbar .bw-new-form').click();
   assert(d.querySelector('.bw-guide[open]'));
   const name=d.querySelector('.bw-fields input');name.value='QA';name.dispatchEvent(new w.Event('input'));
   d.querySelector('form').dispatchEvent(new w.Event('submit',{cancelable:true}));await wait();
   assert.deepEqual([...d.querySelectorAll('.bw-group-tile strong')].map(x=>x.textContent),Array.from(catalog,x=>x.title[0]));
+  assert.equal(new Set(artwork('.bw-group-tile')).size,catalog.length);
+  delete w.BAMCO_RELEASE;
   const id=[...sets.keys()][0];
   function nav(route) {w.history.pushState(null,'','#'+route);mount()}
   for(let g=1;g<=15;g++){

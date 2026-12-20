@@ -128,7 +128,8 @@ function mount(host,{language,requestRpc,credentials,groupTitle,items,weightChar
       const badge=el('span',null,'bw-policy-icon'),ns='http://www.w3.org/2000/svg';
       const svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
       svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
-      use.setAttribute('href','./assets/weighting-sections.svg#'+symbol);svg.append(use);badge.append(svg);
+      const file='./assets/weighting-sections.svg';
+      use.setAttribute('href',(window.BAMCO_RELEASE?.asset(file)||file)+'#'+symbol);svg.append(use);badge.append(svg);
       item.append(radio,badge,el('strong',name));modes.append(item);
       radio.onchange=()=>{
         mode=key;

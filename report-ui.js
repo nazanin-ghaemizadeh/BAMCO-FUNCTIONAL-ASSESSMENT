@@ -387,7 +387,7 @@ function render(){
  if(!visibleTabs.includes(view.tab))view.tab='overview';
  const nav=visibleTabs.map(k=>`<button type="button" class="rd-nav-${k}" data-report-tab="${k}" aria-current="${view.tab===k?'page':'false'}">${icon(k)}<span>${t(k)}</span></button>`).join('');
  const pages={overview,opinions:expertOpinions,
-  alignment:()=>card(t('alignment'),'<div data-alignment-panel data-no-translate></div>','feedback','rd-alignment'),
+  alignment:alignmentPanel,
   bed:bedPanel,equipment:()=>card(t('equipment'),window.BAMCO_EQUIPMENT.dashboard()),summaryNav:()=>card(t('summary'),summaryTable(model)),details:()=>details()+evidence(),trends:trendView,pointSummary:pointsView,feedback:feedbackView,technical,compare:comparison,fuel:()=>roadView(true),routes:()=>roadView(false)};
  host.innerHTML=`<div class="rd-layout"><nav class="report-tabs" aria-label="${t('title')}">${nav}</nav><div class="report-content"><div class="rd-status" role="status">${esc(view.saveStatus||view.error||'')}${view.retry?button(t('retry'),'data-retry-save'):''}</div>${pages[view.tab]()}</div></div>`;
  host.querySelector('.report-tabs').scrollLeft=previousScroll;
@@ -1144,14 +1144,24 @@ function suggestions(){
  const list=review()?.report?.suggestions||[];
  return {heads:['opportunity','reasoning','causes','diagnostic','correction','relatedStandards'].map(t),rows:list.map(s=>[s.improvementOpportunity,s.linkedResultsReasoning,s.probableCauses.join(' / '),s.diagnosticTest,s.correctiveActionIfConfirmed,[s.relatedStandards||t('standardUnverified'),...(s.standardSources||[]).map(a=>a.url)].join('\n')])};
 }
+function reviewStudio(illustration,field,controls){
+ const facts=[[t('recordCount'),model.entries.length],[t('ratedCriteria'),model.rows.filter(r=>r.avg!=null).length],[t('feedback'),notes.length]];
+ return `<div class="rd-studio"><aside>${art(illustration)}<dl>${facts.map(([name,value])=>`<div><dt>${esc(name)}</dt><dd>${n(value)}</dd></div>`).join('')}</dl></aside><div>${field}${controls}</div></div>`;
+}
+function alignmentPanel(){
+ const prompt=$('expertAlignmentPrompt').content.textContent;
+ const field=`<label class="field">${t('prompt')}<textarea id="rdAlignmentPrompt" lang="fa" dir="rtl" rows="8" readonly>${esc(prompt)}</textarea></label>`;
+ const controls=`<div class="report-actions">${button(t('send'),'data-alignment-run','primary',true)}</div>`;
+ const panel=reviewStudio('alignment',field,controls);
+ return card(t('alignment'),`<div data-alignment-panel data-no-translate>${panel}<div data-alignment-output></div></div>`,'technical','rd-analysis rd-alignment');
+}
 function technical(){
  const saved=review(),{heads,rows}=suggestions();
  const field=`<label class="field">${t('prompt')}<textarea id="rdPrompt" dir="auto" maxlength="12000" rows="8" ${view.running?'readonly':''}>${esc(getPrompt())}</textarea></label>`;
  const controls=`<div class="report-actions">${button(t('send'),'data-ai-run','primary',view.running||!hasEvidence()||!getPrompt().trim())}</div>`;
  const cells=rows.map((r,i)=>r.map((v,col)=>col===5?comment(saved.report.suggestions[i].relatedStandards||t('standardUnverified'))+(saved.report.suggestions[i].standardSources||[]).filter(a=>/^https:\/\//.test(a.url)).map(a=>'<a class="rd-standard-source" target="_blank" rel="noopener noreferrer" href="'+esc(a.url)+'">'+(a.title?comment(a.title):esc(t('source')))+'</a>').join(''):comment(v)));
  const results=rows.length?(saved.fingerprint!==fingerprint()?'<p>'+t('analysisStale')+'</p>':'')+`<p>${t('lastAnalysis')} · ${esc(formatDate(saved.at))}</p>`+(saved.prompt&&saved.prompt!==getPrompt()?'<details><summary>'+t('analysisSaved')+'</summary>'+comment(saved.prompt)+'</details>':'')+table(heads,cells,'rd-analysis-table',true):'';
- const facts=[[t('recordCount'),model.entries.length],[t('ratedCriteria'),model.rows.filter(r=>r.avg!=null).length],[t('feedback'),notes.length]];
- const panel=`<div class="rd-studio"><aside>${art('technical')}<dl>${facts.map(([name,value])=>`<div><dt>${esc(name)}</dt><dd>${n(value)}</dd></div>`).join('')}</dl></aside><div>${field}${controls}</div></div>`;
+ const panel=reviewStudio('technical',field,controls);
  return card(t('technical'),panel+'<p role="status">'+esc(view.aiStatus||(!hasEvidence()?t('empty'):''))+'</p>'+results,'technical','rd-analysis');
 }
 async function loadPrompt(){

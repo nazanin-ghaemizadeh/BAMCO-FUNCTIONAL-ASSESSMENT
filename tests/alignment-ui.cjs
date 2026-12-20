@@ -17,7 +17,7 @@ async function until(test) {
   assert.fail('Timed out waiting for '+test);
 }
 
-async function open({score=3,opinions=[entry],ref='T1.1'}={}) {
+async function open({score=3,opinions=[entry],ref='T1.1',multi=false}={}) {
   const w = new JSDOM(read('case.html'), {
     url:'https://example.test/case.html?id='+caseId,runScripts:'outside-only',
     pretendToBeVisual:true,virtualConsole:new VirtualConsole()
@@ -26,6 +26,9 @@ async function open({score=3,opinions=[entry],ref='T1.1'}={}) {
   const row = {id:caseId,title:'PRIVATE-CASE',assessment_type:'drive',status:'active',revision:1,
     snapshot:{setupComplete:true,missions:{'drive:7':{driver:'PRIVATE-DRIVER'}},
       records:{'drive:7:CR-0457':{score,photo:'data:image/jpeg;base64,QQ==',note:'ثبت آزمون'}}}};
+  if(multi)Object.assign(row.snapshot.records,{
+    'drive:1:CR-0457':{score:9},'drive:4:CR-0457':{score:5},'drive:3:CR-0444':{score:6}
+  });
   Object.assign(w,{structuredClone,TextEncoder,AbortSignal,scrollTo(){}});
   w.HTMLElement.prototype.scrollIntoView=()=>{};
   const append=d.head.append.bind(d.head);
@@ -46,6 +49,16 @@ async function open({score=3,opinions=[entry],ref='T1.1'}={}) {
     }
     calls.push(request);
     await new Promise(resolve=>{respond=resolve});
+    if(multi){
+      const ids=JSON.parse(request.body).evidence.tests;
+      const main=ids.find(t=>t.observations.length===3).id;
+      const other=ids.find(t=>t.id!==main).id;
+      return Response.json({ok:true,report:{claims:[
+        {quote:'تعویض دنده',verdict:'partial',reason,question:'کدام دنده؟',
+         supports:[main+'.1'],opposes:[main+'.3',other+'.1']},
+        {quote:'آزمایشی',verdict:'insufficient',reason:'نیاز به آزمون',question:'کدام روز؟',supports:[],opposes:[]}
+      ],omissions:[]}});
+    }
     return Response.json({ok:true,report:{claims:[{
       quote:JSON.parse(request.body).opinion,verdict:'conflict',reason,question:'این ارزیابی به کدام شرایط مربوط است؟',
       supports:[],opposes:[ref]
@@ -85,7 +98,16 @@ async function open({score=3,opinions=[entry],ref='T1.1'}={}) {
     await until(()=>find(run)&&!find(run).disabled);
     assert(find(panel).textContent.includes(opinion));
     const prompt=read('supabase/functions/expert-alignment/prompt.ts').split('`')[1];
-    assert.equal(find(panel+' .ea-prompt>div').textContent,prompt.replace(/هٔ/g,'ه'));
+    const preview=find(panel+' .rd-studio textarea');
+    assert(preview.readOnly);
+    assert.equal(preview.value,prompt);
+    assert.equal(find(panel+' .rd-studio use').getAttribute('href'),'#rd-art-alignment');
+    assert.equal(find(panel+' .rd-studio dl').children.length,3);
+    assert.equal(find(panel+' .rd-studio [data-alignment-run]').textContent,'تحلیل');
+    assert(!find(panel+' .ea-scope'));
+    assert(find(panel+' .ea-input').hidden);
+    find(panel+' .ea-preview').click();
+    assert(!find(panel+' .ea-input').hidden);
     assert(!find(panel+' em'));
     find(run).click();
     await until(()=>calls.length===1);
@@ -116,6 +138,30 @@ async function open({score=3,opinions=[entry],ref='T1.1'}={}) {
     await until(()=>find(run)&&!find(run).disabled);
     assert.equal(calls.length,1,'Navigating between sections must not start another review');
   }finally{qa.close()}
+
+  const many=await open({multi:true});
+  try{
+    const {find,calls}=many;
+    await until(()=>find(run)&&!find(run).disabled);
+    find(run).click();
+    await until(()=>calls.length===1);
+    many.respond();
+    await until(()=>find('[data-verdict=partial]'));
+    const card=find('[data-verdict=partial]');
+    assert.equal(card.querySelectorAll('.ea-test').length,2);
+    assert.equal(card.querySelectorAll('.ea-line').length,3);
+    const metrics=card.querySelector('.ea-stats');
+    assert.match(metrics.textContent,/میانگین ۶/,'Only the two cited scores 3 and 9 belong to this claim');
+    assert.equal(card.querySelectorAll('.ea-chip').length,3);
+    const filter=find('.ea-counts .ea-insufficient');
+    filter.click();
+    assert(card.hidden&&!find('[data-verdict=insufficient]').hidden);
+    assert.equal(filter.getAttribute('aria-pressed'),'true');
+    find('.ea-reset').click();
+    assert(!card.hidden);
+    assert.equal(filter.getAttribute('aria-pressed'),'false');
+    assert.equal(calls.length,1);
+  }finally{many.close()}
 
   const bad=await open({ref:'T9.80'});
   try{

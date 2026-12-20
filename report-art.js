@@ -74,6 +74,17 @@ define('weakness','rose',(a,b)=>path('M48 22Q56 9 64 22l33 51q6 12-9 12H24Q9 85 
 define('dailyNotes','mint',(a,b)=>box(25,19,62,73,11,a,b)+box(32,27,48,57,6,white)+box(41,13,30,17,5,'#ffdc97','#d6a059')+smile(56,46,1.06)+path('M40 64h31M40 72h18','none',b,3));
 define('feedback','rose',(a,b)=>path('M31 27q0-12 12-12h42q11 0 11 12v18q0 11-11 11v11L70 56H43q-12 0-12-11Z','#b7dae9','#729ab5')+
  path('M16 45q0-13 13-13h34q14 0 14 13v19q0 11-13 11H45L29 87V75q-13 0-13-11Z',a,b)+smile(47,51,1.25));
+// A smiling checklist with a magnifying glass for the opinion review.
+define('alignment','lilac',(a,b)=>group('rotate(-7 51 53)',
+ box(20,17,62,74,12,a,b)+box(26,23,50,62,8,'#fffdfd',b,1.8)+
+ box(36,12,30,15,6,'#ffe19b','#d79d49',2.4)+dot(51,17,2.4,'#fff9ec')+
+ smile(51,42,1.13)+
+ path('M33 60l3 3 5-6 M33 72l3 3 5-6','none','#45b18c',2.8)+
+ path('M46 61h14 M46 73h10','none','#b8a4df',3.3))+
+ path('M86 78l11 12','none','#634e9f',10)+path('M86 78l11 12','none',a,5.3)+
+ dot(75,66,19,'#9bdfdb','#397f89',2.6)+dot(75,66,14.7,'#ebfffa',white,1.4)+
+ path('M67 66l5 5 10-11','none','#288977',3.6)+
+ path('M61 65q1-8 9-12','none',white,2.1));
 define('technical','lilac',(a,b)=>path('M56 31V16M28 66 16 77M84 66 97 55','none',b,7)+dot(56,13,6,yellow,'#d7a348')+box(31,59,50,32,12,a,b)+box(11,39,12,23,5,'#ffcf91',b)+box(89,39,12,23,5,'#ffcf91',b)+box(18,25,76,45,17,'#ede7ff',b)+box(26,32,60,31,11,'#385477')+smile(56,45,1.35,'happy','#aff6e4')+dot(56,80,5,'#f77dac',white,2)+dot(99,51,6,'#aae7cc',b,2));
 define('performance','sky',(a,b)=>box(18,51,21,35,6,'#9bdfbf','#4caa88')+box(46,36,21,50,6,a,b)+box(74,20,21,66,6,'#d5bbf7','#987ac8')+smile(56.5,53,.48)+smile(28.5,65,.48)+smile(84.5,39,.48)+path('M13 87h86','none',navy,3));
 define('trends','sea',(a,b)=>box(15,21,82,60,12,'#e7fbfe',b)+box(36,81,40,9,4,a,b)+path('M24 56 42 39 60 49 85 30','none',b,4)+dot(24,56,5,yellow,'#d8a34c',2)+dot(42,39,5,'#fdb9cc','#d87389',2)+dot(60,49,5,a,b,2)+dot(85,30,5,'#9be5b9','#489a76',2)+smile(56,66,.96));

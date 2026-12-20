@@ -4,7 +4,18 @@
  const states=new WeakMap();
  const verdicts=['conflict','partial','insufficient','aligned'];
  const words={
-  scope:['مبنای بررسی، نمرات فعلی همین پرونده است. هویت ثبت‌کنندهٔ هر نمره مشخص نیست.','This check uses the current case scores. Individual scorers are not identified.','核对当前档案中的评分，无法确认各项评分人的身份。'],
+  view:['مشاهده نظر خبره','View opinion','查看专家意见'],
+  hide:['بستن نظر','Hide opinion','收起意见'],
+  heading:['نتیجه تطبیق','Review results','核对结果'],
+  evidence:['شواهد آزمون‌ها','Test evidence','测试证据'],
+  tests:['آزمون','tests','项测试'],
+  total:['گزاره','claims','项陈述'],
+  score:['نمره','Score','评分'],
+  noteTitle:['یادداشت آزمون','Test note','测试备注'],
+  mean:['میانگین','Mean','均分'],
+  min:['کمینه','Minimum','最低分'],
+  max:['بیشینه','Maximum','最高分'],
+  selectAll:['نمایش همه','Show all','显示全部'],
   choose:['انتخاب نظر نهایی','Select a final opinion','选择最终意见'],
   empty:['هنوز نظر نهایی خبره برای این پرونده ثبت نشده است.','This case has no final expert opinion yet.','当前档案暂无专家最终意见。'],
   noScore:['هنوز نمره‌ای برای تطبیق در این بخش ثبت نشده است.','This section has no recorded scores to compare.','当前模块尚无可供核对的评分。'],
@@ -13,13 +24,8 @@
   changed:['نظر یا نمرات تغییر کرده است. بررسی را دوباره اجرا کنید.','The opinion or scores changed. Run a new check.','意见或评分有更新，请重新核对。'],
   failedCheck:['امکان تأیید شواهد پاسخ نبود. بررسی را دوباره اجرا کنید.','The evidence in the response could not be verified. Please retry.','无法核实答复中的证据，请重试。'],
   loading:['در حال دریافت نظرها…','Loading opinions…','正在加载意见…'],
-  start:['شروع تطبیق با هوش مصنوعی','Check with AI','开始智能核对'],
-  repeat:['تطبیق دوباره','Run again','重新核对'],
   busy:['در حال بررسی بندهای نظر و نمرات مرتبط…','Checking each claim against the scores…','正在逐条核对意见与评分…'],
-  scored:['نمرهٔ ثبت‌شده','recorded scores','条评分'],
-  tests:['آزمون نمره‌دار','scored tests','项已评分测试'],
   info:['با شروع بررسی، متن نظر انتخابی، نمرات، مشخصات آزمون‌ها و یادداشت‌های آن‌ها برای تحلیل به OpenAI ارسال می‌شود. نتیجه فقط در همین نشست نمایش داده می‌شود.','Starting the check sends this opinion, scores, test details and notes to OpenAI. Results are shown only in this session.','开始后，会将所选意见、评分、测试信息及备注发送至 OpenAI。核对结果仅在本次会话中显示。'],
-  prompt:['مشاهدهٔ پرامپت تطبیق','View alignment prompt (Persian)','查看核对提示词（波斯语）'],
   conflict:['مغایر','Contradicted','不一致'],
   partial:['تا حدی منطبق','Partly aligned','部分一致'],
   insufficient:['شواهد ناکافی','Insufficient evidence','证据不足'],
@@ -35,7 +41,6 @@
   omitted:['ضعف‌های ذکرنشده در این نظر','Weaknesses not mentioned in this opinion','该意见未提及的弱项'],
   omittedHelp:['ذکر نشدن یک ضعف به‌تنهایی مغایرت محسوب نمی‌شود.','Omissions do not count as contradictions.','未提及的弱项不计入冲突。'],
   phase:['فاز','Phase','阶段'],day:['روز','Day','天'],note:['بدون نمره','Unrated','未评分'],
-  score:['نمره','Score','评分'],avg:['میانگین آزمون','Test mean','测试平均分'],
   retry:['تلاش دوباره','Retry','重试']
  };
  function el(tag,text,cls){
@@ -68,66 +73,125 @@
      const x=refs.get(id).obs.score;return Number.isFinite(x)&&x<4;
     }));
  }
- function results(report,refs,{w,n,tx,t}){
+ // Only the cited observations belong to the claim. In particular, do not
+ // substitute a full-case test mean for the score on one day or one phase.
+ function evidenceGroups(refs,sides){
+  const groups=new Map();
+  for(const [side,ids] of sides)for(const id of ids){
+   const {test,obs}=refs.get(id);
+   if(!groups.has(test))groups.set(test,[]);
+   groups.get(test).push({obs,side});
+  }
+  for(const rows of groups.values())rows.sort((a,b)=>
+   (a.obs.phase||a.obs.day||0)-(b.obs.phase||b.obs.day||0)||(a.obs.checkpoint||0)-(b.obs.checkpoint||0));
+  return groups;
+ }
+ function testEvidence(test,rows,{w,n,tx,t}){
+  const box=el('section',null,'ea-test');
+  const label=el('div',null,'ea-test-label');
+  label.append(el('small',[t(test.section),tx(test.criterion),tx(test.subcriterion)].filter(Boolean).join(' · ')),
+    el('strong',tx(test.title)));
+  box.append(label);
+  const values=rows.map(({obs})=>obs.score).filter(Number.isFinite);
+  if(values.length>1){
+   const stats=el('div',null,'ea-stats');
+   for(const [key,value] of [['mean',values.reduce((sum,x)=>sum+x,0)/values.length],['min',Math.min(...values)],['max',Math.max(...values)]]){
+    const metric=el('span',w(key)+' ');metric.append(el('b',n(value,2)));stats.append(metric);
+   }
+   label.append(stats);
+  }
+  const scores=el('div',null,'ea-scores');
+  const notes=el('div',null,'ea-notes');
+  const badges=new Map();
+  for(const {obs,side} of rows){
+   const time=[obs.day&&w('day')+' '+n(obs.day),obs.phase&&w('phase')+' '+n(obs.phase),
+    obs.checkpoint&&n(obs.checkpoint)+'%',obs.road&&tx(obs.road)].filter(Boolean).join(' · ');
+   if(!badges.has(side)){
+    const line=el('div',null,'ea-line ea-'+side);
+    if(side)line.append(el('strong',w(side)));
+    const chips=el('div',null,'ea-chips');
+    line.append(chips);scores.append(line);badges.set(side,chips);
+   }
+   const chip=el('span',null,'ea-chip');
+   const score=obs.score==null?w('note'):n(obs.score,2);
+   chip.title=[time,obs.score==null?score:w('score')+' '+score].filter(Boolean).join(' · ');
+   chip.append(el('span',time||w('score')),el('b',score));
+   badges.get(side).append(chip);
+   if(obs.note){
+    const note=el('div');note.append(el('b',time||w('noteTitle')),el('bdi',obs.note,'report-user-text'));notes.append(note);
+   }
+  }
+  box.append(scores);
+  if(notes.childElementCount)box.append(notes);
+  return box;
+ }
+ const markPaths={
+  aligned:'M5 12l5 5 9-10',partial:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18v18',
+  insufficient:'M8 9a4 4 0 1 1 6 3.5q-2 1-2 3M12 19h.01',
+  conflict:'M6 6l12 12M6 18 18 6'
+ };
+ function mark(key){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('aria-hidden','true');svg.setAttribute('viewBox','0 0 24 24');
+  const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',markPaths[key]);svg.append(path);return svg;
+ }
+ function results(report,refs,ctx){
+  const {w,n}=ctx;
   const area=el('section',null,'ea-results');
   const counts=Object.fromEntries(verdicts.map(v=>[v,report.claims.filter(c=>c.verdict===v).length]));
   const overall=counts.conflict?'conflicts':counts.partial?'mixed':counts.insufficient?(counts.aligned?'unconfirmed':'none'):'agrees';
+  const title=el('div',null,'ea-title');
+  title.append(el('h3',w('heading')),el('span',n(report.claims.length)+' '+w('total')));
+  const description=el('p',w(overall)+(ctx.provisional?' '+w('provisional'):''));
   const summary=el('div',null,'ea-counts');
+  const listing=el('div',null,'ea-list'),buttons=new Map();
+  const reset=action(w('selectAll'),()=>filter(null),'ea-reset');reset.hidden=true;title.append(reset);
+  function filter(key){
+   for(const [v,b] of buttons)b.setAttribute('aria-pressed',String(key===v));
+   for(const card of listing.children)card.hidden=!!key&&card.dataset.verdict!==key;
+   if(key){
+    const first=listing.querySelector('article:not([hidden]) .ea-proof');
+    if(first)first.open=true;
+   }
+   reset.hidden=!key;
+  }
   for(const v of verdicts){
-   const cell=el('div',null,'ea-'+v);
-   cell.append(el('strong',n(counts[v])),el('span',w(v))); summary.append(cell);
+   const cell=action('',()=>filter(cell.getAttribute('aria-pressed')==='true'?null:v),'ea-'+v);
+   cell.setAttribute('aria-pressed','false');cell.disabled=!counts[v];
+   cell.append(mark(v),el('span',w(v)),el('strong',n(counts[v])));
+   buttons.set(v,cell);summary.append(cell);
   }
-  area.append(el('h3',w(overall)),summary);
-  function proof(card,ids,key){
-   if(!ids.length)return;
-   const box=el('div',null,'ea-proof ea-'+key);
-   if(key)box.append(el('b',w(key)));
-   const groups=new Map();
-   for(const id of ids){
-    const {test,obs}=refs.get(id);
-    if(!groups.has(test))groups.set(test,[]);
-    groups.get(test).push(obs);
-   }
-   for(const [test,observations] of groups){
-    const item=el('div',null,'ea-test');
-    item.append(el('small',[t(test.section),tx(test.criterion),tx(test.subcriterion)].filter(Boolean).join(' · ')),
-     el('strong',tx(test.title)));
-    const scores=el('div',null,'ea-scores');
-    for(const obs of observations){
-     const label=[obs.day&&w('day')+' '+n(obs.day),obs.phase&&w('phase')+' '+n(obs.phase),
-       obs.checkpoint&&n(obs.checkpoint)+'%',obs.road&&tx(obs.road),
-       obs.score==null?w('note'):w('score')+' '+n(obs.score,2)].filter(Boolean).join(' · ');
-     const line=el('div');line.append(el('bdi',label));
-     if(obs.note)line.append(el('span',obs.note,'report-user-text'));
-     scores.append(line);
-    }
-    item.append(scores);
-    if(test.observations.filter(o=>Number.isFinite(o.score)).length>1)
-     item.append(el('small',w('avg')+' '+n(test.mean,2)));
-    box.append(item);
-   }
-   card.append(box);
-  }
-  for(const v of verdicts)for(const claim of report.claims.filter(c=>c.verdict===v)){
+  area.append(title,description,summary,listing);
+  const claims=report.claims.map((claim,i)=>({claim,index:i+1}));
+  for(const v of verdicts)for(const {claim,index} of claims.filter(row=>row.claim.verdict===v)){
    const card=el('article',null,'ea-claim ea-'+v);
    card.dataset.verdict=v;
    const header=el('div',null,'ea-heading');
-   header.append(el('span',w(v),'ea-verdict'),el('bdi','«'+claim.quote+'»','report-user-text'));
-   card.append(header,el('p',claim.reason));
-   if(v==='conflict')proof(card,claim.opposes,'no');
-   proof(card,claim.supports,'yes');
-   if(v!=='conflict')proof(card,claim.opposes,'no');
+   const badge=el('span',null,'ea-verdict');badge.append(mark(v),el('b',w(v)));
+   header.append(el('span',n(index),'ea-index'),el('bdi','«'+claim.quote+'»','report-user-text'),badge);
+   card.append(header,el('p',claim.reason,'ea-reason'));
+   const groups=evidenceGroups(refs,[['no',claim.opposes],['yes',claim.supports]]);
+   if(groups.size){
+    const proof=el('details',null,'ea-proof');
+    proof.open=listing.childElementCount===0||report.claims.length<=3;
+    const toggle=el('summary',w('evidence'));
+    toggle.append(el('span',n(groups.size)+' '+w('tests')));proof.append(toggle);
+    for(const [test,rows] of groups)proof.append(testEvidence(test,rows,ctx));
+    card.append(proof);
+   }
    if(claim.question){
     const q=el('div',null,'ea-question');
     q.append(el('b',w('follow')),el('span',claim.question));card.append(q);
    }
-   area.append(card);
+   listing.append(card);
   }
   if(report.omissions.length){
    const other=el('details',null,'ea-other');
    other.append(el('summary',w('omitted')+' ('+n(report.omissions.length)+')'),el('p',w('omittedHelp')));
    for(const o of report.omissions){
-    const item=el('article',null,'ea-claim');item.append(el('p',o.reason));proof(item,o.refs,'');other.append(item);
+    const item=el('article',null,'ea-omission');item.append(el('strong',o.reason));
+    for(const [test,rows] of evidenceGroups(refs,[['',o.refs]]))item.append(testEvidence(test,rows,ctx));
+    other.append(item);
    }
    area.append(other);
   }
@@ -138,10 +202,11 @@
   const w=k=>words[k][language==='fa'?0:language==='zh'?2:1];
   const live=()=>host.isConnected&&active();
   const status=el('p',w('loading'),'ea-status');status.setAttribute('role','status');
-  const prompt=el('details',null,'ea-prompt');
-  const copy=el('div',document.getElementById('expertAlignmentPrompt')?.content.textContent,'report-user-text');
-  copy.dir='rtl';copy.lang='fa';prompt.append(el('summary',w('prompt')),copy);
-  host.replaceChildren(status,prompt);
+  const footer=host.querySelector('[data-alignment-output]');
+  const run=host.querySelector('[data-alignment-run]');
+  const commands=run.parentElement;
+  commands.replaceChildren(run);run.disabled=true;
+  footer.replaceChildren(status);
   const get=()=>window.BAMCO_EXPERT_OPINIONS.forReport(caseId);
   let entries;
   try{entries=await get()}catch{
@@ -161,7 +226,7 @@
   for(const key of state.results.keys())if(!keys.includes(key))state.results.delete(key);
   if(!keys.includes(state.selected))state.selected=keys[0];
   const refs=references(evidence),scores=[...refs.values()].filter(r=>r.obs.score!=null);
-  const tests=new Set(scores.map(r=>r.test)).size;
+
   const details=el('div',null,'ea-input');
   const select=el('select'); select.setAttribute('aria-label',w('choose'));
   const date=new Intl.DateTimeFormat(language==='fa'?'fa-IR':language,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'});
@@ -170,29 +235,35 @@
    const opt=el('option',label);opt.value=String(i);select.append(opt);
   });
   const body=el('div',null,'ea-body report-user-text');body.dir='auto';
-  const meta=el('div',null,'ea-meta');
-  const context=[t(evidence.mode),n(tests)+' '+w('tests'),n(scores.length)+' '+w('scored')];
-  if(evidence.provisional)context.push(w('provisional'));
-  meta.append(el('span',context.join('  ·  ')));
-  details.append(entries.length===1?el('strong',select.options[0].textContent):select,body);
-  const run=action(w('start'),start,'primary');run.dataset.alignmentRun='';
-  const commands=el('div',null,'ea-actions');
-  commands.append(run,meta);
+  const name=el('strong');
+  details.hidden=true;details.id='ea-opinion';
+  details.append(name,body,el('small',w('info'),'ea-info'));
+  const peek=action(w('view'),()=>{
+   details.hidden=!details.hidden;
+   peek.setAttribute('aria-expanded',String(!details.hidden));
+   peek.textContent=w(details.hidden?'view':'hide');
+  },'ea-preview');
+  peek.setAttribute('aria-expanded','false');
+  peek.setAttribute('aria-controls',details.id);
+  if(entries.length>1)commands.insertBefore(select,run);
+  commands.insertBefore(peek,run);
+  run.onclick=start;run.title=w('info');run.setAttribute('aria-describedby','ea-info');
+  details.lastElementChild.id='ea-info';
   const output=el('div');
-  host.replaceChildren(el('p',w('scope'),'ea-scope'),details,commands,status,el('small',w('info'),'ea-info'),prompt,output);
+  footer.replaceChildren(details,status,output);
   select.onchange=()=>{state.selected=keys[select.selectedIndex];state.message='';paint()};
   function paint(){
    if(!live()||states.get(view)!==state)return;
    const index=keys.indexOf(state.selected);
    if(index<0)return;
    select.selectedIndex=index;select.disabled=!!state.pending;
-   body.textContent=entries[index].body;
+   name.textContent=select.options[index].textContent;body.textContent=entries[index].body;
    const report=state.results.get(state.selected);
    run.disabled=!!state.pending||!scores.length;
-   run.textContent=w(state.pending?'busy':report?'repeat':'start');
-   status.textContent=!scores.length?w('noScore'):state.message?(words[state.message]?w(state.message):t(state.message)):'';
+   run.setAttribute('aria-busy',String(!!state.pending));
+   status.textContent=state.pending?w('busy'):!scores.length?w('noScore'):state.message?(words[state.message]?w(state.message):t(state.message)):'';
    output.replaceChildren();
-   if(report)output.append(results(report,refs,{...ctx,w}));
+   if(report)output.append(results(report,refs,{...ctx,w,provisional:evidence.provisional}));
   }
   state.repaint=paint;
   async function start(){

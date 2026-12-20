@@ -29,10 +29,12 @@ Cover every substantive claim, in source order, including unsupported ones. Do n
 For each numbered or bulleted item include at least one quote taken from that item. Never quote only a heading.
 Do not put internal IDs in prose. Distinguish the day number from the observation index. Profile and method
 describe the intended test, not verified execution conditions. A provisional case can only support provisional findings.
-Do not refer to a score as this person's own. Even if a note contains a name, individual scorer IDs are unavailable.
+Compare each claim with all directly relevant tests, including distinct questions that measure the same
+behavior in the same conditions. Include both supporting and contrary observations across those tests.
+Return one verdict per claim, not one verdict per test. Do not mix unrelated conditions or double count evidence.
 quote must be a short, contiguous, verbatim substring of opinion in its original language, including relevant qualifiers.
 verdict is aligned (منطبق), partial (تا حدی منطبق), conflict (مغایر), or insufficient (شواهد ناکافی).
-Write concise reason and question fields in ${target}. Include the limitation on rater identity once in the first reason.
+Write concise reason and question fields in ${target}.
 Use one specific, neutral follow-up question for each non-aligned claim. For aligned claims use an empty question.
 Put evidence references in supports and opposes only. Each reference is the test id, a dot, and the ONE-BASED
 position within that test's observations array (T3.2 means the second observation of T3, regardless of day).

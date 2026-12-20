@@ -33,13 +33,17 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require
  assert.equal(host.querySelectorAll('.bank-card').length,2);
  assert.deepEqual([...host.querySelectorAll('.bank-prompt-purpose')].map(e=>e.textContent),['Improvement analysis','Expert opinion analysis']);
  assert(!host.textContent.includes('Version'));assert(!host.querySelector('img'));
- const purposeFilter=host.querySelector('.bank-filters select');purposeFilter.value='expert_opinion';purposeFilter.dispatchEvent(new w.Event('change'));
+ const purposeFilter=host.querySelector('[data-prompt-kind=expert_opinion]');purposeFilter.click();assert.equal(purposeFilter.getAttribute('aria-pressed'),'true');
  assert.equal(host.querySelectorAll('.bank-card').length,1);assert.equal(host.querySelector('.bank-card').dataset.purpose,'expert_opinion');
  button('Edit').click();const promptForm=d.querySelector('dialog form');assert.equal(promptForm.elements.purpose.value,'expert_opinion');
  promptForm.elements.content.value='Managed review';promptForm.dispatchEvent(new w.Event('submit',{cancelable:true}));
  assert.equal(last.args.definition.purpose,'expert_opinion');await tick();
  await w.BAMCO_BANKS.activePrompt('expert_opinion');assert.deepEqual(JSON.parse(JSON.stringify(last.args)),{purpose:'expert_opinion'});
  await assert.rejects(w.BAMCO_BANKS.activePrompt('invalid'));
+ w.BAMCO_PORTAL.user.admin=false;w.BAMCO_PORTAL.can=()=>false;
+ w.BAMCO_BANKS.mount(host,{kind:'prompts',language:'en',home(){}});await tick();
+ assert(!button('Edit'));button('Read prompt').click();assert(d.querySelector('.pb-reader'));assert(!d.querySelector('.pb-reader form'));assert(!d.querySelector('.pb-reader img'));d.querySelector('.pb-reader .portal-dialog-close').click();assert(!d.querySelector('.pb-reader'));
+
  const catalog=[{id:'one',name:'Named route',routeId:'urban',origin:'A',destination:'B',km:20,active:true,bidirectional:false},{id:'two',name:'Second path',routeId:'urban',origin:'A',destination:'B',km:30,active:true,bidirectional:true},{id:'disabled',routeId:'urban',origin:'A',destination:'C',active:false}];
  assert.deepEqual(planner.optionsFrom(catalog,'A','urban').map(r=>r.id),['one','two']);assert.deepEqual(planner.optionsFrom(catalog,'B','urban').map(r=>r.id),['two:reverse']);
  const plan=planner.calculate({target:100,origin:'A',catalog,shares:{urban:100}});assert.equal(plan.schedule[0].route,'Named route');

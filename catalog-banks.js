@@ -19,6 +19,33 @@ Object.assign(words,{
  missingCities:['مبدا و مقصد را وارد کن.','Enter the origin and destination.','请输入起点和终点。'],
  invalidKm:['مسافت باید عددی بیشتر از صفر و حداکثر ۲۰۰٬۰۰۰ کیلومتر باشد.','Distance must be greater than zero and at most 200,000 km.','距离必须大于零且不超过200,000公里。']
 });
+Object.assign(words,{
+ promptKicker:['مدیریت متن تحلیل‌ها','Analysis instructions','分析指令管理'],
+ promptIntro:['متن هر تحلیل را اینجا تنظیم کنید؛ داشبورد از همین پرامپت‌ها استفاده می‌کند.','Shape each analysis here. The dashboard uses these prompts.','在此调整每种分析的指令，仪表板将使用这些提示词。'],
+ promptSearch:['جست‌وجو در عنوان یا متن پرامپت…','Search prompt titles or text…','搜索提示词标题或内容…'],
+ activePrompts:['پرامپت فعال','active prompts','个启用提示词'],
+ analysisTypes:['نوع تحلیل','analysis types','种分析类型'],
+ promptPreview:['نگاهی به متن','Text preview','文本预览'],
+ promptEditor:['ویرایش پرامپت','Edit prompt','编辑提示词'],
+ promptEditorHint:['متن را همین‌جا تنظیم کنید؛ در تحلیل بعدی استفاده می‌شود.','Edit the text here. It will be used in the next analysis.','在此编辑文本，下次分析时将使用此内容。'],
+ promptChars:['نویسه','characters','字符']
+});
+const purposeDescriptions={
+ improvement:['از نتایج آزمون تا پیشنهادهای فنی برای بهبود خودرو.','Turn test findings into technical recommendations.','将测试结果转化为车辆改进建议。'],
+ expert_opinion:['تطبیق نظر نهایی خبره با شواهد و نمرات ثبت‌شده.','Compare the expert’s final opinion with recorded evidence.','将专家最终意见与记录的证据和评分进行比较。']
+};
+function promptArt(purpose){
+ const wrap=el('span','','pb-art');wrap.setAttribute('aria-hidden','true');
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
+ svg.setAttribute('viewBox','0 0 160 128');svg.setAttribute('focusable','false');
+ const path='./assets/weighting-sections.svg';use.setAttribute('href',(window.BAMCO_RELEASE?.asset(path)||path)+'#'+(purpose==='expert_opinion'?'forms':'results'));
+ svg.append(use);wrap.append(svg);return wrap;
+}
+function promptActionIcon(name){
+ const span=el('span','','pb-action-icon');span.setAttribute('aria-hidden','true');
+ const paths={edit:'M15 5l4 4M4 20l5-1L20 8a3 3 0 0 0-4-4L5 15z',power:'M12 3v9M6 6a9 9 0 1 0 12 0',refresh:'M20 11a8 8 0 1 0-2 7M20 4v7h-7',plus:'M12 5v14M5 12h14',back:'M5 12h14M12 5l7 7-7 7'};
+ span.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>';return span;
+}
 const kmNumber=v=>Number(String(v).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[,٬]/g,'').replace('٫','.'));
 let toolsLoad;
 function loadTools(){if(window.BAMCO_ROUTE_BANK_TOOLS)return Promise.resolve(window.BAMCO_ROUTE_BANK_TOOLS);return toolsLoad??=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=window.BAMCO_RELEASE?.asset('./route-bank-tools.js')||'./route-bank-tools.js';s.onload=()=>resolve(window.BAMCO_ROUTE_BANK_TOOLS);s.onerror=()=>{s.remove();toolsLoad=null;reject(Error('tools'))};document.head.append(s)})}
@@ -60,14 +87,33 @@ function mount(host,{kind,language='fa',home}){
   mapButton=button('showMap',()=>{mapOpen=!mapOpen;draw()});mapButton.setAttribute('aria-controls',mapPanel.id);mapButton.setAttribute('aria-expanded','false');
   excelButton=button('excel',exportRoutes);excelButton.classList.add('bank-excel');excelButton.title=t('excel');excelButton.setAttribute('aria-label',t('excel'));excelButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l4 4v14H7zM17 3v5h4M3 8h11v11H3zM6 11l5 5m0-5-5 5"/></svg>';bar.append(mapButton,excelButton);
  }header.append(bar);
+ let promptActiveCount,purposeNav;
+ if(kind==='prompts'){
+  header.classList.add('pb-header');bar.classList.add('pb-toolbar');
+  bar.firstElementChild.prepend(promptActionIcon('back'));if(bar.querySelector('.bank-add'))bar.querySelector('.bank-add').prepend(promptActionIcon('plus'));
+  const hero=el('section','','pb-hero'),copy=el('div','','pb-hero-copy'),art=el('div','','pb-hero-art');
+  const stats=el('div','','pb-hero-stats');promptActiveCount=el('strong','—');
+  const count=el('span');count.append(promptActiveCount,' '+t('activePrompts'));const types=el('span');types.append(el('strong',number(2)),' '+t('analysisTypes'));stats.append(count,types);
+  copy.append(el('span',t('promptKicker'),'pb-eyebrow'),heading,el('p',t('promptIntro'),'pb-intro'),stats);
+  art.append(promptArt('improvement'),promptArt('expert_opinion'));hero.append(copy,art);header.replaceChildren(bar,hero);
+ }
  const filters=el('div','','bank-filters');
  const field=(label,control)=>{const l=el('label',t(label));l.append(control);return l};
- const search=el('input');search.type='search';search.setAttribute('aria-label',t('search'));search.oninput=()=>{query=search.value.trim().toLocaleLowerCase();resetFilter()};filters.append(field('search',search));
+ const search=el('input');search.type='search';search.setAttribute('aria-label',t('search'));search.oninput=()=>{query=search.value.trim().toLocaleLowerCase();resetFilter()};if(kind==='prompts')search.placeholder=t('promptSearch');filters.append(field('search',search));
  function select(label,options,change){const s=el('select');s.append(new Option(t('all'),''));for(const [key,name] of options)s.append(new Option(name,key));s.onchange=()=>{change(s.value);resetFilter()};filters.append(field(label,s));}
  if(kind==='routes')select('kind',Object.entries(routes).map(([k,v])=>[k,v[li]]),v=>type=v);
- else select('purpose',Object.entries(purposes).map(([k,v])=>[k,v[li]]),v=>type=v);
+ else{
+  purposeNav=el('div','','pb-purpose-nav');purposeNav.setAttribute('role','group');purposeNav.setAttribute('aria-label',t('purpose'));
+  for(const [key,label] of [['',t('all')],...Object.entries(purposes).map(([k,v])=>[k,v[li]])]){
+   const tab=el('button','','pb-purpose-tab');tab.type='button';tab.dataset.promptKind=key;
+   const count=el('span','','pb-tab-count');tab.append(el('span',label),count);tab.onclick=()=>{type=key;resetFilter()};purposeNav.append(tab);
+  }
+  filters.prepend(purposeNav);
+ }
  select('status',[['active',t('active')],['inactive',t('inactive')]],v=>status=v);
- filters.append(button('refresh',()=>reload()));
+ const refresh=button('refresh',()=>reload());filters.append(refresh);
+ if(kind==='prompts'){refresh.classList.add('pb-refresh');refresh.title=t('refresh');refresh.setAttribute('aria-label',t('refresh'));refresh.replaceChildren(promptActionIcon('refresh'));}
+
  const message=el('p','','qb-status');message.setAttribute('role','status');const results=el('div','','bank-results');
  host.replaceChildren(header,filters,message,...(kind==='routes'?[mapPanel]:[]),results);window.BAMCO_DROPDOWNS?.(host);
  async function reload(note=''){message.textContent=t('loading');try{const data=await rpc('list',{kind});if(!Array.isArray(data))throw Error('invalid');records=data;message.textContent=note;draw()}catch{message.textContent=t('error');results.replaceChildren(button('retry',()=>reload()))}}
@@ -88,7 +134,11 @@ function mount(host,{kind,language='fa',home}){
  function draw(){
   const sorted=filtered();
   page=Math.min(page,Math.max(0,Math.ceil(sorted.length/12)-1));
-  results.replaceChildren();if(kind==='prompts')results.append(el('p',number(sorted.length)+' '+t('count'),'qb-count'));
+  results.replaceChildren();if(kind==='prompts'){
+   promptActiveCount.textContent=number(records.filter(r=>r.definition.active).length);
+   for(const tab of purposeNav.children){const key=tab.dataset.promptKind;tab.setAttribute('aria-pressed',String(type===key));tab.querySelector('.pb-tab-count').textContent=number(records.filter(r=>!key||purposeOf(r)===key).length)}
+   results.append(el('p',number(sorted.length)+' '+t('count'),'qb-count'));
+  }
   if(kind==='routes'){excelButton.disabled=exportBusy||!chosen().length;refreshMap()}
   if(kind==='prompts')for(const [purpose,names] of Object.entries(purposes))if((!type||type===purpose)&&!records.some(r=>r.definition.active&&purposeOf(r)===purpose))results.append(el('p',names[li]+' — '+t('noActive'),'bank-empty'));
   const grid=el('div','','bank-grid');results.append(grid);
@@ -100,12 +150,23 @@ function mount(host,{kind,language='fa',home}){
    const d=row.definition;let card;
    if(kind==='routes')card=routeCard(row,{language,popup});
    else{
-    card=el('article','','bank-card'+(d.active?'':' is-inactive'));const top=el('div','','bank-card-top'),mark=el('span','','bank-symbol');mark.innerHTML=symbol(kind);
-    top.append(mark,el('span',t(d.active?'active':'inactive'),'bank-badge'+(d.active?' active':'')));card.append(top,el('h2',d.name||d.title));
-    card.dataset.purpose=purposeOf(row);card.append(el('span',(purposes[purposeOf(row)]||purposes.improvement)[li],'bank-type bank-prompt-purpose'));
+    const purpose=purposeOf(row);card=el('article','','bank-card pb-card'+(d.active?'':' is-inactive'));card.dataset.purpose=purpose;
+    const top=el('div','','bank-card-top');top.append(promptArt(purpose),el('span',t(d.active?'active':'inactive'),'bank-badge'+(d.active?' active':'')));
+    const identity=el('div','','pb-card-identity');identity.append(el('span',(purposes[purpose]||purposes.improvement)[li],'bank-type bank-prompt-purpose'),el('h2',d.title),el('p',(purposeDescriptions[purpose]||purposeDescriptions.improvement)[li],'pb-card-description'));
+    const preview=el('div','','pb-preview');let excerpt=String(d.content||'').replace(/\s+/g,' ').trim();if(excerpt.length>210)excerpt=excerpt.slice(0,210)+'…';
+    preview.append(el('span',t('promptPreview'),'pb-preview-label'),el('p',excerpt));card.append(top,identity,preview);
    }
    if(popup)return card;
-   const footer=el('footer','','bank-actions');if(kind==='routes')footer.append(button('showMap',()=>showRoute(row)));if(editable())footer.append(button('edit',()=>edit(row)),button(d.active?'deactivate':'activate',()=>toggle(row),!d.active));if(kind==='routes'&&editable()){const remove=button('remove',()=>removeRoute(row));remove.classList.add('bank-delete');footer.append(remove)}card.append(footer);return card;
+   const footer=el('footer','','bank-actions');if(kind==='routes')footer.append(button('showMap',()=>showRoute(row)));if(editable()){
+    const editButton=button('edit',()=>edit(row)),toggleButton=button(d.active?'deactivate':'activate',()=>toggle(row),!d.active);
+    if(kind==='prompts'){editButton.classList.add('pb-edit');toggleButton.classList.add('pb-toggle');editButton.prepend(promptActionIcon('edit'));toggleButton.prepend(promptActionIcon('power'));}
+    footer.append(editButton,toggleButton);
+   }else if(kind==='prompts')footer.append(button('read',()=>readPrompt(row)));if(kind==='routes'&&editable()){const remove=button('remove',()=>removeRoute(row));remove.classList.add('bank-delete');footer.append(remove)}card.append(footer);return card;
+ }
+ function readPrompt(row){
+  const dialog=el('dialog','','portal-dialog bank-dialog pb-dialog pb-reader'),head=el('div','','portal-dialog-head'),heading=el('div','','portal-heading'),title=el('h2',row.definition.title),close=button('close',()=>dialog.close()),body=el('div','','portal-dialog-body');
+  dialog.dataset.purpose=purposeOf(row);title.id='bank-reader-title';dialog.setAttribute('aria-labelledby',title.id);heading.append(promptArt(purposeOf(row)),title);close.className='portal-dialog-close';close.textContent='×';close.setAttribute('aria-label',t('close'));head.append(heading,close);
+  body.append(el('div',row.definition.content,'pb-reader-text'));dialog.append(head,body);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();close.focus();
  }
  function showRoute(row){
   const dialog=el('dialog','','portal-dialog bank-dialog'),head=el('div','','portal-dialog-head'),heading=el('h2',row.definition.name,'portal-heading'),body=el('div','','portal-dialog-body'),close=button('close',()=>dialog.close());heading.id='bank-map-title';dialog.setAttribute('aria-labelledby',heading.id);close.className='portal-dialog-close';close.textContent='×';close.setAttribute('aria-label',t('close'));head.append(heading,close);dialog.append(head,body);document.body.append(dialog);dialog.showModal();let dispose;
@@ -124,6 +185,10 @@ function mount(host,{kind,language='fa',home}){
   const d=existing?.definition||{active:kind==='routes',bidirectional:true,routeId:'urban'},dialog=el('dialog','','portal-dialog bank-dialog'),head=el('div','','portal-dialog-head'),title=el('h2',t(existing?'edit':kind==='routes'?'createRoute':'createPrompt'));title.id='bank-editor-title';dialog.setAttribute('aria-labelledby',title.id);
   const heading=el('div','','portal-heading');heading.innerHTML=symbol(kind);heading.append(title);const close=button('close',()=>dialog.close());close.className='portal-dialog-close';close.textContent='×';close.setAttribute('aria-label',t('close'));head.append(heading,close);
   const form=el('form','','portal-dialog-body'),fields=el('fieldset','','portal-section bank-fields'),controls={};
+  if(kind==='prompts'){
+   dialog.classList.add('pb-dialog');dialog.dataset.purpose=d.purpose||'improvement';title.textContent=t(existing?'promptEditor':'createPrompt');
+   const titleBlock=el('div','','pb-editor-title');titleBlock.append(title,el('p',t('promptEditorHint')));heading.replaceChildren(promptArt(dialog.dataset.purpose),titleBlock);
+  }
   function input(key,tag='input',wide=false){const c=el(tag);c.name=key;c.value=d[key]??'';c.maxLength=key==='content'?16000:key==='notes'?3000:160;c.required=!['notes','km'].includes(key);if(tag==='textarea')c.rows=key==='content'?12:3;const l=field(key,c);if(wide)l.classList.add('bank-wide');fields.append(l);controls[key]=c;return c}
   function checkbox(key,label=key){const l=el('label','','bank-check bank-wide'),c=el('input');c.type='checkbox';c.name=key;c.checked=!!d[key];l.append(c,el('span',t(label)));fields.append(l);controls[key]=c;}
   if(kind==='routes'){
@@ -134,9 +199,10 @@ function mount(host,{kind,language='fa',home}){
    const s=el('select');s.name='routeId';for(const [k,v]of Object.entries(routes))s.append(new Option(v[li],k));s.value=d.routeId;controls.routeId=s;fields.append(field('kind',s));const km=input('km');km.type='text';km.inputMode='decimal';km.classList.add('bank-km-input');km.value=d.km==null?'':number(d.km);km.placeholder=t('optional');input('notes','textarea',true);checkbox('bidirectional');checkbox('active');
   }else{
    const purpose=el('select');purpose.name='purpose';for(const [key,names] of Object.entries(purposes))purpose.append(new Option(names[li],key));purpose.value=d.purpose||'improvement';controls.purpose=purpose;fields.append(field('purpose',purpose));
-   input('title','input',true);input('content','textarea',true);checkbox('active','activeUse');
+   input('title');const content=input('content','textarea',true);content.closest('label').classList.add('pb-editor-content');
+   const counter=el('small','','pb-editor-count');content.after(counter);const countText=()=>{counter.textContent=number(content.value.length)+' / '+number(16000)+' '+t('promptChars')};content.addEventListener('input',countText);countText();checkbox('active','activeUse');
    const hint=el('p','','bank-wide bank-hint');fields.append(hint);
-   const updateHint=()=>{hint.textContent=purpose.value==='improvement'?t('promptRule'):['نظر نهایی خبره با شواهد و نمرات ثبت‌شده مقایسه می‌شود.','The final expert opinion is compared with recorded evidence and scores.','将专家最终意见与记录的证据和评分进行比较。'][li]};purpose.onchange=updateHint;updateHint();
+   const updateHint=()=>{dialog.dataset.purpose=purpose.value;const art=heading.querySelector('.pb-art');if(art)art.replaceWith(promptArt(purpose.value));hint.textContent=purpose.value==='improvement'?t('promptRule'):['نظر نهایی خبره با شواهد و نمرات ثبت‌شده مقایسه می‌شود.','The final expert opinion is compared with recorded evidence and scores.','将专家最终意见与记录的证据和评分进行比较。'][li]};purpose.onchange=updateHint;updateHint();
   }
   const notice=el('p','','qb-status');notice.setAttribute('role','alert');const actions=el('div','','portal-actions'),cancel=button('cancel',()=>dialog.close()),save=button('save',()=>{},true);cancel.className='portal-secondary';save.type='submit';save.className='portal-primary';actions.append(save,cancel);form.append(fields,notice,actions);dialog.append(head,form);document.body.append(dialog);
   let mapPoints=d.mapPoints||[],mapNames=d.mapStops||[],previewDispose,previewTimer,previewGeneration=0,mapValidationFailed=false;

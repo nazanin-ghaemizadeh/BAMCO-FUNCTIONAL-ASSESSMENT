@@ -1,8 +1,4 @@
 /* Catalog and case results share the same two choice colors. */
-@media(min-width:1120px){
- body[data-view=modules] :is(#moduleLanding,#caseToolLanding) .gate-grid:has(> :nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
- body[data-view=modules] :is(#moduleLanding,#caseToolLanding) .gate-card{padding-inline:13px}
-}
 body[data-view=modules] :is(#moduleLanding,#caseToolLanding) .gate-card strong{line-height:1.45;overflow-wrap:anywhere}
 .eq-present{--eq-ink:#14644d;--eq-edge:#9fd7c2;--eq-wash:#e5f7ef}
 .eq-required{--eq-ink:#96432e;--eq-edge:#efbca9;--eq-wash:#fff0e8}

@@ -20,24 +20,9 @@ html[lang="zh"] body, html[lang="zh"] button, html[lang="zh"] input, html[lang="
 body[data-view="home"] #backupBtn {display:none}
 #assessmentHub {width:100%;min-width:0;text-align:center}
 #assessmentHub.assessment-list-page {max-width:none;position:relative;padding-top:.25rem}
-#assessmentHub .gate-grid {
-  width:100%;max-width:none;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:clamp(14px,3vw,26px);
-  margin:1rem auto;
-}
-#assessmentHub .gate-grid.three {width:100%;max-width:none;grid-template-columns:repeat(3,minmax(0,1fr))}
-body[data-view="home"] #assessmentHub .gate-card {
-  height:clamp(220px,35vh,300px);
-}
 body[data-view="home"] #assessmentHub .gate-card strong {text-align:center}
 #landing #assessmentHub .welcome-title {text-align:center!important;white-space:normal}
 #assessmentHub > .toolbar {justify-content:center}
-@media (max-width:580px) {
-  #assessmentHub .gate-grid {grid-template-columns:minmax(0,1fr);width:100%;max-width:none}
-  #assessmentHub .gate-grid.three {grid-template-columns:minmax(0,1fr);width:100%;max-width:none}
-  body[data-view="home"] #assessmentHub .gate-card {height:230px}
-}
 body[data-view="home"] {height:auto;min-height:100dvh}
 body[data-view="home"] #landing {grid-template-rows:max-content max-content}
 .assessment-readonly #editSetupBtn,.assessment-readonly [data-import],.assessment-readonly [data-clear] {display:none}
@@ -72,7 +57,7 @@ html[lang="zh"] .app-header .brand b {font-family:'Assessment Latin',"Ma Shan Zh
 .assessment-create-section {display:grid;gap:16px}
 .assessment-create-form label {text-align:start}
 .assessment-create-form input[type=text] {width:100%;min-height:46px;margin-top:6px;border:1px solid #c3dbcd;border-radius:11px;background:#fff;padding-inline:12px}
-.assessment-type-picker {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border:0;margin:0;padding:0}
+.assessment-type-picker {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:8px;border:0;margin:0;padding:0}
 .assessment-type-picker legend {padding:0;margin-bottom:7px}
 .assessment-type-picker label {display:flex;align-items:center;gap:6px;padding:9px;border:1px solid #d6e5dc;border-radius:11px;background:white;cursor:pointer}
 .assessment-type-picker label:has(:checked){border-color:#499276;background:#e8f4ed}
@@ -80,25 +65,11 @@ html[lang="zh"] .app-header .brand b {font-family:'Assessment Latin',"Ma Shan Zh
 .assessment-type-picker svg {width:40px;height:32px;flex:none}
 .assessment-create-form [role=status]:empty {display:none}
 .assessment-create-actions {display:flex;gap:8px}
-#assessmentHub .gate-grid.four {
-  --card-gap:clamp(14px,3vw,26px);
-  --card-width:min(calc((100% - 3 * var(--card-gap)) / 4),calc((60rem - var(--card-gap)) / 2));
-  width:100%;max-width:none;gap:var(--card-gap);
-  grid-template-columns:repeat(var(--card-columns,2),var(--card-width));
-  justify-content:center;
-}
-#assessmentHub .assessment-type-grid {--card-columns:4}
 #assessmentHub .assessment-type-card .gate-cta {font-variant-numeric:tabular-nums}
-@media(max-width:800px){
-  #assessmentHub .gate-grid.four {--card-width:min(20rem,calc((100% - var(--card-gap)) / 2))}
-  #assessmentHub .gate-grid.assessment-type-grid {grid-template-columns:repeat(2,minmax(0,1fr));padding-block:10px}
-  #assessmentHub .assessment-type-card {min-width:0;width:100%}
-}
 .assessment-legacy {margin:1.5rem auto;text-align:start;max-width:52rem}
 .assessment-legacy summary {cursor:pointer;color:#456657}
 @media(max-width:480px){
   .assessment-type-picker label{flex-wrap:wrap}
-  #assessmentHub .gate-grid.assessment-type-grid {grid-template-columns:minmax(0,1fr)}
 }
 #assessmentHub .assessment-create-action {min-width:9rem;background:#226c54;color:#fff;border-color:#226c54}
 #assessmentHub .assessment-create-action:hover:not(:disabled) {background:#195840;border-color:#195840;color:#fff}
@@ -131,16 +102,13 @@ html[lang="zh"] .app-header .brand b {font-family:'Assessment Latin',"Ma Shan Zh
 #assessmentHub .assessment-empty-state p {margin:0;text-align:center}
 #assessmentHub .assessment-empty-icon {display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#e6f3eb;color:#2b7a5e;font:22px/1 Arial,sans-serif;text-align:center}
 #assessmentEditorBar .assessment-action[hidden] {display:none}
-#assessmentHub .gate-card {grid-template-rows:minmax(0,1fr) minmax(2.4rem,auto) minmax(2.25rem,auto)}
 @media (max-width:800px) {
   #assessmentHub .assessment-card-grid {grid-template-columns:1fr}
-  #assessmentHub .gate-grid.three {grid-template-columns:repeat(2,minmax(0,1fr));width:100%;max-width:none}
 }
 .assessment-screen-hint {max-width:48rem;margin:0 auto 1rem;color:#526f64;line-height:1.9}
 .assessment-map-popup {display:grid;gap:.3rem;min-width:10rem;text-align:start}
 .assessment-map-popup span {color:#526f64}
 @media (max-width:580px) {
-  #assessmentHub .gate-grid.three {grid-template-columns:minmax(0,1fr)}
   #assessmentGps .assessment-action {flex:1 1 8rem}
   #assessmentGpsLabel,#assessmentGpsStatus {flex:1 1 100%}
   #assessmentHub.assessment-list-page {padding-top:0}
@@ -200,7 +168,6 @@ body:not([data-view="modules"]) :is(#assessmentShare,#assessmentStop,#assessment
 .assessment-day-tile strong {font-size:30px;font-weight:400}
 .assessment-day-tile small {color:#6c8477;font-size:14px}
 .assessment-day-tile:hover {background:#edf7f1;border-color:#76b49b;transform:translateY(-2px)}
-.assessment-day-sections {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
 .assessment-day-card {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;min-height:260px;padding:28px 18px;border:1px solid #cfe1d7;border-radius:24px;background:linear-gradient(145deg,#fff,#f7fbf8);color:#285e48;font-weight:400}
 .assessment-day-card:hover {border-color:#78b8a0;box-shadow:0 14px 32px #244c3d10;transform:translateY(-3px)}
 .assessment-day-card strong {font-size:27px;font-weight:400}
@@ -211,22 +178,10 @@ body:not([data-view="modules"]) :is(#assessmentShare,#assessmentStop,#assessment
 @media(max-width:600px){
  .assessment-days-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
  .assessment-day-tile {min-height:96px;padding:8px;border-radius:14px}
- .assessment-day-sections {grid-template-columns:1fr;gap:14px}
- .assessment-day-card {min-height:180px;padding:22px}
  html[dir] body #assessmentName {font-size:21px}
 }
 html body button,html body button strong {font-weight:400!important}
 
-:is(#moduleLanding,#caseToolLanding) .gate-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-@media(min-width:901px){:is(#moduleLanding,#caseToolLanding) .gate-grid:has(> :nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:700px){
-  :is(#moduleLanding,#caseToolLanding) .gate-grid {gap:12px}
-  :is(#moduleLanding,#caseToolLanding) .gate-card {height:clamp(165px,44vw,230px);min-height:0;min-width:0;padding:12px;gap:6px}
-  :is(#moduleLanding,#caseToolLanding) .gate-card strong {font-size:clamp(18px,4.8vw,25px);line-height:1.3}
-  :is(#moduleLanding,#caseToolLanding) .gate-card .gate-cta {font-size:14px;padding-top:6px}
-  :is(#moduleLanding,#caseToolLanding) .gate-illustration svg {height:100%;max-height:110px}
-}
-@media(max-width:319px){:is(#moduleLanding,#caseToolLanding) .gate-grid {grid-template-columns:minmax(0,1fr)}}
 
 /* Single-section pages must occupy the explicit first grid column. */
 #workPanel .workspace.assessment-single-section {width:100%;grid-template-columns:minmax(0,1fr)!important}
@@ -445,7 +400,6 @@ body[data-view="comprehensiveDashboard"] #assessmentPageActions>:not(#managerPag
 .case-entry p {margin:10px 0 18px}
 .case-entry a {display:inline-block}
 
-#assessmentHub .gate-grid:is(.six,.settings-grid) {width:100%;max-width:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;grid-auto-rows:1fr;margin:1.5rem auto}
 #assessmentHub .gate-create-plus {position:absolute;inset-inline-end:12%;bottom:12%;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#26765c;color:white;font-family:Arial,sans-serif;font-size:28px;border:3px solid #fff}
 #assessmentHub [data-create-test] .gate-illustration {position:relative}
 .comprehensive-filters {display:flex;align-items:end;flex-wrap:wrap;gap:18px;padding:20px;margin:14px 0 22px;border:1px solid transparent;border-radius:22px;background:linear-gradient(115deg,#f4faf7,#faf7fd) padding-box,linear-gradient(120deg,#9cd4bd,#d4bce5,#e9cfaa) border-box;box-shadow:0 6px 20px #31584505}
@@ -482,21 +436,8 @@ body[data-view="comprehensiveDashboard"] #assessmentPageActions>:not(#managerPag
  .comprehensive-filters.question-filters {grid-template-columns:minmax(0,1fr)}
  .question-filters label {gap:3px}
 }
-@media(max-width:850px){#assessmentHub .gate-grid:is(.six,.settings-grid) {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
-@media(max-width:520px){#assessmentHub .gate-grid:is(.six,.settings-grid) {grid-template-columns:minmax(0,1fr)}}
-
-/* Home and settings cards share the same dimensions and responsive grid. */
-body[data-view=home] #landing #assessmentHub .gate-grid:is(.six,.settings-grid) .gate-card {height:250px;min-height:250px;min-width:0;padding:20px 22px;grid-template-rows:100px minmax(0,1fr) auto;gap:8px}
-body[data-view=home] #landing #assessmentHub .gate-grid:is(.six,.settings-grid) .gate-illustration {width:160px;height:100px;align-self:center}
-body[data-view=home] #landing #assessmentHub .gate-grid:is(.six,.settings-grid) .gate-illustration svg {width:140px;height:100px}
-body[data-view=home] #landing #assessmentHub .gate-grid:is(.six,.settings-grid) .gate-card strong {font-size:26px;line-height:1.35;font-weight:400}
-body[data-view=home] #landing #assessmentHub .gate-grid.six .gate-cta {font-size:15px;padding-top:8px;line-height:1.4}
 #assessmentHub .gate-grid.six .gate-create-plus {width:29px;height:29px;font-size:22px;inset-inline-end:6%;bottom:6%}
 
-/* Home banks share the existing card dimensions. */
-#assessmentHub .gate-grid.eight{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;width:100%;max-width:none}
-@media(max-width:1100px){#assessmentHub .gate-grid.eight{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:480px){#assessmentHub .gate-grid.eight{grid-template-columns:minmax(0,1fr)}}
 
 .functional-settings {
   --settings-ink:#173f36;
@@ -615,7 +556,6 @@ html[lang=fa] .functional-settings :is(h1,h2,button,input,select,th,td) {font-fa
 .functional-settings-profile .result-table tbody tr:hover,.functional-settings-values > .route-table-scroll tbody tr:hover {background:#eef6f1}
 
 /* Daily driving plans: one horizontal card per day, with independent route legs. */
-body[data-view=home] #landing #assessmentHub .settings-grid .gate-cta {font-size:15px;padding-top:8px;line-height:1.4;border-top:1px solid #e1eae5;width:100%;text-align:center}
 .drive-day-editors {display:grid;gap:18px;margin-block:8px}
 .drive-day-editor {position:relative;display:grid;grid-template-columns:92px minmax(0,1fr);gap:22px;padding:40px 22px 22px;border:1px solid transparent;border-radius:22px;background:linear-gradient(130deg,#fff,#fbfdfb) padding-box,linear-gradient(145deg,#a8d7c3,#d8c8e3,#ead2aa) border-box;box-shadow:0 6px 22px #244b3a06;min-width:0}
 .functional-settings .drive-remove-day {position:absolute;top:8px;inset-inline-end:12px;display:grid;place-items:center;width:28px;height:28px;min-height:28px;padding:0;border:1px solid #efb8bf;border-radius:9px;background:#fff2f3;color:#c53e51;font:22px/1 Arial,sans-serif;box-shadow:none}
@@ -1002,4 +942,138 @@ html[lang=fa] body :is(#vehicleForm,#assessmentDashboard) :is(.bed-layout,.bed-l
 @media(max-width:540px){
   #expertOpinionDialog .expert-panel {padding:14px 16px 18px}
   .expert-entries [data-expert-entry] {padding:12px}
+}
+
+/* All navigation tiles use the vehicle case's four-column measure, including
+   menus with fewer choices. Only the number of items on each line changes. */
+body[data-view=home]:has(#assessmentHub .gate-grid) {padding-inline:28px}
+#assessmentHub .gate-grid {margin:1rem auto}
+#assessmentHub .gate-grid.six {margin-block:1.5rem}
+:is(#assessmentHub,#moduleLanding,#caseToolLanding,#dayNavigation) :is(.gate-grid,.assessment-day-sections,.assessment-days-grid,.phase-grid) {
+  --tile-gap:18px;
+  --tile-columns:4;
+  --tile-width:calc((100% + var(--tile-gap)) / var(--tile-columns) - var(--tile-gap));
+  --tile-height:300px;
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:var(--tile-gap);
+  width:100%;
+  max-width:none;
+  min-width:0;
+  padding-inline:0;
+}
+:is(#assessmentHub,#moduleLanding,#caseToolLanding,#dayNavigation) :is(.gate-grid,.assessment-day-sections,.assessment-days-grid,.phase-grid) > * {
+  flex:0 0 var(--tile-width);
+  width:var(--tile-width);
+  min-width:0;
+  box-sizing:border-box;
+}
+@media(min-width:1120px) {
+  /* Preserve balanced rows of three on the home, settings and criteria menus. */
+  #assessmentHub .gate-grid:is(.six,.settings-grid,.bw-groups) {
+    display:grid;
+    grid-template-columns:repeat(3,var(--tile-width));
+  }
+  #assessmentHub .gate-grid:is(.six,.settings-grid,.bw-groups) > .gate-card {width:100%}
+}
+#landing #assessmentHub .gate-grid .gate-card,
+:is(#moduleLanding,#caseToolLanding,#dayNavigation) .gate-card,
+#dayNavigation :is(.assessment-day-card,.assessment-day-tile,.phase-card) {
+  height:var(--tile-height);
+  min-height:0;
+  min-width:0;
+  aspect-ratio:auto;
+}
+#landing #assessmentHub .gate-grid .gate-card,
+:is(#moduleLanding,#caseToolLanding,#dayNavigation) .gate-grid .gate-card,
+#dayNavigation .assessment-day-card {
+  display:grid;
+  grid-template-rows:minmax(0,1fr) max-content max-content;
+  grid-template-columns:minmax(0,1fr);
+  justify-items:center;
+  align-items:center;
+  padding:22px 13px;
+  gap:14px;
+  text-align:center;
+}
+#landing #assessmentHub .gate-card .gate-illustration,
+#dayNavigation :is(.gate-illustration,.assessment-day-icon) {
+  display:flex;align-items:center;justify-content:center;
+  width:100%;height:100%;min-height:0;min-width:0;
+  border:0;background:none;margin:0;
+}
+#landing #assessmentHub .gate-card .gate-illustration > svg,
+#dayNavigation :is(.gate-illustration,.assessment-day-icon) > svg {
+  width:100%;height:100%;max-width:200px;max-height:160px;
+}
+#landing #assessmentHub .gate-card:not(.bw-group-tile) strong,
+#dayNavigation :is(.gate-card,.assessment-day-card) strong {
+  width:100%;font-size:28px;line-height:1.45;overflow-wrap:anywhere;
+}
+#landing #assessmentHub .gate-card .gate-cta,
+#dayNavigation :is(.gate-card .gate-cta,.assessment-day-card small) {
+  width:100%;padding-top:12px;border-top:1px solid #e7eeea;
+  font-size:16px;line-height:1.4;text-align:center;overflow-wrap:anywhere;
+}
+#dayNavigation .comprehensive-day-card > .assessment-day-tile {flex:none}
+#dayNavigation .assessment-day-tile .day-card-footer {
+  min-width:0;max-height:calc(var(--tile-height) - 72px);overflow:auto;
+  justify-content:start;overflow-wrap:anywhere;
+}
+#dayNavigation .assessment-day-tile .day-card-footer small {max-width:100%;white-space:normal}
+#dayNavigation .phase-card {gap:10px;padding:18px;line-height:1.25}
+#dayNavigation .phase-card-art {flex:1;min-height:0;align-items:center}
+#dayNavigation .phase-card-art .phase-route-icon {height:100%;max-height:64px}
+#dayNavigation .phase-card-top {width:100%}
+#dayNavigation .phase-question-progress {padding-top:10px}
+@media(max-width:1119px) {
+  :is(#assessmentHub,#moduleLanding,#caseToolLanding,#dayNavigation) :is(.gate-grid,.assessment-day-sections,.assessment-days-grid,.phase-grid) {
+    --tile-columns:2;--tile-gap:22px;
+  }
+}
+@media(max-width:700px) {
+  body[data-view=home]:has(#assessmentHub .gate-grid) {padding-inline:14px}
+  :is(#assessmentHub,#moduleLanding,#caseToolLanding,#dayNavigation) :is(.gate-grid,.assessment-day-sections,.assessment-days-grid,.phase-grid) {
+    --tile-height:clamp(195px,44vw,230px);--tile-gap:12px;
+  }
+  #landing #assessmentHub .gate-grid .gate-card,
+  :is(#moduleLanding,#caseToolLanding,#dayNavigation) .gate-grid .gate-card,
+  #dayNavigation .assessment-day-card {padding:10px;gap:6px;border-radius:20px}
+  #landing #assessmentHub .gate-card:not(.bw-group-tile) strong,
+  :is(#moduleLanding,#caseToolLanding,#dayNavigation) .gate-grid .gate-card strong,
+  #dayNavigation .assessment-day-card strong {font-size:clamp(18px,4.8vw,25px);line-height:1.2}
+  #landing #assessmentHub .gate-card .gate-cta,
+  :is(#moduleLanding,#caseToolLanding,#dayNavigation) .gate-grid .gate-card .gate-cta,
+  #dayNavigation .assessment-day-card small {font-size:14px;line-height:1.2;padding-top:6px}
+  #landing #assessmentHub .gate-card .gate-illustration > svg,
+  #dayNavigation :is(.gate-illustration,.assessment-day-icon) > svg {max-height:110px}
+  #assessmentHub .assessment-type-picker label span {min-width:0;overflow-wrap:anywhere}
+  body[data-view=home] #landing #assessmentHub .bw-group-tile strong {font-size:clamp(15px,4vw,17px);line-height:1.15}
+  #dayNavigation .assessment-day-tile .day-route-icon {margin-top:14px}
+  #dayNavigation .drive-card-category {font-size:13px}
+  #dayNavigation .drive-card-leg {padding-block:2px}
+  #dayNavigation .phase-card {gap:5px;padding:8px;line-height:1.15}
+  #dayNavigation .phase-status {padding:2px 6px}
+  #dayNavigation .phase-card-art .phase-route-icon {max-height:46px}
+  #dayNavigation .phase-card-metrics {width:100%}
+  #dayNavigation .phase-card-top {justify-content:center;gap:2px 6px}
+  #dayNavigation .phase-card-title,#dayNavigation .phase-card-metrics strong {font-size:16px}
+  #dayNavigation .phase-status,#dayNavigation .phase-card-metrics,#dayNavigation .phase-card-metrics > span,
+  #dayNavigation .phase-question-progress {font-size:13px}
+  #dayNavigation .phase-card-metrics {gap:2px}
+  #dayNavigation .phase-card-art .phase-route-icon:nth-child(2n) {transform:none}
+  #dayNavigation .phase-question-progress {padding-top:4px}
+}
+@media(max-width:380px) {
+  #assessmentHub .assessment-type-picker {grid-template-columns:1fr}
+  #assessmentHub .assessment-type-picker label {flex-wrap:nowrap}
+  #landing #assessmentHub .gate-card .gate-cta,
+  #dayNavigation .assessment-day-card small {font-size:13px}
+  html[lang=en] #landing #assessmentHub .gate-card:not(.bw-group-tile) strong {font-size:16px}
+}
+@media(max-width:319px) {
+  :is(#assessmentHub,#moduleLanding,#caseToolLanding,#dayNavigation) :is(.gate-grid,.assessment-day-sections,.assessment-days-grid,.phase-grid) {
+    --tile-columns:1;
+  }
 }

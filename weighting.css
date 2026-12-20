@@ -256,10 +256,8 @@ body[data-view=home] #landing #assessmentHub .bw-group-tile strong {font-size: c
   .bw-pie-layout {grid-template-columns: minmax(0,1fr)}
   .bw-pie-figure {max-width: 245px}
   .bw-metrics {grid-template-columns: 1fr}
-  #assessmentHub .gate-grid.three.bw-groups {grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; gap: 10px}
   #assessmentHub .bw-group-tile .bw-stamp {width: 48px; height: 48px; border-radius: 15px}
   body[data-view=home] #landing #assessmentHub .bw-group-tile .bw-stamp svg {width: 28px; height: 28px}
-  body[data-view=home] #landing #assessmentHub .bw-group-tile {height: auto; min-height: 165px; padding: 12px}
 }
 
 #assessmentHub .bw-results-chart {margin: 0; padding: clamp(15px,2vw,30px); border: 1px solid #d4e4db; border-radius: 18px; background: #fff}

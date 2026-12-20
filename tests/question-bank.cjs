@@ -47,6 +47,26 @@ async function until(condition) {
   await until(() => host.querySelector('.qb-question'));
   assert.equal(host.querySelectorAll('.qb-question').length, 12);
   assert.equal(host.querySelectorAll('select').length, host.querySelectorAll('.vehicle-dropdown-trigger').length);
+  const checkCaptions = root => {
+    for (const select of root.querySelectorAll('select')) {
+      const label = select.closest('label'), trigger = select.nextElementSibling;
+      assert.equal(label.control, trigger, 'Bank captions must never activate the hidden native picker');
+      assert.equal(trigger.getAttribute('aria-label'), label.firstChild.textContent.trim());
+    }
+  };
+  checkCaptions(host);
+  const days = host.querySelector('select[data-filter=days]'), dayTrigger = days.nextElementSibling;
+  let nativeClicks = 0;
+  days.addEventListener('click', () => nativeClicks++);
+  days.closest('label').click();
+  assert.equal(nativeClicks, 0);
+  assert.equal(dayTrigger.getAttribute('aria-expanded'), 'true');
+  assert.equal(host.querySelectorAll('.vehicle-dropdown-list:not([hidden])').length, 1);
+  dayTrigger.nextElementSibling.querySelector('[data-value="2"]').click();
+  assert.equal(days.value, '2');
+  assert.equal(dayTrigger.getAttribute('aria-expanded'), 'false');
+  host.querySelector('[data-qb-action=clearFilters]').click();
+  checkCaptions(host);
   const change = (selector, value) => {
     const control = host.querySelector(selector); assert(control, selector);
     if(control.type === 'checkbox') control.checked = value;
@@ -132,6 +152,7 @@ async function until(condition) {
     Array.from(w.BAMCO_DATA.tests.filter(test=>!bank.loads(test).length),t=>t.id));
   reset();
   firstEdit();
+  checkCaptions(host.querySelector('.qb-dialog'));
   assert.doesNotMatch(host.querySelector('.qb-dialog').textContent,/در مجموع چهار مرتبه/);
   change('[name=name]', 'Discarded draft');
   host.querySelector('.qb-dialog [data-qb-action=cancel]').click();

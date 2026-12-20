@@ -37,6 +37,10 @@
     list.setAttribute('role', 'listbox'); list.setAttribute('aria-labelledby', trigger.id);
     trigger.setAttribute('aria-controls', list.id);
     wrapper.append(trigger, list);
+    // Bank captions must activate the visible button. Otherwise clicking a
+    // caption opens the browser's native picker on the visually hidden select.
+    const caption = select.closest('.qb-bank label');
+    if (caption?.control === select) caption.htmlFor = trigger.id;
     let signature = '';
     const refresh = () => {
       const options = [...select.options];
@@ -64,7 +68,7 @@
       const value = select.selectedOptions[0]?.textContent || '—';
       if (title.textContent !== value) title.textContent = value;
       trigger.setAttribute('aria-required', String(select.required));
-      const currentLabel = select.labels?.[0]?.cloneNode(true);
+      const currentLabel = (select.labels?.[0] || trigger.labels?.[0])?.cloneNode(true);
       currentLabel?.querySelectorAll('select,input,button,datalist,.vehicle-dropdown').forEach(node => node.remove());
       const name = select.getAttribute('aria-label') || currentLabel?.textContent.trim() || select.name;
       if (name) trigger.setAttribute('aria-label', name);

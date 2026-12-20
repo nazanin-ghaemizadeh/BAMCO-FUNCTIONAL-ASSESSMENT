@@ -223,6 +223,32 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     assert.equal(edited.saves.length,0);
   }finally{edited.close()}
 
+  // Read a previously saved analysis with raw IDs, without calling the model
+  // or rewriting the opinion, its linked observations or the saved review.
+  const legacy=structuredClone(first);
+  const old=Object.values(settings(legacy).alignmentReviews)[0];
+  const oldTest=old.tests[0];
+  oldTest.title='سرمایش کابین';
+  oldTest.citations[0][1].note='روز 7، سرعت 50، تست T1.1';
+  const original=old.report.claims[0];
+  original.quote='سرمایش در ۳ روز و 2 مسیر';
+  original.reason='میانگین T1 برابر 7.9444 است.';
+  original.question='دمای T۱٫۱ در روز ٧ زیر 30 بود؟';
+  old.report.omissions=[{reason:'آزمون T1 با نمره 3',refs:['T1.1']}];
+  const restored=await open({snapshot:legacy});
+  try{
+    await until(()=>restored.find(finding)&&!restored.find(run).disabled);
+    const {find,calls,saves}=restored;
+    assert.equal(find('.ea-reason').textContent,'میانگین «سرمایش کابین» برابر ۷٫۹۴۴۴ است.');
+    assert.match(find('.ea-question').textContent,/روز ۷ زیر ۳۰/);
+    assert.match(find('.ea-notes').textContent,/سرعت ۵۰/);
+    assert.match(find('.ea-omission').textContent,/نمره ۳/);
+    assert.match(find('.ea-heading').textContent,/۲ مسیر/);
+    assert.doesNotMatch(find('[data-alignment-output]').textContent,/[0-9٠-٩]|CR-|T[۰-۹]/u);
+    assert(!find('.ea-stale'));
+    assert.equal(calls.length+saves.length,0);
+  }finally{restored.close()}
+
   const subset=structuredClone(first);
   const review=Object.values(settings(subset).alignmentReviews)[0];
   const savedClaim=review.report.claims[0];

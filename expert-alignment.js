@@ -133,7 +133,7 @@
    (a.obs.phase||a.obs.day||0)-(b.obs.phase||b.obs.day||0)||(a.obs.checkpoint||0)-(b.obs.checkpoint||0));
   return groups;
  }
- function testEvidence(test,rows,{w,n,tx,t}){
+ function testEvidence(test,rows,{w,n,tx,t,display}){
   const box=el('section',null,'ea-test');
   const label=el('div',null,'ea-test-label');
   label.append(el('small',[t(test.section),tx(test.criterion),tx(test.subcriterion)].filter(Boolean).join(' · ')),
@@ -152,7 +152,7 @@
   const badges=new Map();
   for(const {obs,side} of rows){
    const time=[obs.day&&w('day')+' '+n(obs.day),obs.phase&&w('phase')+' '+n(obs.phase),
-    obs.checkpoint&&n(obs.checkpoint)+'%',obs.road&&tx(obs.road)].filter(Boolean).join(' · ');
+    obs.checkpoint&&display(n(obs.checkpoint)+'%'),obs.road&&tx(obs.road)].filter(Boolean).join(' · ');
    if(!badges.has(side)){
     const line=el('div',null,'ea-line ea-'+side);
     if(side)line.append(el('strong',w(side)));
@@ -165,7 +165,7 @@
    chip.append(el('span',time||w('score')),el('b',score));
    badges.get(side).append(chip);
    if(obs.note){
-    const note=el('div');note.append(el('b',time||w('noteTitle')),el('bdi',obs.note,'report-user-text'));notes.append(note);
+    const note=el('div');note.append(el('b',time||w('noteTitle')),el('bdi',display(obs.note),'report-user-text'));notes.append(note);
    }
   }
   box.append(scores);
@@ -183,7 +183,7 @@
   const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',markPaths[key]);svg.append(path);return svg;
  }
  function results(report,refs,ctx){
-  const {w,n}=ctx;
+  const {w,n,display}=ctx;
   const area=el('section',null,'ea-results');
   const counts=Object.fromEntries(verdicts.map(v=>[v,report.claims.filter(c=>c.verdict===v).length]));
   const overall=counts.conflict?'conflicts':counts.partial?'mixed':(counts.insufficient||report.issues?.claims)?(counts.aligned?'unconfirmed':'none'):'agrees';
@@ -215,8 +215,8 @@
    card.dataset.verdict=v;
    const header=el('div',null,'ea-heading');
    const badge=el('span',null,'ea-verdict');badge.append(mark(v),el('b',w(v)));
-   header.append(el('span',n(index),'ea-index'),el('bdi','«'+claim.quote+'»','report-user-text'),badge);
-   card.append(header,el('p',claim.reason,'ea-reason'));
+   header.append(el('span',n(index),'ea-index'),el('bdi','«'+display(claim.quote)+'»','report-user-text'),badge);
+   card.append(header,el('p',display(claim.reason),'ea-reason'));
    const groups=evidenceGroups(refs,[['no',claim.opposes],['yes',claim.supports]]);
    if(groups.size){
     const proof=el('details',null,'ea-proof');
@@ -228,7 +228,7 @@
    }
    if(claim.question){
     const q=el('div',null,'ea-question');
-    q.append(el('b',w('follow')),el('span',claim.question));card.append(q);
+    q.append(el('b',w('follow')),el('span',display(claim.question)));card.append(q);
    }
    listing.append(card);
   }
@@ -236,7 +236,7 @@
    const other=el('details',null,'ea-other');
    other.append(el('summary',w('omitted')+' ('+n(report.omissions.length)+')'),el('p',w('omittedHelp')));
    for(const o of report.omissions){
-    const item=el('article',null,'ea-omission');item.append(el('strong',o.reason));
+    const item=el('article',null,'ea-omission');item.append(el('strong',display(o.reason)));
     for(const [test,rows] of evidenceGroups(refs,[['',o.refs]]))item.append(testEvidence(test,rows,ctx));
     other.append(item);
    }
@@ -263,7 +263,10 @@
   if(!live())return;
   if(!entries.length){states.delete(view);status.textContent=w('empty');return}
   const evidence=window.BAMCO_ALIGNMENT_EVIDENCE.build(ctx.model);
-  const stamp=fingerprint([language,host.querySelector('#rdAlignmentPrompt').value,evidence]);
+  // The formatting footer is applied on read, including to older results.
+  // Only edits to the review rules or evidence should mark a review stale.
+  const rules=host.querySelector('#rdAlignmentPrompt').value.split('\n\nشیوهٔ نمایش نتیجه\n')[0];
+  const stamp=fingerprint([language,rules,evidence]);
   let state=states.get(view);
   if(!state||state.stamp!==stamp){
    state={stamp,temporary:new Map(),selected:state?.selected,message:''};
@@ -322,7 +325,8 @@
     if(stale)output.append(el('p',stale,'ea-stale'));
     if(notice)output.append(el('p',notice,'ea-stale ea-verification'));
     if(readOnly&&state.temporary.has(storageKey(entries[index])))output.append(el('p',w('temporary'),'ea-stale'));
-    output.append(results(entry.report,savedRefs,{...ctx,w,provisional:entry.provisional}));
+    const display=window.BAMCO_ALIGNMENT_EVIDENCE.displayText(language,entry.tests,ctx.tx);
+    output.append(results(entry.report,savedRefs,{...ctx,w,display,tx:value=>display(ctx.tx(value)),provisional:entry.provisional}));
    }
   }
   state.repaint=paint;

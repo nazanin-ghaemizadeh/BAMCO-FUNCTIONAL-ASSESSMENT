@@ -124,6 +124,9 @@ test('use the audit schema with no tools or persisted input, isolate untrusted s
     assert(!request.text.format.schema.properties.claims.maxItems);
     assert(request.instructions.includes(label));
     assert(request.instructions.startsWith(read('prompt.ts').split('`')[1]));
+    assert(request.instructions.includes('رقم‌های فارسی'));
+    assert(request.instructions.includes('کد سؤال'));
+    assert(request.instructions.includes('ASCII digits in machine-readable reference arrays only'));
     assert(request.instructions.includes('هر نظر میتواند طیف مختلفی از سوالات را پوشش دهد.'));
     assert(!/هویت امتیازدهنده|rater identity/.test(request.instructions));
     assert(!request.instructions.includes(marker));

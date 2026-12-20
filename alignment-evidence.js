@@ -89,6 +89,33 @@
     return {mode, final:Number.isFinite(model.final) ? model.final : null,
       provisional:Boolean(model.provisional), criteria, tests};
   }
-  if (typeof module === 'object' && module.exports) module.exports = {build};
-  else root.BAMCO_ALIGNMENT_EVIDENCE = {build};
+  // The screen and Excel use the same presentation rules. Resolve IDs only
+  // from the original cited rows, never from a later version of the catalog.
+  function displayText(language, tests, translate = x => x) {
+    const fa = language === 'fa';
+    const code = /(?<![a-z0-9])(?:T[0-9۰-۹٠-٩]+(?:[.٫][0-9۰-۹٠-٩]+)*|CR[-‑–][0-9۰-۹٠-٩]+)(?![a-z0-9])/gi;
+    const names = new Map();
+    for (const test of tests) {
+      const title = translate(test.title).replace(code,'').replace(/^[\s·|—–-]+|[\s·|—–-]+$/gu,'');
+      for (const [ref] of test.citations) {
+        names.set(ref, title);
+        names.set(ref.split('.')[0], title);
+      }
+    }
+    const fallback = fa ? 'آزمون مربوط' : language === 'zh' ? '相关测试' : 'the relevant test';
+    return value => {
+      const result = String(value ?? '').replace(code, (id, offset, source) => {
+        const key = id.toUpperCase().replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)&15)).replace(/٫/g,'.');
+        const name = names.get(key);
+        if (!name) return fa && /(?:آزمون|تست|سؤال|سوال)\s*$/u.test(source.slice(0,offset)) ? 'مربوط' : fallback;
+        return fa && source[offset-1] !== '«' ? '«' + name + '»' : name;
+      });
+      if (!fa) return result;
+      return result.replace(/[0-9٠-٩]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d.charCodeAt(0)&15])
+        .replace(/([۰-۹])\.(?=[۰-۹])/g,'$1٫')
+        .replace(/([۰-۹]),(?=[۰-۹]{3}(?![۰-۹]))/g,'$1٬').replace(/%/g,'٪');
+    };
+  }
+  if (typeof module === 'object' && module.exports) module.exports = {build, displayText};
+  else root.BAMCO_ALIGNMENT_EVIDENCE = {build, displayText};
 })(typeof window === 'undefined' ? globalThis : window);

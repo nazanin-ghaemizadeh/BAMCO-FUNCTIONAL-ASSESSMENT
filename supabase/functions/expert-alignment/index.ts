@@ -34,11 +34,14 @@ behavior in the same conditions. Include both supporting and contrary observatio
 Return one verdict per claim, not one verdict per test. Do not mix unrelated conditions or double count evidence.
 quote must be a short, contiguous, verbatim substring of opinion in its original language, including relevant qualifiers.
 verdict is aligned (منطبق), partial (تا حدی منطبق), conflict (مغایر), or insufficient (شواهد ناکافی).
-Write concise reason and question fields in ${target}.
+Write concise reasons, questions and omissions in ${target}. Use the test title or a short descriptive name
+instead of any question code, test ID or reference in prose. For Persian, write every number in these fields
+with Persian digits (۰۱۲۳۴۵۶۷۸۹), decimal separator ٫ and percent sign ٪. Preserve the numerical value.
+Keep the source quote verbatim for verification. The UI applies display typography to it separately.
 Use one specific, neutral follow-up question for each non-aligned claim. For aligned claims use an empty question.
 Cite observations by copying the exact ref field from the corresponding observation into supports, opposes
 or omission refs. Never calculate an ID from a day, phase, score, or position. Never cite a test ID by itself.
-Use ASCII digits. Do not repeat references within a claim. Use [] for an absent side. Cite at least one scored
+Use ASCII digits in machine-readable reference arrays only. Do not repeat references within a claim. Use [] for an absent side. Cite at least one scored
 observation supporting aligned or opposing conflict. Partial needs at least one scored observation. Notes with
 score=null are context only. For insufficient explain what is missing. Return omissions only for important unmentioned
 weaknesses. For each omission, refs must contain a ref with score < 4. If there are none return omissions: [].

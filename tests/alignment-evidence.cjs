@@ -91,4 +91,13 @@ assert.deepEqual(both.tests.map(t => [t.section,t.mean]),[['drive',8],['durabili
 const empty = build(report({}));
 assert.deepEqual(empty.tests,[]);
 assert.equal(empty.final,null);
+// The prose must use the frozen title and the exact printed precision.
+const cited=[{title:'سرمایش کابین',citations:[['T89.1',{score:8}]]}];
+const faText=w.BAMCO_ALIGNMENT_EVIDENCE.displayText('fa',cited);
+assert.equal(faText('میانگین T89 برابر 7.9444 است.'),'میانگین «سرمایش کابین» برابر ۷٫۹۴۴۴ است.');
+assert.equal(faText('T۸۹٫۱ در روز 12، فاز ٤ و 25% از 2,500 کیلومتر'),'«سرمایش کابین» در روز ۱۲، فاز ۴ و ۲۵٪ از ۲٬۵۰۰ کیلومتر');
+assert.doesNotMatch(faText('T1.1.2 · CR-0003 | T99 | T۸۹٫۱'),/[0-9٠-٩]|CR-|T[۰-۹]/u);
+assert.equal(faText('ABS، AT6 و 1.50'),'ABS، AT۶ و ۱٫۵۰');
+assert.equal(w.BAMCO_ALIGNMENT_EVIDENCE.displayText('en',cited,()=> 'Cabin cooling')('T89 mean 7.9444'),'Cabin cooling mean 7.9444');
+assert.equal(cited[0].citations[0][0],'T89.1');
 console.log('Alignment evidence tests passed.');

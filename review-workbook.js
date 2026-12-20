@@ -28,6 +28,7 @@
  function build(ExcelJS,data){
   const {language,report}=data,fa=language==='fa',zh=language==='zh';
   const l=(f,e,z)=>fa?f:zh?z:e;
+  const display=data.kind==='alignment'?window.BAMCO_ALIGNMENT_EVIDENCE.displayText(language,data.tests,data.tx):x=>x;
   const book=new ExcelJS.Workbook();
   book.creator='BAMCO';
   const font=(ink,bold=false,size=fa?13:11)=>({
@@ -47,7 +48,7 @@
    });
    ws.columns=widths.map(width=>({width}));
    function banner(value,bg,ink,size,height){
-    const row=ws.addRow([plain(value)]);
+    const row=ws.addRow([plain(display(value))]);
     ws.mergeCells(row.number,1,row.number,widths.length);
     const cell=row.getCell(1);
     row.height=height;
@@ -69,7 +70,7 @@
    ws.pageSetup.printTitlesRow='1:'+head.number;
    let index=0;
    return (values,{tonesByColumn={},percent=0}={})=>{
-    const pieces=values.map((v,i)=>chunks(v,Math.floor(widths[i]*.78)));
+    const pieces=values.map((v,i)=>chunks(typeof v==='string'?display(v):v,Math.floor(widths[i]*.78)));
     const n=Math.max(...pieces.map(p=>p.length)),stripe=index++%2?'F2F7F9':'FFFFFF';
     for(let k=0;k<n;k++){
      const row=ws.addRow(pieces.map(p=>p[k]?.value??null));
@@ -82,7 +83,10 @@
       cell.alignment={horizontal:numeric||tone||widths[col-1]<=16?'center':rtl?'right':'left',
        vertical:'middle',readingOrder:rtl?'rtl':'ltr',wrapText:!numeric};
       cell.border={bottom:{style:'thin',color:color('DCE7E9')}};
-      if(percent===col&&numeric)cell.numFmt='0.00%';
+      // Preserve numeric values for sorting, calculations and charts.
+      if(numeric&&fa&&data.kind==='alignment'){
+       cell.numFmt='[$-3020429]'+(percent===col?'0.00%':Number.isInteger(cell.value)?'0':'0.0#########');
+      }else if(percent===col&&numeric)cell.numFmt='0.00%';
      }
     }
    };

@@ -42,7 +42,7 @@ function caseActions(doc,visible){
   const cards=[
     ['caseProgress','کنترل پیشرفت','caseProgressDialog'],
     ['caseReview','بررسی نهایی سوالات','frReview'],
-    ['expertOpinion','نظر نهایی خبره','expertOpinionDialog'],
+    ['expertOpinion','نظر نهایی ارزیاب','expertOpinionDialog'],
     ['caseMinutes','صورت‌جلسه‌ها','minutesDialog']
   ];
   assert.deepEqual([...doc.querySelectorAll('#caseTools button')].map(el=>el.id),cards.map(([id])=>id));

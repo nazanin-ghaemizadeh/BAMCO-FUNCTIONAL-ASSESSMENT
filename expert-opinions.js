@@ -5,7 +5,7 @@
   const language = () => window.BAMCO_I18N?.language || 'fa';
   const plainHeh = text => window.BAMCO_I18N?.plainHeh?.(text) ?? text;
   const words = {
-    title:['نظر نهایی خبره','Final expert opinion','专家最终意见'],
+    title:['نظر نهایی ارزیاب','Final evaluator opinion','评估员最终意见'],
     placeholder:['نظر خود را درباره این خودرو بنویسید…','Write your opinion about this vehicle…','请填写对该车辆的意见…'],
     add:['افزودن نظر','Add opinion','添加意见'],
     previous:['نظرهای ثبت‌شده','Recorded opinions','已提交的意见'],

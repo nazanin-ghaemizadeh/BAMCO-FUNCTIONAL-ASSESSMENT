@@ -82,14 +82,14 @@ const art={
 const labels={
  caseProgress:['کنترل پیشرفت','Progress check','进度检查'],
  caseReview:['بررسی نهایی سوالات','Final question review','问题最终复核'],
- expertOpinion:['نظر نهایی خبره','Final expert opinion','专家最终意见'],
+ expertOpinion:['نظر نهایی ارزیاب','Final evaluator opinion','评估员最终意见'],
  caseMinutes:['صورت‌جلسه‌ها','Meeting minutes','会议纪要'],
  progress:['وضعیت تکمیل فرم‌ها و پاسخ‌ها','Form and answer completion','表单和答题完成情况'],
  review:['مرور نمرات و یادداشت‌ها','Review scores and notes','复核评分与备注'],
  setup:['ابتدا مشخصات خودرو را ثبت کنید','Complete vehicle details first','请先填写车辆信息'],
  denied:['نیاز به دسترسی ارزیابی','Assessment access required','需要评估权限'],
- opinion:['ثبت و مرور جمع‌بندی تخصصی','Add or read expert feedback','记录与查看专家意见'],
- opinionsRead:['مشاهده نظرهای ثبت‌شده','Read expert feedback','查看专家意见'],
+ opinion:['ثبت و مرور جمع‌بندی تخصصی','Add or read evaluator feedback','记录与查看评估员意见'],
+ opinionsRead:['مشاهده نظرهای ثبت‌شده','Read evaluator feedback','查看评估员意见'],
  minutes:['فرم خام، بارگذاری و دریافت','Templates, uploads and downloads','模板、上传与下载'],
  minutesRead:['فرم خام و دریافت صورت‌جلسه‌ها','Templates and minutes downloads','模板与会议纪要下载']
 };

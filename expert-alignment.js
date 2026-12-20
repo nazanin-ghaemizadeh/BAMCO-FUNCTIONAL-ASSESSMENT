@@ -15,16 +15,16 @@
   max:['بیشینه','Maximum','最高分'],
   selectAll:['نمایش همه','Show all','显示全部'],
   choose:['انتخاب نظر نهایی','Select a final opinion','选择最终意见'],
-  empty:['هنوز نظر نهایی خبره برای این پرونده ثبت نشده است.','This case has no final expert opinion yet.','当前档案暂无专家最终意见。'],
+  empty:['هنوز نظر نهایی ارزیاب برای این پرونده ثبت نشده است.','This case has no final evaluator opinion yet.','当前档案暂无评估员最终意见。'],
   noScore:['هنوز نمره‌ای برای تطبیق در این بخش ثبت نشده است.','This section has no recorded scores to compare.','当前模块尚无可供核对的评分。'],
   provisional:['ارزیابی هنوز کامل نشده است.','Assessment in progress.','评估尚未完成。'],
-  failure:['دریافت نظر خبره ممکن نشد.','Could not load the expert opinion.','无法加载专家意见。'],
+  failure:['دریافت نظر ارزیاب ممکن نشد.','Could not load the evaluator opinion.','无法加载评估员意见。'],
   changed:['نظر یا نمرات تغییر کرده است. بررسی را دوباره اجرا کنید.','The opinion or scores changed. Run a new check.','意见或评分有更新，请重新核对。'],
   incomplete:['پاسخ تحلیل کامل دریافت نشد. دوباره تلاش کنید.','The review was incomplete. Please retry.','分析结果不完整，请重试。'],
   verification:['برای بخشی از نظر، نقل‌قول یا شواهد قابل تأیید نبود. از این بخش برای تأیید یا رد نظر استفاده نشده است.','Some statements or citations could not be verified and were not used to confirm or contradict the opinion.','部分引文或证据无法核实，未据此判断意见是否一致。'],
   skippedWeakness:['برخی ضعف‌های پیشنهادی شواهد معتبر نداشتند و در فهرست نیامده‌اند.','Potential omissions without verifiable evidence were excluded.','部分未提及的弱项因证据无法核实而未列出。'],
   failedCheck:['هیچ گزاره‌ای از پاسخ جدید قابل تأیید نبود. این پاسخ ذخیره نشد.','No claim in the new response could be verified. It was not saved.','新回复中没有可核实的陈述，未保存此回复。'],
-  failedQuote:['نقل‌قول‌های پاسخ در متن نظر خبره پیدا نشدند. پاسخ جدید ذخیره نشد.','Quotes could not be matched to the opinion. The new response was not saved.','无法在原始意见中找到引文，未保存本次回复。'],
+  failedQuote:['نقل‌قول‌های پاسخ در متن نظر ارزیاب پیدا نشدند. پاسخ جدید ذخیره نشد.','Quotes could not be matched to the opinion. The new response was not saved.','无法在原始意见中找到引文，未保存本次回复。'],
   failedEvidence:['ارجاع‌های پاسخ با نمرات ثبت‌شده قابل تطبیق نبودند. پاسخ جدید ذخیره نشد.','Citations could not be matched to valid scores. The new response was not saved.','引用与记录的有效评分不匹配，未保存本次回复。'],
   loading:['در حال دریافت نظرها…','Loading opinions…','正在加载意见…'],
   busy:['در حال بررسی بندهای نظر و نمرات مرتبط…','Checking each claim against the scores…','正在逐条核对意见与评分…'],
@@ -43,7 +43,7 @@
   none:['شواهد برای قضاوت کافی نیست.','There is not enough evidence to decide.','没有足够证据作出判断。'],
   yes:['شواهد موافق','Supporting evidence','支持证据'],
   no:['شواهد مخالف','Contrary evidence','相反证据'],
-  follow:['پرسش از خبره','Ask the expert','向专家提问'],
+  follow:['پرسش از ارزیاب','Ask the evaluator','向评估员提问'],
   omitted:['ضعف‌های ذکرنشده در این نظر','Weaknesses not mentioned in this opinion','该意见未提及的弱项'],
   omittedHelp:['ذکر نشدن یک ضعف به‌تنهایی مغایرت محسوب نمی‌شود.','Omissions do not count as contradictions.','未提及的弱项不计入冲突。'],
   phase:['فاز','Phase','阶段'],day:['روز','Day','天'],note:['بدون نمره','Unrated','未评分'],
@@ -270,7 +270,10 @@
   // The formatting footer is applied on read, including to older results.
   // Only edits to the review rules or evidence should mark a review stale.
   const rules=host.querySelector('#rdAlignmentPrompt').value.split('\n\nشیوهٔ نمایش نتیجه\n')[0];
-  const stamp=fingerprint([language,rules,evidence]);
+  // The evaluator label changed, but the rules used by saved reviews did not.
+  // Keep the original role name only in the fingerprint, never in the prompt or user data.
+  const stampRules=rules.replace(/ ارزیاب(?=»| درباره یک ضعف| بنویس)/g,' خبره');
+  const stamp=fingerprint([language,stampRules,evidence]);
   let state=states.get(view);
   if(!state||state.stamp!==stamp){
    state={stamp,temporary:new Map(),selected:state?.selected,message:''};

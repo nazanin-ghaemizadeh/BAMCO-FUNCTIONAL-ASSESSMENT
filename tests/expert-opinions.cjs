@@ -90,10 +90,11 @@ async function open(id, {history=false,direct=false,grants=[history?'history':'a
   const entries=selector=>[...d.querySelectorAll(selector+' [data-expert-entry]')];
   async function show(){
     assert(!button.hidden);
-    assert.equal(button.querySelector('strong').textContent.trim(),'نظر نهایی خبره');
+    assert.equal(button.querySelector('strong').textContent.trim(),'نظر نهایی ارزیاب');
     button.click();
     await until(()=>find(page)&&reads.length);
     assert.equal(w.location.hash,'#expert-opinion');
+    assert.equal(find('#pageTitle').textContent.trim(),'نظر نهایی ارزیاب');
     assert.equal(d.body.dataset.view,'expertOpinion');
     assert(!find('dialog[open], [data-expert-close]'));
     assert(!find('#caseToolPage').classList.contains('hidden'));
@@ -111,6 +112,9 @@ async function open(id, {history=false,direct=false,grants=[history?'history':'a
     await until(()=>d.documentElement.lang===code);
     assert.equal(reads.length,readsBefore,'Changing language must not reload the opinion list');
     assert.equal(w.location.hash,'#expert-opinion');
+    const title={fa:'نظر نهایی ارزیاب',en:'Final evaluator opinion',zh:'评估员最终意见'}[code];
+    assert.equal(find('#pageTitle').textContent.trim(),title);
+    assert.equal(input().getAttribute('aria-label'),title);
   }
   function type(text,field=input()){
     field.value=text;
@@ -129,6 +133,7 @@ async function open(id, {history=false,direct=false,grants=[history?'history':'a
     find('[data-module-dashboard]').click();
     assert(button.hidden&&find('#caseProgress').hidden);
     await checkEntries(dashboard);
+    assert(find('[data-report-tab=opinions]').textContent.includes('نظر نهایی ارزیاب'));
     assert(!find('#assessmentDashboard :is([data-expert-edit],[data-expert-delete])'));
     find('[data-report-tab=feedback]').click();
     await checkEntries(dashboard,second.replace('4L','۴L'));
@@ -255,5 +260,5 @@ async function open(id, {history=false,direct=false,grants=[history?'history':'a
   const limited=await open(caseA,{direct:true,grants:['active','equipment','equipment-custom']});
   assert(!limited.find(page));
   assert(limited.button.hidden);assert.equal(limited.reads.length,0);limited.close();
-  console.log('PASS expert opinions: retry, edit conflicts, delete, lists, safe text, dashboard, navigation, case isolation, history and permissions.');
+  console.log('PASS evaluator opinions: retry, edit conflicts, delete, lists, safe text, dashboard, navigation, case isolation, history and permissions.');
 })().catch(error=>{console.error(error);process.exit(1)});

@@ -123,12 +123,14 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     const preview=find(panel+' .rd-studio textarea');
     assert(preview.readOnly);
     assert.equal(preview.value,prompt);
+    assert.match(preview.value,/«نظر نهایی ارزیاب»/);
+    assert(find('[data-report-tab=alignment]').textContent.includes('تطبیق نظر ارزیاب با نمرات'));
     assert.equal(find(panel+' .rd-studio use').getAttribute('href'),'#rd-art-alignment');
     assert.equal(find(panel+' .rd-studio dl').children.length,3);
     assert.equal(find(panel+' .rd-studio [data-alignment-run]').textContent,'تحلیل');
     assert(!find(panel+' .ea-scope'));
     assert(!find(panel+' .ea-preview')&&!find(panel+' .ea-input'));
-    assert(!find(panel).textContent.includes('مشاهده نظر خبره'));
+    assert(!find(panel).textContent.includes('مشاهده نظر ارزیاب'));
     assert.equal(find(panel+' .report-actions').querySelectorAll('button').length,1);
     assert(!find(panel+' em'));
     assert(!find(exportReview));

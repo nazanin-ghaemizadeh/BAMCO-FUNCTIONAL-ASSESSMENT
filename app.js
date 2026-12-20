@@ -1146,7 +1146,7 @@ function equipmentPermission(){
 const caseToolRoutes={
  caseProgress:['progress','کنترل پیشرفت'],
  caseReview:['review','بررسی نهایی سوالات'],
- expertOpinion:['expert-opinion','نظر نهایی خبره'],
+ expertOpinion:['expert-opinion','نظر نهایی ارزیاب'],
  caseMinutes:['minutes','صورت‌جلسه‌ها']
 };
 const isCaseTool=tab=>Object.hasOwn(caseToolRoutes,tab);

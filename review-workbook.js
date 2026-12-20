@@ -57,7 +57,7 @@
    }
    banner(name,accent,'FFFFFF',fa?18:15,37);
    banner(caseInfo,'E6F3F0','164A45',fa?14:12,31);
-   if(data.author||data.opinionAt)banner([l('نظر خبره','Expert opinion','专家意见'),data.author,data.opinionAt].filter(Boolean).join('   ·   '),'F2F1FA','554779',fa?13:11,28);
+   if(data.author||data.opinionAt)banner([l('نظر ارزیاب','Evaluator opinion','评估员意见'),data.author,data.opinionAt].filter(Boolean).join('   ·   '),'F2F1FA','554779',fa?13:11,28);
    if(summary)banner(summary,'F2F7FC','2F506D',fa?14:12,32);
    if(notices.length)banner(notices.join('   ·   '),'FFF3DA','85500B',fa?13:11,notices.length>1?55:33);
    const head=ws.addRow(headers);
@@ -108,9 +108,9 @@
   const {claims,omissions}=report;
   const counts=Object.entries(verdict).map(([v,label])=>label+'  '+claims.filter(c=>c.verdict===v).length.toLocaleString(fa?'fa-IR':'en'));
   const add=sheet(l('نتیجه تطبیق','Review results','核对结果'),'504379',[
-   number,l('گزاره خبره','Expert statement','专家陈述'),l('وضعیت تطبیق','Verdict','核对结论'),
+   number,l('گزاره ارزیاب','Evaluator statement','评估员陈述'),l('وضعیت تطبیق','Verdict','核对结论'),
    l('دلیل نتیجه','Reason','理由'),l('تعداد شواهد موافق','Supporting citations','支持证据数'),
-   l('تعداد شواهد مخالف','Contrary citations','相反证据数'),l('پرسش از خبره','Ask the expert','向专家提问')
+   l('تعداد شواهد مخالف','Contrary citations','相反证据数'),l('پرسش از ارزیاب','Ask the evaluator','向评估员提问')
   ],[9,42,22,58,16,16,41],counts.join('      ·      '));
   claims.forEach((c,i)=>add([i+1,c.quote,verdict[c.verdict],c.reason,c.supports.length,c.opposes.length,c.question],{tonesByColumn:{3:c.verdict}}));
 

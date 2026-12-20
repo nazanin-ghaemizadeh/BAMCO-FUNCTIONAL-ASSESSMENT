@@ -513,7 +513,7 @@ function overview(){
   </div>
   ${completionMeter(model)}
  </section>`;
- return hero+vehicleSpecs()+expertOpinions()+window.BAMCO_EQUIPMENT.overview()+card(t('performance'),bars(model.rows),'','','performance')+card(t('distribution'),histogram(),'','','distribution')+overviewRadar();
+ return hero+vehicleSpecs()+window.BAMCO_EQUIPMENT.overview()+card(t('performance'),bars(model.rows),'','','performance')+card(t('distribution'),histogram(),'','','distribution')+overviewRadar();
 }
 
 function evidence(){

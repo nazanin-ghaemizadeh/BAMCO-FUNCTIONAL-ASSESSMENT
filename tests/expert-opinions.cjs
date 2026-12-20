@@ -132,7 +132,7 @@ async function open(id, {history=false,direct=false,grants=[history?'history':'a
   async function checkDashboard(){
     find('[data-module-dashboard]').click();
     assert(button.hidden&&find('#caseProgress').hidden);
-    await checkEntries(dashboard);
+    assert(!find(dashboard),'The overview must not display final evaluator opinions');
     assert(find('[data-report-tab=opinions]').textContent.includes('نظر نهایی ارزیاب'));
     assert(!find('#assessmentDashboard :is([data-expert-edit],[data-expert-delete])'));
     find('[data-report-tab=feedback]').click();
@@ -241,6 +241,8 @@ async function open(id, {history=false,direct=false,grants=[history?'history':'a
 
   const refreshed=await open(caseB,{grants:['active','static','results']});
   refreshed.find('[data-module-dashboard]').click();
+  assert(!refreshed.find(dashboard),'Overview remains free of final evaluator opinions');
+  refreshed.find('[data-report-tab=opinions]').click();
   await until(()=>refreshed.entries(dashboard).length===1);
   assert.equal(refreshed.entries(dashboard)[0].querySelectorAll('li').length,3);
   refreshed.find('#backModulesBtn').click();

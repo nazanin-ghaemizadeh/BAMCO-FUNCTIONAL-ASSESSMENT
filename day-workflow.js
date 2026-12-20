@@ -18,6 +18,80 @@ const number=value=>numberFormats[window.BAMCO_I18N?.language==='fa'||!window.BA
 const formatMileage=value=>window.BAMCO_I18N?.formatDigits(value,undefined,'mileage')??toFaDigits(value).replace(/\./g,'٫');
 const formatLiters=value=>window.BAMCO_I18N?.formatDigits(value,undefined,'decimal')??formatMileage(value).replace(/[٬,]/g,'٫');
 const persianTime=value=>toFaDigits(String(value??'').trim().replace(/[٫.]/g,':'));
+const dailyText=(fa,en,zh)=>({fa,en,zh}[window.BAMCO_I18N?.language||'fa']);
+const jalaliFormat=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
+const jalaliStarts=new Map();
+function jalaliParts(date){
+  return Object.fromEntries(jalaliFormat.formatToParts(date).filter(p=>['year','month','day'].includes(p.type)).map(p=>[p.type,Number(p.value)]));
+}
+function jalaliToday(){
+  return Object.fromEntries(new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric',timeZone:'Asia/Tehran'}).formatToParts(new Date()).filter(p=>['year','month','day'].includes(p.type)).map(p=>[p.type,Number(p.value)]));
+}
+function jalaliStart(year){
+  if(!Number.isInteger(year)||year<1||year>10000)return null;
+  if(!jalaliStarts.has(year)){
+    let found=null;
+    for(let i=0;i<60;i++){
+      const time=Date.UTC(year+621,1,20+i),p=jalaliParts(time);
+      if(p.year===year&&p.month===1&&p.day===1){found=time;break}
+    }
+    jalaliStarts.set(year,found);
+  }
+  return jalaliStarts.get(year);
+}
+function jalaliDays(year,month){
+  if(month<1||month>12||!Number.isInteger(month)||jalaliStart(year)===null)return 0;
+  if(month<=6)return 31;
+  if(month<12)return 30;
+  const next=jalaliStart(year+1);
+  return next===null?0:Math.round((next-jalaliStart(year))/86400000)-336;
+}
+function parseJalali(value){
+  const match=toLatinDigits(value).trim().match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+  if(!match)return null;
+  const [,y,m,d]=match.map(Number);
+  return y>=1&&m>=1&&m<=12&&d>=1&&d<=jalaliDays(y,m)?{year:y,month:m,day:d}:null;
+}
+function openDatePicker(field){
+  if(app.isReadOnly()||field.disabled)return;
+  $('bamco-date-picker')?.remove();
+  const today=jalaliToday,selected=parseJalali(field.value);
+  let shown=selected||today();
+  const dialog=document.createElement('dialog');dialog.id='bamco-date-picker';dialog.dir='rtl';
+  dialog.setAttribute('aria-label',dailyText('انتخاب تاریخ شمسی','Select a Jalali date','选择波斯历日期'));
+  const close=()=>{dialog.close();dialog.remove();field.focus()};
+  const choose=parts=>{
+    const value=String(parts.year).padStart(4,'0')+'/'+String(parts.month).padStart(2,'0')+'/'+String(parts.day).padStart(2,'0');
+    if(!parseJalali(value))return;
+    field.value=toFaDigits(value);field.setCustomValidity('');
+    field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));close();
+  };
+  const months=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+  const monthNames=['Farvardin','Ordibehesht','Khordad','Tir','Mordad','Shahrivar','Mehr','Aban','Azar','Dey','Bahman','Esfand'];
+  const draw=()=>{
+    const first=jalaliStart(shown.year)+((shown.month<=6?(shown.month-1)*31:186+(shown.month-7)*30)*86400000);
+    const lead=(new Date(first).getUTCDay()+1)%7,days=jalaliDays(shown.year,shown.month);
+    const title=dailyText(months[shown.month-1],monthNames[shown.month-1],monthNames[shown.month-1])+' '+number(shown.year);
+    const weekdays=dailyText(['ش','ی','د','س','چ','پ','ج'],['Sa','Su','Mo','Tu','We','Th','Fr'],['六','日','一','二','三','四','五']);
+    dialog.innerHTML='<div class="daily-calendar-head"><button type="button" data-calendar-prev aria-label="'+dailyText('ماه قبل','Previous month','上个月')+'">›</button><strong aria-live="polite">'+title+'</strong><button type="button" data-calendar-next aria-label="'+dailyText('ماه بعد','Next month','下个月')+'">‹</button></div><div class="daily-calendar-grid">'+weekdays.map(x=>'<span>'+x+'</span>').join('')+'<span></span>'.repeat(lead)+Array.from({length:days},(_,i)=>'<button type="button" data-calendar-day="'+(i+1)+'" aria-pressed="'+Boolean(selected&&selected.year===shown.year&&selected.month===shown.month&&selected.day===i+1)+'">'+number(i+1)+'</button>').join('')+'</div><div class="daily-calendar-foot"><button type="button" data-calendar-today>'+dailyText('امروز','Today','今天')+'</button><button type="button" data-calendar-close>'+dailyText('بستن','Close','关闭')+'</button></div>';
+    const move=delta=>{const month=shown.month+delta,year=shown.year+(month<1?-1:month>12?1:0);if(year<1||year>9999)return;shown={year,month:month<1?12:month>12?1:month};draw()};
+    dialog.querySelector('[data-calendar-prev]').onclick=()=>move(-1);
+    dialog.querySelector('[data-calendar-next]').onclick=()=>move(1);
+    dialog.querySelectorAll('[data-calendar-day]').forEach(button=>button.onclick=()=>choose({...shown,day:Number(button.dataset.calendarDay)}));
+    dialog.querySelector('[data-calendar-today]').onclick=()=>choose(today());
+    dialog.querySelector('[data-calendar-close]').onclick=close;
+  };
+  dialog.addEventListener('cancel',event=>{event.preventDefault();close()});
+  draw();document.body.append(dialog);dialog.showModal();
+}
+function wireDatePicker(form){
+  const field=form.elements.date;field.setAttribute('aria-haspopup','dialog');
+  const button=document.createElement('button');button.type='button';button.className='daily-calendar-open';
+  button.textContent=dailyText('انتخاب از تقویم','Choose from calendar','从日历选择');
+  button.onclick=()=>openDatePicker(field);field.after(button);
+  field.addEventListener('click',()=>openDatePicker(field));
+  field.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){event.preventDefault();openDatePicker(field)}});
+}
 
 // Keep the source text separate from the localized input. Only the edited
 // range changes, so a displayed A۵ keeps its original spelling in the file.
@@ -87,14 +161,14 @@ function wireTimePickers(form){
 function persianDate(value){
   const raw=String(value??'').trim();
   if(raw&&/^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(toLatinDigits(raw))&&!raw.includes('-'))return toFaDigits(toLatinDigits(raw));
+  if(raw&&!/^\d{4}-\d{2}-\d{2}$/.test(raw))return raw;
   let date=new Date();
   if(/^\d{4}-\d{2}-\d{2}$/.test(raw))date=new Date(raw+'T12:00:00');
-  const parts=Object.fromEntries(new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date).filter(part=>part.type!=='literal').map(part=>[part.type,part.value]));
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Tehran'}).formatToParts(date).filter(part=>part.type!=='literal').map(part=>[part.type,part.value]));
   return parts.year+'/'+parts.month+'/'+parts.day;
 }
 function validPersianDate(value){
-  const match=toLatinDigits(value).match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
-  return Boolean(match&&Number(match[2])>=1&&Number(match[2])<=12&&Number(match[3])>=1&&Number(match[3])<=31);
+  return Boolean(parseJalali(value));
 }
 function validTime(value){return /^([01]?\d|2[0-3]):[0-5]\d$/.test(toLatinDigits(value))}
 function applyScriptFont(field){
@@ -259,13 +333,35 @@ function readReading(field) {
   return valid ? value : '';
 }
 
+function previousEnd(c){
+  if(c.day<=1||!['drive','durability','comprehensive'].includes(c.tab))return null;
+  const saved=app.dailyFormValues(app.mission(c.tab+(c.tab==='comprehensive'?':day-':':')+(c.day-1)));
+  const raw=latinNumber(saved.endKm??'').trim();
+  if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d)?$/.test(raw))return null;
+  const value=Number(raw.replace(/,/g,''));
+  return Number.isFinite(value)&&value>=0?value:null;
+}
 function updateDistance(form) {
   const {startKm, endKm, distanceKm} = form.elements;
   const start = readReading(startKm), end = readReading(endKm);
+  const previous=previousEnd({tab:form.dataset.tab,day:Number(form.dataset.day)});
+  if(start!==''&&previous!==null&&start<previous)startKm.setCustomValidity(dailyText('کیلومتر شروع نباید کمتر از پایان روز قبل ('+number(previous)+') باشد.','Starting odometer must be at least the previous day’s ending odometer ('+number(previous)+').','起始里程不能小于前一天的结束里程（'+number(previous)+'）。'));
   let distance = '';
   if (start !== '' && end !== '') {
-    if (end < start) endKm.setCustomValidity('کیلومتر پایان نمی‌تواند کمتر از کیلومتر شروع باشد.');
+    if (end < start) endKm.setCustomValidity(dailyText('کیلومتر پایان نمی‌تواند کمتر از کیلومتر شروع باشد.','Ending odometer cannot be below starting odometer.','结束里程不能小于起始里程。'));
     else distance = Math.round((end - start) * 10) / 10;
+  }
+  const fuelField=form.elements.fuelOdometer,fuel=readReading(fuelField);
+  if(fuel!==''){
+    if(start===''||end==='')fuelField.setCustomValidity(dailyText('برای بررسی کیلومتر سوخت‌گیری، کیلومتر شروع و پایان را وارد کنید.','Enter starting and ending odometer readings to check the refueling odometer.','请先填写起始和结束里程以核对加油里程。'));
+    else if(fuel<start||fuel>end)fuelField.setCustomValidity(dailyText('کیلومتر سوخت‌گیری باید بین '+number(start)+' و '+number(end)+' باشد.','Refueling odometer must be between '+number(start)+' and '+number(end)+'.','加油里程必须在 '+number(start)+' 和 '+number(end)+' 之间。'));
+  }
+  const feedback=form.querySelector('.daily-reading-feedback');
+  if(feedback){
+    const errors=[startKm,endKm,fuelField].filter(f=>f.validity.customError).map(f=>f.validationMessage);
+    feedback.dataset.error=String(errors.length>0);
+    feedback.textContent=errors.join(' ')||(previous!==null?dailyText('کیلومتر پایان روز قبل: '+number(previous),'Previous day’s ending odometer: '+number(previous),'前一天的结束里程：'+number(previous)):'');
+    feedback.hidden=!feedback.textContent;
   }
   distanceKm.value = formatMileage(distance);
   return {startKm:start, endKm:end, distanceKm:distance};
@@ -310,12 +406,18 @@ function paint(){
   document.querySelectorAll('#bamco-day-workflow,.bamco-day-final,.bamco-day-extra').forEach(node=>node.remove());
   const saved=app.mission(c.key);
   const meta=normalize(app.dailyFormValues(saved));
+  const previous=previousEnd(c);
+  if(!app.isReadOnly()&&meta.startKm===''&&previous!==null)meta.startKm=previous;
   const section=document.createElement('section');
   section.id='bamco-day-workflow';
   section.className='bamco-day-workflow';
   section.innerHTML=formMarkup(c,meta);
   host.insertAdjacentElement('afterbegin',section);
   const form=$('bamco-day-form');
+  form.dataset.tab=c.tab;form.dataset.day=String(c.day);
+  const feedback=document.createElement('p');feedback.className='daily-reading-feedback';feedback.setAttribute('role','status');feedback.id='daily-reading-feedback';
+  form.querySelector('.bamco-day-block').append(feedback);
+  for(const name of ['startKm','endKm','fuelOdometer'])form.elements[name].setAttribute('aria-describedby',feedback.id);
   const changed=event=>{
     form.dataset.progressChanged='1';
     if(form.dataset.saving)form.dataset.changedDuringSave='true';
@@ -342,7 +444,7 @@ function paint(){
     if(field.matches(proseFields))displayText(field);
     if(field.dataset.numeric){
       setDisplay(field,field.name==='fuelLiters'?formatLiters(field.value):formatMileage(field.value));
-      if(['startKm','endKm','fuelLiters'].includes(field.name))updateReadings(form);
+      if(['startKm','endKm','fuelLiters','fuelOdometer'].includes(field.name))updateReadings(form);
       else readReading(field);
     }
     if(['date','startTime','endTime','breakdownTime'].includes(field.name)){
@@ -354,6 +456,7 @@ function paint(){
   form.addEventListener('change',localizeEdit);
   form.addEventListener('compositionend',localizeEdit);
   wireTimePickers(form);
+  wireDatePicker(form);
   wireScriptFonts(section);
   if(app.isReadOnly())form.querySelectorAll('input,select,textarea,button').forEach(element=>element.disabled=true);
   window.BAMCO_DROPDOWNS?.(section);
@@ -390,7 +493,7 @@ async function begin(c,form){
   if (app.isReadOnly() || form.dataset.saving) return;
   const fields = form.elements;
   const {preDrive, ...values} = formData(form);
-  fields.date.setCustomValidity(values.date && !validPersianDate(values.date) ? 'تاریخ شمسی را به‌صورت ۱۴۰۵/۰۸/۱۹ وارد کنید.' : '');
+  fields.date.setCustomValidity(values.date && !validPersianDate(values.date) ? dailyText('این تاریخ در تقویم شمسی معتبر نیست؛ روز درست را از تقویم انتخاب کنید.','This Jalali date is invalid. Choose a valid day from the calendar.','此波斯历日期无效，请从日历选择有效日期。') : '');
   for (const name of ['startTime','endTime','breakdownTime']) {
     if (values[name] && !validTime(values[name])) {openTimePicker(fields[name]);return}
   }
@@ -646,8 +749,8 @@ document.addEventListener('bamco:language',()=>{
 new MutationObserver(() => {
   renderRoad(roadContext());
 }).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
-document.addEventListener('bamco:assessment-close',()=>{lastStamp='';document.querySelectorAll('.bamco-day-final,.bamco-day-extra').forEach(node=>node.remove())});
-document.addEventListener('bamco:day-render',()=>{lastStamp='';paint()});
+document.addEventListener('bamco:assessment-close',()=>{lastStamp='';document.querySelectorAll('.bamco-day-final,.bamco-day-extra,#bamco-date-picker,#bamco-time-picker').forEach(node=>node.remove())});
+document.addEventListener('bamco:day-render',()=>{lastStamp='';document.querySelectorAll('#bamco-date-picker,#bamco-time-picker').forEach(node=>node.remove());paint()});
 document.addEventListener('click',event=>{
   const button=event.target.closest('button');
   if(!button)return;
@@ -688,6 +791,7 @@ app.currentDayForm = () => {
   return {context:{...c}, values, simulated:readingFlags(app.mission(c.key),values), title:window.BAMCO_CASES?.current()?.title || $('assessmentName')?.textContent || 'BAMCO'};
 };
 app.customQuestionCards=()=>{const c=context();return c?.section==='scores'?visibleCustom(normalize(app.mission(c.key)),c.key).map(t=>({id:t.id,html:customCard(t,true)})):[]};
+window.BAMCO_DAILY_CALENDAR={valid:validPersianDate,days:jalaliDays};
 paint();
 })();
 

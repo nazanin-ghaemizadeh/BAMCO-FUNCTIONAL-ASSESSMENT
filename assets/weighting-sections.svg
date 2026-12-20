@@ -25,6 +25,13 @@
     </g>
   </defs>
   <!-- Questionnaires: a ring-bound survey with a two-tone pencil. -->
+  <symbol id="consistency" viewBox="0 0 160 128" fill="none">
+    <rect x="26" y="17" width="108" height="94" rx="24" fill="#E7F2ED"/>
+    <path d="M80 31v58M48 45h64M51 45 37 74h28L51 45ZM109 45 95 74h28l-14-29Z" stroke="#28745B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M62 93h36" stroke="#28745B" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="117" cy="96" r="18" fill="#F5CD83"/>
+    <path d="m109 96 5 5 10-12" stroke="#664C24" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
   <symbol id="forms" viewBox="0 0 160 128" fill="none" stroke="none">
     <use xlink:href="#glow" color="#699ed7"/>
     <g stroke-linejoin="round" stroke-linecap="round" stroke-width="3.3">

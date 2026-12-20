@@ -40,7 +40,7 @@ function loadExternal(url){
 function weightingScripts(){
   return Promise.all([loadExternal('./weighting-catalog.js'),loadExternal('./weighting-policy.js'),
     loadExternal('./weighting-content.js?v=subcriteria-1'),loadExternal('./weighting-results.js'),
-    loadExternal('./weighting.js'),loadStyles('weighting')]);
+    loadExternal('./weighting.js'),loadExternal('./weighting-consistency.js'),loadStyles('weighting')]);
 }
 function settingsScripts(drive){
  return Promise.all([

@@ -3,6 +3,8 @@
 const words = {
   hub:['وزن‌دهی','Weighting','权重设置'], forms:['پرسش‌نامه','Questionnaires','问卷'],
   results:['نتایج وزن‌دهی','Weighting results','权重结果'], back:['بازگشت','Back','返回'],
+  consistency:['سازگاری نظرات خبرگان','Expert consistency','专家判断一致性'],
+  consistencyAction:['بررسی مقایسه‌ها و جزئیات ناسازگاری','Review comparisons and inconsistencies','检查比较与不一致项'],
   create:['ایجاد پرسش‌نامه','Create questionnaire','创建问卷'], save:['ذخیره','Save','保存'],
   saved:['ذخیره شد.','Saved.','已保存。'], retry:['تلاش مجدد','Retry','重试'],
   load:['در حال دریافت…','Loading…','正在加载…'], fail:['ارتباط با سامانه برقرار نشد. دوباره تلاش کنید.','Could not reach the service. Please try again.','无法连接服务，请重试。'],
@@ -151,7 +153,7 @@ function table(head,rows) {
 function overview() {
   header(tr('hub'),service.home);
   const grid=el('div',null,'gate-grid bw-tiles');
-  for(const page of ['forms','results']){
+  for(const page of ['forms','results','consistency']){
     const card=action('',()=>go(page),'gate-card bw-tile');
 
     const illustration=el('span',null,'gate-illustration');
@@ -768,6 +770,16 @@ async function results(v){
   window.BAMCO_BAYES_RESULTS.mount(content,{rows,...chartOptions(),
     initial:model?.selection?.(policy),onCalculated:selection=>model?.remember?.(selection,policy?.revision)});
 }
+async function consistency(v){
+  header(tr('consistency'),()=>go(''),[action(text('به‌روزرسانی فهرست','Refresh respondents','刷新答卷列表'),()=>draw())]);
+  const wait=reportStatus(host,tr('load'));
+  const [inputs,listed]=await Promise.all([rpc('bayes_inputs',credentials()),visibleForms()]);
+  if(v!==version||!host.isConnected)return;
+  const rows=new Map(listed.map(row=>[row.id,{...row,forms:{}}]));
+  for(const row of inputs)rows.set(row.id,{...rows.get(row.id),...row});
+  wait.remove();const content=el('div');host.append(content);
+  window.BAMCO_WEIGHTING_CONSISTENCY.mount(content,{rows:[...rows.values()],...chartOptions()});
+}
 function consume(route) {
   const [kind,id,key,manager]=route.split('/');
   if(!['open','invite','manage'].includes(kind))return route;
@@ -798,6 +810,7 @@ async function draw(){
     if(route==='forms')return service.guest?guestHome(access.id):await listForms(v);
     if(route==='new')return profileUI(null);
     if(route==='results')return await results(v);
+    if(route==='consistency')return await consistency(v);
     if(route==='classic'||route==='sample')return go('results',true);
     const [kind,id,section,index]=route.split('/');
     if(kind!=='e'||!uuid.test(id))return go('',true);

@@ -594,3 +594,17 @@ html[dir=ltr] #assessmentPageActions:has(> :is(#dayFormExcel,#dayScoresExcel):no
 .comprehensive-day-delete:hover{background:#fbeceb;border-color:#dfb0ab;color:#8e413d}
 .comprehensive-day-delete:focus-visible{outline:2px solid #a35b57;outline-offset:3px}
 .comprehensive-day-delete:disabled{opacity:.5;cursor:wait}
+/* Daily report calendar and reading checks. */
+#bamco-date-picker {border:0;border-radius:20px;padding:22px;width:min(380px,92vw);box-sizing:border-box;color:#153a60;box-shadow:0 16px 70px #153a6055;font-family:inherit}
+#bamco-date-picker::backdrop {background:#153a6055}
+.daily-calendar-head,.daily-calendar-foot {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 16px}
+.daily-calendar-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
+#bamco-date-picker button {font:inherit;border:1px solid #d2e3e1;border-radius:9px;background:#f3f8f6;color:#153a60;min-height:40px;cursor:pointer}
+#bamco-date-picker [aria-pressed="true"] {background:#216c56;color:white}
+#bamco-date-picker button:hover {background:#d9ece4;color:#153a60}
+.daily-calendar-foot {margin:16px 0 0}
+.daily-calendar-foot button {padding:6px 14px}
+.daily-calendar-open {font:inherit;align-self:start;border:0;background:transparent;color:#216c56;cursor:pointer;padding:3px 0}
+.daily-reading-feedback {margin:12px 0 0;color:#216c56;line-height:1.8}
+.daily-reading-feedback[data-error="true"] {color:#b12d35}
+html[lang="fa"] #bamco-date-picker {font-family:'B Nazanin','BNazanin',Tahoma,serif}

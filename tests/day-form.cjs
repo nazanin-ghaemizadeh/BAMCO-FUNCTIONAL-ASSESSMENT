@@ -152,12 +152,12 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   const source={startKm:100,endKm:130,fuelLiters:25};
   const demo={...stored.missions['drive:1'],...source,distanceKm:30,simulatedReadings:{...source},
     date:'1405/08/23',startTime:'08:30',driver:'Driver A5',passengers:['نفر ٢'],otherNotes:'A5، 7.8 لیتر',
-    fuelType:'یورو 4',fuelStation:'جایگاه 9',fuelOdometer:1234.5,preDrive:{comments:{engine:'موتور X8 نسخه 2.0'}}};
+    fuelType:'یورو 4',fuelStation:'جایگاه 9',fuelOdometer:124.5,preDrive:{comments:{engine:'موتور X8 نسخه 2.0'}}};
   app.open({setupComplete:true,missions:{'drive:1':demo}},()=>{},false);enter();await tick();
   const fields=form().elements;
   assert.equal(fields.driver.value,'Driver A۵');assert.equal(fields.passenger1.value,'نفر ۲');
   assert.equal(fields.otherNotes.value,'A۵، ۷٫۸ لیتر');assert.equal(engineComment().value,'موتور X۸ نسخه ۲٫۰');
-  assert.equal(fields.fuelType.value,'یورو ۴');assert.equal(fields.fuelStation.value,'جایگاه ۹');assert.equal(fields.fuelOdometer.value,'۱۲۳۴٫۵');
+  assert.equal(fields.fuelType.value,'یورو ۴');assert.equal(fields.fuelStation.value,'جایگاه ۹');assert.equal(fields.fuelOdometer.value,'۱۲۴٫۵');
   assert.equal(fields.fuelLiters.value,'۲۵');assert.equal(fields.startTime.value,'۰۸:۳۰');
   const fourWD=find('[data-inspection$="-4wd"]').closest('label');
   assert.match(fourWD.textContent,/۲H\/۴H\/۴L/);
@@ -174,7 +174,7 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   w.BAMCO_I18N.setLanguage('en');await tick();checkReadingDisplay();
   assert.match(fourWD.textContent,/Check 2H\/4H\/4L/);
   assert.equal(fields.driver.value,demo.driver);assert.equal(fields.otherNotes.value,demo.otherNotes);
-  assert.equal(fields.fuelOdometer.value,'1234.5');
+  assert.equal(fields.fuelOdometer.value,'124.5');
   w.BAMCO_I18N.setLanguage('fa');await tick();
   assert.equal(fields.driver.value,'Driver A۵');assert.equal(fields.otherNotes.value,'A۵، ۷٫۸ لیتر');
   await save();
@@ -199,7 +199,7 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
     km(name,'');
   }
   assert.equal(km('fuelLiters','٧,٢٩'),'۷٫۲۹');
-  assert.equal(km('fuelOdometer','1,234.5'),'۱٬۲۳۴٫۵');
+  assert.equal(km('fuelOdometer','124.5'),'۱۲۴٫۵');
   fields.otherNotes.value='A۵ مدل 2026، ۷٫۸ لیتر';
   fields.otherNotes.setSelectionRange(11,11);
   fields.otherNotes.dispatchEvent(new w.Event('input',{bubbles:true}));
@@ -208,7 +208,7 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   click('[data-add-passenger]');assert.equal(km('passenger2','Unit ٤2'),'Unit ۴۲');
   fields.driver.value='';await save();
   const partial=stored.missions['drive:1'].dailyFormDraft;
-  assert.equal(partial.fuelLiters,7.29);assert.equal(partial.fuelOdometer,1234.5);assert.equal(partial.passengers[1],'Unit ٤2');
+  assert.equal(partial.fuelLiters,7.29);assert.equal(partial.fuelOdometer,124.5);assert.equal(partial.passengers[1],'Unit ٤2');
   assert.equal(stored.missions['drive:1'].fuelLiters,25);
   km('startKm','105');km('fuelLiters','');form().elements.driver.value='';
   checkReadingDisplay();

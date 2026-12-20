@@ -1,0 +1,61 @@
+/* Shared rule for ordinary application controls. Photos and interactive data charts
+   are content, not decorative button icons. */
+html body button:not(:is(.rd-preview,[data-evidence],.vehicleGalleryThumb,.rd-quality-track)) :is(svg,img,.gate-illustration,.assessment-day-icon,.day-route-icon,.vehicle-dropdown-arrow,.roleIcon,.criterionIcon,.bank-map-type-icon,.phase-optimizer-art,.phase-card-icon,.btn-icon,.button-icon,.icon,.rd-icon,.rd-art,[data-button-decoration]),
+html body a[role="button"] :is(svg,.btn-icon,.button-icon,.icon,[data-button-decoration]) {
+  display:none !important;
+}
+/* Do not leave a blank illustration row on text-only navigation tiles. */
+html body :is(#landing #assessmentHub .gate-grid,#moduleLanding,#caseToolLanding,#dayNavigation) :is(.gate-card,.assessment-day-card),
+html body .gate-card,
+html body .roleChoice {
+  grid-template-rows:auto auto !important;
+  align-content:center !important;
+  justify-content:center;
+  gap:12px !important;
+}
+html body :is(.gate-card,.assessment-day-card) :is(.gate-cta,small) {
+  margin-top:0 !important;
+}
+html body .assessment-day-tile {
+  grid-template-rows:auto auto !important;
+  align-content:center !important;
+}
+html body .assessment-day-tile .day-card-top {
+  position:static !important;
+  grid-row:auto !important;
+}
+html body .assessment-day-tile .day-card-footer {
+  grid-row:auto !important;
+}
+html body button[data-text-button-only-label]:not([hidden]) {
+  min-width:max-content !important;
+  width:auto !important;
+  max-width:100%;
+  padding-inline:9px !important;
+  font-size:clamp(12px,.9em,16px) !important;
+  line-height:1.35 !important;
+  white-space:nowrap;
+  flex-basis:auto !important;
+}
+html body button[data-text-button-only-label] .text-button-label {
+  display:inline !important;
+  color:inherit;
+  font-family:inherit;
+  font-weight:inherit;
+}
+/* These older export controls previously generated their own caption. */
+html body button[data-text-button-only-label]:is(#dayFormExcel,#dayScoresExcel,#dayQuestionsPdf,.bank-excel,.drive-settings-excel)::after {
+  content:none !important;
+}
+html body .portal-password input#portalPassword {padding-left:102px!important}
+html body #portalReveal {min-width:94px!important;max-width:100px!important;white-space:normal!important}
+html body :is(.question-exclude,.drive-remove-day,.drive-remove-leg,.cr-remove,.mn-icon,.mn-clear-day,.portal-dialog-close,#portalClose)[data-text-button-only-label] {
+  min-width:38px!important;
+  max-width:none;
+  padding-inline:7px!important;
+}
+html body .vehicle-dropdown-trigger {gap:0}
+
+/* Decorative corners and empty glyph holders are not part of button labels. */
+html body .assessment-day-tile::before,html body .assessment-day-tile::after{content:none!important}
+html body .daily-calendar-head button[data-text-button-only-label]{height:auto!important;min-height:34px!important}

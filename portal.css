@@ -11,7 +11,7 @@ html[dir=rtl] .portal-form-side {direction:rtl}
 .portal-form-side h2,:is(#portalDialog,.portal-dialog,.portal-user-page) h2 {font-size:clamp(24px,2.5vw,34px);font-weight:400;color:#2c4b41;margin:0 0 16px}
 #portalGate label,.portal-fields label {display:block;margin:12px 0 5px;color:#365c4d}
 #portalGate input:not([type=checkbox]),.portal-fields input:not([type=checkbox]) {width:100%;min-height:46px;padding:8px 12px;background:#fff;border:1px solid #cfe1d7;border-radius:12px;font:inherit;box-sizing:border-box}
-#portalGate input[dir=ltr],.portal-fields input[dir=ltr]{text-align:left!important;font-family:'Times New Roman',serif}
+#portalGate input[dir=ltr],.portal-fields input[dir=ltr]{text-align:left!important;font-family:var(--assessment-en)}
 .portal-password {position:relative}.portal-password input#portalPassword {padding-left:44px}
 #portalReveal {position:absolute;left:3px;top:3px;width:39px;height:40px;background:none;box-shadow:none;border:0;display:grid;place-items:center;padding:7px;color:#507364}
 #portalReveal svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6}
@@ -72,7 +72,7 @@ html[dir=rtl] .portal-form-side {direction:rtl}
 .portal-fields label>span:first-child {display:block}
 .portal-account-fields>label {min-width:0;margin:9px 0 0;font-size:15px}
 .portal-account-fields input {margin-top:4px}
-:is(#portalDialog,.portal-dialog,.portal-user-page) .portal-issued-password {font-family:'Assessment Latin','Times New Roman',serif}
+:is(#portalDialog,.portal-dialog,.portal-user-page) .portal-issued-password {font-family:'B Nazanin Digits','Assessment Latin','Times New Roman',serif}
 .portal-text-button {min-height:32px;background:none;border:0;padding:2px 5px;text-decoration:underline;text-underline-offset:4px;color:#326c58;font-size:15px;box-shadow:none}
 .portal-account-tools {margin-block-start:6px}
 .portal-permission-columns {display:grid;grid-template-columns:1fr 1.2fr;align-items:stretch;gap:10px}

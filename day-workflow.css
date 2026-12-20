@@ -112,7 +112,7 @@
 }
 
 .bamco-font-en {
-  font-family: 'Times New Roman', Times, serif !important;
+  font-family: var(--assessment-en) !important;
   font-weight: 400 !important;
 }
 

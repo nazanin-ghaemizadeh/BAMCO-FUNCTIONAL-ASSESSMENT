@@ -442,7 +442,7 @@ html[dir] #assessmentHub .weighting-workspace .bw-links :is(h2,p) {text-align:ce
 .bw-link-address input,.bw-link-preview {grid-area:1/1}
 .bw-link-preview {
   display:flex;align-items:center;min-width:0;pointer-events:none;user-select:none;direction:ltr;
-  font:14px/1.5 "Times New Roman",Times,serif;color:#314f49;
+  font:14px/1.5 var(--assessment-en);color:#314f49;
 }
 .bw-link-preview span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .bw-link-preview bdi {flex:none;font-weight:600;color:#316958}
@@ -450,7 +450,7 @@ html[dir] #assessmentHub .weighting-workspace .bw-links :is(h2,p) {text-align:ce
 .bw-link-address input:focus+.bw-link-preview {visibility:hidden}
 #assessmentHub .bw-links .bw-link-row input[readonly] {
   direction:ltr!important;text-align:left!important;text-overflow:ellipsis;
-  font:14px/1.5 "Times New Roman",Times,serif;color:#314f49;min-width:0;width:100%;height:42px;min-height:0;
+  font:14px/1.5 var(--assessment-en);color:#314f49;min-width:0;width:100%;height:42px;min-height:0;
   padding:0;background:transparent;border:0;border-radius:0;box-shadow:none;outline:0;cursor:text;
 }
 #assessmentHub .bw-links .bw-invite-primary,

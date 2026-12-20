@@ -24,7 +24,7 @@
   });
   return {rows,tank};
  }
- function build(Excel,groups,context,{language='fa',title=''}={}){
+ function build(Excel,groups,context,{language='fa'}={}){
   const fa=language==='fa',zh=language==='zh';
   const t=(faLabel,en,cn)=>fa?faLabel:zh?cn:en;
   const book=new Excel.Workbook();
@@ -37,9 +37,9 @@
   const yes=t('بله','Yes','是'),no=t('خیر','No','否'),unknown=t('نامشخص','Unknown','未知');
   const draft=t('پیش‌نویس','Draft','草稿');
   const headers=[
-   t('روز','Day','天'),t('مسیر','Route','路线'),t('مسافت مرجع','Reference distance','参考里程'),
-   t('کیلومتر شروع پیمایش','Start odometer','起始里程'),t('کیلومتر پایان پیمایش','End odometer','结束里程'),
-   t('اختلاف میزان پیمایش','Daily distance','当日行驶里程'),t('سوخت‌گیری','Refueled','是否加油'),t('حجم سوخت‌گیری','Fuel added','加油量')
+   t('روز','Day','天'),t('مسیر','Route','路线'),t('مسافت مرجع (کیلومتر)','Reference distance (km)','参考里程（公里）'),
+   t('کیلومتر شروع پیمایش','Start odometer (km)','起始里程（公里）'),t('کیلومتر پایان پیمایش','End odometer (km)','结束里程（公里）'),
+   t('اختلاف میزان پیمایش (کیلومتر)','Daily distance (km)','当日行驶里程（公里）'),t('سوخت‌گیری','Refueled','是否加油'),t('حجم سوخت‌گیری (لیتر)','Fuel added (L)','加油量（升）')
   ];
   const color=hex=>({argb:'FF'+hex});
   const metric=(cell,pattern,status='')=>{
@@ -57,10 +57,10 @@
   for(const group of eligible(groups)){
    const {rows,tank}=dailyRows(group,context);
    if(!rows.length)continue;
-   const name=labels[group.tab],ws=book.addWorksheet(name,{
+   const ws=book.addWorksheet(labels[group.tab],{
     properties:{tabColor:color('256E62')},
-    views:[{state:'frozen',rightToLeft:fa,ySplit:3,showGridLines:false,zoomScale:85}],
-    pageSetup:{orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:3',horizontalCentered:true,
+    views:[{state:'frozen',rightToLeft:fa,ySplit:1,showGridLines:false,zoomScale:85}],
+    pageSetup:{orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:1',horizontalCentered:true,
      margins:{left:.25,right:.25,top:.4,bottom:.4,header:.15,footer:.15}}
    });
    ws.columns=[18,41,20,23,23,22,18,22].map(width=>({width}));
@@ -70,15 +70,9 @@
     cell.value=value;
     return cell;
    }
-   band(1,1,8,[t('کنترل پیشرفت','Progress','进度跟踪'),title,name].filter(Boolean).join('   ·   '),'164F50','FFFFFF',true,fa?18:15);
-   ws.getRow(1).height=37;
-   band(2,1,8,t('مسافت‌ها به کیلومتر و حجم سوخت به لیتر است. اختلاف پیمایش هر روز از تفاضل کیلومتر پایان و شروع همان روز به دست می‌آید.',
-    'Distances in km and fuel in liters. Daily distance is the end reading minus the start reading for that day.',
-    '里程单位为公里，加油量单位为升。当日行驶里程为结束里程减去起始里程。'),'E6F3F0','265B55',false);
-   ws.getRow(2).height=26;
-   const header=ws.getRow(3);header.values=headers;header.height=38;
+   const header=ws.getRow(1);header.values=headers;header.height=44;
    header.eachCell((cell,col)=>style(cell,col<4?'2F7568':col<7?'37677B':'655789','FFFFFF',true));
-   const first=4,last=3+rows.length,total=last+1,summary=total+1;
+   const first=header.number+1,last=first+rows.length-1,total=last+1,summary=total+1;
    const indices=new Map();
    for(const [i,d] of rows.entries()){
     const index=first+i,row=ws.getRow(index);
@@ -138,28 +132,7 @@
     formula:'IF(AND(ISNUMBER(C'+summary+'),C'+summary+'>0,H'+total+'>0),100*H'+total+'/C'+summary+',"")',result:tank.rate
    },'DCD4F2','473774',true,fa?16:13);
    if(tank.rate!==null)metric(rate,'0.00');
-   let foot=summary;
-   function note(text,warning=false){
-    band(++foot,1,8,text,warning?'FFF3DB':'F3F7F9',warning?'824D14':'39596A',false,fa?13:11);
-    ws.getRow(foot).height=27;
-   }
-   note(t('مبنای مصرف، فاصله از اولین کیلومتر شروع ثبت‌شده تا کیلومتر پایان آخرین روز دارای ثبت است. این مقدار می‌تواند با جمع پیمایش روزانه متفاوت باشد.',
-    'Consumption uses the first recorded start and the last recorded day’s end. This distance can differ from the sum of daily distances.',
-    '油耗依据首次记录的起始里程和最后记录日的结束里程计算，可能与每日行驶里程总和不同。'));
-   if(rows.some(d=>d.actual!==null&&(d.start===null||d.end===null)))
-    note(t('برای روزهای بدون عدد کیلومترشمار، اگر مسافت روزانه جداگانه ثبت شده باشد، همان عدد در ستون اختلاف پیمایش آمده است.',
-     'Where odometer readings are absent, the daily distance column uses the recorded trip distance if available.',
-     '若无里程表读数，当日行驶里程采用已记录的行驶距离（如有）。'));
-   if(group.tab!=='drive'&&rows.some(d=>d.partial))note(t('ردیف‌های دارای برچسب «پیش‌نویس» مانند داشبورد با آخرین اطلاعات ذخیره‌شده در محاسبات آمده‌اند.',
-    'As on the dashboard, draft rows use the latest saved readings.','与仪表板一致，草稿行采用最近保存的数据。'),true);
-   if(rows.some(d=>d.hasFill&&d.volume===null||d.filled===null&&(d.start!==null||d.end!==null)))
-    note(t('اطلاعات سوخت‌گیری بعضی روزها ناقص است. جمع سوخت و مصرف فقط بر اساس حجم‌های ثبت‌شده محاسبه شده‌اند.',
-     'Some refueling data is incomplete. Only recorded volumes are included in totals and consumption.',
-     '部分加油记录不完整，合计及油耗仅计入已记录的加油量。'),true);
-   if(tank.rate===null)note(t('برای محاسبه مصرف، پیمایش مبنا و مجموع حجم سوخت باید مشخص و بیشتر از صفر باشند.',
-    'A positive distance and a positive recorded fuel volume are needed to calculate consumption.',
-    '计算油耗需有大于零的行驶里程和已记录加油量。'));
-   ws.pageSetup.printArea='A1:H'+foot;
+   ws.pageSetup.printArea='A1:H'+summary;
   }
   return book;
  }

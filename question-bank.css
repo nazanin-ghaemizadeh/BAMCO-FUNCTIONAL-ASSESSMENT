@@ -131,7 +131,7 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 .qb-bank .qb-measure h3 {color:#76538c}
 .qb-bank .qb-detail-content .qb-icon {width:22px;height:22px}
 .qb-bank .qb-detail-content p {margin:0;font-size:1em;line-height:1.85;white-space:pre-line;color:#405d51}
-.qb-bank .qb-english-values bdi,.qb-bank .qb-english-values .vehicle-dropdown-option[data-value]:not([data-value=""]),.qb-dialog span.qb-english-values {font-family:"Times New Roman",serif;font-size:17px}
+.qb-bank .qb-english-values bdi,.qb-bank .qb-english-values .vehicle-dropdown-option[data-value]:not([data-value=""]),.qb-dialog span.qb-english-values {font-family:var(--assessment-en);font-size:17px}
 .qb-bank .qb-english-values .vehicle-dropdown-option[data-value]:not([data-value=""]) {direction:ltr;text-align:start}
 .qb-bank .qb-english-values {min-width:0}
 .qb-dialog .qb-review-reset {color:#815218}

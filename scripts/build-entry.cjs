@@ -27,7 +27,7 @@ function critical(rules) {
       const children = critical(rule.cssRules);
       return children ? '@media '+rule.conditionText+'{'+children+'}' : '';
     }
-    return rule.type === 5 && rule.cssText.includes('Assessment Latin') ? rule.cssText : '';
+    return rule.type === 5 && /Assessment Latin|B Nazanin Digits/.test(rule.cssText) ? rule.cssText : '';
   }).filter(Boolean).join('\n');
 }
 const css = sheets.map(link => {

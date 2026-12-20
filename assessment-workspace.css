@@ -1,6 +1,6 @@
 html[lang="fa"] body, html[lang="fa"] .leaflet-container, html[lang="fa"] button, html[lang="fa"] input, html[lang="fa"] select, html[lang="fa"] textarea {font-family:var(--assessment-fa)}
-html[lang="en"] body, html[lang="en"] button, html[lang="en"] input, html[lang="en"] select, html[lang="en"] textarea {font-family:"Times New Roman",Times,serif}
-html[lang="zh"] body, html[lang="zh"] button, html[lang="zh"] input, html[lang="zh"] select, html[lang="zh"] textarea {font-family:'Assessment Latin',"Ma Shan Zheng","KaiTi","STKaiti",serif}
+html[lang="en"] body, html[lang="en"] button, html[lang="en"] input, html[lang="en"] select, html[lang="en"] textarea {font-family:var(--assessment-en)}
+html[lang="zh"] body, html[lang="zh"] button, html[lang="zh"] input, html[lang="zh"] select, html[lang="zh"] textarea {font-family:'B Nazanin Digits','Assessment Latin',"Ma Shan Zheng","KaiTi","STKaiti",serif}
 #assessmentEditorBar {display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}
 #assessmentEditorBar {background:#fff;border:1px solid #dceae3;border-radius:20px;padding:1rem;margin-block:.65rem;text-align:start}
 #assessmentGps {display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;width:100%}
@@ -27,8 +27,8 @@ body[data-view="home"] {height:auto;min-height:100dvh}
 body[data-view="home"] #landing {grid-template-rows:max-content max-content}
 .assessment-readonly #editSetupBtn,.assessment-readonly [data-import],.assessment-readonly [data-clear] {display:none}
 body[data-view="home"] .app-header .header-right {display:flex!important}
-html[lang="en"] .app-header .brand b {font-family:"Times New Roman",Times,serif}
-html[lang="zh"] .app-header .brand b {font-family:'Assessment Latin',"Ma Shan Zheng","KaiTi",serif}
+html[lang="en"] .app-header .brand b {font-family:var(--assessment-en)}
+html[lang="zh"] .app-header .brand b {font-family:'B Nazanin Digits','Assessment Latin',"Ma Shan Zheng","KaiTi",serif}
 #assessmentGps {padding-top:.85rem;border-top:1px solid #e3eee9}
 #assessmentGpsLabel {font-weight:700;color:#254c3e;margin-inline-end:auto}
 #assessmentLanguages {display:inline-flex;direction:ltr;align-items:center;gap:4px}
@@ -89,7 +89,7 @@ html[lang="zh"] .app-header .brand b {font-family:'Assessment Latin',"Ma Shan Zh
 #assessmentHub .assessment-status.is-active {background:#e7f5ec;color:#237256}
 #assessmentHub .assessment-status.is-completed {background:#edf1f4;color:#5c6f7b}
 #assessmentHub .assessment-row-heading {display:flex;align-items:center;justify-content:center;min-width:0;padding:1px 2px 17px;border-bottom:1px solid #ebf1ed}
-#assessmentHub .assessment-row-title {width:100%;font-family:"Times New Roman",Times,serif;font-size:21px;line-height:1.55;font-weight:700;color:#203f36;overflow-wrap:anywhere;text-align:center!important}
+#assessmentHub .assessment-row-title {width:100%;font-family:var(--assessment-en);font-size:21px;line-height:1.55;font-weight:700;color:#203f36;overflow-wrap:anywhere;text-align:center!important}
 #assessmentHub .assessment-row-meta {color:#71887e;font-size:13px;overflow-wrap:anywhere;text-align:start}
 #assessmentHub .assessment-row-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:auto}
 #assessmentHub .assessment-row .assessment-action {width:100%;min-width:0;min-height:42px;padding:.45rem .55rem;border-radius:10px;font-size:15px}
@@ -151,7 +151,7 @@ body[data-view=home] #assessmentHub.assessment-list-page > .welcome-divider {mar
 /* Assessment identity and one shared action row. */
 #assessmentEditorBar {flex-direction:column;align-items:stretch}
 html[dir] body #assessmentName {order:-1;display:block;width:100%;margin:0 0 6px;padding:2px 0 14px;border-bottom:1px solid #e3eee9;text-align:center!important;font-size:23px;line-height:1.6;overflow-wrap:anywhere}
-html[lang] body #assessmentName.assessment-name-latin {font-family:"Times New Roman",Times,serif}
+html[lang] body #assessmentName.assessment-name-latin {font-family:var(--assessment-en)}
 #assessmentPageActions {gap:10px}
 #assessmentPageActions button,#assessmentHub .assessment-action {font-weight:400!important}
 #assessmentPageActions button[hidden] {display:none!important}
@@ -250,7 +250,7 @@ html[dir] body #durabilityPreview table :is(th,td) {text-align:center!important;
 #bamco-day-form .bamco-day-fields > label {position:relative}
 #bamco-day-form select.vehicle-native-hidden {position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 #bamco-day-form .vehicle-dropdown-trigger {font:inherit}
-html[lang] body #vehicleForm .english-dropdown :is(select,option,.vehicle-dropdown-trigger,.vehicle-dropdown-option,.vehicle-dropdown-trigger span) {font-family:"Times New Roman",Times,serif!important;text-align:left!important}
+html[lang] body #vehicleForm .english-dropdown :is(select,option,.vehicle-dropdown-trigger,.vehicle-dropdown-option,.vehicle-dropdown-trigger span) {font-family:var(--assessment-en)!important;text-align:left!important}
 #vehicleForm .english-dropdown .vehicle-dropdown-trigger {direction:ltr}
 #vehicleForm .english-dropdown .vehicle-dropdown-trigger > span:first-child {flex:1;min-width:0}
 .assessment-day-tile {--route-color:#476c96;--route-bg:#edf4fc;background:var(--route-bg);border-color:color-mix(in srgb,var(--route-color) 30%,white);color:var(--route-color);aspect-ratio:auto;min-height:190px}
@@ -287,9 +287,9 @@ html[dir=ltr] body :is(#durabilityCaps label,#durabilityCaps input,.planner-metr
 html[lang=zh] .gate-card strong {font-size:26px}
 html[dir=ltr] .test-hierarchy,html[dir=ltr] .test-conditions {direction:ltr}
 
-html[lang=zh] body #vehicleForm .english-dropdown :is(select,option,.vehicle-dropdown-trigger,.vehicle-dropdown-option,.vehicle-dropdown-trigger span) {font-family:'Assessment Latin',"Ma Shan Zheng","KaiTi","STKaiti",serif!important}
+html[lang=zh] body #vehicleForm .english-dropdown :is(select,option,.vehicle-dropdown-trigger,.vehicle-dropdown-option,.vehicle-dropdown-trigger span) {font-family:'B Nazanin Digits','Assessment Latin',"Ma Shan Zheng","KaiTi","STKaiti",serif!important}
 html[lang=zh] .assessment-day-tile strong::after {content:"天"}
-html[lang=en] body {font-family:"Times New Roman",Times,serif}
+html[lang=en] body {font-family:var(--assessment-en)}
 
 /* Little illustrated calendar pages. */
 .assessment-days-grid {grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:20px;padding:8px 2px 18px}

@@ -397,9 +397,17 @@ function render(){
  const alignment=host.querySelector('[data-alignment-panel]');
  if(alignment){
   const active=view;
+  const sameSession=()=>current(active)&&document.body.dataset.view==='results'&&
+   hasExpertOpinions()&&window.BAMCO_PORTAL?.can('results');
   window.BAMCO_ALIGNMENT.mount(alignment,{view:active,caseId:caseKey,model,language:lang(),t,n,tx,
-   active:()=>current(active)&&active.tab==='alignment'&&document.body.dataset.view==='results'&&
-    hasExpertOpinions()&&window.BAMCO_PORTAL?.can('results')});
+   active:()=>sameSession()&&active.tab==='alignment',sameSession,readOnly:api.isReadOnly(),
+   reviews:()=>settings().alignmentReviews||{},
+   async saveReview(key,entry){
+    if(!sameSession()||api.isReadOnly())return;
+    saveSettings({alignmentReviews:{...settings().alignmentReviews,[key]:entry}});
+    await persist();
+   }});
+
  }
  window.BAMCO_DROPDOWNS?.(host);
  if(view.tab==='bed'){

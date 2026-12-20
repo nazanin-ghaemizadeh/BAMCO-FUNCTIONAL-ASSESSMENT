@@ -23,7 +23,10 @@
   failedCheck:['امکان تأیید شواهد پاسخ نبود. بررسی را دوباره اجرا کنید.','The evidence in the response could not be verified. Please retry.','无法核实答复中的证据，请重试。'],
   loading:['در حال دریافت نظرها…','Loading opinions…','正在加载意见…'],
   busy:['در حال بررسی بندهای نظر و نمرات مرتبط…','Checking each claim against the scores…','正在逐条核对意见与评分…'],
-  info:['با شروع بررسی، متن نظر انتخابی، نمرات، مشخصات آزمون‌ها و یادداشت‌های آن‌ها برای تحلیل به OpenAI ارسال می‌شود. نتیجه فقط در همین نشست نمایش داده می‌شود.','Starting the check sends this opinion, scores, test details and notes to OpenAI. Results are shown only in this session.','开始后，会将所选意见、评分、测试信息及备注发送至 OpenAI。核对结果仅在本次会话中显示。'],
+  info:['با شروع بررسی، نظر انتخابی، نمرات، مشخصات آزمون‌ها و یادداشت‌ها به OpenAI ارسال می‌شود. نتیجه در پرونده فعال ذخیره می‌شود.','Starting the review sends the selected opinion, scores, test details and notes to OpenAI. Results are saved in the active case.','开始后，会将所选意见、评分、测试信息及备注发送至 OpenAI。核对结果保存在活动档案中。'],
+  stale:['داده‌ها یا پرامپت از زمان این تحلیل تغییر کرده‌اند. نمرات زیر مربوط به زمان تحلیل هستند.','The data or prompt have changed. The scores below are from the time of this review.','数据或提示词已更新。下方评分为核对时的记录。'],
+  temporary:['پرونده فقط خواندنی است. نتیجه جدید ذخیره نمی‌شود.','This case is read-only. New results will not be saved.','此档案为只读，新结果不会保存。'],
+  repeat:['تحلیل مجدد','Run again','重新分析'],
   conflict:['مغایر','Contradicted','不一致'],
   partial:['تا حدی منطبق','Partly aligned','部分一致'],
   insufficient:['شواهد ناکافی','Insufficient evidence','证据不足'],
@@ -52,11 +55,52 @@
   b.type='button'; b.onclick=fn;
   return b;
  }
- const opinionKey=op=>JSON.stringify([op.created_at,op.author,op.body]);
+ // Use a stable opinion ID for storage. Edits invalidate the old text even when
+ // the author and creation time have not changed. No opinion text in map keys.
+ function fingerprint(value){
+  const raw=JSON.stringify(value);
+  let hash=2166136261;
+  for(let i=0;i<raw.length;i++)hash=Math.imul(hash^raw.charCodeAt(i),16777619);
+  return raw.length+'-'+(hash>>>0).toString(16);
+ }
+ const opinionVersion=op=>fingerprint([op.created_at,op.revision,op.body]);
+ const opinionKey=op=>op.id+':'+opinionVersion(op);
+
  function references(evidence){
   const lookup=new Map();
   for(const test of evidence.tests)test.observations.forEach((obs,i)=>lookup.set(test.id+'.'+(i+1),{test,obs}));
   return lookup;
+ }
+ // Observation IDs are positional. Freeze the cited rows so a later score
+ // change cannot make a saved judgment point at a different day or test.
+ function citedTests(report,refs){
+  const ids=new Set(report.claims.flatMap(c=>[...c.supports,...c.opposes]));
+  for(const item of report.omissions)for(const id of item.refs)ids.add(id);
+  const groups=new Map();
+  for(const id of ids){
+   const {test,obs}=refs.get(id);
+   if(!groups.has(test)){
+    const {section,criterion,subcriterion,title}=test;
+    groups.set(test,{section,criterion,subcriterion,title,citations:[]});
+   }
+   groups.get(test).citations.push([id,obs]);
+  }
+  return [...groups.values()];
+ }
+ function restore(entry){
+  if(!entry||!Number.isFinite(Date.parse(entry.at))||!Array.isArray(entry.tests))return;
+  const refs=new Map();
+  for(const test of entry.tests){
+   if(!test||typeof test.title!=='string'||!Array.isArray(test.citations))return;
+   for(const pair of test.citations){
+    if(!Array.isArray(pair))return;
+    const [id,obs]=pair;
+    if(typeof id!=='string'||refs.has(id)||!obs||!(obs.score===null||
+        (Number.isFinite(obs.score)&&obs.score>=1&&obs.score<=10)))return;
+    refs.set(id,{test,obs});
+   }
+  }
+  if(valid(entry.report,refs))return {entry,refs};
  }
  // Resolve each citation against the exact data sent. All numbers shown in
  // evidence rows come from the dashboard, never from AI-supplied values.
@@ -196,7 +240,7 @@
   return area;
  }
  async function mount(host,ctx){
-  const {view,caseId,language,active,t,n}=ctx;
+  const {view,caseId,language,active,sameSession,readOnly,t}=ctx;
   const w=k=>words[k][language==='fa'?0:language==='zh'?2:1];
   const live=()=>host.isConnected&&active();
   const status=el('p',w('loading'),'ea-status');status.setAttribute('role','status');
@@ -205,7 +249,7 @@
   const commands=run.parentElement;
   commands.replaceChildren(run);run.disabled=true;
   footer.replaceChildren(status);
-  const get=()=>window.BAMCO_EXPERT_OPINIONS.forReport(caseId);
+  const get=()=>window.BAMCO_EXPERT_OPINIONS.forReport(caseId,{withRevision:true});
   let entries;
   try{entries=await get()}catch{
    if(live()){status.textContent=w('failure');status.after(action(w('retry'),()=>mount(host,ctx)))}
@@ -214,15 +258,29 @@
   if(!live())return;
   if(!entries.length){states.delete(view);status.textContent=w('empty');return}
   const evidence=window.BAMCO_ALIGNMENT_EVIDENCE.build(ctx.model);
-  const stamp=JSON.stringify([language,evidence]);
+  const stamp=fingerprint([language,host.querySelector('#rdAlignmentPrompt').value,evidence]);
   let state=states.get(view);
   if(!state||state.stamp!==stamp){
-   state={stamp,results:new Map(),selected:state?.selected,message:state?'changed':''};
+   state={stamp,temporary:new Map(),selected:state?.selected,message:''};
    states.set(view,state);
   }
   const keys=entries.map(opinionKey);
-  for(const key of state.results.keys())if(!keys.includes(key))state.results.delete(key);
-  if(!keys.includes(state.selected))state.selected=keys[0];
+  const storageKey=op=>[evidence.mode,language,op.id].join(':');
+  function reviewFor(op){
+   const key=storageKey(op);
+   const item=state.temporary.get(key)||ctx.reviews()[key];
+   return item?.caseId===caseId&&item.opinionVersion===opinionVersion(op)?restore(item):null;
+  }
+  if(!keys.includes(state.selected)){
+   // On a fresh visit prefer the most recently reviewed opinion, even when
+   // another expert has since added an unreviewed opinion to the top.
+   let selected=0,latest=-Infinity;
+   entries.forEach((op,i)=>{
+    const at=Date.parse(reviewFor(op)?.entry.at);
+    if(at>latest){latest=at;selected=i}
+   });
+   state.selected=keys[selected];
+  }
   const refs=references(evidence),scores=[...refs.values()].filter(r=>r.obs.score!=null);
 
   const select=el('select'); select.setAttribute('aria-label',w('choose'));
@@ -232,8 +290,8 @@
    const opt=el('option',label);opt.value=String(i);select.append(opt);
   });
   if(entries.length>1)commands.insertBefore(select,run);
-  run.onclick=start;run.title=w('info');run.setAttribute('aria-describedby','ea-info');
-  const info=el('span',w('info'));info.id='ea-info';info.hidden=true;
+  run.onclick=start;run.title=w('info')+(readOnly?' '+w('temporary'):'');run.setAttribute('aria-describedby','ea-info');
+  const info=el('span',run.title);info.id='ea-info';info.hidden=true;
   const output=el('div');
   footer.replaceChildren(info,status,output);
   select.onchange=()=>{state.selected=keys[select.selectedIndex];state.message='';paint()};
@@ -242,32 +300,46 @@
    const index=keys.indexOf(state.selected);
    if(index<0)return;
    select.selectedIndex=index;select.disabled=!!state.pending;
-   const report=state.results.get(state.selected);
+   const previous=reviewFor(entries[index]);
+   run.textContent=previous?w('repeat'):t('send');
    run.disabled=!!state.pending||!scores.length;
    run.setAttribute('aria-busy',String(!!state.pending));
    status.textContent=state.pending?w('busy'):!scores.length?w('noScore'):state.message?(words[state.message]?w(state.message):t(state.message)):'';
    output.replaceChildren();
-   if(report)output.append(results(report,refs,{...ctx,w,provisional:evidence.provisional}));
+   if(previous){
+    const {entry,refs:savedRefs}=previous;
+    const time=el('time',date.format(new Date(entry.at)));time.dateTime=entry.at;
+    const caption=el('div',null,'ea-reviewed-at');
+    caption.append(el('strong',t('lastAnalysis')),time);output.append(caption);
+    if(entry.stamp!==stamp)output.append(el('p',w('stale'),'ea-stale'));
+    if(readOnly&&state.temporary.has(storageKey(entries[index])))output.append(el('p',w('temporary'),'ea-stale'));
+    output.append(results(entry.report,savedRefs,{...ctx,w,provisional:entry.provisional}));
+   }
   }
   state.repaint=paint;
   async function start(){
    if(!live()||state.pending||!scores.length||states.get(view)!==state)return;
-   const selected=state.selected,opinion=entries[keys.indexOf(selected)].body;
+   const selected=state.selected,op=entries[keys.indexOf(selected)],opinion=op.body;
    const payload=JSON.stringify({caseId,opinion,language,evidence});
    if(new Blob([payload]).size>1500000){state.message='analysisLarge';paint();return}
-   state.pending=true;state.message='';state.results.delete(selected);paint();
+   state.pending=true;state.message='';paint();
    try{
     const token=await window.BAMCO_PORTAL.token();
-    if(!active()||states.get(view)!==state)return;
+    if(!sameSession()||states.get(view)!==state)return;
     const response=await fetch(endpoint,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
      body:payload,signal:AbortSignal.timeout(155000)});
     const data=await response.json();
     if(!response.ok||!data.ok)throw Error(data.openaiCode||data.error||'analysisFailed');
     if(!valid(data.report,refs))throw Error('invalid_model_response');
-    if(!active()||states.get(view)!==state)return;
+    if(!sameSession()||states.get(view)!==state)return;
     const updated=await get();
     if(!updated.some(op=>opinionKey(op)===selected))throw Error('opinion_changed');
-    if(active()&&states.get(view)===state)state.results.set(selected,data.report);
+    if(!sameSession()||states.get(view)!==state)return;
+    const key=storageKey(op);
+    const entry={caseId,opinionVersion:opinionVersion(op),stamp,at:new Date().toISOString(),
+     provisional:evidence.provisional,report:data.report,tests:citedTests(data.report,refs)};
+    if(readOnly)state.temporary.set(key,entry);
+    else await ctx.saveReview(key,entry);
    }catch(error){
     const code=error.name==='TimeoutError'?'openai_timeout':error.message;
     state.message=({payload_too_large:'analysisLarge',insufficient_quota:'apiQuota',openai_key_missing:'apiMissing',

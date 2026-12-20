@@ -258,11 +258,13 @@
   new MutationObserver(()=>{trigger.textContent=t('title')}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   window.BAMCO_EXPERT_OPINIONS={
     title:()=>t('title'),load,
-    async forReport(id) {
+    async forReport(id,{withRevision=false}={}) {
       if (!id || id!==current()?.id || !app.canCheckProgress()) throw Error('Unavailable case');
       const entries=await request('list',{id});
       if (id!==current()?.id || !app.canCheckProgress()) throw Error('Case changed');
-      return entries.map(({author,body,created_at})=>({author:plainHeh(author),body:plainHeh(body),created_at}));
+      return entries.map(({id,revision,author,body,created_at})=>({
+        ...(withRevision?{id,revision}:{}),author:plainHeh(author),body:plainHeh(body),created_at
+      }));
     },
     hasDraft:()=>Boolean(dialog?.dataset.editing || (draft && draft.id===current()?.id && meaningful(draft.text)))
   };

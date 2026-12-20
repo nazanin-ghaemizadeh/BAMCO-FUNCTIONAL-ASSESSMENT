@@ -911,3 +911,6 @@ dialog.rd-report-options{width:min(720px,94vw);max-width:96vw;color:#224c41}
  .rd-alignment .ea-counts button svg{display:none}
  .rd-alignment .ea-counts strong{font-size:20px}
 }
+.rd-alignment .ea-reviewed-at{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;color:#435d55;font-size:15px;margin-block:10px}
+.rd-alignment .ea-reviewed-at time{font-variant-numeric:tabular-nums}
+.rd-alignment [data-alignment-output] .ea-stale{border-inline-start:3px solid #d5a248;border-radius:8px;padding:8px 12px;color:#754806;background:#fff7e6;margin-block:10px}

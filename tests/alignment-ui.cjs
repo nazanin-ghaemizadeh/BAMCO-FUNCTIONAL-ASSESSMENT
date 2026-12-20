@@ -5,9 +5,13 @@ const read = file => fs.readFileSync(file, 'utf8');
 const caseId = '11111111-1111-4111-a111-111111111111';
 const opinion = 'تعویض دنده بسیار نرم بود <em>آزمایشی</em>';
 const reason = 'ناسازگاری با نمره ثبت شده <strong id="unsafe">نمونه</strong>';
-const entry = {id:'seed',author:'PRIVATE-AUTHOR',body:opinion,created_at:'2026-09-10T12:00:00Z'};
+const entry = {id:'seed',revision:1,author:'PRIVATE-AUTHOR',body:opinion,created_at:'2026-09-10T12:00:00Z'};
+const other = {...entry,id:'other',body:'نظر دیگر',author:'PRIVATE-OTHER'};
+const technicalReview = {at:entry.created_at,language:'fa',prompt:'Saved prompt',report:{suggestions:[]}};
+const settings = snapshot => snapshot.missions['results:general'];
 const panel = '[data-alignment-panel]';
 const run = '[data-alignment-run]';
+const finding = panel+' [data-verdict=conflict]';
 const tick = () => new Promise(resolve => setTimeout(resolve,5));
 async function until(test) {
   for (let i=0;i<300;i++) {
@@ -17,14 +21,14 @@ async function until(test) {
   assert.fail('Timed out waiting for '+test);
 }
 
-async function open({score=3,opinions=[entry],ref='T1.1',multi=false}={}) {
+async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,history=false,failSave=false}={}) {
   const w = new JSDOM(read('case.html'), {
-    url:'https://example.test/case.html?id='+caseId,runScripts:'outside-only',
+    url:'https://example.test/case.html?id='+caseId+(history?'&from=history':''),runScripts:'outside-only',
     pretendToBeVisual:true,virtualConsole:new VirtualConsole()
   }).window;
-  const d=w.document, find=s=>d.querySelector(s), calls=[],unexpected=[];
-  const row = {id:caseId,title:'PRIVATE-CASE',assessment_type:'drive',status:'active',revision:1,
-    snapshot:{setupComplete:true,missions:{'drive:7':{driver:'PRIVATE-DRIVER'}},
+  const d=w.document, find=s=>d.querySelector(s), calls=[],saves=[],unexpected=[];
+  const row = {id:caseId,title:'PRIVATE-CASE',assessment_type:'drive',status:history?'completed':'active',revision:1,
+    snapshot:snapshot?structuredClone(snapshot):{setupComplete:true,missions:{'drive:7':{driver:'PRIVATE-DRIVER'},'results:general':{technicalReview}},
       records:{'drive:7:CR-0457':{score,photo:'data:image/jpeg;base64,QQ==',note:'ثبت آزمون'}}}};
   if(multi)Object.assign(row.snapshot.records,{
     'drive:1:CR-0457':{score:9},'drive:4:CR-0457':{score:5},'drive:3:CR-0444':{score:6}
@@ -48,7 +52,8 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false}={}) {
       unexpected.push(String(url));return Response.json({},{status:404});
     }
     calls.push(request);
-    await new Promise(resolve=>{respond=resolve});
+    const status=await new Promise(resolve=>{respond=resolve});
+    if(status!==200)return Response.json({ok:false,error:'analysis_failed'},{status});
     if(multi){
       const ids=JSON.parse(request.body).evidence.tests;
       const main=ids.find(t=>t.observations.length===3).id;
@@ -64,12 +69,20 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false}={}) {
       supports:[],opposes:[ref]
     }],omissions:[]}});
   };
-  require('./portal-fixture.cjs')(w,['active','results']);
+  require('./portal-fixture.cjs')(w,[history?'history':'active','results']);
   const rpc=w.BAMCO_PORTAL.rpc;
   w.BAMCO_PORTAL.token=async()=>'synthetic-jwt';
   let reads=0;
   w.BAMCO_PORTAL.rpc=async(name,payload)=>{
     if(name==='bamco_assessment'&&payload.operation==='open')return {data:structuredClone(row)};
+    if(name==='bamco_assessment'&&payload.operation==='save'){
+      const {id,revision,snapshot}=payload.args;
+      if(history||id!==caseId||revision!==row.revision)unexpected.push('Invalid case save');
+      if(failSave){failSave=false;return {error:{message:'Offline'}}}
+      row.snapshot=structuredClone(snapshot);
+      saves.push(row.snapshot);
+      return {data:{revision:++row.revision,updated_at:new Date().toISOString()}};
+    }
     if(name==='bamco_assessment_revision')return {data:{revision:row.revision,status:row.status}};
     if(name==='bamco_expert_opinions'&&payload.operation==='list'&&payload.args.id===caseId){
       reads++;return {data:structuredClone(opinions)};
@@ -86,12 +99,19 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false}={}) {
   await until(()=>find(panel)&&reads>0);
   await tick();
   assert.equal(calls.length,0,'Opening the dashboard or tab must not send data to AI');
-  return {find,calls,tab,respond:()=>respond(),close(){
+  assert.equal(saves.length,0,'Opening the dashboard must not save the case');
+  function choose(index){
+    const select=find(panel+' select');
+    select.selectedIndex=index;
+    select.dispatchEvent(new w.Event('change',{bubbles:true}));
+  }
+  return {find,calls,saves,tab,choose,respond:(status=200)=>respond(status),close(){
     w.close();assert.deepEqual(unexpected,[],'Unexpected request or case mutation');
   }};
 }
 
 (async()=>{
+  let first,both;
   const qa=await open();
   try{
     const {find,calls,tab}=qa;
@@ -126,8 +146,14 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false}={}) {
     assert.equal(body.evidence.tests[0].observations[0].score,3);
     assert.doesNotMatch(req.body,/PRIVATE-|CR-0457|data:image|fixture@example|synthetic-jwt|"prompt"/);
     qa.respond();
-    const result=()=>find(panel+' [data-verdict=conflict]');
-    await until(()=>result()?.textContent.includes(reason));
+    const result=()=>find(finding);
+    await until(()=>qa.saves.length&&result()?.textContent.includes(reason)&&!find(run).disabled);
+    assert.equal(qa.saves.length,1);
+    first=qa.saves[0];
+    assert.deepEqual(settings(first).technicalReview,technicalReview);
+    assert.equal(Object.keys(settings(first).alignmentReviews).length,1);
+    assert(find('.ea-reviewed-at')?.textContent.trim());
+    assert(!find('.ea-stale'));
     assert(!find('#unsafe'),'Model output may not inject markup');
     assert.match(result().textContent,/[۷7]/);
     assert.match(result().textContent,/[۳3]/);
@@ -136,17 +162,97 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false}={}) {
     assert(!find(panel));
     tab('alignment');
     await until(()=>find(run)&&!find(run).disabled);
+    assert(result()?.textContent.includes(reason));
     assert.equal(calls.length,1,'Navigating between sections must not start another review');
+    assert.equal(qa.saves.length,1);
   }finally{qa.close()}
 
-  const many=await open({multi:true});
+  // Only the confirmed case snapshot crosses into each new browser session.
+  const second=await open({snapshot:first,opinions:[entry,other]});
+  try{
+    const {find,calls,saves}=second;
+    await until(()=>find(finding)&&!find(run).disabled);
+    assert(find(finding).textContent.includes(opinion));
+    assert(!find('#unsafe')&&!find(finding+' em'));
+    assert(!find('.ea-stale'));
+    assert.equal(calls.length,0);
+    second.choose(1);
+    assert(!find(finding),'The other opinion has not been analysed yet');
+    assert.equal(saves.length,0);
+    find(run).click();
+    await until(()=>calls.length===1);
+    assert.equal(JSON.parse(calls[0].body).opinion,other.body);
+    second.respond();
+    await until(()=>saves.length&&find(finding)?.textContent.includes(other.body)&&!find(run).disabled);
+    assert.equal(saves.length,1);
+    both=saves[0];
+    assert.deepEqual(settings(both).technicalReview,technicalReview);
+    assert.equal(Object.keys(settings(both).alignmentReviews).length,2);
+  }finally{second.close()}
+
+  const reopened=await open({snapshot:both,opinions:[entry,other]});
+  try{
+    const {find,calls,saves}=reopened;
+    await until(()=>find(finding)&&!find(run).disabled);
+    assert.equal(find(panel+' select').selectedIndex,1,'Default to the most recently reviewed opinion');
+    assert(find(finding).textContent.includes(other.body));
+    reopened.choose(0);
+    assert(find(finding).textContent.includes(opinion));
+    assert.equal(calls.length,0);
+    assert.equal(saves.length,0);
+    find(run).click();
+    await until(()=>calls.length===1);
+    reopened.respond(503);
+    await until(()=>!find(run).disabled);
+    assert(find(finding)?.textContent.includes(opinion),'A failed rerun must preserve the previous review');
+    assert.equal(saves.length,0);
+  }finally{reopened.close()}
+
+  const edited=await open({snapshot:first,opinions:[{...entry,body:'نظر ویرایش شده'}]});
+  try{
+    await until(()=>edited.find(run)&&!edited.find(run).disabled);
+    assert(!edited.find('.ea-results'),'Edited opinion must not inherit the previous result');
+    assert.equal(edited.calls.length,0);
+    assert.equal(edited.saves.length,0);
+  }finally{edited.close()}
+
+  const rescored=structuredClone(first);
+  rescored.records['drive:7:CR-0457'].score=9;
+  const stale=await open({snapshot:rescored});
+  try{
+    await until(()=>stale.find(finding)&&!stale.find(run).disabled);
+    assert(stale.find('.ea-stale')?.textContent.trim());
+    assert.match(stale.find(finding+' .ea-chip b').textContent,/^[۳3]$/,'Keep the score originally cited');
+    assert.equal(stale.calls.length,0);
+    assert.equal(stale.saves.length,0);
+  }finally{stale.close()}
+
+  const archived=await open({snapshot:rescored,history:true});
+  try{
+    const {find,calls,saves}=archived;
+    await until(()=>find(finding)&&!find(run).disabled);
+    assert.equal(calls.length,0);
+    find(run).click();
+    await until(()=>calls.length===1);
+    archived.respond();
+    await until(()=>!find(run).disabled);
+    assert.match(find(finding+' .ea-chip b').textContent,/^[۹9]$/);
+    assert.equal(saves.length,0,'Read-only history may review in memory only');
+  }finally{archived.close()}
+
+  const many=await open({multi:true,failSave:true});
   try{
     const {find,calls}=many;
     await until(()=>find(run)&&!find(run).disabled);
     find(run).click();
     await until(()=>calls.length===1);
     many.respond();
-    await until(()=>find('[data-verdict=partial]'));
+    await until(()=>find('[data-retry-save]')&&find('[data-verdict=partial]'));
+    assert.equal(many.saves.length,0);
+    find('[data-retry-save]').click();
+    await until(()=>many.saves.length&&find('[data-verdict=partial]')&&!find('[data-retry-save]'));
+    assert.equal(Object.keys(settings(many.saves[0]).alignmentReviews).length,1);
+    assert.equal(calls.length,1,'Retry saving a review without calling AI again');
     const card=find('[data-verdict=partial]');
     assert.equal(card.querySelectorAll('.ea-test').length,2);
     assert.equal(card.querySelectorAll('.ea-line').length,3);
@@ -171,17 +277,15 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false}={}) {
     bad.respond();
     await until(()=>bad.find(run)&&!bad.find(run).disabled);
     assert(!bad.find(panel).textContent.includes(reason),'An invalid citation must not appear as a finding');
+    assert.equal(bad.saves.length,0);
   }finally{bad.close()}
 
-  const other={...entry,id:'other',body:'نظر دیگر',author:'PRIVATE-OTHER'};
   const entries=[entry,other];
   const changed=await open({opinions:entries});
   try{
     await until(()=>changed.find(panel+' select')&&!changed.find(run).disabled);
-    const select=changed.find(panel+' select');
-    assert.equal(select.options.length,2);
-    select.selectedIndex=1;
-    select.dispatchEvent(new select.ownerDocument.defaultView.Event('change',{bubbles:true}));
+    assert.equal(changed.find(panel+' select').options.length,2);
+    changed.choose(1);
     assert(!changed.find(panel).textContent.includes(other.body));
     assert(!changed.find(panel+' .ea-preview'));
     assert.equal(changed.calls.length,0);
@@ -195,6 +299,7 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false}={}) {
     await until(()=>changed.find(run)&&!changed.find(run).disabled);
     assert(!changed.find(panel).textContent.includes(reason),'Superseded opinion must not receive a result');
     assert(!changed.find(panel).textContent.includes(other.body));
+    assert.equal(changed.saves.length,0);
   }finally{changed.close()}
 
   for(const input of [{score:null},{opinions:[]}]){
@@ -206,5 +311,5 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false}={}) {
       assert.equal(empty.calls.length,0);
     }finally{empty.close()}
   }
-  console.log('PASS expert alignment UI: authenticated explicit request, real evidence, safe text, invalid refs, navigation, changed opinions and empty states.');
+  console.log('PASS expert alignment UI: explicit requests, safe evidence, case persistence, opinion selection, stale scores, failed rerun, read-only history and empty states.');
 })().catch(error=>{console.error(error);process.exit(1)});

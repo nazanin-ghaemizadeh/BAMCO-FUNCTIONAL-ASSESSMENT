@@ -151,11 +151,11 @@
    omissions.forEach((o,i)=>omittedRow(i,o.refs,'',o.reason));
   }
   if(report.proposals?.length){
-   const write=sheet(l('پیشنهاد تکمیل پرونده','Completion suggestions','补充建议'),'527D6B',[
-    number,l('نظر ارزیاب','Evaluator statement','评估员意见'),l('سؤال بانک','Bank question','题库问题'),l('روز پیشنهادی','Suggested day','建议日期'),
-    l('نمره پیشنهادی','Suggested score','建议评分'),l('دلیل انتخاب سؤال','Question rationale','问题依据'),l('دلیل انتخاب روز','Day rationale','日期依据'),l('دلیل نمره','Score rationale','评分依据'),l('کامنت پیشنهادی','Suggested comment','建议备注')
-   ],[9,35,42,13,13,42,38,38,42],l('این موارد پیشنهاد هستند؛ نمره ثبت‌شده محسوب نمی‌شوند.','These are suggestions, not recorded scores.','这些仅为建议，不是已记录的评分。'));
-   report.proposals.forEach((p,i)=>write([i+1,p.quote,tx(p.title),p.day,p.score,p.reason,p.dayReason,p.scoreReason,p.comment]));
+   const write=sheet(l('سؤال‌های پیشنهادی','Suggested questions','建议问题'),'527D6B',[
+    number,l('شاخص','Criterion','指标'),l('زیرشاخص','Subcriterion','子指标'),l('سؤال بانک','Bank question','题库问题'),
+    l('روزهای سازگار','Matching days','匹配日期'),l('روش آزمون','Test procedure','测试方法')
+   ],[9,25,30,50,45,65]);
+   report.proposals.forEach((p,i)=>write([i+1,tx(p.criterion),tx(p.subcriterion),tx(p.title),(p.options||[]).map(o=>o.day).filter(d=>Number.isInteger(d)).join('، '),p.profile||'']));
   }
   return book;
  }

@@ -130,3 +130,6 @@ assert.equal(R.build({...approved,missions:{}},{mode:'drive'}).total,0);
 assert.deepEqual(Array.from(w.BAMCO_DATA.tests[0].scope),['durability']);
 const frozenApproved={...approved,assessmentFreeze:{tests:structuredClone(w.BAMCO_DATA.tests),policy:null}};
 assert.equal(R.build(frozenApproved,{mode:'drive',archived:true}).final,70);
+
+const pendingSlots={config:{},missions:{'alignment:general':{assignments:[{id:'bank-only',section:'drive',day:1},{id:'bank-only',section:'drive',day:2}]}},records:{}};
+assert.equal(R.build(pendingSlots,{mode:'drive'}).total,2);assert.equal(R.build(pendingSlots,{mode:'drive'}).answered,0);assert.equal(R.build(pendingSlots,{mode:'drive'}).final,null);

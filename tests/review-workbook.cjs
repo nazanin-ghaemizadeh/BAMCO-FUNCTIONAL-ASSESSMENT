@@ -79,5 +79,8 @@ async function exportAndRead(data){
   assert.equal(results.views[0].rightToLeft,false);
   assert.equal(results.name,language==='zh'?'核对结果':'Review results');
  }
+ const proposed=structuredClone(data);proposed.report.proposals=[{title:'سؤال بانک',criterion:'ایمنی',subcriterion:'ترمز',options:[{day:5},{day:7}],profile:'روش آزمون',score:3,comment:'HIDDEN_COMMENT',reason:'HIDDEN_REASON'}];
+ const proposedSheets=await exportAndRead(proposed);const proposedSheet=proposedSheets.find(s=>s.name==='سؤال‌های پیشنهادی');assert(proposedSheet);
+ const content=values(proposedSheet).join(' ');assert(content.includes('۵، ۷'));assert.doesNotMatch(content,/HIDDEN_|نمره پیشنهادی|کامنت/);
  console.log('PASS AI workbook exports: technical, alignment, omissions, snapshot scores, multilingual labels and literal text.');
 })().catch(err=>{console.error(err);process.exitCode=1});

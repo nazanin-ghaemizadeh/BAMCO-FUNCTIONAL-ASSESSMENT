@@ -2258,7 +2258,7 @@ select.vehicle-native-hidden {position:absolute!important;opacity:0!important;po
 <style>
 /* Shared rule for ordinary application controls. Photos and interactive data charts
    are content, not decorative button icons. */
-html body button:not(:is(.rd-preview,[data-evidence],.vehicleGalleryThumb,.rd-quality-track)) :is(svg,img,.gate-illustration,.assessment-day-icon,.day-route-icon,.vehicle-dropdown-arrow,.roleIcon,.criterionIcon,.bank-map-type-icon,.phase-optimizer-art,.phase-card-icon,.btn-icon,.button-icon,.icon,.rd-icon,.rd-art,[data-button-decoration]),
+html body button:not(:is([data-review-excel],.rd-preview,[data-evidence],.vehicleGalleryThumb,.rd-quality-track)) :is(svg,img,.gate-illustration,.assessment-day-icon,.day-route-icon,.vehicle-dropdown-arrow,.roleIcon,.criterionIcon,.bank-map-type-icon,.phase-optimizer-art,.phase-card-icon,.btn-icon,.button-icon,.icon,.rd-icon,.rd-art,[data-button-decoration]),
 html body a[role="button"] :is(svg,.btn-icon,.button-icon,.icon,[data-button-decoration]) {
   display:none !important;
 }
@@ -5887,7 +5887,7 @@ if(document.body.id==='integratedManager' && document.querySelector('#radarChart
   // This is a presentation-only pass. Preserve the controls, event handlers,
   // accessibility attributes, score values and actual evidence photographs.
   const selector='button,a[role="button"]';
-  const skip='.rd-preview,[data-evidence],.vehicleGalleryThumb,.rd-quality-track,.leaflet-marker-icon,.leaflet-control-zoom-in,.leaflet-control-zoom-out';
+  const skip='[data-review-excel],.rd-preview,[data-evidence],.vehicleGalleryThumb,.rd-quality-track,.leaflet-marker-icon,.leaflet-control-zoom-in,.leaflet-control-zoom-out';
   const decoration='svg,img,.gate-illustration,.assessment-day-icon,.day-route-icon,.vehicle-dropdown-arrow,.roleIcon,.criterionIcon,.bank-map-type-icon,.phase-optimizer-art,.phase-card-icon,.btn-icon,.button-icon,.icon,.rd-icon,.rd-art,[data-button-decoration]';
   const pictograph=/(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic})(?:[\uFE0E\uFE0F]|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:[\uFE0E\uFE0F]|\p{Emoji_Modifier})?)*/gu;
   const edge=/^[\s]*[+＋×✕✖✓✔☑✗✘↻⟳←→‹›«»⌄⌃▼▲▦◇◆●○•▪►◀▶]+\s+|\s+[+＋×✕✖✓✔☑✗✘↻⟳←→‹›«»⌄⌃▼▲▦◇◆●○•▪►◀▶]+\s*$/gu;

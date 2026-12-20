@@ -429,7 +429,7 @@ await tick();assert(d.querySelector('#rdPrompt').readOnly);d.querySelector('#rdP
 assert.equal(d.querySelector('.report-content .result-table tbody').rows.length,5);
 assert(!JSON.stringify(w.BAMCO_DASHBOARD.pdfData()).includes('Analyse recorded answers.'),'Saved prompts remain in the editor only');
 assert.equal(d.querySelectorAll('.report-content button').length,2);
-assert.equal(d.querySelector(reviewExcel).textContent,'خروجی اکسل');
+assert.equal(d.querySelector(reviewExcel).textContent,'');assert.equal(d.querySelector(reviewExcel).getAttribute('aria-label'),'خروجی اکسل');assert(d.querySelector(reviewExcel+' svg'));
 
 // A failed local Excel load should keep the result and allow a fresh download.
 const oldExcel=w.BAMCO_EXCEL;
@@ -462,7 +462,7 @@ api.open(source,()=>{throw Error('readonly write')},true);click('[data-open="res
 assert.equal(d.querySelector('.report-content .result-table tbody').rows.length,5);
 assert(!JSON.stringify(w.BAMCO_DASHBOARD.pdfData()).includes('Analyse recorded answers.'),'Saved prompts remain in the editor only');
 assert.equal(d.querySelectorAll('.report-content button').length,2);
-assert.equal(d.querySelector(reviewExcel).textContent,'خروجی اکسل');
+assert.equal(d.querySelector(reviewExcel).textContent,'');assert.equal(d.querySelector(reviewExcel).getAttribute('aria-label'),'خروجی اکسل');assert(d.querySelector(reviewExcel+' svg'));
 click('[data-report-tab="feedback"]');assert(!d.querySelector('#reportDetailsForm'));assert(dailyNotes().includes('FORM NOTE'));assert(testNotes().includes('KEEP USER TEXT'));
 // Late comparison responses must not cross assessment boundaries.
 let resolve;w.BAMCO_CASES.listCompleted=()=>new Promise(r=>resolve=r);click('[data-report-tab="compare"]');click('[data-case-refresh]');await tick();current='C';api.open(source,()=>{},false);click('[data-open="results"]');resolve([{id:'LEAK',title:'OLD CASE'}]);await tick();click('[data-report-tab="compare"]');assert(!d.querySelector('[data-compare-id="LEAK"]'));resolve([]);await tick();

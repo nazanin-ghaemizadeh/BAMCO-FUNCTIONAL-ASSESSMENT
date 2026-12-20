@@ -3,7 +3,7 @@
   // This is a presentation-only pass. Preserve the controls, event handlers,
   // accessibility attributes, score values and actual evidence photographs.
   const selector='button,a[role="button"]';
-  const skip='.rd-preview,[data-evidence],.vehicleGalleryThumb,.rd-quality-track,.leaflet-marker-icon,.leaflet-control-zoom-in,.leaflet-control-zoom-out';
+  const skip='[data-review-excel],.rd-preview,[data-evidence],.vehicleGalleryThumb,.rd-quality-track,.leaflet-marker-icon,.leaflet-control-zoom-in,.leaflet-control-zoom-out';
   const decoration='svg,img,.gate-illustration,.assessment-day-icon,.day-route-icon,.vehicle-dropdown-arrow,.roleIcon,.criterionIcon,.bank-map-type-icon,.phase-optimizer-art,.phase-card-icon,.btn-icon,.button-icon,.icon,.rd-icon,.rd-art,[data-button-decoration]';
   const pictograph=/(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic})(?:[\uFE0E\uFE0F]|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:[\uFE0E\uFE0F]|\p{Emoji_Modifier})?)*/gu;
   const edge=/^[\s]*[+＋×✕✖✓✔☑✗✘↻⟳←→‹›«»⌄⌃▼▲▦◇◆●○•▪►◀▶]+\s+|\s+[+＋×✕✖✓✔☑✗✘↻⟳←→‹›«»⌄⌃▼▲▦◇◆●○•▪►◀▶]+\s*$/gu;

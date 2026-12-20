@@ -1,6 +1,6 @@
 /* Shared rule for ordinary application controls. Photos and interactive data charts
    are content, not decorative button icons. */
-html body button:not(:is(.rd-preview,[data-evidence],.vehicleGalleryThumb,.rd-quality-track)) :is(svg,img,.gate-illustration,.assessment-day-icon,.day-route-icon,.vehicle-dropdown-arrow,.roleIcon,.criterionIcon,.bank-map-type-icon,.phase-optimizer-art,.phase-card-icon,.btn-icon,.button-icon,.icon,.rd-icon,.rd-art,[data-button-decoration]),
+html body button:not(:is([data-review-excel],.rd-preview,[data-evidence],.vehicleGalleryThumb,.rd-quality-track)) :is(svg,img,.gate-illustration,.assessment-day-icon,.day-route-icon,.vehicle-dropdown-arrow,.roleIcon,.criterionIcon,.bank-map-type-icon,.phase-optimizer-art,.phase-card-icon,.btn-icon,.button-icon,.icon,.rd-icon,.rd-art,[data-button-decoration]),
 html body a[role="button"] :is(svg,.btn-icon,.button-icon,.icon,[data-button-decoration]) {
   display:none !important;
 }

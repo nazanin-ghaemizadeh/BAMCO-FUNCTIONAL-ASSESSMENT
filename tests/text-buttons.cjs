@@ -18,6 +18,7 @@ const tick=()=>new Promise(r=>setTimeout(r,5));
  assert($('chart').querySelector('i')&&!$('chart').querySelector('[data-text-button-generated]'));
  $('portalReveal').setAttribute('aria-pressed','true');await tick();assert.equal($('portalReveal').textContent,'پنهان');
  $('dayFormExcel').setAttribute('aria-label','Download Excel');await tick();assert.equal($('dayFormExcel').textContent,'Download Excel');
+ for(const kind of ['technical','alignment']){const exportButton=d.createElement('button');exportButton.dataset.reviewExcel=kind;exportButton.setAttribute('aria-label','خروجی اکسل');exportButton.innerHTML='<svg><path/></svg>';d.body.append(exportButton);await tick();assert.equal(exportButton.textContent,'');assert(!exportButton.querySelector('[data-text-button-generated]'));}
  const control=d.createElement('button');control.innerHTML='<svg></svg> ویرایش';let clicked=0;control.onclick=()=>clicked++;d.body.append(control);await tick();control.click();assert.equal(clicked,1);assert.equal(control.textContent.trim(),'ویرایش');
  control.innerHTML='<svg/><span>ذخیره</span>';await tick();assert(!control.hasAttribute('data-text-button-only-label'));assert.equal(control.textContent,'ذخیره');
  d.documentElement.lang='en';await tick();assert.equal($('download').textContent,'Download');

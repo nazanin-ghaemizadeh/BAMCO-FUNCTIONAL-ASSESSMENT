@@ -87,13 +87,14 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
       saves.push(row.snapshot);
       return {data:{revision:++row.revision,updated_at:new Date().toISOString()}};
     }
+    if(name==='bamco_alignment_proposals')return {data:{active:!history,canApprove:admin&&!history,days:proposals?.[0]?.days||[],bank:(proposals||[]).map(p=>({id:p.questionId,version:p.questionVersion,...p}))}};
     if(name==='bamco_alignment_approve'){
       approvals.push(structuredClone(payload.args));
       if(approvalError)return {data:{error:approvalError}};
       const a=payload.args;assert.equal(a.revision,row.revision);assert.equal(a.confirmed,true);
-      assert.equal(a.performed,true);assert.equal(a.questionId,'CR-0002');assert.equal(a.day,1);
-      row.snapshot.records['drive:1:CR-0002']={score:a.score,note:a.comment};
-      row.snapshot.missions['alignment:general']={assignments:[{id:a.questionId,day:a.day,section:'drive'}]};row.revision++;
+      assert.equal(a.questionId,'CR-0002');assert.deepEqual(Array.from(a.days),[1,2]);
+      for(const field of ['day','score','comment','performed'])assert(!Object.hasOwn(a,field));
+      row.snapshot.missions['alignment:general']={assignments:a.days.map(day=>({id:a.questionId,day,section:'drive'}))};row.revision++;
       return {data:{ok:true,case:structuredClone(row)}};
     }
     if(name==='bamco_assessment_revision')return {data:{revision:row.revision,status:row.status}};
@@ -131,14 +132,14 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     await until(()=>find(run)&&!find(run).disabled);
     assert(!find(panel).textContent.includes(opinion));
     const prompt=read('supabase/functions/expert-alignment/prompt.ts').split('`')[1];
-    const preview=find(panel+' .rd-studio textarea');
+    const preview=find(panel+' .ea-prompt-disclosure textarea');
     assert(preview.readOnly);
     assert.equal(preview.value,prompt);
     assert.match(preview.value,/«نظر نهایی ارزیاب»/);
     assert(find('[data-report-tab=alignment]').textContent.includes('تطبیق نظر ارزیاب با نمرات'));
-    assert.equal(find(panel+' .rd-studio use').getAttribute('href'),'#rd-art-alignment');
-    assert.equal(find(panel+' .rd-studio dl').children.length,3);
-    assert.equal(find(panel+' .rd-studio [data-alignment-run]').textContent,'تحلیل');
+    assert.equal(find(panel+' .ea-prompt-disclosure').open,false);
+    assert(!find(panel+' .rd-studio'),'No large illustration and repeated metrics');
+    assert.equal(find(panel+' [data-alignment-run]').textContent,'تحلیل');
     assert(!find(panel+' .ea-scope'));
     assert(!find(panel+' .ea-preview')&&!find(panel+' .ea-input'));
     assert(!find(panel).textContent.includes('مشاهده نظر ارزیاب'));
@@ -169,7 +170,7 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     assert.deepEqual(settings(first).technicalReview,technicalReview);
     assert.equal(Object.keys(settings(first).alignmentReviews).length,1);
     assert(find('.ea-reviewed-at')?.textContent.trim());
-    assert.equal(find(exportReview).textContent,'خروجی اکسل');
+    assert.equal(find(exportReview).textContent,'');assert.equal(find(exportReview).getAttribute('aria-label'),'خروجی اکسل');assert(find(exportReview+' svg'));
     assert(!find('.ea-stale'));
     assert(!find('#unsafe'),'Model output may not inject markup');
     assert.match(result().textContent,/[۷7]/);
@@ -228,8 +229,7 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     assert.equal(saves.length,0);
   }finally{reopened.close()}
 
-  // Longer saved reviews used to collapse every evidence section except
-  // the first. Neither headings nor verdict filters may collapse a section.
+  // Claims stay compact until opened; each evidence heading remains linked and readable.
   const longer=structuredClone(first);
   const report=Object.values(settings(longer).alignmentReviews)[0].report;
   const claim=report.claims[0];
@@ -241,7 +241,10 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     const list=find('.ea-list');
     const proofs=list.querySelectorAll('section.ea-proof');
     assert.equal(proofs.length,5);
-    assert(!list.querySelector('summary,details,[aria-expanded]'));
+    assert.equal(list.querySelectorAll('details.ea-claim').length,5);
+    assert.equal(list.querySelectorAll('details[open]').length,0);
+    list.querySelector('details').open=true;
+    assert(list.querySelector('details').open);
     assert.equal(new Set([...proofs].map(p=>p.getAttribute('aria-labelledby'))).size,5);
     for(const proof of proofs){
       const heading=proof.querySelector('h4.ea-proof-title');
@@ -416,34 +419,38 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     assert.equal(JSON.parse(unrated.calls[0].body).completion,true,'Unrated opinions may request bank suggestions');
   }finally{unrated.close()}
   const proposals=[{questionId:'CR-0002',questionVersion:'fresh',title:'قرار داشتن سطح مایع ترمز در محدوده مجاز',criterion:'ایمنی',subcriterion:'مدار هیدرولیک ترمز',
-   quote:'سطح مایع ترمز پایین است.',day:1,score:3,reason:'این سؤال سطح مخزن ترمز را بررسی می‌کند.',dayReason:'در روز اول، پیش از پیمایش شهری و روی سطح صاف بررسی شود.',scoreReason:'نمره پیشنهادی بر اساس شدت ضعف در نظر ارزیاب است و نیاز به تأیید دارد.',comment:'سطح مایع ترمز و شرایط مشاهده ثبت شود.',existing:false,options:[{day:1,existing:false},{day:2,existing:false}],days:[{day:1,route:'داخل تهران'},{day:2,route:'داخل تهران'}]}];
+   quote:'سطح مایع ترمز پایین است.',profile:'خودرو روی سطح صاف و خاموش باشد. سطح مایع در مخزن بررسی شود.',method:'سطح مایع نسبت به نشانه‌های حداقل و حداکثر.',roadIds:['urban'],
+   // Legacy AI fields must not be shown, submitted or exported.
+   score:3,comment:'LEGACY AI COMMENT',reason:'LEGACY AI REASON',dayReason:'LEGACY DAY REASON',
+   options:[{day:1,existing:false},{day:2,existing:false},{day:3,existing:true}],days:[{day:1,route:'داخل تهران'},{day:2,route:'داخل تهران'},{day:3,route:'داخل تهران'}]}];
   const completion=await open({proposals,admin:true});
   try{
    completion.find(run).click();await until(()=>completion.calls.length);completion.respond();
    await until(()=>completion.find('[data-proposal-approve]'));
-   const q=s=>completion.find(s),change=(el,v)=>{el.value=v;el.dispatchEvent(new completion.w.Event('change',{bubbles:true}))};
+   const q=s=>completion.find(s);
    assert.equal(completion.approvals.length,0);assert(q('[data-proposal-approve]').disabled);
    assert.equal(completion.row.snapshot.records['drive:1:CR-0002'],undefined);
-   if(process.env.BAMCO_COMPLETION_PREVIEW)fs.writeFileSync(process.env.BAMCO_COMPLETION_PREVIEW,
-    '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/report-ui.css"><link rel="stylesheet" href="/src/dropdowns.css"><body style="background:#fafcfb;padding:24px"><main style="max-width:980px;margin:auto">'+q('.ea-proposals').outerHTML+'</main></body></html>');
-   const performed=q('[data-proposal-performed]');performed.checked=true;performed.dispatchEvent(new completion.w.Event('change',{bubbles:true}));
-   assert(!q('[data-proposal-approve]').disabled);
-   change(q('[data-proposal-day]'),'2');assert(q('[data-proposal-approve]').disabled,'Changing day requires renewed execution confirmation');
-   change(q('[data-proposal-day]'),'1');change(q('[data-proposal-score]'),'4');
-   q('[data-proposal-comment]').value='کامنت تأیید شده <script>literal</script>';
-   q('[data-proposal-comment]').dispatchEvent(new completion.w.Event('input',{bubbles:true}));
-   performed.checked=true;performed.dispatchEvent(new completion.w.Event('change',{bubbles:true}));
+   assert.equal(q('[data-proposal-score]'),null);assert.equal(q('[data-proposal-comment]'),null);assert.doesNotMatch(q('.ea-proposals').textContent,/LEGACY|نمره پیشنهادی|کامنت/);
+   assert.equal(q('[data-proposal-day="3"]').disabled,true);assert(!q('[data-proposal-day="1"]').checked);
+   assert.equal(q('.ea-proposals').hidden,true);assert.equal(q('.ea-claim').open,false);
+   q('[data-alignment-pane="questions"]').click();assert.equal(q('.ea-proposals').hidden,false);assert.equal(q('.ea-results').hidden,true);
+   if(process.env.BAMCO_COMPLETION_PREVIEW){
+    const html=()=> '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/report-ui.css"><link rel="stylesheet" href="/src/dropdowns.css"><link rel="stylesheet" href="/src/text-buttons.css"><body style="background:#fafcfb;padding:24px"><main id="assessmentDashboard" style="max-width:1100px;margin:auto"><section class="rd-alignment">'+q(panel).outerHTML+'</section></main></body></html>';
+    fs.writeFileSync(process.env.BAMCO_COMPLETION_PREVIEW,html());q('[data-alignment-pane="findings"]').click();fs.writeFileSync(process.env.BAMCO_COMPLETION_PREVIEW.replace('.html','-findings.html'),html());q('[data-alignment-pane="questions"]').click();
+   }
+   for(const day of [1,2]){const input=q('[data-proposal-day="'+day+'"]');input.checked=true;input.dispatchEvent(new completion.w.Event('change',{bubbles:true}))}
+   assert(!q('[data-proposal-approve]').disabled);const before=structuredClone(completion.row.snapshot.records);
    q('[data-proposal-approve]').click();q('[data-proposal-approve]')?.click();
    await until(()=>completion.approvals.length===1);
-   await until(()=>completion.w.BAMCO_ASSESSMENT.snapshot().records['drive:1:CR-0002']?.score===4);
-   assert.equal(completion.approvals[0].comment,'کامنت تأیید شده <script>literal</script>');
-   assert.equal(completion.row.snapshot.records['drive:1:CR-0002'].score,4);
-   assert(completion.w.BAMCO_ASSESSMENT.eligibleTests('drive').some(t=>t.id==='CR-0002'&&t.days.includes(1)));
+   await until(()=>completion.w.BAMCO_ASSESSMENT.snapshot().missions['alignment:general']?.assignments.length===2);
+   assert.deepEqual(completion.row.snapshot.records,before);
+   const added=completion.w.BAMCO_ASSESSMENT.eligibleTests('drive').find(t=>t.id==='CR-0002');assert(added.days.includes(1)&&added.days.includes(2));
+   assert.equal(completion.row.snapshot.records['drive:1:CR-0002'],undefined,'New questions remain unanswered');
   }finally{completion.close()}
   for(const options of [{admin:false},{admin:true,history:true}]){
    const viewer=await open({proposals,...options});
    try{viewer.find(run).click();await until(()=>viewer.calls.length);viewer.respond();await until(()=>viewer.find('.ea-proposal'));
-    assert(!viewer.find('[data-proposal-approve]'));assert(viewer.find('[data-proposal-comment]').disabled);assert.equal(viewer.approvals.length,0);
+    assert(!viewer.find('[data-proposal-approve]'));assert(viewer.find('[data-proposal-day]').disabled);assert.equal(viewer.approvals.length,0);
    }finally{viewer.close()}
   }
   console.log('PASS expert alignment UI: explicit requests, safe evidence, case persistence, opinion selection, stale scores, failed rerun, read-only history and empty states.');

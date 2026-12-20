@@ -191,10 +191,8 @@
   const {w,n,display}=ctx;
   const area=el('section',null,'ea-results');
   const counts=Object.fromEntries(verdicts.map(v=>[v,report.claims.filter(c=>c.verdict===v).length]));
-  const overall=counts.conflict?'conflicts':counts.partial?'mixed':(counts.insufficient||report.issues?.claims)?(counts.aligned?'unconfirmed':'none'):'agrees';
   const title=el('div',null,'ea-title');
-  title.append(el('h3',w('heading')),el('span',n(report.claims.length)+' '+w('total')));
-  const description=el('p',w(overall)+(ctx.provisional?' '+w('provisional'):''));
+  title.append(el('span',n(report.claims.length)+' '+w('total')));
   const summary=el('div',null,'ea-counts');
   const listing=el('div',null,'ea-list'),buttons=new Map();
   const reset=action(w('selectAll'),()=>filter(null),'ea-reset');reset.hidden=true;title.append(reset);
@@ -206,15 +204,15 @@
   for(const v of verdicts){
    const cell=action('',()=>filter(cell.getAttribute('aria-pressed')==='true'?null:v),'ea-'+v);
    cell.setAttribute('aria-pressed','false');cell.disabled=!counts[v];
-   cell.append(mark(v),el('span',w(v)),el('strong',n(counts[v])));
+   cell.append(el('span',w(v)),el('strong',n(counts[v])));
    buttons.set(v,cell);summary.append(cell);
   }
-  area.append(title,description,summary,listing);
+  area.append(title,summary,listing);
   const claims=report.claims.map((claim,i)=>({claim,index:i+1}));
   for(const v of verdicts)for(const {claim,index} of claims.filter(row=>row.claim.verdict===v)){
-   const card=el('article',null,'ea-claim ea-'+v);
+   const card=el('details',null,'ea-claim ea-'+v);
    card.dataset.verdict=v;
-   const header=el('div',null,'ea-heading');
+   const header=el('summary',null,'ea-heading');
    const badge=el('span',null,'ea-verdict');badge.append(mark(v),el('b',w(v)));
    header.append(el('span',n(index),'ea-index'),el('bdi','«'+display(claim.quote)+'»','report-user-text'),badge);
    card.append(header,el('p',display(claim.reason),'ea-reason'));
@@ -249,70 +247,84 @@
   return area;
  }
 
+
  function proposalCards(entry,op,ctx,state){
   const fa=ctx.language==='fa',zh=ctx.language==='zh',l=(f,e,z)=>fa?f:zh?z:e,n=ctx.n;
+  const display=window.BAMCO_ALIGNMENT_EVIDENCE.displayText(ctx.language,entry.tests,ctx.tx);
   const root=el('section',null,'ea-proposals');
-  const proposals=entry.report.proposals;
-  if(!Array.isArray(proposals)){
-   root.append(el('p',l('برای دریافت پیشنهاد سؤال، تحلیل را دوباره اجرا کنید.','Run a new analysis to receive question suggestions.','请重新分析以获取问题建议。'),'ea-status'));return root;
-  }
-  root.append(el('h3',l('از نظر ارزیاب تا تکمیل پرونده','From opinion to completed assessment','从意见到完善评估')));
-  root.append(el('p',l('سؤال، روز و نمره را بررسی کنید. فقط تأیید شما باعث ثبت در پرونده می‌شود.','Review the question, day and score. Only your approval writes them to the case.','请检查问题、日期和评分。仅在您确认后才会写入档案。'),'ea-proposal-intro'));
+  const proposals=[...new Map((entry.report.proposals||[]).filter(p=>p&&typeof p.questionId==='string').map(p=>[p.questionId,p])).values()];
   state.proposalDrafts??=new Map();
-  for(const [index,p] of proposals.entries()){
-   if(!p||typeof p.questionId!=='string'||typeof p.title!=='string'||!Array.isArray(p.options))continue;
-   const key=op.id+':'+entry.at+':'+index;
-   if(!state.proposalDrafts.has(key))state.proposalDrafts.set(key,{day:p.day,score:p.score,comment:p.comment||'',performed:false,requestId:crypto.randomUUID()});
-   const draft=state.proposalDrafts.get(key),card=el('article',null,'ea-proposal');card.dataset.proposal=String(index);
-   const head=el('div',null,'ea-proposal-head');
-   head.append(el('span',l('پیشنهاد ','Suggestion ','建议 ')+n(index+1),'ea-proposal-number'),el('span',p.existing?l('تکمیل پاسخ موجود','Complete existing question','完善已有问题'):l('افزودن از بانک سؤال','Add from question bank','从题库添加'),'ea-proposal-badge'));
-   card.append(head,el('blockquote',ctx.tx(p.quote)),el('small',[p.criterion,p.subcriterion].filter(Boolean).map(ctx.tx).join(' · ')),el('h4',ctx.tx(p.title)),el('p',ctx.tx(p.reason)));
-   const grid=el('div',null,'ea-proposal-fields');
-   const dayLabel=el('label',l('روز پیشنهادی','Suggested day','建议日期')),day=el('select');day.dataset.proposalDay='';
-   for(const option of p.options){const route=p.days?.find(d=>d.day===option.day)?.route||'';const o=el('option',option.day===null?l('بدون روز؛ ارزیابی استاتیک','No day · static assessment','无日期 · 静态评估'):l('روز ','Day ','第 ')+n(option.day)+(route?' · '+ctx.tx(route):''));o.value=option.day===null?'':String(option.day);day.append(o)}
-   if(!p.options.length){day.append(el('option',l('ابتدا برنامه روز آزمون را تکمیل کنید','Complete the test-day programme first','请先完善测试日程')));day.disabled=true}
-   day.value=draft.day===null?'':String(draft.day);day.onchange=()=>{draft.day=day.value===''?null:Number(day.value);draft.performed=false;performed.checked=false;update()};
-   dayLabel.append(day,el('small',ctx.tx(p.dayReason)));grid.append(dayLabel);
-   const scoreLabel=el('label',l('نمره پیشنهادی · قابل بازبینی','Suggested score · reviewable','建议评分 · 可修改')),score=el('select');score.dataset.proposalScore='';
-   let o=el('option',l('بدون نمره؛ نیازمند ارزیابی','Unrated · needs evaluation','未评分 · 需要评估'));o.value='';score.append(o);
-   for(let v=1;v<=10;v++){o=el('option',n(v));o.value=String(v);score.append(o)}
-   score.value=draft.score===null?'':String(draft.score);score.onchange=()=>{draft.score=score.value===''?null:Number(score.value);draft.performed=false;performed.checked=false;update()};
-   scoreLabel.append(score,el('small',ctx.tx(p.scoreReason)));grid.append(scoreLabel);card.append(grid);
-   const label=el('label',l('کامنت شما','Your comment','您的备注'),'ea-proposal-comment'),comment=el('textarea');comment.rows=3;comment.maxLength=12000;comment.value=draft.comment;comment.dataset.proposalComment='';comment.oninput=()=>{draft.comment=comment.value};label.append(comment);card.append(label);
-   const performed=el('input');performed.type='checkbox';performed.checked=draft.performed;performed.dataset.proposalPerformed='';
-   const check=el('label',null,'ea-proposal-confirm');check.append(performed,el('span',l('تأیید می‌کنم آزمون انجام شده و نمرهٔ انتخابی مورد تأیید من است.','I confirm the test was performed and I approve the selected score.','我确认测试已完成并认可所选评分。')));performed.onchange=()=>{draft.performed=performed.checked;update()};
-   const status=el('p',null,'ea-proposal-status');status.setAttribute('role','status');
-   const button=action(l('تأیید و ثبت در همین پرونده','Approve and save to this case','确认并保存到此档案'),submit,'primary');button.dataset.proposalApprove='';
-   const readonly=ctx.readOnly||window.BAMCO_PORTAL?.user?.admin!==true;
-   if(readonly){card.append(el('p',l('ثبت پیشنهاد فقط با تأیید مدیر سامانه و در پروندهٔ فعال امکان‌پذیر است.','Only the administrator can approve proposals in active cases.','仅管理员可在活动档案中确认建议。'),'ea-status'))}
-   else card.append(check,button);
-   card.append(status);root.append(card);update();
-   function update(){
-    const done=draft.done;
-    check.hidden=draft.score===null;
-    for(const field of [day,score,comment,performed])field.disabled=readonly||draft.pending||done||field===day&&!p.options.length;
-    button.disabled=readonly||draft.pending||done||!p.options.length||draft.score!==null&&!draft.performed;
-    status.textContent=done?l('با تأیید شما در پرونده ثبت شد.','Saved to the case with your approval.','已按您的确认保存至档案。'):draft.pending?l('در حال ثبت…','Saving…','正在保存…'):draft.error||'';
-   }
-   async function submit(){
-    if(button.disabled||!ctx.sameSession())return;
-    draft.pending=true;draft.error='';update();
-    try{
-     await window.BAMCO_CASES.approveSuggestion({caseId:ctx.caseId,requestId:draft.requestId,opinionId:op.id,opinionRevision:op.revision,
-      questionId:p.questionId,questionVersion:p.questionVersion,day:draft.day,score:draft.score,comment:draft.comment,performed:draft.performed,confirmed:true});
-     draft.done=true;
-    }catch(error){
-     const specific={case_closed:l('پرونده مختومه است؛ چیزی ثبت نشد.','The case is closed; nothing was saved.','档案已关闭，未保存。'),
-      opinion_changed:l('نظر ارزیاب تغییر کرده؛ تحلیل را دوباره اجرا کنید.','The opinion changed; run a new analysis.','意见已更改，请重新分析。'),
-      question_changed:l('سؤال بانک تغییر کرده؛ تحلیل را دوباره اجرا کنید.','The bank question changed; run a new analysis.','题库问题已更改，请重新分析。'),
-      slot_unavailable:l('روز یا وضعیت پاسخ تغییر کرده؛ تحلیل را دوباره اجرا کنید.','The day or answer changed; run a new analysis.','日期或答复已更改，请重新分析。')};
-     draft.error=specific[error.message]||l('ثبت انجام نشد. داده‌های پرونده را تازه‌سازی و دوباره بررسی کنید.','Not saved. Refresh the case and review again.','未保存。请刷新档案并重新检查。');
-    }finally{draft.pending=false;update()}
-   }
+  const roadLabels={urban:l('شهری','Urban','城市'),rural:l('برون‌شهری','Interurban','城际'),hot:l('گرمسیری','Hot climate','高温'),mountain:l('کوهستانی','Mountain','山区'),offroad:l('خاکی / آفرود','Off-road','越野')};
+  const status=el('p',l('دریافت روزها…','Loading days…','正在加载日期…'),'ea-status');status.setAttribute('role','status');root.append(status);
+  const live=()=>root.isConnected&&ctx.sameSession();
+  async function load(){
+   if(!proposals.length){paint([]);return}
+   if(ctx.readOnly){paint(proposals.map(p=>({id:p.questionId,...p})));return}
+   try{
+    const {data,error}=await window.BAMCO_PORTAL.rpc('bamco_alignment_proposals',{case_id:ctx.caseId,question_ids:proposals.map(p=>p.questionId)});
+    if(error||!Array.isArray(data?.bank))throw Error('load');
+    if(live())paint(data.bank,data.days||[],data.canApprove===true&&data.active===true);
+   }catch{if(live()){status.textContent=l('روزها دریافت نشد.','Could not load days.','无法加载日期。');root.append(action(l('تلاش دوباره','Retry','重试'),()=>{root.replaceChildren(status);load()}))}}
   }
-  for(const item of entry.report.missingQuestions||[]){const card=el('article',null,'ea-proposal ea-proposal-missing');card.append(el('strong',l('سؤال مناسب در بانک پیدا نشد','No suitable bank question found','题库中未找到合适的问题')),el('blockquote',ctx.tx(item.quote)),el('p',ctx.tx(item.reason)));root.append(card)}
-  if(!proposals.length&&!entry.report.missingQuestions?.length)root.append(el('p',l('پیشنهاد تکمیلی برای این نظر وجود ندارد.','No completion suggestions for this opinion.','此意见暂无补充建议。')));
-  return root;
+  function paint(bank,days=[],canApprove=false){
+   root.replaceChildren();
+   if(!Array.isArray(entry.report.proposals)){root.append(el('p',l('تحلیل مجدد','Run again','重新分析'),'ea-empty'));return}
+   for(const [index,p] of proposals.entries()){
+    const q=bank.find(q=>q.id===p.questionId),key=op.id+':'+entry.at+':'+p.questionId;
+    if(!state.proposalDrafts.has(key))state.proposalDrafts.set(key,{days:new Set(),requestId:crypto.randomUUID()});
+    const draft=state.proposalDrafts.get(key),card=el('details',null,'ea-proposal');card.open=index===0;card.dataset.proposal=String(index);
+    const head=el('summary',null,'ea-proposal-head'),names=el('div');
+    names.append(el('small',[q?.criterion||p.criterion,q?.subcriterion||p.subcriterion].filter(Boolean).map(display).join(' / ')),el('h4',display(q?.title||p.title)));
+    head.append(el('span',n(index+1),'ea-proposal-number'),names);card.append(head);
+    const tags=el('div',null,'ea-road-tags');
+    for(const road of q?.roadIds||p.roadIds||[]){const tag=el('span',roadLabels[road]||road);tag.dataset.road=road;tags.append(tag)}
+    if(!tags.childElementCount)tags.append(el('span',l('ایستا / همه مسیرها','Stationary / all routes','静态 / 所有路线')));
+    card.append(tags);
+    if(q?.profile||q?.method){const info=el('details',null,'ea-question-info');info.append(el('summary',l('اطلاعات سؤال','Question details','问题详情')));
+     if(q.profile)info.append(el('p',display(q.profile)));if(q.method)info.append(el('p',display(q.method)));card.append(info)}
+    const options=(q?.options||[]).filter(o=>Number.isInteger(o.day));
+    const available=options.filter(o=>!o.existing&&!o.answered),allowed=new Set(available.map(o=>o.day));
+    for(const day of draft.days)if(!allowed.has(day))draft.days.delete(day);
+    const fields=el('fieldset',null,'ea-day-picker');fields.append(el('legend',l('روزهای نمایش سؤال','Question days','显示日期')));
+    const grid=el('div',null,'ea-day-grid'),inputs=[];
+    for(const option of options){
+     const planned=days.find(d=>d.day===option.day)||p.days?.find(d=>d.day===option.day)||{},label=el('label',null,'ea-day-choice'),input=el('input');
+     input.type='checkbox';input.value=String(option.day);input.dataset.proposalDay=String(option.day);input.checked=draft.days.has(option.day);
+     const occupied=option.existing||option.answered;
+     const text=el('span');text.append(el('b',l('روز ','Day ','第 ')+n(option.day)),el('small',display(planned.route||planned.road||'')));
+     label.append(input,text);if(occupied){label.classList.add('is-existing');label.append(el('em',l('موجود','Existing','已有')))}
+     input.onchange=()=>{if(input.checked)draft.days.add(option.day);else draft.days.delete(option.day);draft.requestId=crypto.randomUUID();draft.error='';update()};
+     grid.append(label);inputs.push({input,occupied});
+    }
+    fields.append(grid);card.append(fields);
+    const footer=el('div',null,'ea-proposal-footer'),count=el('span',null,'ea-selected-days');
+    const selectAll=action(l('انتخاب همه','Select all','全选'),()=>{available.forEach(o=>draft.days.add(o.day));draft.requestId=crypto.randomUUID();update()},'ea-select-days');
+    const button=action(l('تأیید و افزودن','Confirm and add','确认添加'),submit,'primary');button.dataset.proposalApprove='';
+    const message=el('p',null,'ea-proposal-status');message.setAttribute('role','status');
+    footer.append(count);if(canApprove&&available.length)footer.append(selectAll,button);
+    card.append(footer,message);root.append(card);update();
+    function update(){
+     for(const {input,occupied} of inputs){input.disabled=!canApprove||occupied||draft.pending||draft.done;input.checked=draft.days.has(Number(input.value))}
+     count.textContent=draft.days.size?n(draft.days.size)+' '+l('روز انتخاب‌شده','days selected','个已选日期'):'';
+     button.disabled=!canApprove||draft.pending||draft.done||!draft.days.size;selectAll.disabled=!!(draft.pending||draft.done);
+     message.textContent=draft.done?l('به فهرست سؤالات اضافه شد.','Added to the question list.','已添加至问题列表。'):draft.pending?l('در حال ثبت…','Saving…','正在保存…'):draft.error||(!q?l('سؤال تغییر کرده؛ تحلیل مجدد.','Question changed; run again.','问题已更改，请重新分析。'):!options.length?l('روز سازگار وجود ندارد.','No matching day.','无匹配日期。'):'');
+    }
+    async function submit(){
+     if(button.disabled||!ctx.sameSession())return;
+     draft.pending=true;draft.error='';update();
+     try{
+      await window.BAMCO_CASES.approveSuggestion({caseId:ctx.caseId,requestId:draft.requestId,opinionId:op.id,opinionRevision:op.revision,
+       questionId:q.id,questionVersion:q.version||q.questionVersion,days:[...draft.days].sort((a,b)=>a-b),confirmed:true});
+      draft.done=true;
+     }catch(error){draft.error=l('ثبت نشد؛ روزها را تازه‌سازی کنید.','Not saved; refresh the days.','未保存，请刷新日期。')}
+     finally{draft.pending=false;update()}
+    }
+   }
+   if(entry.report.missingQuestions?.length){const missing=el('details',null,'ea-unmatched');missing.append(el('summary',l('بدون سؤال مرتبط','No matching question','无匹配问题')+' · '+n(entry.report.missingQuestions.length)));
+    for(const item of entry.report.missingQuestions)missing.append(el('p',display(item.quote)));root.append(missing)}
+   if(!proposals.length&&!entry.report.missingQuestions?.length)root.append(el('p',l('پیشنهادی وجود ندارد.','No suggestions.','暂无建议。'),'ea-empty'));
+  }
+  queueMicrotask(load);return root;
  }
  async function mount(host,ctx){
   const {view,caseId,language,active,sameSession,readOnly,t}=ctx;
@@ -342,7 +354,7 @@
   const stamp=ctx.bankPrompt?fingerprint([language,stampRules,evidence]):states.get(view)?.stamp||'';
   let state=states.get(view);
   if(!state||state.stamp!==stamp){
-   state={stamp,temporary:new Map(),selected:state?.selected,proposalDrafts:state?.proposalDrafts,message:''};
+   state={stamp,temporary:new Map(),selected:state?.selected,proposalDrafts:state?.proposalDrafts,pane:state?.pane||'findings',message:''};
    states.set(view,state);
   }
   const keys=entries.map(opinionKey);
@@ -399,8 +411,17 @@
     if(notice)output.append(el('p',notice,'ea-stale ea-verification'));
     if(readOnly&&state.temporary.has(storageKey(entries[index])))output.append(el('p',w('temporary'),'ea-stale'));
     const display=window.BAMCO_ALIGNMENT_EVIDENCE.displayText(language,entry.tests,ctx.tx);
-    output.append(results(entry.report,savedRefs,{...ctx,w,display,tx:value=>display(ctx.tx(value)),provisional:entry.provisional}));
-    output.append(proposalCards(entry,op,ctx,state));
+    const tabs=el('div',null,'ea-view-tabs');tabs.setAttribute('role','tablist');
+    const panes=el('div',null,'ea-view-panes');
+    const findings=results(entry.report,savedRefs,{...ctx,w,display,tx:value=>display(ctx.tx(value)),provisional:entry.provisional});
+    const proposed=proposalCards(entry,op,ctx,state);
+    const names=language==='fa'?['تطبیق نظر','سؤال‌های پیشنهادی']:language==='zh'?['意见核对','建议问题']:['Opinion review','Suggested questions'];
+    const list=[['findings',findings,names[0],entry.report.claims.length],['questions',proposed,names[1],entry.report.proposals?.length||0]];
+    const controls=[];
+    function switchPane(key){state.pane=key;for(const [id,panel] of list)panel.hidden=id!==key;for(const b of controls){b.setAttribute('aria-selected',String(b.dataset.alignmentPane===key));b.tabIndex=b.dataset.alignmentPane===key?0:-1}}
+    for(const [key,panel,label,count] of list){const b=action('',()=>switchPane(key),'ea-view-tab');b.dataset.alignmentPane=key;b.id='ea-tab-'+key;b.setAttribute('role','tab');b.setAttribute('aria-controls','ea-pane-'+key);b.append(el('span',label),el('b',ctx.n(count)));controls.push(b);tabs.append(b);panel.id='ea-pane-'+key;panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',b.id);panes.append(panel)}
+    tabs.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const index=e.key==='Home'?0:e.key==='End'?1:state.pane==='findings'?1:0;switchPane(list[index][0]);controls[index].focus()};
+    switchPane(state.pane);output.append(tabs,panes);
    }
   }
   state.repaint=paint;

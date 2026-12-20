@@ -1181,6 +1181,7 @@ function suggestions(){
 }
 // Bind each download to the exact result on screen, even for an archived
 // assessment or when a later rerun fails. The workbook never requests inference.
+function reviewDownloadIcon(){return '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="5" width="29" height="36" rx="8" fill="#d5ecdf" stroke="#6e9d85" stroke-width="1.7"/><path d="M28 5v8a3 3 0 0 0 3 3h6" fill="#f5fbf7" stroke="#6e9d85" stroke-width="1.7"/><path d="M15 20h15M15 25h8M15 30h6" stroke="#8bb29c" stroke-width="2" stroke-linecap="round"/><circle cx="34" cy="35" r="11" fill="#f0e5f7" stroke="#b69bca" stroke-width="1.5"/><path d="M34 29v11m-4-4 4 4 4-4" fill="none" stroke="#806098" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
 function reviewCaption(kind,entry,details){
  const v=view,language=lang(),name=title(),section=t(v.mode);
  const header=document.createElement('div');
@@ -1190,16 +1191,15 @@ function reviewCaption(kind,entry,details){
   language==='fa'?'fa-IR':language,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'}
  ).format(date):'';
  header.innerHTML='<strong>'+esc(t('lastAnalysis'))+'</strong><time>'+esc(at)+'</time>'+
-  '<button type="button" class="secondary" data-review-excel="'+kind+'">'+icon('workbook')+'<span></span></button>'+
+  '<button type="button" class="rd-review-download" data-review-excel="'+kind+'" aria-label="'+esc(t('reviewExcel'))+'" title="'+esc(t('reviewExcel'))+'">'+reviewDownloadIcon()+'</button>'+
   '<span role="status"></span>';
  if(at)header.querySelector('time').dateTime=date.toISOString();
- const btn=header.querySelector('button'),label=btn.querySelector('span'),status=header.lastElementChild;
- label.textContent=t('reviewExcel');
+ const btn=header.querySelector('button'),status=header.lastElementChild;
  const active=()=>btn.isConnected&&current(v)&&v.tab===kind&&v.mode===(api.reportMode()||'all')&&
   lang()===language&&document.body.dataset.view==='results';
  btn.onclick=async()=>{
   if(btn.disabled||!active())return;
-  btn.disabled=true;label.textContent=t('scoreExcelWait');status.textContent='';
+  btn.disabled=true;btn.setAttribute('aria-busy','true');btn.setAttribute('aria-label',t('scoreExcelWait'));status.textContent='';
   try{
    const Excel=await window.BAMCO_EXCEL.load();
    if(!active())return;
@@ -1213,7 +1213,7 @@ function reviewCaption(kind,entry,details){
   }catch{
    if(active())status.textContent=t('scoreExcelFailed');
   }finally{
-   btn.disabled=false;label.textContent=t('reviewExcel');
+   btn.disabled=false;btn.removeAttribute('aria-busy');btn.setAttribute('aria-label',t('reviewExcel'));
   }
  };
  return header;
@@ -1225,7 +1225,8 @@ function reviewStudio(illustration,field,controls){
 function alignmentPanel(){
  const field=promptField('expert_opinion','rdAlignmentPrompt');
  const controls=`<div class="report-actions">${button(t('send'),'data-alignment-run','primary',true)}</div>`;
- const panel=reviewStudio('alignment',field,controls);
+ const label=lang()==='fa'?'پرامپت تحلیل':lang()==='zh'?'分析提示词':'Analysis prompt';
+ const panel='<div class="ea-workbench"><details class="ea-prompt-disclosure"><summary>'+label+'</summary>'+field+'</details>'+controls+'</div>';
  return card(t('alignment'),`<div data-alignment-panel data-no-translate>${panel}<div data-alignment-output></div></div>`,'technical','rd-analysis rd-alignment');
 }
 function technical(){

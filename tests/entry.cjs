@@ -482,7 +482,7 @@ function caseActions(doc,visible){
     assert.equal(doc.querySelector('#caseMinutes .gate-cta').textContent,'فرم خام، بارگذاری و دریافت');
     gates[2].click();assert.equal(doc.body.dataset.view,'setup');
     caseActions(doc,false);
-    assert.equal(doc.querySelectorAll('#vehicleForm > .formgrid > .field:not([hidden])').length,kind==='drive'||kind==='durability'?7:6);
+    assert.equal(doc.querySelectorAll('#vehicleForm > .formgrid > .field:not([hidden])').length,kind==='drive'||kind==='durability'?6:5);
     assert.equal(doc.getElementById('driveKm').closest('.field').hidden,kind!=='drive');
     assert.equal(doc.querySelector('.durability-planner-setup').hidden,kind!=='durability');
     if(kind==='durability'){
@@ -495,7 +495,7 @@ function caseActions(doc,visible){
       const shares=[...doc.querySelectorAll('[id^=share-]')];
       assert(shares.every(el=>el.readOnly));
       assert.deepEqual(shares.map(el=>el.value),['۲۵','۴۰','۲۵','۰','۱۰']);
-      doc.getElementById('twoDiff').value='yes';doc.getElementById('twoDiff').dispatchEvent(new typed.w.Event('change',{bubbles:true}));
+      doc.getElementById('driveType').value='AWD';doc.getElementById('driveType').dispatchEvent(new typed.w.Event('change',{bubbles:true}));
       assert.deepEqual(shares.map(el=>el.value),['۲۵','۴۰','۱۵','۲','۱۸']);
       assert.equal(doc.getElementById('cap-mountain').value,'۴۰۰');
       for(const value of ['9000','51000','35000']){target.value=value;update(target);assert.equal(target.value,value)}

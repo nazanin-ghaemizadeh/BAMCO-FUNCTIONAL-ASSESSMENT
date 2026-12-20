@@ -7,17 +7,18 @@ const scoreWords=['','غیرقابل قبول','بحرانی','بسیار ضعی
 const planner=window.BAMCO_DURABILITY_PLANNER;
 const defaultConfig={vclass:'M1',body:'Sedan',power:'ICE',gear:'Automatic',driveType:'FWD',twoDiff:'no',driveKm:DB.driveDays.reduce((sum,day)=>sum+day.km,0),durKm:5000,durDays:20,startOdo:5000,durabilityPlannerVersion:2};
 const fuelKeys=['urban','nonUrban','combined'];
-const vehicleKeys=['vclass','body','power','gear','driveType','twoDiff'];
+const vehicleKeys=['vclass','body','power','gear','driveType'];
 let caseType=null,startAfterSetup=false,liveDurabilitySettings=null,liveDriveSettings=null,phaseSettingsNotice='';
 const phases=window.BAMCO_DURABILITY_PHASES;
 const phaseView=()=>Boolean(phases)&&state.tab==='durability'&&['phases','phase','phaseScores'].includes(dayScreen);
 const hasDurabilitySetup=()=>!caseType||caseType==='durability';
 const caseMode=()=>caseType==='static'?'supplementary':caseType;
+const driveProfile=drive=>['AWD','4WD'].includes(drive)?'yes':'no';
 function normalizeConfig(config={},complete=false){
  const range=config.durabilitySettings?.range||planner.defaultRange;
  const defaultTarget=range.min+Math.max(0,Math.min((range.max-range.min)/range.step,Math.round((35000-range.min)/range.step)))*range.step;
  const result={...defaultConfig,...(caseType==='durability'?{durKm:defaultTarget}:{}),...config,routeCaps:{...config.routeCaps}};
- const days=caseType==='drive'&&!readOnly&&liveDriveSettings?.days||config.driveDays||DB.driveDays;
+ const days=assessmentFreeze?.driveDays||caseType==='drive'&&!readOnly&&liveDriveSettings?.days||config.driveDays||DB.driveDays;
  const resolvedDays=days.map(day=>planner.driveDay(day,planner.driveLegs(day).map(leg=>{
   const source=caseType==='drive'&&!readOnly&&DB.roadCatalog.find(route=>route.id===leg.roadId?.replace(/:reverse$/,''));
   if(!source)return leg;
@@ -27,7 +28,8 @@ function normalizeConfig(config={},complete=false){
  })));
  if(config.driveDays||caseType==='drive')result.driveDays=resolvedDays;
  result.driveKm=planner.precision(resolvedDays.reduce((sum,day)=>sum+day.km,0));
- if(config.twoDiff===undefined)result.twoDiff=['AWD','4WD'].includes(result.driveType)?'yes':'no';
+ if(!config.driveType&&config.twoDiff==='yes')result.driveType='4WD';
+ if(!readOnly||assessmentFreeze||config.twoDiff===undefined)result.twoDiff=driveProfile(result.driveType);
  if(complete&&config.durDays!==undefined&&!config.durabilityPlannerVersion)result.durabilityPlannerVersion=0;
  return result;
 }
@@ -35,6 +37,15 @@ function twoDifferentials(){return conf().twoDiff==='yes'}
 const questionDefaults={questionStatus:'all',scoreFilter:'',evidenceFilter:''};
 const state={config:{...defaultConfig},tab:'setup',driveDay:1,durDay:1,category:'همه',query:'',loadFilter:'',roadFilter:'',...questionDefaults,page:0,records:{},mileage:{drive:{},durability:{}},setupComplete:false};
 function sourceFields(t){return {load:(t.loadConditions??window.BAMCO_WORKBOOK?.tests[t.sourceId]?.loads??[]).join(" / ")}}
+let activeBank=DB.tests,assessmentFreeze=null,blockedEquipment=null;
+function selectBank(data){
+ assessmentFreeze=readOnly?data.assessmentFreeze:null;
+ blockedEquipment=data.blockedEquipment;
+ activeBank=readOnly&&!assessmentFreeze?DB.tests:window.BAMCO_ASSESSMENT_RULES?.context?.({assessmentFreeze})?.tests||DB.tests;
+ testById.clear();
+ for(const test of activeBank)testById.set(test.id,test);
+ categories.splice(0,categories.length,...new Set(activeBank.map(x=>x.cat)));
+}
 const categories=[...new Set(DB.tests.map(x=>x.cat))];
 const testById=new Map(DB.tests.map(x=>[x.id,x]));
 const lookupTest=testById.get.bind(testById);testById.get=id=>lookupTest(id)||lookupTest(String(id).split('@')[0])||staticCustomTests().find(t=>t.id===id);
@@ -46,7 +57,7 @@ const number=n=>numberFormats[window.BAMCO_I18N?.language==='fa'||!window.BAMCO_
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fa=s=>(window.BAMCO_I18N?.plainHeh?.(s)??String(s||'').replace(/\u0629/g,'ه')).replace(/ي/g,'ی').replace(/ك/g,'ک');
 let cloudSave, readOnly = false, dayScreen = 'days';
-function snapshot(){return {config:state.config,records:state.records,mileage:state.mileage,setupComplete:state.setupComplete,missions:state.missions||{},durabilitySchedule:state.durabilitySchedule,checkpointAssignments:state.checkpointAssignments||{}}}
+function snapshot(){return {...(assessmentFreeze?{assessmentFreeze}:{}),...(blockedEquipment?{blockedEquipment}:{}),config:state.config,records:state.records,mileage:state.mileage,setupComplete:state.setupComplete,missions:state.missions||{},durabilitySchedule:state.durabilitySchedule,checkpointAssignments:state.checkpointAssignments||{}}}
 function save(data=snapshot()){if(readOnly)return false;if(cloudSave){cloudSave(data);return true}try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){toast('حافظه مرورگر پر شده است؛ نسخه پشتیبان بگیرید.');return false}}
 // Only the active editing screen owns these changes. Navigation drops the overlay.
 let draft = null, caseGeneration = 0, liveScores = false;
@@ -112,12 +123,14 @@ let tm;function toast(s){const t=byId('toast');t.textContent=s;t.classList.remov
 function conf(){return state.config}
 function parts(s){return String(s||'').split(/\s*\/\s*|\s*\|\s*/).map(x=>x.trim()).filter(Boolean)}
 function allowed(rule,value){if(Array.isArray(rule))return rule.includes(String(value));if(rule==='None')return false;if(!rule||rule==='All')return true;return parts(rule).includes(String(value))}
-function applicable(t){const v=t.vehicle||{},c=conf();return allowed(v.cls,c.vclass)&&allowed(v.body,c.body==='Station Wagon'?'Station':c.body)&&allowed(v.power,c.power)&&allowed(v.gear,c.gear)&&allowed(v.drive,c.driveType)}
+function applicable(t){
+ if((!readOnly||assessmentFreeze)&&window.BAMCO_ASSESSMENT_RULES?.applicable)return window.BAMCO_ASSESSMENT_RULES.applicable(t,conf(),snapshot());
+ const v=t.vehicle||{},c=conf();return allowed(v.cls,c.vclass)&&allowed(v.body,c.body==='Station Wagon'?'Station':c.body)&&allowed(v.power,c.power)&&allowed(v.gear,c.gear)&&allowed(v.drive,c.driveType)}
 function staticCustomTests(){return (mission('supplementary:general').customTests||[]).map(t=>({...t,scope:['supplementary']}))}
 function candidates(tab){
  const all=tab==='comprehensive';
- const bank=all||tab==='supplementary'?[...DB.tests,...staticCustomTests()]:DB.tests;
- return bank.filter(t=>(readOnly||t.active!==false)&&(all||(window.BAMCO_ASSESSMENT_RULES?.scopeFor(t)||t.scope).includes(tab))&&applicable(t));
+ const bank=all||tab==='supplementary'?[...activeBank,...staticCustomTests()]:activeBank;
+ return bank.filter(t=>((readOnly&&!assessmentFreeze)||t.active!==false)&&(all||((!assessmentFreeze&&window.BAMCO_ASSESSMENT_RULES?.scopeFor(t))||t.scope).includes(tab))&&applicable(t));
 }
 function setupProfileConfig(twoDiff=conf().twoDiff){
  if(caseType!=='durability')return {...conf(),twoDiff};
@@ -143,7 +156,7 @@ function syncPhaseSettings(){
  state.config=result.snapshot.config;state.missions=result.snapshot.missions;state.durabilitySchedule=result.snapshot.durabilitySchedule;phaseSettingsNotice=result.notice;
 }
 
-function activeRoutes(){const a=DB.routes.filter(r=>(conf().body==='Off-road'||conf().driveType==='4WD')||(!/خارج.?جاده|خاکی/i.test(r.name)));const total=a.reduce((v,x)=>v+Math.max(0,x.durShare),0);return a.map(x=>({...x,share:x.durShare/total}))}
+function activeRoutes(){const a=DB.routes.filter(r=>twoDifferentials()||(!/خارج.?جاده|خاکی/i.test(r.name)));const total=a.reduce((v,x)=>v+Math.max(0,x.durShare),0);return a.map(x=>({...x,share:x.durShare/total}))}
 function dayCategoryPlan(){
  if(!hasDurabilitySetup())return [];
  if(state.durabilitySchedule)return phases?phases.normalize(state.durabilitySchedule,conf()):state.durabilitySchedule;
@@ -186,7 +199,8 @@ function dayCheckpoints(day,plan,actualOnly=false){
 function checksOnPlan(plan){return new Map(plan.map(p=>[p.day,dayCheckpoints(p.day,plan).map(c=>c.percent)]))}
 function durabilityTestsForDay(day,plan){
  const checks=phases?[]:dayCheckpoints(day,plan,Object.hasOwn(state.mileage.durability,day)),items=[];
- for(const c of checks)for(const t of candidates('durability'))if(t.routeIds?.length?t.routeIds.includes(c.routeId):t.stationary){
+ const eligible=candidates('durability');
+ for(const c of checks)for(const t of eligible)if(t.routeIds?.length?t.routeIds.includes(c.routeId):t.stationary){
   const name=planner.routes.find(r=>r.id===c.routeId)?.name||c.routeId;
   const clone={...t,id:t.id+'@'+c.routeId+'-'+c.quarter,baseId:t.id,checkpoint:c,name:t.name+' · '+c.percent+'٪ · '+name+' · '+(t.stationary?'حین توقف':'حین حرکت')};
   testById.set(clone.id,clone);items.push(clone);
@@ -195,8 +209,15 @@ function durabilityTestsForDay(day,plan){
  const prefix='durability:'+day+':';
  for(const [key,record] of Object.entries(state.records)){
   if(!key.startsWith(prefix)||!(record.score||record.note||record.photo))continue;
-  const id=key.slice(prefix.length),base=lookupTest(phases?id.split('@')[0]:id),test=base?{...base,id}:null;
-  if(test&&(readOnly||test.active!==false)&&applicable(test)&&!items.some(item=>item.id===id)){testById.set(id,test);items.push(test);}
+  const id=key.slice(prefix.length),base=lookupTest(id.split('@')[0]);
+  if(!base||!eligible.includes(base)||items.some(item=>item.id===id))continue;
+  if(id!==base.id){
+   // Non-phased checkpoints are accounted for by the current assignments above.
+   const match=id.match(/@([a-z]+)-[1-4]$/);
+   if(!phases||!match||id!==base.id+match[0]||!(base.routeIds?.length?base.routeIds.includes(match[1]):base.stationary))continue;
+  }
+  const test=id===base.id?base:{...base,id};
+  testById.set(id,test);items.push(test);
  }
  return items;
 }
@@ -237,6 +258,7 @@ function readSetup(){
  const config={...conf()};
  if(caseType==='durability'&&liveDurabilitySettings)config.durabilitySettings={...liveDurabilitySettings,phaseCount:phaseCount()};
  for(const key of vehicleKeys)config[key]=byId(key).value;
+ config.twoDiff=driveProfile(config.driveType);
  if(!hasDurabilitySetup())return config;
  Object.assign(config,{durabilityPlannerVersion:2,durKm:num(byId('durKm').value),routeCaps:{},routeShares:{},startCity:byId('startCity').value,endCity:byId('endCity').value});
  for(const route of planner.routes){config.routeCaps[route.id]=num(byId('cap-'+route.id).value);config.routeShares[route.id]=num(byId('share-'+route.id).value);}
@@ -461,7 +483,7 @@ function bedValue(value,signed=false){
 }
 function showBedMeasurements(){
  const panel=byId('bedMeasurements');
- panel.hidden=!hasBed({body:byId('body').value,driveType:byId('driveType').value,twoDiff:byId('twoDiff').value});
+ panel.hidden=!hasBed({body:byId('body').value,driveType:byId('driveType').value,twoDiff:driveProfile(byId('driveType').value)});
  for(const input of panel.querySelectorAll('input'))input.disabled=panel.hidden||readOnly;
 }
 function bedNumber(field){
@@ -868,6 +890,36 @@ function reviewContext(){
  const section=dayScreen,origin=scoreContext()?.key;
  const valid=()=>generation===caseGeneration&&state.tab===start&&dayScreen===section&&scoreContext()?.key===origin;
  const canChange=row=>valid()&&!readOnly&&tabs.includes(row.tab);
+ function history(rows){
+  if(!valid()||!tabs.length||(readOnly&&!assessmentFreeze))return [];
+  // Match a whole occurrence, not just its question ID. One day can fall out of
+  // scope while a score for the same question on another day is still current.
+  const current=new Set((rows??tabs.flatMap(reviewRows)).map(row=>row.recordKey));
+  const bank=new Map(activeBank.map(test=>[test.bankId||test.id,test]));
+  const rules=window.BAMCO_ASSESSMENT_RULES,retained=[];
+  for(const [key,record] of Object.entries(state.records)){
+   if(current.has(key)||!validScore(record?.score)||state.missions?.[omissionKey]?.[key])continue;
+   const [tab,period,id]=key.split(':');
+   if(!tabs.includes(tab)||!id||/^custom-/i.test(id))continue;
+   const day=/^\d+$/.test(period)?Number(period):null;
+   const phase=/^phase-\d+$/.test(period)?Number(period.slice(6)):null;
+   const base=id.split('@')[0],[bankId,token='']=base.split('~');
+   const test=bank.get(bankId);
+   let name=test?.name,reason='unknown';
+   if(test){
+    if(test.id!==base){
+     reason='replaced';
+     name=test.meaningHistory?.find(entry=>entry.token===token)?.name;
+    }else if(test.active===false)reason='inactive';
+    else if(tab!=='comprehensive'&&!((!assessmentFreeze&&rules?.scopeFor(test))||test.scope||[]).includes(tab))reason='mode';
+    else if(rules?.equipmentBlocked?.(test,snapshot()))reason='equipment';
+    else if(!applicable(test))reason='vehicle';
+    else reason=phase?'phase':'day';
+   }
+   retained.push({key,id,tab,day,phase,reason,name:name||record.name||bankId,score:num(record.score),note:record.note||''});
+  }
+  return retained;
+ }
  function includeDefinition(row){
   // A newly authored question can still be in the current page draft.
   if(!row.custom&&!row.test.id.startsWith('CUSTOM-'))return;
@@ -896,7 +948,7 @@ function reviewContext(){
    Object.assign(row,fields);
    return true;
  }
- return {tabs,setupComplete:state.setupComplete,readOnly,generation,valid,rows:()=>valid()?tabs.flatMap(reviewRows):[],
+ return {tabs,setupComplete:state.setupComplete,readOnly,generation,valid,history,rows:()=>valid()?tabs.flatMap(reviewRows):[],
   setExcluded(row,value){
    if(!canChange(row))return false;
    const original=state.missions,next={...original[omissionKey]};
@@ -1495,7 +1547,7 @@ function excelReportSheets(){
  return specs.filter(spec=>!dashboardModule||spec.tab===dashboardModule).map(({tab,name,days})=>{
   const eligible=candidates(tab).filter(t=>{
    if(!days)return !excluded(tab+':general',t.id);
-   if(tab==='drive')return !t.days?.length||t.days.some(day=>!excluded('drive:'+day,t.id));
+   if(tab==='drive')return t.days?.some(day=>day>=1&&day<=days&&!excluded('drive:'+day,t.id));
    return !phases||Array.from({length:days},(_,i)=>i+1).some(phase=>!excluded('durability:phase-'+phase,t.id));
   });
   const headers=['شاخص','زیرشاخص','آزمون',...(days?Array.from({length:days},(_,i)=>(phases&&tab==='durability'?'فاز ':'روز ')+(i+1)):['نمره']), 'میانگین آزمون','میانگین زیرشاخص','میانگین شاخص'];
@@ -1504,6 +1556,7 @@ function excelReportSheets(){
   for(const t of eligible){
    const scores=[];
    for(let day=1;day<=(days||1);day++){
+    if(tab==='drive'&&!t.days?.includes(day))continue;
     const score=scoreForDay(tab,days?(phases&&tab==='durability'?'phase-'+day:day):'general',t.id);
     if(score>=1&&score<=10)scores.push(score);
    }
@@ -1520,6 +1573,7 @@ function excelReportSheets(){
   }
   for(const t of eligible){
    const values=days?Array.from({length:days},(_,i)=>{
+    if(tab==='drive'&&!t.days?.includes(i+1))return '';
     const v=scoreForDay(tab,phases&&tab==='durability'?'phase-'+(i+1):i+1,t.id);
     return v>=1&&v<=10?v:'';
    }):[(()=>{const v=scoreForDay(tab,'general',t.id);return v>=1&&v<=10?v:'';})()];
@@ -1596,9 +1650,9 @@ function uploadPicture(file,testId){
  })).catch(()=>toast('ثبت تصویر انجام نشد؛ دوباره تصویر را انتخاب کنید.'));
 }
 function refreshSetup(event){
- if(['body','driveType','twoDiff'].includes(event.target.id))showBedMeasurements();
- if(hasDurabilitySetup()&&event.target.id==='twoDiff'){
-  const twoDiff=event.target.value;
+ if(['body','driveType'].includes(event.target.id))showBedMeasurements();
+ if(hasDurabilitySetup()&&event.target.id==='driveType'){
+  const twoDiff=driveProfile(event.target.value);
   const selected=caseType==='durability'?setupProfileConfig(twoDiff):{...conf(),twoDiff,routeShares:undefined,routeCaps:undefined};
   for(const route of planner.routes){
    byId('share-'+route.id).value=number(routeShare(selected,route));
@@ -1625,7 +1679,6 @@ byId('vehicleForm').addEventListener('submit',async e=>{
   config.documentFuel[key]=value;
  }
  if(!readBedMeasurements(config))return;
- if(!['yes','no'].includes(config.twoDiff)){toast('وضعیت دو دیفرانسیل را انتخاب کنید.');return}
  const original=snapshot();
  state.config=config;
  if(plan){
@@ -1731,6 +1784,7 @@ window.BAMCO_ASSESSMENT={
     liveScores=!!(options.liveScores&&onSave&&!locked);
     caseType=type||null;startAfterSetup=false;hasPermission=permission;phaseSettingsNotice='';
     checklistTarget=false;caseGeneration++;draft=null;cloudSave=onSave;readOnly=locked;dayScreen='days';dashboardModule=null;
+    selectBank(data);
     document.querySelectorAll('#vehicleForm button,#vehicleForm input,#vehicleForm select').forEach(el=>el.disabled=locked);
     Object.assign(state,{
       config:normalizeConfig(data.config||{},Boolean(data.setupComplete)),
@@ -1757,6 +1811,7 @@ window.BAMCO_ASSESSMENT={
         }
       }
     }
+    blockedEquipment=data.blockedEquipment;
     state.config=normalizeConfig(data.config||{},Boolean(data.setupComplete));
     state.records=data.records||{};
     state.missions=data.missions||{};

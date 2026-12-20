@@ -32,7 +32,8 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     snapshot:snapshot?structuredClone(snapshot):{setupComplete:true,missions:{'drive:7':{driver:'PRIVATE-DRIVER'},'results:general':{technicalReview}},
       records:{'drive:7:CR-0457':{score,photo:'data:image/jpeg;base64,QQ==',note:'ثبت آزمون'}}}};
   if(multi)Object.assign(row.snapshot.records,{
-    'drive:1:CR-0457':{score:9},'drive:4:CR-0457':{score:5},'drive:3:CR-0444':{score:6}
+    'drive:1:CR-0457':{score:9},'drive:4:CR-0457':{score:5},'drive:3:CR-0447':{score:6},
+    'drive:3:CR-0444':{score:1} // A manual-only observation must not reach this automatic case's evidence.
   });
   Object.assign(w,{structuredClone,TextEncoder,AbortSignal,scrollTo(){}});
   w.HTMLElement.prototype.scrollIntoView=()=>{};
@@ -328,6 +329,9 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     await until(()=>find(run)&&!find(run).disabled);
     find(run).click();
     await until(()=>calls.length===1);
+    const evidence=JSON.parse(calls[0].body).evidence.tests;
+    assert.equal(evidence.length,2);
+    assert.deepEqual(evidence.flatMap(t=>t.observations.map(o=>o.score)).sort(),[3,5,6,9]);
     many.respond();
     await until(()=>find('[data-retry-save]')&&find('[data-verdict=partial]'));
     assert.equal(many.saves.length,0);

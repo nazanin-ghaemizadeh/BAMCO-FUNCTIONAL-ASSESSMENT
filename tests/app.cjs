@@ -59,10 +59,11 @@ api.open({setupComplete:false},v=>saved=structuredClone(v),false);d.querySelecto
 assert.equal(d.getElementById('driveKm').value,'۶۸۹۵');assert(d.getElementById('driveKm').readOnly);
 submit('vehicleForm');assert(!saved);
 assert(d.getElementById('bedMeasurements').hidden);
-set('body','Off-road');assert(!d.getElementById('bedMeasurements').hidden);
-set('body','Sedan');assert(d.getElementById('bedMeasurements').hidden);
+assert(!d.getElementById('twoDiff'));assert(!d.querySelector('#body option[value="Off-road"]'));
+set('driveType','4WD');assert(!d.getElementById('bedMeasurements').hidden);
+set('driveType','FWD');assert(d.getElementById('bedMeasurements').hidden);
 set('docFuel-urban','۹٫۲');set('docFuel-nonUrban','6.7');set('docFuel-combined','7,8');
-set('twoDiff','yes');set('driveType','4WD');set('body','Pickup');
+set('driveType','4WD');set('body','Pickup');
 assert(!d.querySelector('#bedMeasurements').hidden);
 for(const attr of ['bed-pin','bed-dim']){
  const maps=[...d.querySelectorAll('#bedMeasurements .bed-view')].map(view=>[...view.querySelectorAll('[data-'+attr+']')].map(el=>Number(el.getAttribute('data-'+attr))).sort());
@@ -163,7 +164,7 @@ w.BAMCO_CASES={current:()=>({id:'active'}),saveNow:async snapshot=>{
  return online;
 }};
 editSaved();
-set('gear','Automatic');set('twoDiff','no');set('driveType','FWD');
+set('gear','Automatic');set('driveType','FWD');
 set('durKm','۱۰۰۰');set('cap-urban','۴۰');set('startCity','قم');
 submit('vehicleForm');await tick();
 assert.deepEqual(server,started);assert.match(d.getElementById('toast').textContent,/تأیید نشد/);

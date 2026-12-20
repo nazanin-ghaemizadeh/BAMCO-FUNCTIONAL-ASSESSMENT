@@ -19,7 +19,18 @@ const labels={
  warning:['این نوبت از ارزیابی حذف شود؟','Exclude this occurrence?','确认排除本次评估？'],
  detail:['فقط همین نوبت از فهرست سؤال‌ها، نمره و درصد پیشرفت کنار گذاشته می‌شود.','Only this occurrence will be removed from the list, score and progress calculation.','仅从问题列表、评分和进度统计中排除本次记录。'],
  confirm:['حذف این نوبت','Exclude occurrence','排除本次'],cancel:['انصراف','Cancel','取消'],
- failed:['ذخیره انجام نشد','Could not save','保存失败']
+ failed:['ذخیره انجام نشد','Could not save','保存失败'],
+ history:['سوابق سؤالات خارج‌شده از ارزیابی','Questions no longer in scope','已移出评估的问题记录'],
+ historyHint:['این سوابق محفوظ‌اند و در امتیاز و پیشرفت فعلی اثری ندارند.','These records are retained and do not count toward the current score or progress.','以下记录仅供查阅，不计入当前评分和进度。'],
+ historyReason:['علت خروج','Reason','移出原因'],
+ historyUnknown:['سؤال در بانک فعلی یافت نشد','Question missing from the current bank','当前题库中无此问题'],
+ historyInactive:['سؤال غیرفعال شده است','Question deactivated','问题已停用'],
+ historyVehicle:['مشخصات خودرو با شرایط سؤال مطابقت ندارد','Vehicle outside the question’s scope','车辆规格不符合问题的适用条件'],
+ historyMode:['سؤال در این نوع آزمون کاربرد ندارد','Question outside this assessment type','问题不适用于此评估类型'],
+ historyDay:['سؤال برای این روز برنامه‌ریزی نشده است','Question not scheduled for this day','当天未安排此问题'],
+ historyPhase:['سؤال به این فاز اختصاص ندارد','Question not scheduled for this phase','此阶段未安排该问题'],
+ historyEquipment:['خودرو تجهیز مورد نیاز را ندارد','Required equipment not fitted','车辆未配备所需设备'],
+ historyReplaced:['مفهوم سؤال تغییر کرده است','Question meaning changed','问题含义已更改']
 };
 const locale=()=>window.BAMCO_I18N?.language||'fa';
 const t=k=>labels[k][['fa','en','zh'].indexOf(locale())]||labels[k][0];
@@ -67,6 +78,28 @@ function filter(key,title,values){
  if(!options.length)return '';
  return `<select data-fr-filter="${key}" aria-label="${t(title)}"><option value="">${t(title)}</option>${options.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('')}</select>`;
 }
+// Keep historical occurrences separate from the editable rows and their counters.
+function historySection(records){
+ if(!records?.length)return '';
+ const reasons={inactive:'historyInactive',vehicle:'historyVehicle',mode:'historyMode',day:'historyDay',
+  phase:'historyPhase',equipment:'historyEquipment',replaced:'historyReplaced'};
+ const items=records.map(r=>{
+  const reason=Object.hasOwn(reasons,r.reason)?reasons[r.reason]:'historyUnknown';
+  const section=[labels[r.tab]?t(r.tab):'',period(r)].filter(Boolean).join(' · ');
+  const score=Number(r.score);
+  return `<li>
+   <div class="fr-history-meta"><span>${esc(section)}</span><strong>${score>=1&&score<=10?t('score')+' '+number(score):t('open')}</strong></div>
+   <bdi>${esc(r.name?tr(r.name):r.id)}</bdi>
+   <div class="fr-history-reason"><b>${t('historyReason')}</b> ${t(reason)}</div>
+   ${r.note?`<p class="report-user-text" dir="auto">${esc(r.note)}</p>`:''}
+  </li>`;
+ }).join('');
+ return `<details class="fr-history" data-no-translate>
+  <summary><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6M12 7v5l3 2"/></svg>
+   <span>${t('history')}</span><b>${number(records.length)}</b></summary>
+  <p>${t('historyHint')}</p><ul>${items}</ul>
+ </details>`;
+}
 function openReview(){
  if(panel)return;
  const ctx=app.reviewContext();
@@ -85,6 +118,7 @@ function openReview(){
   <span class="fr-sync" role="status"></span>
   ${catFilter?`<aside class="surface sidebar fr-sidebar"><h3>${t('categories')}</h3><div class="fr-categories"></div></aside>`:''}
   <div class="fr-content">
+  ${historySection(ctx.history?.(rows))}
   <div class="fr-filters comprehensive-filters question-filters">
    <div class="fr-tabs question-status" role="group" aria-label="${t('response')}"></div>
    <div class="fr-fields">

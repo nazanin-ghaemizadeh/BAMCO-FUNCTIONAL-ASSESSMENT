@@ -59,6 +59,25 @@
 .fr-answer button[data-fr-clear]{background:#fff;border:1px solid #d7e5dc;color:#536e69;font-size:.9em;border-radius:12px;padding:8px 13px;min-height:52px}
 .fr-answer button[data-fr-clear]:hover{background:#f5f8f7}
 .fr-empty{text-align:center;color:#657e75;padding:48px 12px}
+#frReview .fr-history{margin:0 0 14px;border:1px solid #dedcec;border-radius:14px;background:#faf9fd;color:#493e68;line-height:1.55;overflow-wrap:anywhere}
+.fr-history summary{display:flex;align-items:center;gap:10px;padding:12px 15px;cursor:pointer;list-style:none;font-weight:700}
+.fr-history summary::-webkit-details-marker{display:none}
+.fr-history summary:hover{color:#624291}
+.fr-history summary:focus-visible{outline:2px solid #79539d;outline-offset:2px;border-radius:12px}
+.fr-history summary svg{flex:none}
+.fr-history summary b{padding:1px 10px;background:#ebe6f5;border-radius:10px}
+.fr-history summary::after{content:'';flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-inline-start:auto;align-self:center}
+.fr-history[open] summary::after{transform:rotate(225deg)}
+.fr-history>p{margin:0 15px 10px;color:#625b72;font-size:.94em}
+.fr-history ul{list-style:none;padding:0;margin:0;max-height:min(48dvh,460px);overflow:auto;scrollbar-width:thin}
+.fr-history li{margin:0;padding:12px 15px;background:#fff;border-top:1px solid #e6e3ef}
+.fr-history li:last-child{border-radius:0 0 14px 14px}
+.fr-history-meta{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;font-size:.93em;color:#655782}
+.fr-history-meta strong{background:#f1eef8;border-radius:8px;padding:2px 10px}
+.fr-history li bdi{display:block;color:#344a45;font-weight:700;margin-block:5px;text-align:inherit}
+.fr-history-reason{font-size:.92em;color:#635d6a}
+.fr-history-reason b{display:inline-block;color:#614c85;background:#f3f1fa;padding:1px 7px;border-radius:6px;margin-inline-end:6px}
+.fr-history li p{margin:7px 0 0;padding-inline-start:10px;border-inline-start:3px solid #dcd5ec;white-space:pre-wrap;color:#505d59}
 .fr-dialog footer:not([hidden]){display:flex;align-items:center;justify-content:center;padding:11px;gap:20px}
 .fr-dialog footer>button{padding:6px 18px;border-radius:11px;min-height:40px}
 #frReview footer .vehicle-dropdown{width:min(185px,44vw)}

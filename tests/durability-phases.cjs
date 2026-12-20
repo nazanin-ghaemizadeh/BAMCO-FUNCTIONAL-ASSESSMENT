@@ -53,7 +53,7 @@ assert.equal(used.mileage.durability[1],240);
  for(const f of ['data.js','workbook-metadata.js'])w.eval(fs.readFileSync(f,'utf8'));
  const driveBefore=w.BAMCO_DATA.tests.filter(t=>t.scope.includes('drive')).map(t=>[t.id,[...t.days]]);
  for(const f of ['assessment-rules.js','durability-planner.js','durability-phases.js','legacy-planner.js','route-map.js','review-contract.js','report-charts.js','report-model.js','comprehensive-routing.js','app.js','durability-phases-ui.js','dropdowns.js','day-scores.js'])w.eval(fs.readFileSync(f,'utf8'));
- assert.deepEqual(JSON.parse(JSON.stringify(w.BAMCO_DATA.tests.filter(t=>t.scope.includes('drive')).map(t=>[t.id,[...t.days]]))),JSON.parse(JSON.stringify(driveBefore)));
+ assert.deepEqual(JSON.parse(JSON.stringify(w.BAMCO_DATA.tests.filter(t=>t.scope.includes('drive')).map(t=>[t.id,[...t.days]]))),JSON.parse(JSON.stringify(driveBefore.map(([id,days])=>[id,['CR-0263','CR-0264','CR-0265'].includes(id)?[12,13,14]:days]))));
  const db=w.BAMCO_DATA;db.roadCatalog=catalog;
  assert(db.tests.filter(t=>t.scope.includes('supplementary')).every(rules.isStatic));assert(db.tests.filter(t=>t.scope.includes('durability')).every(t=>!rules.isStatic(t)));
  const app=w.BAMCO_ASSESSMENT;let stored,online=true;

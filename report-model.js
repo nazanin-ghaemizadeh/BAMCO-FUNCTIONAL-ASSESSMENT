@@ -10,11 +10,12 @@ const criteria=workbook.criteria.map(c=>({...c,name:canonical(c.name)}));
 const categoryId=t=>criteria.find(c=>c.name===canonical(t.cat))?.id||workbook.tests[t.sourceId]?.categoryId||'custom';
 function applicable(t,c){return Object.entries({cls:c.vclass,body:c.body==='Station Wagon'?'Station':c.body,power:c.power,gear:c.gear,drive:c.driveType}).every(([k,value])=>{const rule=t.vehicle?.[k];if(Array.isArray(rule))return rule.includes(value);return !rule||rule==='All'||(rule!=='None'&&String(rule).split(/\s*[/|]\s*/).includes(String(value)))})}
 function routeKind(p){if(p?.routeId)return p.routeId;const s=canonical(p?.type||p?.route);if(/برون.?شهری|بین.?شهری|آزادراه|بزرگراه/.test(s))return 'rural';if(/گرمسیر/.test(s))return 'hot';if(/کوهستان|دیزین/.test(s))return 'mountain';if(/خاکی|خارج.?جاده|آفرود/.test(s))return 'offroad';return /شهری/.test(s)?'urban':'unknown'}
-function activeRoutes(snapshot){try{return window.BAMCO_DURABILITY_PLANNER.calculate({target:num(snapshot.config?.durKm)||5000,twoDiff:snapshot.config?.twoDiff,caps:snapshot.config?.routeCaps,shares:snapshot.config?.routeShares}).rows.filter(r=>r.km>0).map(r=>r.id)}catch{return [...new Set((snapshot.durabilitySchedule||[]).map(routeKind))].filter(x=>x!=='unknown')}}
+const frozenDriveDays=snapshot=>Array.isArray(snapshot.assessmentFreeze?.driveDays)?snapshot.assessmentFreeze.driveDays:null;
+function activeRoutes(snapshot,config){try{return window.BAMCO_DURABILITY_PLANNER.calculate({target:num(config.durKm)||5000,twoDiff:config.twoDiff,caps:config.routeCaps,shares:config.routeShares}).rows.filter(r=>r.km>0).map(r=>r.id)}catch{return [...new Set((snapshot.durabilitySchedule||[]).map(routeKind))].filter(x=>x!=='unknown')}}
 // Shared policy takes precedence over legacy imports. Match by criterion title
 // because dashboard and workbook IDs use different formats.
-function mainWeightDefaults(targets=criteria){
- const policy=window.BAMCO_WEIGHTING_POLICY?.active,catalog=window.BAMCO_WEIGHTING_CATALOG;
+function mainWeightDefaults(targets=criteria,policy=window.BAMCO_WEIGHTING_POLICY?.active){
+ const catalog=window.BAMCO_WEIGHTING_CATALOG;
  const vector=policy?.weights?.[0];
  if(policy?.mode==='equal'||!Array.isArray(vector)||!catalog?.length||vector.length!==catalog.length||
     vector.some(w=>!Number.isFinite(w)||w<0)||Math.abs(vector.reduce((a,b)=>a+b,0)-1)>1e-6)return null;
@@ -39,9 +40,9 @@ function questionMeans(rated){
  return Array.from(questions,([key,q])=>({key,sub:q.sub,value:mean(q.values)}));
 }
 const criterionMeans=rated=>questionMeans(rated).map(q=>({sub:q.sub||q.key,value:q.value}));
-function criterionAverage(rated,id){
+function criterionAverage(rated,id,policy){
  const means=criterionMeans(rated);
- return window.BAMCO_WEIGHTING_POLICY?.score(means,Number(id.slice(1)))||{avg:mean(means.map(q=>q.value)),fallback:false};
+ return window.BAMCO_WEIGHTING_POLICY?.score(means,Number(id.slice(1)),policy)||{avg:mean(means.map(q=>q.value)),fallback:false};
 }
 function radarSubcriteria(model,criterionId){
  const row=model.rows.find(r=>r.id===criterionId);
@@ -59,19 +60,26 @@ function radarSubcriteria(model,criterionId){
  });
 }
 function build(snapshot={},filter={}){
+ const rules=window.BAMCO_ASSESSMENT_RULES,context=rules?.context?.(snapshot);
+ const frozen=Boolean(context?.frozen),legacyArchive=filter.archived&&!frozen;
+ const tests=legacyArchive?DB.tests:context?.tests??DB.tests;
+ const policy=frozen?context.policy??null:context?.policy??window.BAMCO_WEIGHTING_POLICY?.active??null;
  const excluded=snapshot.missions?.['excluded:general']||{};
  // Legacy mileage checkpoints are planned by route and quarter, but recorded against a day.
  const omittedCheckpoints=new Set(Object.keys(excluded).filter(key=>excluded[key]&&/^durability:\d+:.+@/.test(key))
   .map(key=>key.replace(/^durability:\d+:/,'durability:')));
  const phaseMode=Boolean(snapshot.config?.durabilityPhaseVersion),phaseCount=window.BAMCO_DURABILITY_PLANNER.phaseCount(snapshot.config);
  const config={vclass:'M1',body:'Sedan',power:'ICE',gear:'Automatic',driveType:'FWD',...snapshot.config};
+ // Comparison snapshots have not gone through the case editor's normalization.
+ if(!snapshot.config?.driveType&&config.twoDiff==='yes')config.driveType='4WD';
+ if(!legacyArchive||config.twoDiff===undefined)config.twoDiff=['AWD','4WD'].includes(config.driveType)?'yes':'no';
  const staticTests=snapshot.missions?.['supplementary:general']?.customTests||[];
- const testMap=new Map([...DB.tests,...staticTests].map(t=>[t.id,t]));
- const plan={drive:config.driveDays||DB.driveDays,durability:snapshot.durabilitySchedule||[]};
- const driveDays=new Set(plan.drive.map(p=>p.day));
+ const testMap=new Map([...tests,...staticTests].map(t=>[t.id,t]));
+ const plan={drive:frozenDriveDays(snapshot)??config.driveDays??DB.driveDays,durability:snapshot.durabilitySchedule||[]};
+ const driveDays=new Set(plan.drive.map(p=>p.day)),durabilityDays=new Set(plan.durability.map(p=>p.day));
  const dailyJourneys=new Map();
  const dailyJourney=tab=>{if(!dailyJourneys.has(tab))dailyJourneys.set(tab,journey(snapshot,tab,plan[tab]||[]));return dailyJourneys.get(tab)};
- const units=new Map(),entries=[],observations=[],routes=activeRoutes(snapshot),expected=new Set();
+ const units=new Map(),entries=[],observations=[],routes=activeRoutes(snapshot,config),expected=new Set();
  const comprehensive=filter.mode==='comprehensive';
  const included=tab=>!filter.mode||filter.mode==='all'||filter.mode===tab;
  function ensure(tab,test){const key=tab+':'+test.id;if(!units.has(key))units.set(key,{key,tab,test,categoryId:categoryId(test),entries:[],expected:new Set(),avg:null});return units.get(key)}
@@ -79,18 +87,46 @@ function build(snapshot={},filter={}){
   if(excluded[key]||(!recorded&&omittedCheckpoints.has(key)))return;
   unit.expected.add(key);expected.add(key);
  }
- for(const test of [...DB.tests,...staticTests.map(t=>({...t,scope:['supplementary']}))])if((filter.archived||test.active!==false)&&applicable(test,config))for(const tab of comprehensive?['comprehensive']:staticTests.some(t=>t.id===test.id)?['supplementary']:window.BAMCO_ASSESSMENT_RULES?.scopeFor(test)||test.scope||[])if(included(tab)){
+ function placements(test){
+  if(!legacyArchive&&test.active===false)return [];
+  const allowed=!legacyArchive&&rules?.applicable?rules.applicable(test,config,snapshot):applicable(test,config);
+  if(!allowed)return [];
+  if(comprehensive)return ['comprehensive'];
+  if(staticTests.includes(test))return ['supplementary'];
+  return (!frozen&&rules?.scopeFor?.(test))||test.scope||[];
+ }
+ for(const test of testMap.values())for(const tab of placements(test))if(included(tab)){
   const unit=ensure(tab,test);
   if(tab==='drive')for(const day of test.days||[])if(driveDays.has(day))expect(unit,'drive:'+day+':'+test.id);
   if(tab==='supplementary'||tab==='comprehensive')expect(unit,tab+':general:'+test.id);
   if(tab==='durability'&&phaseMode)for(let phase=1;phase<=phaseCount;phase++)expect(unit,'durability:phase-'+phase+':'+test.id);
   if(tab==='durability'&&!phaseMode)for(const route of routes)if(test.routeIds?.includes(route)||(!test.routeIds?.length&&test.stationary))for(let quarter=1;quarter<=4;quarter++)expect(unit,'durability:'+test.id+'@'+route+'-'+quarter);
  }
+ // Older mileage records can have plain IDs or route checkpoints on a
+ // numbered day, even after a case switches to phase-based scoring. A
+ // legacy record still has to belong to an eligible durability question.
+ function validDailyDurability(test,day,id,match){
+  if(!/^[1-9]\d*$/.test(day)||!units.has('durability:'+test.id))return false;
+  if(durabilityDays.size&&!durabilityDays.has(Number(day)))return false;
+  if(!match)return id===test.id;
+  if(id!==test.id+match[0])return false;
+  const assigned=snapshot.checkpointAssignments?.[day];
+  if(!phaseMode&&Array.isArray(assigned)&&!assigned.some(c=>c.routeId===match[1]&&c.quarter===Number(match[2])))return false;
+  return test.routeIds?.length?test.routeIds.includes(match[1]):test.stationary;
+ }
  function add(tab,day,id,record,test,custom=false){
   if(!included(tab)||!test||!record||excluded[tab+':'+day+':'+id])return;
   const phase=tab==='durability'&&/^phase-[1-9][0-9]*$/.test(day)?Number(day.slice(6)):null;
   const match=id.match(/@([a-z]+)-([1-4])$/),routeId=match?.[1]||routeKind(plan[tab]?.find(p=>p.day===Number(day))),quarter=match?Number(match[2]):null;
   const key=tab==='durability'&&match?'durability:'+test.id+'@'+match[1]+'-'+match[2]:tab+':'+day+':'+id;
+  // An old answer or attachment must never create a new scheduled slot.
+  // Closed snapshots use their own bank; pre-snapshot archives retain
+  // the original reporting rules.
+  if(!legacyArchive&&!custom){
+   if(tab==='durability'&&!phase){
+    if(!validDailyDurability(test,day,id,match))return;
+   }else if(!expected.has(key)||(phase&&match))return;
+  }
   const rated=valid(record.score);if(!rated&&!record.note&&!record.photo)return;
   const unit=ensure(tab,test);if(rated&&!expected.has(key)&&!(phaseMode&&tab==='durability'&&!phase))expect(unit,key,true);
   const days=dailyJourney(tab).days,recordedDay=days.find(d=>d.day===Number(day));
@@ -102,7 +138,20 @@ function build(snapshot={},filter={}){
   observations.push(entry);if(rated){entries.push(entry);unit.entries.push(entry)}
  }
  for(const [key,record] of Object.entries(snapshot.records||{})){const [tab,day,...parts]=key.split(':'),id=parts.join(':');if(!modes.includes(tab)&&!(comprehensive&&tab==='comprehensive'))continue;add(tab,day,id,record,testMap.get(id.split('@')[0]));}
- for(const [key,mission] of Object.entries(snapshot.missions||{})){const [tab,day]=key.split(':');if(!['drive','durability'].includes(tab)||!included(tab))continue;for(const test of mission.customTests||[]){const unit=ensure(tab,test);expect(unit,tab+':'+day+':'+test.id);add(tab,day,test.id,test,test,true)}}
+ for(const [key,mission] of Object.entries(snapshot.missions||{})){
+  const [tab,day]=key.split(':');
+  if(!['drive','durability'].includes(tab)||!included(tab))continue;
+  if(!legacyArchive){
+   if(!/^[1-9]\d*$/.test(day))continue;
+   if(tab==='drive'&&!driveDays.has(Number(day)))continue;
+   if(tab==='durability'&&durabilityDays.size&&!durabilityDays.has(Number(day)))continue;
+  }
+  for(const test of mission.customTests||[]){
+   const unit=ensure(tab,test);
+   expect(unit,tab+':'+day+':'+test.id);
+   add(tab,day,test.id,test,test,true);
+  }
+ }
  let allUnits=[...units.values()].filter(u=>u.expected.size||u.entries.length);
  if(filter.category)allUnits=allUnits.filter(u=>u.categoryId===filter.category);
  const selectedKeys=new Set(allUnits.map(u=>u.key)),selectedEntries=entries.filter(e=>selectedKeys.has(e.unitKey));
@@ -112,9 +161,9 @@ function build(snapshot={},filter={}){
   unit.total=unit.expected.size;
   unit.entries.sort((a,b)=>(a.phase??a.day??0)-(b.phase??b.day??0)||(a.quarter??0)-(b.quarter??0));
  }
- const settings=snapshot.missions?.['results:general']||{},defaults=mainWeightDefaults();
- const weights=window.BAMCO_WEIGHTING_POLICY?.active?(defaults||{}):(settings.weights||{});
- const rows=criteria.map(c=>{const group=allUnits.filter(u=>u.categoryId===c.id),rated=group.filter(u=>u.avg!==null),raw=Object.hasOwn(weights,c.id)?num(weights[c.id]):1;const score=criterionAverage(rated,c.id);return {...c,units:group,avg:score.avg,weightFallback:score.fallback,rated: rated.length,tests:group.length,answered:group.reduce((s,u)=>s+u.answered,0),total:group.reduce((s,u)=>s+u.total,0),rawWeight:Number.isFinite(raw)&&raw>=0?raw:0}}).filter(r=>r.tests>0);
+ const settings=snapshot.missions?.['results:general']||{},defaults=mainWeightDefaults(criteria,policy);
+ const weights=policy?(defaults||{}):(settings.weights||{});
+ const rows=criteria.map(c=>{const group=allUnits.filter(u=>u.categoryId===c.id),rated=group.filter(u=>u.avg!==null),raw=Object.hasOwn(weights,c.id)?num(weights[c.id]):1;const score=criterionAverage(rated,c.id,policy);return {...c,units:group,avg:score.avg,weightFallback:score.fallback,rated: rated.length,tests:group.length,answered:group.reduce((s,u)=>s+u.answered,0),total:group.reduce((s,u)=>s+u.total,0),rawWeight:Number.isFinite(raw)&&raw>=0?raw:0}}).filter(r=>r.tests>0);
  const totalWeight=rows.reduce((s,r)=>s+r.rawWeight,0),maxWeight=Math.max(0,...rows.map(r=>r.rawWeight));
  for(const row of rows){row.weight=totalWeight?row.rawWeight/totalWeight:0;row.contribution=row.avg===null?null:row.avg*10*row.weight;row.visual=row.avg===null?null:maxWeight?row.avg*10*row.rawWeight/maxWeight:0;row.completion=row.total?row.answered/row.total:0;}
  const rated=rows.filter(r=>r.avg!==null&&r.weight>0),ratedWeight=rated.reduce((s,r)=>s+r.weight,0),final=ratedWeight?rated.reduce((s,r)=>s+r.contribution,0)/ratedWeight:null;
@@ -123,7 +172,7 @@ function build(snapshot={},filter={}){
  if(ratedWeight)for(const r of rated)r.contribution/=ratedWeight;
  const total=rows.reduce((s,r)=>s+r.total,0),answered=rows.reduce((s,r)=>s+r.answered,0),completion=total?answered/total:0;
  const histogram=Array(10).fill(0);for(const entry of selectedEntries)if(rows.find(r=>r.id===categoryId(entry.test))?.weight>0)histogram[Math.round(entry.score)-1]++;
- return {snapshot,filter,settings,observations:observations.filter(e=>!filter.category||categoryId(e.test)===filter.category),hasMainDefaults:!!defaults,weighting:window.BAMCO_WEIGHTING_POLICY?.active||null,rows,units:allUnits,entries:selectedEntries,total,answered,completion,final,histogram,pointBands:pointBands(selectedEntries,rows),provisional:completion<1,decision:decision(final)};
+ return {snapshot,filter,settings,observations:observations.filter(e=>!filter.category||categoryId(e.test)===filter.category),hasMainDefaults:!!defaults,weighting:policy,rows,units:allUnits,entries:selectedEntries,total,answered,completion,final,histogram,pointBands:pointBands(selectedEntries,rows),provisional:completion<1,decision:decision(final)};
 }
 // Use exactly the same scored occurrences and active weights as the histogram.
 function qualityEntries(model,grade){
@@ -233,6 +282,7 @@ function fuelSummary(journeys){
  return {actual,fills,liters,rate,ranges,simulatedDistance,simulatedLiters};
 }
 function journey(snapshot,tab,plan=[]){
+ if(tab==='drive')plan=frozenDriveDays(snapshot)??plan;
  const mileage=snapshot.mileage?.[tab]||{},missions=snapshot.missions||{};
  const prefix=tab==='comprehensive'?'comprehensive:day-':tab+':';
  const dailyKeys=Object.keys(missions).filter(k=>k.startsWith(prefix)).map(k=>Number(k.slice(prefix.length)));

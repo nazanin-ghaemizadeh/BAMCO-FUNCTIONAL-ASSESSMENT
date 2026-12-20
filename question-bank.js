@@ -39,6 +39,9 @@
     approve: ['تأیید نهایی سؤال', 'Approve question', '确认问题'],
     revoke: ['بازگرداندن به وضعیت در انتظار تأیید', 'Return to pending review', '恢复待审核状态'],
     reviewReset: ['پس از ذخیره ویرایش، سؤال دوباره در انتظار تأیید قرار می‌گیرد.', 'Saving edits returns this question to pending review.', '保存编辑后，此问题将重新进入待审核状态。'],
+    scoreEffect: ['اثر ویرایش بر نمره‌ها', 'Effect on scores', '编辑对评分的影响'],
+    changeMeaning: ['مفهوم سؤال تغییر کرده و ارزیابی مجدد لازم است', 'The meaning has changed and the question needs to be assessed again', '问题含义已更改，需要重新评估'],
+    changeHint: ['برای اصلاح نگارشی این گزینه را خالی بگذارید. با انتخاب آن، پاسخ‌های قبلی در سوابق می‌مانند و برای این سؤال در پرونده‌های فعال باید نمره جدید ثبت شود.', 'Leave this unchecked for wording corrections. If selected, previous answers stay in the history and active cases require a new score for this question.', '如仅修改措辞，请勿勾选。勾选后，原答复将保留在历史记录中，进行中的评估需要为此问题重新评分。'],
     export: ['خروجی اکسل', 'Export to Excel', '导出 Excel'],
     exporting: ['در حال ساخت فایل اکسل…', 'Preparing workbook…', '正在生成工作簿…'],
     exportError: ['فایل اکسل ساخته نشد. دوباره تلاش کنید.', 'Could not create the workbook. Please retry.', '无法生成工作簿，请重试。'],
@@ -78,6 +81,7 @@
     selectDays: ['حداقل یک روز برای قابلیت رانندگی انتخاب کنید.', 'Choose at least one drivability day.', '请至少选择一个驾驶性能测试日期。'],
     selectRoad: ['برای آزمون دوام، نوع جاده یا حالت ایستا را انتخاب کنید.', 'Choose a road type or stationary mode for durability.', '请为耐久性测试选择道路类型或静态模式。'],
     selectVehicle: ['برای هر مشخصه خودرو حداقل یک گزینه انتخاب کنید.', 'Choose at least one option for each vehicle condition.', '请为每个车辆条件至少选择一个选项。'],
+    offroadDrive: ['برای سؤال اختصاصی آفرود فقط AWD یا 4WD یا هر دو را انتخاب کنید.', 'For an off-road question, select AWD, 4WD or both.', '仅适用于越野的问题，请选择 AWD、4WD 或两者。'],
     empty: ['سؤالی مطابق فیلتر پیدا نشد.', 'No matching questions.', '没有匹配的问题。'],
     previous: ['صفحه قبل', 'Previous', '上一页'], next: ['صفحه بعد', 'Next', '下一页'],
     count: ['سؤال', 'questions', '个问题'], page: ['صفحه', 'Page', '页'],
@@ -111,6 +115,9 @@
   const englishVehicle = key => ['body','gear'].includes(key);
   const loads = test => test.loadConditions ?? window.BAMCO_WORKBOOK?.tests[test.sourceId]?.loads ?? [];
   const roads = test => [...(test.routeIds || []), ...(test.stationary ? ['stationary'] : [])];
+  const offroadOnly = test => window.BAMCO_ASSESSMENT_RULES?.offroadOnly?.(test)
+    ?? (test.routeIds.length === 1 && test.routeIds[0] === 'offroad');
+  const offroadDrive = drive => drive === 'AWD' || drive === '4WD';
   const matches = (test, load, road) => (!load || loads(test).includes(load)) && (!road || roads(test).includes(road));
   const canEdit = () => window.BAMCO_PORTAL.can('setup');
   const label = key => (words[key] || routeNames[key])[['fa','en','zh'].indexOf(window.BAMCO_I18N?.language || 'fa')];
@@ -178,6 +185,7 @@
     if (data.conflict) { await load(); throw Object.assign(new Error('Conflict'), {conflict: true}); }
     if (data.id !== id || !data.definition || !Number.isInteger(data.revision)) throw new Error('Invalid save response');
     if ((data.definition.approved === true) !== (definition.approved === true)) throw new Error('Review status was not saved');
+    if (data.definition.meaningVersion !== definition.meaningVersion) throw new Error('Question version was not saved');
     const rows = new Map(revisions);
     rows.set(id, data);
     applyRows([...rows.values()]);
@@ -555,6 +563,13 @@
         }
         parent.append(group); return group;
       }
+      if (existing) {
+        const effect = choices('scoreEffect', 'changeMeaning', [['yes',text('changeMeaning')]], []);
+        const explanation = element('p', text('changeHint'), 'qb-help');
+        explanation.id = 'qb-meaning-hint';
+        effect.querySelector('input').setAttribute('aria-describedby', explanation.id);
+        effect.append(explanation);
+      }
       const active = choices('state', 'active', [['yes', text('active')]], test.active ? ['yes'] : []);
       fields.append(element('p', text('comprehensiveHint'), 'qb-help'));
       const placements = choices('placement', 'scope', ['drive','durability','supplementary'].map(key => [key,text(key)]), test.scope);
@@ -586,7 +601,7 @@
         };
         controls.cat.addEventListener('change',updatePlacement);updatePlacement();
       }
-      choices('roads', 'roads', Object.keys(routeNames).map(key => [key,text(key)]), roads(test));
+      const roadGroup = choices('roads', 'roads', Object.keys(routeNames).map(key => [key,text(key)]), roads(test));
       const loadOptions = [...new Set([...originals.flatMap(loads), ...database.tests.flatMap(loads)])];
       choices('loads', 'loadConditions', loadOptions.map(value => [value,caption('loads',value)]), loads(test));
       const vehicles = element('details', '', 'qb-vehicle-details'); vehicles.open = true;
@@ -594,6 +609,35 @@
       for (const [key, values] of Object.entries(vehicleValues)) {
         choices(key === 'drive' ? 'vehicleDrive' : key, 'vehicle-' + key, values.map(value => [value,caption(key,value)]), test.vehicle[key], vehicles);
       }
+      const selected = key => [...form.querySelectorAll('input[name="' + key + '"]:checked')].map(control => control.value);
+      const routeSelection = () => {
+        const values = selected('roads');
+        return {routeIds:values.filter(key => key !== 'stationary'), stationary:values.includes('stationary'),
+          route:values.map(key => routeNames[key][0]).join(' / ')};
+      };
+      const driveHint = element('p', '', 'qb-help');
+      driveHint.setAttribute('role','status');
+      roadGroup.append(driveHint);
+      // Remember the previous choices if the editor briefly selects off-road alone.
+      const suspended = new Map();
+      const updateDrives = () => {
+        const restricted = offroadOnly(routeSelection());
+        driveHint.hidden = !restricted;
+        driveHint.textContent = restricted ? text('offroadDrive') : '';
+        for (const input of vehicles.querySelectorAll('input[name="vehicle-drive"]')) {
+          if (offroadDrive(input.value)) continue;
+          if (restricted && !suspended.has(input)) {
+            suspended.set(input,input.checked);
+            input.checked = false;
+          } else if (!restricted && suspended.has(input)) {
+            input.checked = suspended.get(input);
+            suspended.delete(input);
+          }
+          input.disabled = restricted;
+        }
+      };
+      roadGroup.addEventListener('change',updateDrives);
+      updateDrives();
       fields.append(vehicles);
       const errorMessage = element('p', '', 'qb-error'); errorMessage.setAttribute('role', 'alert');
       const actions = element('div', '', 'qb-actions portal-actions');
@@ -602,19 +646,26 @@
       form.append(errorMessage, actions); dialog.append(form); host.append(dialog);
       dialog.onclose = () => dialog.remove();
       window.BAMCO_DROPDOWNS?.(dialog); dialog.showModal();
-      const selected = key => [...form.querySelectorAll('input[name="' + key + '"]:checked')].map(control => control.value);
       form.onsubmit = async event => {
         event.preventDefault(); if (submit.disabled || !canEdit()) return;
-        const scopes = selected('scope'), chosenDays = selected('days').map(Number), chosenRoads = selected('roads');
+        const scopes = selected('scope'), chosenDays = selected('days').map(Number), routing = routeSelection();
         const vehicle = Object.fromEntries(Object.keys(vehicleValues).map(key => [key, selected('vehicle-' + key)]));
         if (scopes.includes('drive') && !chosenDays.length) { errorMessage.textContent = text('selectDays'); return; }
-
+        if (offroadOnly(routing) && (!vehicle.drive.length || !vehicle.drive.every(offroadDrive))) {
+          errorMessage.textContent = text('offroadDrive');
+          vehicles.open = true;
+          vehicles.querySelector('input[name="vehicle-drive"]:enabled')?.focus();
+          return;
+        }
         if (Object.values(vehicle).some(values => !values.length)) { errorMessage.textContent = text('selectVehicle'); return; }
         const next = {...test, ...Object.fromEntries(Object.entries(controls).map(([key, control]) => [key, control.value.trim()])),
           sub: sub.value === '__new__' ? customSub.value.trim() : sub.value,
           active: active.querySelector('input').checked, approved: false, scope: scopes, days: chosenDays, vehicle,
-          routeIds: chosenRoads.filter(key => key !== 'stationary'), stationary: chosenRoads.includes('stationary'),
-          loadConditions: selected('loadConditions'), route: chosenRoads.map(key => routeNames[key][0]).join(' / ')};
+          ...routing, loadConditions: selected('loadConditions')};
+        if (existing && selected('changeMeaning').length) {
+          next.meaningVersion = crypto.randomUUID();
+          next.meaningHistory = [...(test.meaningHistory || []), {token:test.meaningVersion || '', name:test.name}];
+        }
         fields.disabled = true; submit.disabled = true; errorMessage.textContent = '';
         try {
           await save(next, revision);

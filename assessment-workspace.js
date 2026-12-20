@@ -792,8 +792,8 @@ async function openAssessment(id) {
       else app.setDurabilitySettings(settings?.durability?.definition||null);
     }
     if(!optionsOnly){
-      const policy=await window.BAMCO_WEIGHTING_POLICY.request(requestRpc);
-      window.BAMCO_WEIGHTING_POLICY.active=policy.effective;
+      const frozen=data.status==='completed'&&data.snapshot.assessmentFreeze;
+      window.BAMCO_WEIGHTING_POLICY.active=frozen?frozen.policy:(await window.BAMCO_WEIGHTING_POLICY.request(requestRpc)).effective;
     }
     app.open(data.snapshot,queueSave,data.status!=='active',can,data.assessment_type,{liveScores:true});
     render();

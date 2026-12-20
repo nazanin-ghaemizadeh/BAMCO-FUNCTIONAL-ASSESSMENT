@@ -339,10 +339,10 @@ function reset(){
 const current=v=>v===view&&stateKey()===caseKey&&api.editSession()===v.session;
 async function refreshWeights(v){
  const policy=window.BAMCO_WEIGHTING_POLICY;
- if(!current(v)||!policy?.request||!window.BAMCO_PORTAL?.user?.id)return;
+ if(!current(v)||api.isReadOnly()||!policy?.request||!window.BAMCO_PORTAL?.user?.id)return;
  try{
   const result=await policy.request((name,args)=>window.BAMCO_PORTAL.rpc(name,args));
-  if(!current(v)||!result.effective||JSON.stringify(policy.active)===JSON.stringify(result.effective))return;
+  if(!current(v)||api.isReadOnly()||!result.effective||JSON.stringify(policy.active)===JSON.stringify(result.effective))return;
   policy.active=result.effective;render();
  }catch{/* The case was already opened with a validated policy. */}
 }
@@ -1049,16 +1049,17 @@ function reportSheets(){const m=model;let sheets=[{name:'Dashboard',rows:[[t('cr
   sheets.push({name,rows:[headers,...rows],font:lang()==='fa'?'B Nazanin':undefined,widths:[25,14,18,24,24,...(id==='testNotes'?[32]:[]),48,70]});
  }
  const ctx=api.reportContext();for(const [tab,plan] of [['drive',ctx.drivePlan],['durability',ctx.durabilityPlan]]){const groups=R.journey(ctx.snapshot,tab,plan).types;sheets.push({name:tab==='drive'?'Drive routes':'Durability routes',rows:[[t('route'),t('day'),t('scheduled')+' '+t('km'),t('scored')+' '+t('km')],...groups.map(g=>[t(g.kind),g.days.size,g.km,g.recorded?g.actual:''])],widths:[35,18,25,25],distanceCols:[3]})}
- if(view.comparisons.length){const cases=[{title:title(),snapshot:api.snapshot()},...view.comparisons],metrics=cases.map(c=>R.build(c.snapshot,{mode:view.mode,category:view.category}));sheets.push({name:'Comparison',rows:[[t('criterion'),...cases.map(c=>c.title)],...R.criteria.map(c=>[tx(c.name),...metrics.map(m=>m.rows.find(r=>r.id===c.id)?.avg??'')])],widths:[40,...cases.map(()=>28)]})}
+ const comparison=view.comparisons.length?comparisonData():null;
+ if(comparison){const {cases,metrics}=comparison;sheets.push({name:'Comparison',rows:[[t('criterion'),...cases.map(c=>c.title)],...R.criteria.map(c=>[tx(c.name),...metrics.map(m=>m.rows.find(r=>r.id===c.id)?.avg??'')])],widths:[40,...cases.map(()=>28)]})}
 
  const pointRows=Object.entries(R.pointSummary(m)).flatMap(([key,rows])=>
   rows.flatMap(r=>r.subs.map(sub=>[t(key+'Band'),tx(r.name),tx(sub)])));
  sheets.push({name:'Point groups',rows:[[t('pointSummary'),t('criterion'),t('sub')],...pointRows],widths:[35,40,65]});
- if(view.comparisons.length){const cases=[{title:title(),snapshot:api.snapshot()},...view.comparisons],metrics=cases.map(c=>R.build(c.snapshot,{mode:view.mode,category:view.category})),units=new Map();metrics.forEach(m=>m.units.forEach(u=>units.set(u.key,u)));sheets.push({name:'Test comparison',rows:[[t('section'),t('criterion'),t('test'),...cases.map(c=>c.title)],...[...units].map(([key,u])=>[t(u.tab),tx(u.test.cat),testName(u.test),...metrics.map(m=>m.units.find(v=>v.key===key)?.avg??'')])],widths:[25,40,70,...cases.map(()=>28)]})}
+ if(comparison){const {cases,metrics}=comparison,units=new Map();metrics.forEach(m=>m.units.forEach(u=>units.set(u.key,u)));sheets.push({name:'Test comparison',rows:[[t('section'),t('criterion'),t('test'),...cases.map(c=>c.title)],...[...units].map(([key,u])=>[t(u.tab),tx(u.test.cat),testName(u.test),...metrics.map(m=>m.units.find(v=>v.key===key)?.avg??'')])],widths:[25,40,70,...cases.map(()=>28)]})}
  const equipment=window.BAMCO_EQUIPMENT.report();
  if(equipment.length)sheets.push({name:t('equipment'),rows:[[t('equipmentStatus'),...equipment[0].heads],...equipment.flatMap(group=>group.rows.map(row=>[group.label,...row]))],widths:[34,28,30,55]});
  return sheets;}
-function exportCharts(includeComparison=true){const charts=[{name:t('performance'),svg:Charts.columns(model.rows,chartOptions(t('performance')))},{name:t('distribution'),svg:Charts.quality(model.histogram,gradeLabels(),chartOptions(t('distribution')))},{name:t('radar'),svg:Charts.radar(R.criteria,[{title:title(),rows:model.rows}],chartOptions(t('radar')))}];if(includeComparison&&view.comparisons.length){const cases=[{title:title(),snapshot:api.snapshot()},...view.comparisons],metrics=cases.map(c=>R.build(c.snapshot,{mode:view.mode,category:view.category}));charts.push({name:t('overlap'),svg:Charts.radar(R.criteria,metrics.map((m,i)=>({title:cases[i].title,rows:m.rows})),{...chartOptions(t('overlap')),compare:true})});charts.push({name:t('criterionComparison'),svg:Charts.grouped(R.criteria.map(c=>({id:c.id,name:tx(c.name)})),metrics.map((m,i)=>({title:cases[i].title,values:Object.fromEntries(m.rows.map(r=>[r.id,r.avg]))})),chartOptions(t('criterionComparison')))});
+function exportCharts(includeComparison=true){const charts=[{name:t('performance'),svg:Charts.columns(model.rows,chartOptions(t('performance')))},{name:t('distribution'),svg:Charts.quality(model.histogram,gradeLabels(),chartOptions(t('distribution')))},{name:t('radar'),svg:Charts.radar(R.criteria,[{title:title(),rows:model.rows}],chartOptions(t('radar')))}];if(includeComparison&&view.comparisons.length){const {cases,metrics}=comparisonData();charts.push({name:t('overlap'),svg:Charts.radar(R.criteria,metrics.map((m,i)=>({title:cases[i].title,rows:m.rows})),{...chartOptions(t('overlap')),compare:true})});charts.push({name:t('criterionComparison'),svg:Charts.grouped(R.criteria.map(c=>({id:c.id,name:tx(c.name)})),metrics.map((m,i)=>({title:cases[i].title,values:Object.fromEntries(m.rows.map(r=>[r.id,r.avg]))})),chartOptions(t('criterionComparison')))});
  cases.forEach((c,i)=>charts.push({name:t('radar')+' · '+c.title,svg:Charts.radar(R.criteria,[{title:c.title,rows:metrics[i].rows,color:Charts.seriesColors[i%Charts.seriesColors.length]}],{...chartOptions(t('radar')),compare:true})}));
  if(view.detail){const units=new Map();metrics.forEach(m=>m.units.filter(u=>u.categoryId===view.detail&&u.avg!==null).forEach(u=>units.set(u.key,u)));charts.push({name:t('testComparison'),svg:Charts.grouped([...units].map(([key,u])=>({id:key,name:t(u.tab)+' · '+testName(u.test)})),metrics.map((m,i)=>({title:cases[i].title,values:Object.fromEntries(m.units.map(u=>[u.key,u.avg]))})),{...chartOptions(t('testComparison')),detail:true})})}
  }return charts;}
@@ -1131,7 +1132,7 @@ async function compareCases(){
 }
 function comparisonData(){
  const cases=[{title:title()},...view.comparisons];
- const metrics=[model,...view.comparisons.map(c=>R.build(c.snapshot,{mode:c.assessment_type==='static'?'supplementary':c.assessment_type||view.mode,archived:true}))];
+ const metrics=[model,...view.comparisons.map(c=>R.build(c.snapshot,{mode:c.assessment_type==='static'?'supplementary':c.assessment_type||view.mode,archived:c.status==='completed'}))];
  const series=metrics.map((m,i)=>({title:cases[i].title,rows:m.rows,values:Object.fromEntries(m.rows.map(r=>[r.id,r.avg]))}));
  const items=R.criteria.filter(c=>series.some(s=>s.values[c.id]!=null)).map(c=>({id:c.id,name:tx(c.name)}));
  const deltas=items.map(c=>[c.name,...series.map((s,i)=>{

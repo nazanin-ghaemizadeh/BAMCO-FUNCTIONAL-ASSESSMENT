@@ -33,8 +33,7 @@ function subcriterionGroups(entries,group,active){
  if(!active)for(const row of groups)row.weight=row.count;
  return {groups,fallback};
 }
-function score(entries,group){
- const active=window.BAMCO_WEIGHTING_POLICY.active;
+function score(entries,group,active=window.BAMCO_WEIGHTING_POLICY.active){
  if(!active)return {avg:entries.length?entries.reduce((sum,e)=>sum+e.value,0)/entries.length:null,fallback:false};
  const {groups,fallback}=subcriterionGroups(entries,group,active);
  const sum=groups.reduce((total,row)=>total+row.weight,0);

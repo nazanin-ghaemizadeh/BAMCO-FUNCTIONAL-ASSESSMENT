@@ -1225,6 +1225,12 @@ function scrollToSection(){
  }
  window.scrollTo({top:0,behavior:'instant'});
 }
+function caseCaption(destination,scope){
+ if(destination==='setup')return readOnly?'مشاهده مشخصات خودرو':'ثبت و ویرایش مشخصات خودرو';
+ if(destination==='equipment')return readOnly?'مرور تجهیزات موجود و الزامی':'ثبت تجهیزات موجود و الزامی';
+ if(scope||destination==='results')return 'تحلیل نمرات و دریافت گزارش';
+ return readOnly?'مرور فرم‌ها و نمرات':'تکمیل فرم‌ها و امتیازدهی';
+}
 function renderGate(){
  const page=currentPage(),modules=byId('moduleLanding');
  modules.classList.toggle('hidden',!page?.cards);
@@ -1240,7 +1246,8 @@ function renderGate(){
      const card=document.createElement('button');card.type='button';card.className='gate-card';card.dataset.gateIcon=icon;
      const scope=pages.get(destination).scope;
      if(scope)card.dataset.moduleDashboard=scope;else card.dataset.open=destination;
-     card.innerHTML='<span class="gate-illustration" aria-hidden="true"></span><strong>'+label+'</strong><span class="gate-cta">ورود به بخش ←</span>';
+     const caption=page.tab==='modules'?caseCaption(destination,scope):'ورود به بخش ←';
+     card.innerHTML='<span class="gate-illustration" aria-hidden="true"></span><strong>'+label+'</strong><span class="gate-cta">'+caption+'</span>';
      grid.append(card);
    }
    modules.append(grid);

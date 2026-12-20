@@ -477,6 +477,8 @@ function caseActions(doc,visible){
     await until(()=>!typed.w.location.hash);
     const gates=[...doc.querySelectorAll('#moduleLanding button')];
     assert.deepEqual(gates.map(b=>b.dataset.open),['setup','equipment',mode,undefined]);assert.equal(gates[3].dataset.moduleDashboard,mode);
+    assert.deepEqual(gates.map(b=>b.querySelector('.gate-cta').textContent),['ثبت و ویرایش مشخصات خودرو','ثبت تجهیزات موجود و الزامی','تکمیل فرم‌ها و امتیازدهی','تحلیل نمرات و دریافت گزارش']);
+    assert.equal(doc.querySelector('#caseMinutes .gate-cta').textContent,'فرم خام، بارگذاری و دریافت');
     gates[2].click();assert.equal(doc.body.dataset.view,'setup');
     caseActions(doc,false);
     assert.equal(doc.querySelectorAll('#vehicleForm > .formgrid > .field:not([hidden])').length,kind==='drive'||kind==='durability'?7:6);

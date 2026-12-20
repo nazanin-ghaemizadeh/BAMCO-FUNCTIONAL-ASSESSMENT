@@ -90,8 +90,8 @@ const labels={
  denied:['نیاز به دسترسی ارزیابی','Assessment access required','需要评估权限'],
  opinion:['ثبت و مرور جمع‌بندی تخصصی','Add or read expert feedback','记录与查看专家意见'],
  opinionsRead:['مشاهده نظرهای ثبت‌شده','Read expert feedback','查看专家意见'],
- minutes:['فرم خام، بارگذاری و دریافت ZIP','Templates, uploads and ZIP','模板、上传与 ZIP 下载'],
- minutesRead:['فرم خام و دریافت ZIP','Templates and ZIP download','模板与 ZIP 下载']
+ minutes:['فرم خام، بارگذاری و دریافت','Templates, uploads and downloads','模板、上传与下载'],
+ minutesRead:['فرم خام و دریافت صورت‌جلسه‌ها','Templates and minutes downloads','模板与会议纪要下载']
 };
 for(const card of panel.querySelectorAll('button')){
  card.innerHTML=`<span class="gate-illustration" aria-hidden="true"><svg viewBox="0 0 160 122" aria-hidden="true" focusable="false" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">

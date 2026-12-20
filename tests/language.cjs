@@ -13,6 +13,9 @@ for(const mode of ['drive','durability','static','comprehensive']){
  for(const lang of ['zh','en','fa']){
   w.BAMCO_I18N.setLanguage(lang);await tick();
   assert.deepEqual([...d.querySelectorAll('#moduleLanding .gate-card strong')].map(e=>e.textContent),expected[lang],mode+' '+lang);
+  const captions=[...d.querySelectorAll('#moduleLanding .gate-cta')].map(e=>e.textContent);
+  assert.equal(new Set(captions).size,4);
+  assert(captions.every(c=>c.trim()&&!/[←→]/.test(c)&&(/[آ-ی]/.test(c)===(lang==='fa'))));
   assert.equal(d.documentElement.dir,lang==='fa'?'rtl':'ltr');
  }
 }

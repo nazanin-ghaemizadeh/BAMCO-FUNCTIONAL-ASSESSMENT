@@ -607,4 +607,4 @@ html[dir=ltr] #assessmentPageActions:has(> :is(#dayFormExcel,#dayScoresExcel):no
 .daily-calendar-open {font:inherit;align-self:start;border:0;background:transparent;color:#216c56;cursor:pointer;padding:3px 0}
 .daily-reading-feedback {margin:12px 0 0;color:#216c56;line-height:1.8}
 .daily-reading-feedback[data-error="true"] {color:#b12d35}
-html[lang="fa"] #bamco-date-picker {font-family:'B Nazanin','BNazanin',Tahoma,serif}
+html[lang="fa"] #bamco-date-picker {font-family:var(--assessment-fa)}

@@ -7,7 +7,7 @@
  font:inherit;font-size:16px;line-height:1.55;
 }
 html[lang=fa] body :is(#minutesDialog,#minutesDialog *){
- font-family:"B Nazanin",BNazanin,"Daily Mileage Nazanin","Assessment Latin",serif!important;
+ font-family:var(--assessment-fa)!important;
 }
 #minutesDialog *{box-sizing:border-box}
 #minutesDialog :is(h2,h3,p,label,section,header,article,small){text-align:start!important;margin:0}

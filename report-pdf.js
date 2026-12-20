@@ -43,7 +43,7 @@ function pdfBlob(pages,width,height,chapters,title){
 async function create(d,valid=()=>true){
  // An export can use a different font from the open dashboard. Preload the
  // glyphs used by this report before measuring lines and drawing the pages.
- if(document.fonts?.load&&d.lang!=='en'){
+ if(document.fonts?.load){
   const glyphs=new Set();
   function collect(value){
    if(typeof value==='string'){
@@ -51,8 +51,8 @@ async function create(d,valid=()=>true){
    }else if(value&&typeof value==='object')Object.values(value).forEach(collect);
   }
   if(d.lang==='zh')collect([d.title,d.subtitle,d.reportLabels,d.specs,d.blocks,d.executive,d.bands,d.weight,d.result]);
-  const sample=d.lang==='zh'?'车辆评估'+[...glyphs].join(''):'گزارش ارزیابی';
-  await document.fonts.load('18px '+d.font,sample).catch(()=>{});
+  const sample=d.lang==='zh'?'Vehicle 0123 车辆评估'+[...glyphs].join(''):d.lang==='en'?'Vehicle report 0123456789':'گزارش ارزیابی ۰۱۲۳۴۵۶۷۸۹ Vehicle 0123456789';
+  await Promise.all([400,700].map(weight=>document.fonts.load(weight+' 18px '+d.font,sample).catch(()=>{})));
  }
  await document.fonts?.ready;
  const W=900,H=1273,M=48,B=H-72,A=W-M*2,scale=2;

@@ -136,7 +136,10 @@ async function open(id, {history=false,direct=false,grants=[history?'history':'a
     assert(find('[data-report-tab=opinions]').textContent.includes('نظر نهایی ارزیاب'));
     assert(!find('#assessmentDashboard :is([data-expert-edit],[data-expert-delete])'));
     find('[data-report-tab=feedback]').click();
-    await checkEntries(dashboard,second.replace('4L','۴L'));
+    assert(!find(dashboard),'The evaluator comments tab must not repeat final evaluator opinions');
+    assert(find('.rd-feedback-filters'),'The evaluator comments filters remain visible');
+    find('[data-report-tab=opinions]').click();
+    await checkEntries(dashboard);
     assert(!find('#assessmentDashboard :is([data-expert-edit],[data-expert-delete])'));
   }
   return {find,button,input,submit,adds,reads,changes,show,back,language,type,entries,checkEntries,checkDashboard,

@@ -760,7 +760,7 @@ function noteMeta(e){
 }
 function feedbackView(){
  const header=card(t('feedback'),filters(notes,false),'','rd-feedback-filters');
- return expertOpinions()+header+noteGroups(view.filters).map(({id,items})=>{
+ return header+noteGroups(view.filters).map(({id,items})=>{
   const controls=id==='testNotes'?'<div class="report-filters">'+criterionFilter()+'</div>':'';
   const cards=items.map(e=>{
    const {category,score,band}=noteMeta(e);
@@ -1422,7 +1422,7 @@ function pdfData({sections,opinions,stale}={}){
  const artKeys=new Set([...Object.keys(chapterArt),...R.criteria.map(r=>r.id),...fuelArt,'car3','award','focus','share','strength','review','weakness','dailyNotes']);
  const artwork=Object.fromEntries([...artKeys].map(key=>[key,Art.svg(key==='opinions'?'feedback':key)]));
  const brand={fa:'خودروسازان بم',en:'Bam Automobile Company',zh:'巴姆汽车公司'}[lang()];
- const font={fa:'"Assessment Latin","B Nazanin",BNazanin,"Daily Mileage Nazanin",Tahoma,"Noto Naskh Arabic","DejaVu Sans",serif',en:'"Times New Roman",Times,serif',zh:'"Assessment Latin","Microsoft YaHei","PingFang SC","Noto Sans CJK SC","Ma Shan Zheng",KaiTi,STKaiti,"Noto Sans CJK JP",sans-serif'}[lang()];
+ const font={fa:'"B Nazanin","Assessment Latin",serif',en:'"B Nazanin","Assessment Latin",serif',zh:'"Assessment Latin","Microsoft YaHei","PingFang SC","Noto Sans CJK SC","Ma Shan Zheng",KaiTi,STKaiti,"Noto Sans CJK JP",sans-serif'}[lang()];
  return {executive,reportLabels,chapterArt,artwork,roads,specIcons:specIcons.map(k=>icons[k]),quoteIcon:icons.quote,lang:lang(),title:title(),font,rtl:lang()==='fa',brand,subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:dateDigits(s.date)||formatDate(new Date()),score:n(model.final,2),result:decisionLabel(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:meter.percent,specs:include('specs')?specs():[],bands:bands.map(([range,k])=>[t(range),decisionLabel(k),k]),pictures,blocks};
 }
 const coverKeys=new Set(['specs','vehiclePhoto']);

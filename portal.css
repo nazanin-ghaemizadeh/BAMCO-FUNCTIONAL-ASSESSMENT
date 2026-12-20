@@ -72,7 +72,7 @@ html[dir=rtl] .portal-form-side {direction:rtl}
 .portal-fields label>span:first-child {display:block}
 .portal-account-fields>label {min-width:0;margin:9px 0 0;font-size:15px}
 .portal-account-fields input {margin-top:4px}
-:is(#portalDialog,.portal-dialog,.portal-user-page) .portal-issued-password {font-family:'B Nazanin Digits','Assessment Latin','Times New Roman',serif}
+:is(#portalDialog,.portal-dialog,.portal-user-page) .portal-issued-password {font-family:var(--assessment-fa)}
 .portal-text-button {min-height:32px;background:none;border:0;padding:2px 5px;text-decoration:underline;text-underline-offset:4px;color:#326c58;font-size:15px;box-shadow:none}
 .portal-account-tools {margin-block-start:6px}
 .portal-permission-columns {display:grid;grid-template-columns:1fr 1.2fr;align-items:stretch;gap:10px}

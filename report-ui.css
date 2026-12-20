@@ -14,7 +14,7 @@ body[data-view=results] #assessmentTabActions>:not([data-dashboard-pdf],[data-da
 .rd-layout{display:grid;grid-template-columns:215px minmax(0,1fr);align-items:start;gap:22px}
 .rd-icon{width:21px;height:21px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 #assessmentDashboard .report-tabs{position:sticky;top:14px;display:grid;gap:4px;padding:8px;border:var(--edge);background:#fff;border-radius:17px;box-shadow:0 6px 25px #19463608;max-height:calc(100dvh - 28px);overflow:auto;scrollbar-width:thin}
-#assessmentDashboard .report-tabs button{font:inherit;font-size:16px;display:flex;align-items:center;text-align:start;gap:10px;min-height:47px;border:1px solid transparent;border-radius:11px;background:none;color:#36544f;padding:9px 10px;box-shadow:none;white-space:normal;transition:background .16s}
+#assessmentDashboard .report-tabs button{font:inherit;font-family:var(--assessment-fa);font-size:16px;display:flex;align-items:center;text-align:start;gap:10px;min-height:47px;border:1px solid transparent;border-radius:11px;background:none;color:#36544f;padding:9px 10px;box-shadow:none;white-space:normal;transition:background .16s}
 .report-tabs svg{color:#33816e}
 .report-tabs :is(.rd-nav-technical,.rd-nav-trends,.rd-nav-summaryNav) svg{color:#576fa5}
 .report-tabs :is(.rd-nav-pointSummary,.rd-nav-fuel) svg{color:#ab762f}
@@ -108,7 +108,7 @@ html[dir] body #assessmentDashboard .rd-specs :is(td,th,span,bdi){vertical-align
 .rd-columns{display:flex;align-items:flex-start;justify-content:center;direction:ltr;min-width:0}
 .rd-columns .rd-column-axis{display:block;flex:none;width:52px;height:320px}
 html[lang=fa] #assessmentDashboard :is(.rd-columns,.rd-columns text,.rd-columns tspan,.report-card:has(.rd-columns) h2){
- font-family:"B Nazanin",BNazanin,"Daily Mileage Nazanin",serif!important
+ font-family:var(--assessment-fa)!important
 }
 .rd-columns .report-chart-target>rect+text{font-weight:bold}
 .reference-chart-scroll[data-chart-container=weighted-columns]{
@@ -281,7 +281,7 @@ html[lang=fa] #assessmentDashboard :is(.rd-columns,.rd-columns text,.rd-columns 
 .rd-bed-guide-dialog .rd-grades li{--grade:var(--signal);--grade-ink:var(--tone);--grade-bg:var(--shade)}
 .rd-bed-guide-dialog .rd-grades b{max-width:118px;white-space:normal}
 .rd-bed-guide-dialog .rd-bed-method{font-size:14px;line-height:1.75;color:#527169;margin:16px 0 0}
-html[lang=fa] .rd-bed-guide-dialog .rd-grade-icon{font-family:"B Nazanin",BNazanin,"Daily Mileage Nazanin",serif}
+html[lang=fa] .rd-bed-guide-dialog .rd-grade-icon{font-family:var(--assessment-fa)}
 .rd-grades [aria-current]{border-color:var(--grade);box-shadow:inset 0 0 0 1px var(--grade)}
 .rd-grade-icon{font:bold 20px/1 Arial;display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:var(--grade);color:#fff;grid-row:1/3}
 .rd-grade-icon svg{width:24px;height:24px;stroke-width:2}

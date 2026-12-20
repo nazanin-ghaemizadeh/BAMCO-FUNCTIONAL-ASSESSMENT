@@ -1,6 +1,6 @@
 html[lang="fa"] body, html[lang="fa"] .leaflet-container, html[lang="fa"] button, html[lang="fa"] input, html[lang="fa"] select, html[lang="fa"] textarea {font-family:var(--assessment-fa)}
 html[lang="en"] body, html[lang="en"] button, html[lang="en"] input, html[lang="en"] select, html[lang="en"] textarea {font-family:var(--assessment-en)}
-html[lang="zh"] body, html[lang="zh"] button, html[lang="zh"] input, html[lang="zh"] select, html[lang="zh"] textarea {font-family:'B Nazanin Digits','Assessment Latin',"Ma Shan Zheng","KaiTi","STKaiti",serif}
+html[lang="zh"] body, html[lang="zh"] button, html[lang="zh"] input, html[lang="zh"] select, html[lang="zh"] textarea {font-family:var(--assessment-zh)}
 #assessmentEditorBar {display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}
 #assessmentEditorBar {background:#fff;border:1px solid #dceae3;border-radius:20px;padding:1rem;margin-block:.65rem;text-align:start}
 #assessmentGps {display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;width:100%}
@@ -28,7 +28,7 @@ body[data-view="home"] #landing {grid-template-rows:max-content max-content}
 .assessment-readonly #editSetupBtn,.assessment-readonly [data-import],.assessment-readonly [data-clear] {display:none}
 body[data-view="home"] .app-header .header-right {display:flex!important}
 html[lang="en"] .app-header .brand b {font-family:var(--assessment-en)}
-html[lang="zh"] .app-header .brand b {font-family:'B Nazanin Digits','Assessment Latin',"Ma Shan Zheng","KaiTi",serif}
+html[lang="zh"] .app-header .brand b {font-family:var(--assessment-zh)}
 #assessmentGps {padding-top:.85rem;border-top:1px solid #e3eee9}
 #assessmentGpsLabel {font-weight:700;color:#254c3e;margin-inline-end:auto}
 #assessmentLanguages {display:inline-flex;direction:ltr;align-items:center;gap:4px}
@@ -287,7 +287,7 @@ html[dir=ltr] body :is(#durabilityCaps label,#durabilityCaps input,.planner-metr
 html[lang=zh] .gate-card strong {font-size:26px}
 html[dir=ltr] .test-hierarchy,html[dir=ltr] .test-conditions {direction:ltr}
 
-html[lang=zh] body #vehicleForm .english-dropdown :is(select,option,.vehicle-dropdown-trigger,.vehicle-dropdown-option,.vehicle-dropdown-trigger span) {font-family:'B Nazanin Digits','Assessment Latin',"Ma Shan Zheng","KaiTi","STKaiti",serif!important}
+html[lang=zh] body #vehicleForm .english-dropdown :is(select,option,.vehicle-dropdown-trigger,.vehicle-dropdown-option,.vehicle-dropdown-trigger span) {font-family:var(--assessment-zh)!important}
 html[lang=zh] .assessment-day-tile strong::after {content:"天"}
 html[lang=en] body {font-family:var(--assessment-en)}
 
@@ -337,33 +337,19 @@ html[dir] body :is(#moduleLanding .gate-card strong,#moduleLanding .gate-cta,#ca
 html[dir] body .scores button.score {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center!important}
 html[dir] body .scores button.score :is(strong,small,span) {display:block;width:100%;margin-inline:0;text-align:center!important;text-justify:auto!important}
 
-/* Use the bundled B Nazanin faces even on devices without local Persian fonts. */
-@font-face {
-  font-family:"Daily Mileage Nazanin";
-  src:url("./assets/fonts/BNazanin.woff2") format("woff2");
-  font-weight:400;
-  font-display:swap;
-}
-@font-face {
-  font-family:"Daily Mileage Nazanin";
-  src:url("./assets/fonts/BNaznnBd.woff2") format("woff2");
-  font-weight:700;
-  font-display:swap;
-}
 html[dir] body #bamco-day-form input[data-numeric="mileage"],
 html[dir] body #bamco-day-form input[data-numeric="mileage"]::placeholder {text-align:center!important;text-justify:auto!important}
 html[lang="fa"] body #vehicleForm input[data-doc-fuel],
-html[lang="fa"] body #bamco-day-form input[data-numeric="mileage"] {font-family:"B Nazanin","BNazanin","Daily Mileage Nazanin",serif!important}
+html[lang="fa"] body #bamco-day-form input[data-numeric="mileage"] {font-family:var(--assessment-fa)!important}
 
 /* Numeric inputs and scores keep their LTR direction without switching fonts. */
 html[lang=fa] body :is(
   #caseView:has(#dayFormExcel:not([hidden])) > :is(#innerHero,#assessmentEditorBar),
   #bamco-day-workflow, #bamco-time-picker, #dayFormActions, .bamco-day-final,
-  [data-daysection="form"], #assessmentDashboard .rd-nav-feedback,
+  [data-daysection="form"],
   #assessmentDashboard .rd-feedback,
   .rd-point-note, .rd-history-grid [data-local-comment], .rd-dialog [data-local-comment]
 ) {
-  --assessment-fa:"B Nazanin",BNazanin,"Daily Mileage Nazanin","Assessment Latin",serif;
   font-family:var(--assessment-fa)!important;
 }
 html[lang=fa] body :is(
@@ -817,7 +803,7 @@ html[lang=zh] body :is([data-local-comment],.comment-preview>span,#rdPrompt){tex
 #assessmentDashboard .bed-report .bed-line{cursor:pointer}
 .bed-report .bed-line:focus-visible{outline:2px solid var(--bed-accent);outline-offset:2px}
 html[lang=fa] body :is(#vehicleForm,#assessmentDashboard) :is(.bed-layout,.bed-layout input,.bed-layout label,.bed-pin,.bed-line>b,.bed-layout output,.bed-summary,.bed-guide){
- font-family:"B Nazanin",BNazanin,"Daily Mileage Nazanin",serif!important
+ font-family:var(--assessment-fa)!important
 }
 .bed-pair{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px;align-items:end}
 .bed-fields>.bed-line .bed-pair{grid-template-columns:repeat(4,minmax(0,1fr))}

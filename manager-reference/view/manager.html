@@ -2156,27 +2156,43 @@ body[data-role="manager"] #appShell > main{
 </style>
 <style>
 @font-face {
-  font-family:'Assessment Latin'; font-weight:400; font-style:normal;
-  src:local('Times New Roman'), local('TimesNewRomanPSMT'), local('Times'), local('Liberation Serif');
+  font-family:'Assessment Latin'; font-weight:400; font-style:normal; font-display:swap;
+  src:local('Times New Roman'), local('TimesNewRomanPSMT'), local('Times'), url("../../assets/fonts/BAMCOLatinSerif-Regular.woff2") format("woff2");
   unicode-range:U+0020-007E,U+00A0-024F,U+1E00-1EFF,U+2010-201F;
 }
 @font-face {
-  font-family:'Assessment Latin'; font-weight:700; font-style:normal;
-  src:local('Times New Roman Bold'), local('TimesNewRomanPS-BoldMT'), local('Times Bold'), local('Liberation Serif Bold');
+  font-family:'Assessment Latin'; font-weight:700; font-style:normal; font-display:swap;
+  src:local('Times New Roman Bold'), local('TimesNewRomanPS-BoldMT'), local('Times Bold'), url("../../assets/fonts/BAMCOLatinSerif-Bold.woff2") format("woff2");
   unicode-range:U+0020-007E,U+00A0-024F,U+1E00-1EFF,U+2010-201F;
 }
 @font-face {
-  font-family:'Assessment Latin'; font-weight:400; font-style:italic;
-  src:local('Times New Roman Italic'), local('TimesNewRomanPS-ItalicMT'), local('Times Italic'), local('Liberation Serif Italic');
+  font-family:'Assessment Latin'; font-weight:400; font-style:italic; font-display:swap;
+  src:local('Times New Roman Italic'), local('TimesNewRomanPS-ItalicMT'), local('Times Italic'), url("../../assets/fonts/BAMCOLatinSerif-Italic.woff2") format("woff2");
   unicode-range:U+0020-007E,U+00A0-024F,U+1E00-1EFF,U+2010-201F;
 }
 @font-face {
-  font-family:'Assessment Latin'; font-weight:700; font-style:italic;
-  src:local('Times New Roman Bold Italic'), local('TimesNewRomanPS-BoldItalicMT'), local('Times Bold Italic'), local('Liberation Serif Bold Italic');
+  font-family:'Assessment Latin'; font-weight:700; font-style:italic; font-display:swap;
+  src:local('Times New Roman Bold Italic'), local('TimesNewRomanPS-BoldItalicMT'), local('Times Bold Italic'), url("../../assets/fonts/BAMCOLatinSerif-BoldItalic.woff2") format("woff2");
   unicode-range:U+0020-007E,U+00A0-024F,U+1E00-1EFF,U+2010-201F;
+}
+/* Shared script-aware web fonts: Arabic/Persian glyphs from the bundled B Nazanin, Latin from Times. */
+@font-face {
+  font-family:'B Nazanin'; font-weight:400; font-display:swap;
+  src:url('../../assets/fonts/BNazanin.woff2') format('woff2');
+  unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF;
+}
+@font-face {
+  font-family:'B Nazanin'; font-weight:700; font-display:swap;
+  src:url('../../assets/fonts/BNaznnBd.woff2') format('woff2');
+  unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF;
+}
+:root {
+  --assessment-fa:'B Nazanin','Assessment Latin',serif;
+  --assessment-en:'B Nazanin','Assessment Latin',serif;
+  --assessment-zh:'B Nazanin','Assessment Latin',"Ma Shan Zheng",KaiTi,STKaiti,"Noto Sans CJK SC",sans-serif;
 }
 :root{--primary:#216c56;--blue:#216c56;--navy:#254c3e;--ink:#254c3e;--accent:#216c56}
-body{background:#f5faf7;color:#254c3e;font-family:'Assessment Latin','B Nazanin','BNazanin',Tahoma,serif}
+body{background:#f5faf7;color:#254c3e;font-family:var(--assessment-fa)}
 button,input,select,textarea{font-family:inherit}
 .topbar{background:#216c56}
 .card,.managerHero{border-color:#d6e6dd}
@@ -2184,7 +2200,7 @@ button,input,select,textarea{font-family:inherit}
 .actionCard button.secondary{background:#f4faf7;color:#254c3e}
 #managerVehiclePhotos,#evaluatorVehiclePhotos,#switchRoleButton,#unlockAssessmentButton{display:none!important}
 .actionCard [role=status]{color:#216c56}
-.english,[lang=en]{font-family:'Times New Roman',serif}
+.english,[lang=en]{font-family:var(--assessment-en)}
 
 #entryScreen{display:none!important}
 
@@ -2215,6 +2231,9 @@ body#integratedManager #managerReviewComments,body#integratedManager .finalComme
 
 .integrated-weight-policy {color:#356753;text-align:center;margin:10px 0 20px;font-size:16px}
 
+/* Shared typography for the legacy embedded manager, including chart labels and mixed-script cells. */
+html body#integratedManager, html body#integratedManager :is(button,input,select,textarea,option,label,span,p,small,strong,b,em,a,td,th,li,dt,dd,h1,h2,h3,h4,h5,h6,div,text,tspan) {font-family:var(--assessment-fa)!important}
+
 </style><style>
 /* The specifications dropdown, shared without page-specific variations. */
 .vehicle-dropdown {display:block;position:relative;width:100%;min-width:0;text-align:start}
@@ -2233,7 +2252,7 @@ select.vehicle-native-hidden {position:absolute!important;opacity:0!important;po
 .vehicle-dropdown .vehicle-dropdown-option:hover:not(:disabled),.vehicle-dropdown .vehicle-dropdown-option:focus-visible,.vehicle-dropdown .vehicle-dropdown-option[aria-selected=true] {background:#e7f4ec}
 .vehicle-dropdown .vehicle-dropdown-option:focus-visible {outline:2px solid #68af95;outline-offset:-2px}
 .vehicle-dropdown button:disabled {opacity:.5;cursor:default}
-.vehicle-dropdown.english-dropdown {direction:ltr;font-family:'Times New Roman',Times,serif}
+.vehicle-dropdown.english-dropdown {direction:ltr;font-family:var(--assessment-en)}
 
 </style>
 </head>

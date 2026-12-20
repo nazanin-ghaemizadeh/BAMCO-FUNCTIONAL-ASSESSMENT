@@ -195,7 +195,7 @@ require('../bayes-bwm.js');
   await renderPie(2);
   const beforeReview=JSON.stringify([...sets]);
   nav('consistency');await wait();assert(d.querySelector('.bw-consistency'));
-  assert.equal(d.querySelector('.bw-consistency select').options.length,3,'completed, partial and empty respondents, without samples');
+  assert.equal(d.querySelector('[data-consistency-expert]').options.length,3,'completed, partial and empty respondents, without samples');
   assert.equal(JSON.stringify([...sets]),beforeReview,'consistency review never changes comparisons or weights');
   for(const key of ['second','empty','example'])sets.delete(key);
   nav('forms');await wait();assert(d.querySelector('.bw-issue'));

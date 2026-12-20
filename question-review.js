@@ -94,7 +94,7 @@ function historySection(records){
    ${r.note?`<p class="report-user-text" dir="auto">${esc(r.note)}</p>`:''}
   </li>`;
  }).join('');
- return `<details class="fr-history" data-no-translate>
+ return `<details class="fr-history" hidden data-no-translate>
   <summary><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6M12 7v5l3 2"/></svg>
    <span>${t('history')}</span><b>${number(records.length)}</b></summary>
   <p>${t('historyHint')}</p><ul>${items}</ul>
@@ -118,7 +118,6 @@ function openReview(){
   <span class="fr-sync" role="status"></span>
   ${catFilter?`<aside class="surface sidebar fr-sidebar"><h3>${t('categories')}</h3><div class="fr-categories"></div></aside>`:''}
   <div class="fr-content">
-  ${historySection(ctx.history?.(rows))}
   <div class="fr-filters comprehensive-filters question-filters">
    <div class="fr-tabs question-status" role="group" aria-label="${t('response')}"></div>
    <div class="fr-fields">
@@ -131,7 +130,8 @@ function openReview(){
   </div>
   <div class="fr-items"></div>
   <footer><button type="button" class="secondary" data-fr-prev>${t('prev')}</button>
-   <select data-fr-page aria-label="${t('page')}"></select><button type="button" class="secondary" data-fr-next>${t('next')}</button></footer></div>`;
+   <select data-fr-page aria-label="${t('page')}"></select><button type="button" class="secondary" data-fr-next>${t('next')}</button></footer>
+   ${historySection(ctx.history?.(rows))}</div>`;
  document.getElementById('caseToolPage').append(dlg);
  const $=q=>dlg.querySelector(q),list=$('.fr-items'),tabs=$('.fr-tabs');
  const scoreFilter=$('[data-fr-filter="score"]'),category=$('[data-fr-filter="cat"]');
@@ -211,6 +211,8 @@ function openReview(){
   if(categoryList)updateCategories(groups[status]);
   if(category?.value)for(const key of Object.keys(groups))groups[key]=groups[key].filter(r=>r.cat===category.value);
   tabs.innerHTML=Object.entries(groups).map(([key,items])=>`<button type="button" data-fr-status="${key}" aria-pressed="${status===key}">${t(key)} <b>${number(items.length)}</b></button>`).join('');
+  const history=$('.fr-history');
+  if(history){history.hidden=status!=='removed';if(history.hidden)history.open=false;}
   const selected=groups[status],total=Math.max(1,Math.ceil(selected.length/size));
   page=Math.min(total-1,Math.max(page,0));
   const scroll=reset?0:list.scrollTop;

@@ -56,6 +56,16 @@ d.getElementById('caseReview').click();
 assert.equal(ctx.history().length, 0, 'A stale review context must not expose history');
 const section = d.querySelector('#frReview .fr-history');
 assert.equal(section.querySelectorAll('li').length, 8);
+assert.equal(section.hidden, true, 'Historical records stay hidden on the default review page');
+assert.equal(section.previousElementSibling.tagName, 'FOOTER', 'History is below the current question list');
+d.querySelector('[data-fr-status=removed]').click();
+assert.equal(section.hidden, false, 'History remains available under Excluded');
+assert.equal(section.open, false, 'History is collapsed until requested');
+section.open = true;
+d.querySelector('[data-fr-status=all]').click();
+assert.equal(section.hidden, true);
+assert.equal(section.open, false);
+
 assert.equal(section.querySelector('button,textarea,[data-fr-row],p b'), null);
 assert(section.textContent.includes('<b>literal note</b>'));
 assert.equal(d.querySelector('[data-fr-status=all] b').textContent, '۲');

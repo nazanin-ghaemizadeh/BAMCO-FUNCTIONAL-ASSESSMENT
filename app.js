@@ -914,12 +914,21 @@ function reviewContext(){
   }
  };
 }
+// The assessment and final review share one scale and the same test context.
+const scoreScale=Object.freeze(scoreWords.slice(1).map((label,index)=>{
+ const value=index+1,[bg,border,text]=scoreColors[value];
+ return Object.freeze({value,label,style:'--score-bg:'+bg+';--score-border:'+border+';--score-text:'+text});
+}));
+function questionConditions(t,tab){
+ const extra=sourceFields(t);
+ const details=[['شرایط آزمون',t.profile],...(['durability','comprehensive'].includes(tab)?[['حالت بار',extra.load]]:[]),['روش سنجش',t.measure]];
+ return details.filter(([label,value])=>value!==undefined&&value!==null&&String(value).trim()!=='');
+}
 function questionCard(t,compact=false,print=false,removed=false){
 let html='';
-const rec=record(t),colors=scoreColors;
+const rec=record(t);
 if(!compact)html+='<article class="question '+(t.id.startsWith('CUSTOM-')?'user-authored':'')+'" id="q-'+esc(t.id)+'"><div class="question-head"><div><div class="test-hierarchy"><span>شاخص: '+esc(fa(t.cat))+'</span><span>زیرشاخص: '+esc(fa(t.sub))+'</span></div><h3>'+esc(fa(t.name))+'</h3></div>'+(removed&&!readOnly?'<button type="button" class="secondary" data-restore-test="'+esc(t.id)+'">بازگردانی</button>':!removed&&!print?excludeButton(t):'')+'</div>';
-const extra=sourceFields(t);const details=[['شرایط آزمون',t.profile],...(['durability','comprehensive'].includes(state.tab)?[['حالت بار',extra.load]]:[]),['روش سنجش',t.measure]];
-html+='<dl class="test-conditions">'+details.filter(([label,value])=>value!==undefined&&value!==null&&String(value).trim()!=='').map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(fa(value))+'</dd></div>').join('')+'</dl>';
+html+='<dl class="test-conditions">'+questionConditions(t,state.tab).map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(fa(value))+'</dd></div>').join('')+'</dl>';
 if(removed){
  const previous=validScore(rec.score)?'<span>نمره پیش از حذف</span> <b>'+numberFormats.fa.format(num(rec.score))+'</b>':'<span>بدون پاسخ</span>';
  const picture=typeof rec.photo==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(rec.photo);
@@ -928,7 +937,9 @@ if(removed){
   (picture?'<img loading="lazy" src="'+esc(rec.photo)+'" alt="تصویر آزمون">':'')+'</div></article>';
 }
 html+='<div class="scores" role="group" aria-label="نمره آزمون از ۱ تا ۱۰">';
-for(let i=1;i<=10;i++){let c=colors[i];html+='<button class="score '+(num(rec.score)===i?'selected':'')+'" data-score="'+i+'" data-test="'+esc(t.id)+'" title="'+esc(scoreWords[i])+'" style="--score-bg:'+c[0]+';--score-border:'+c[1]+';--score-text:'+c[2]+'"><strong>'+number(i)+'</strong><small>'+esc(scoreWords[i])+'</small></button>'}
+for(const {value,label,style} of scoreScale){
+ html+='<button class="score '+(num(rec.score)===value?'selected':'')+'" data-score="'+value+'" data-test="'+esc(t.id)+'" title="'+esc(label)+'" style="'+style+'"><strong>'+number(value)+'</strong><small>'+esc(label)+'</small></button>';
+}
 html+='</div><details class="assessment-attachment" '+(rec.note||rec.photo?'open':'')+'><summary><span class="attachment-plus" aria-hidden="true">+</span>افزودن یادداشت یا تصویر</summary><div class="note-wrap"><div class="note-actions"><label class="label-block" for="note-'+esc(t.id)+'">یادداشت ارزیاب</label><span class="tiny">در صورت نیاز تصویر هم پیوست کنید.</span></div><textarea id="note-'+esc(t.id)+'" data-note="'+esc(t.id)+'" placeholder="مشاهده، ایراد یا نکته قابل پیگیری را ثبت کنید...">'+esc(rec.note||'')+'</textarea><div class="note-actions"><label class="photo-picker"><input class="photo-input" type="file" accept="image/*" data-photo="'+esc(t.id)+'" aria-label="انتخاب تصویر آزمون"><span class="photo-picker-button">انتخاب تصویر</span><span class="photo-file-name">'+(rec.photo?'تصویر ثبت شده است':'تصویری انتخاب نشده است')+'</span></label>'+(rec.photo?'<img src="'+rec.photo+'" alt="تصویر ثبت‌شده برای آزمون">':'')+'</div></div></details>'
 return compact?html:html+'</article>';
 }
@@ -1694,6 +1705,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{if(e.target.id==='questionSearch'){state.query=e.target.value;state.page=0;const field=e.target;const pos=field.selectionStart;renderQuestions();const newField=byId('questionSearch');newField.focus();newField.setSelectionRange(pos,pos)}});
 byId('importBackup').addEventListener('change',e=>{const file=e.target.files?.[0];if(!file)return;const assessment=cloudSave;const fr=new FileReader();fr.onload=()=>{if(assessment!==cloudSave)return;try{const obj=JSON.parse(fr.result);if(!obj||!obj.records||!obj.config)throw Error('Invalid');if(!confirm('اطلاعات موجود با فایل پشتیبان جایگزین شود؟'))return;state.config=normalizeConfig(obj.config,true);state.records=obj.records;state.mileage=obj.mileage||{drive:{},durability:{}};state.missions=obj.missions||{};state.durabilitySchedule=obj.durabilitySchedule;state.checkpointAssignments=obj.checkpointAssignments||{};state.setupComplete=true;save();render();toast('بازیابی پشتیبان انجام شد.')}catch(err){toast('فایل JSON معتبر نیست.')}};fr.readAsText(file);e.target.value=''});
 window.BAMCO_ASSESSMENT={
+  scoreScale,questionConditions,
   setDriveSettings(settings){liveDriveSettings=settings},
   setDurabilitySettings(settings){liveDurabilitySettings=settings},
   open(data,onSave,locked,permission=()=>true,type=null,options={}){

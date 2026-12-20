@@ -26,20 +26,23 @@ const copy={
  archive:['بایگانی صورت‌جلسات','Minutes archive','会议纪要档案'],
  file:['فایل','files','个文件'],
  zip:['دانلود همه در ZIP','Download all as ZIP','下载全部 ZIP'],
- download:['دانلود','Download','下载'],remove:['حذف','Delete','删除'],refresh:['به‌روزرسانی','Refresh','刷新'],
+ download:['دانلود','Download','下载'],remove:['حذف','Delete','删除'],
  uploaded:['بارگذاری','Uploaded','上传时间'],empty:['هنوز صورت‌جلسه‌ای برای این روز ثبت نشده است.','No minutes uploaded for this day.','当天尚未上传会议纪要。'],
  locked:['پرونده تکمیل شده است. فقط دریافت فایل‌ها امکان‌پذیر است.','Completed case · Downloads only.','档案已完成，仅可下载。'],
  loading:['در حال دریافت فهرست…','Loading files…','正在加载文件…'],receiving:['در حال دریافت فایل…','Downloading…','正在下载…'],
  sending:['در حال بارگذاری','Uploading','正在上传'],packing:['در حال آماده‌سازی ZIP','Creating ZIP','正在创建 ZIP'],
  success:['فایل‌های انتخاب‌شده ذخیره شدند.','Selected files saved.','所选文件已保存。'],
- deleted:['فایل حذف شد.','File deleted.','文件已删除。'],
+ deleted:['حذف انجام شد.','Deletion complete.','已删除。'],
+ confirmDay:['این فایل‌ها از پرونده حذف شوند؟','Delete these files from the case?','确定从档案中删除以下文件吗？'],
+ protected:['فایل‌های سایر ارزیابان باقی می‌مانند.','Other evaluators’ files will be kept.','其他评估员的文件将保留。'],
+ retry:['تلاش دوباره','Try again','重试'],
  confirm:['این فایل از پرونده حذف شود؟','Delete this file from the case?','确定从档案中删除此文件吗？'],
  leave:['بارگذاری هنوز کامل نشده است. از صفحه خارج می‌شوید؟','The upload is unfinished. Leave this page?','上传尚未完成，确定离开当前页面吗？'],
  invalidDay:['شماره روز معتبر وارد کنید.','Enter a valid day number.','请输入有效的天数。'],
  invalidDate:['تاریخ را به شکل ۱۴۰۵/۰۹/۲۸ وارد کنید.','Enter a Jalali date as 1405/09/28.','请输入波斯历日期，如 1405/09/28。'],
  invalidFile:['قالب، نام یا اندازه فایل مجاز نیست.','Unsupported file type, name or size.','文件格式、名称或大小不符合要求。'],
  failure:['عملیات کامل نشد. اتصال و دسترسی پرونده را بررسی و دوباره تلاش کنید.','Could not finish. Check your connection and case access, then retry.','操作失败，请检查网络及权限后重试。'],
- partial:['همه فایل‌ها تأیید نشدند. فهرست را به‌روز کنید و فایل‌های باقی‌مانده را دوباره بارگذاری کنید.','Some uploads were not confirmed. Refresh and retry the remaining files.','部分文件未确认，请刷新并重试。'],
+ partial:['بارگذاری کامل نشد. برای ادامه، دوباره «بارگذاری» را بزنید.','Upload incomplete. Select Upload again to retry.','上传未完成，请再次点击上传。'],
  zipFail:['دریافت همه فایل‌ها ممکن نشد. ZIP ناقص ساخته نشد.','Some files could not be retrieved. No partial ZIP was created.','部分文件下载失败，未生成不完整的 ZIP 文件。'],
  zipLimit:['حجم بایگانی از ظرفیت ZIP بیشتر است. فایل‌ها را جداگانه دریافت کنید.','Archive exceeds ZIP capacity. Download files separately.','超出 ZIP 容量，请分别下载文件。']
 };
@@ -72,15 +75,11 @@ const folderArt=filled=>`<svg class="mn-folder" viewBox="0 0 116 84" aria-hidden
  ${filled?'<circle cx="93" cy="63" r="13" fill="#e1fff0" stroke="#32967e"/><path d="M87 63l4 4 8-9" stroke="#25896e" stroke-width="3.3"/>':''}
 </svg>`;
 const icons={
- grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
- plus:'M4 12h16M12 4v16',
  minutes:'M8 5H5v16h14V5h-3M9 3h6v4H9zM8 12l1.5 1.5 3-3M14 12h2M8 17h8',
  download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
  upload:'M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5',
  remove:'M3 6h18M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7',
- refresh:'M20 6v5h-5M4 18v-5h5M5 8a8 8 0 0 1 15 3M4 13a8 8 0 0 0 15 3',
  file:'M6 2h8l5 5v15H5V2zM14 2v6h5M9 12h6M9 16h6',
- zip:'M4 8h16v13H4zM3 3h18v5H3zM10 12h4M12 12v5'
 };
 const icon=key=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[key]+'"/></svg>';
 const modes=['drive','durability','comprehensive','static'];
@@ -125,6 +124,7 @@ let active;
 function unmount(){
  if(!active)return;
  const old=active;active=null;old.controller.abort();old.page.remove();
+ for(const action of old.actions)action.remove();
 }
 function sync(){
  const row=current(),view=document.body.dataset.view;
@@ -134,11 +134,20 @@ function sync(){
  if(!allowed||view!=='caseMinutes'||!host){unmount();return}
  if(active&&(active.id!==row.id||active.status!==row.status||!host.contains(active.page)))unmount();
  if(!active)mount(host,row);
+ // app.render() clears tab actions, even if the same page remains mounted.
+ const bar=document.getElementById('assessmentTabActions');
+ for(const action of active.actions)if(action.parentNode!==bar)bar.append(action);
 }
 function reset(){unmount();button.hidden=true}
 function mount(host,row){
  const id=row.id,page=document.createElement('section'),controller=new AbortController(),signal=controller.signal;
- active={id,status:row.status,controller,page};
+ const action=(key,attr)=>{
+  const el=document.createElement('button');
+  el.type='button';el.className='assessment-action';el.dataset.noTranslate='';
+  el.dataset[attr]='';el.textContent=t(key);return el;
+ };
+ const extra=action('manual','minutesExtra'),zip=action('zip','minutesZip');
+ active={id,status:row.status,controller,page,actions:[extra,zip]};
  const live=()=>active?.page===page&&current()?.id===id&&!signal.aborted;
  const portal=window.BAMCO_PORTAL;
  const find=selector=>page.querySelector(selector);
@@ -152,18 +161,17 @@ function mount(host,row){
  <div class="mn-scroll">
   <section class="mn-templates" aria-label="${t('templates')}">${templates('blank','minutes')}${templates('full','SOP')}</section>
   <div class="mn-tools"><h3>${label('archive')} <span class="mn-count"></span></h3>
-   <button type="button" class="mn-icon" data-minutes-refresh aria-label="${t('refresh')}" title="${t('refresh')}">${icon('refresh')}</button>
-   <button type="button" class="mn-primary" data-minutes-zip disabled>${icon('zip')}${label('zip')}</button></div>
+  </div>
   <p class="mn-locked" hidden>${label('locked')}</p>
   <div class="mn-status" role="status" aria-live="polite"></div>
   <section class="mn-overview" hidden>
    <div class="mn-mode" hidden><label id="mnModeLabel">${label('section')}</label><select aria-labelledby="mnModeLabel" data-minutes-mode></select></div>
    <div class="mn-grid" data-minutes-grid></div>
    <p class="mn-empty" data-minutes-no-days hidden>${label('noDays')}</p>
-   <button type="button" data-minutes-extra hidden>${icon('plus')}${label('manual')}</button>
+
   </section>
   <section class="mn-detail" hidden>
-   <div class="mn-detail-title"><h3 tabindex="-1"></h3><button type="button" data-minutes-back>${icon('grid')}${label('back')}</button></div>
+   <div class="mn-detail-title"><h3 tabindex="-1"></h3><button type="button" data-minutes-back>${label('back')}</button></div>
   <section class="mn-uploader" hidden>
    <h3>${label('add')}</h3>
    <div class="mn-fields">
@@ -180,11 +188,11 @@ function mount(host,row){
   </section>
  </div>`;
  const mode=find('[data-minutes-mode]'),manual=find('[data-minutes-manual]'),date=find('[data-minutes-date]');
- const grid=find('[data-minutes-grid]'),extra=find('[data-minutes-extra]'),back=find('[data-minutes-back]');
- const picker=find('[data-minutes-file]'),upload=find('[data-minutes-upload]'),zip=find('[data-minutes-zip]');
+ const grid=find('[data-minutes-grid]'),back=find('[data-minutes-back]');
+ const picker=find('[data-minutes-file]'),upload=find('[data-minutes-upload]');
  const queue=find('.mn-queue'),target=find('.mn-target'),list=find('.mn-list');
  // null is the overview, 0 an unnumbered day, otherwise a selected test day.
- let files=[],pending=[],busy=false,status='',ready=false,groups=[],selected=null;
+ let files=[],pending=[],busy=false,status='',ready=false,groups=[],selected=null,quickDay=null;
  const currentDay=()=>selected||Number(digits(manual.value).trim());
  const writable=()=>live()&&status==='active'&&current()?.status==='active'&&!app.isReadOnly();
  const tell=(text='',error=false)=>{find('.mn-status').textContent=text;find('.mn-status').classList.toggle('mn-error',error)};
@@ -204,6 +212,8 @@ function mount(host,row){
   find('.mn-manual').hidden=selected!==0;
   find('.mn-library').hidden=selected===null||!currentDay();
   extra.hidden=!canWrite;
+  extra.disabled=busy||selected!==null;
+  if(!canWrite)for(const tile of all('[data-minutes-day][data-filled=false]'))tile.disabled=true;
   find('.mn-locked').hidden=!ready||canWrite;
   zip.disabled=busy||!files.length;
   upload.disabled=busy||!canWrite||!pending.length;
@@ -213,7 +223,14 @@ function mount(host,row){
  async function run(task,failure='failure'){
   if(busy||!live())return;
   busy=true;controls();tell();
-  try{await task()}catch(e){if(live())tell(t(e?.code==='zip_limit'?'zipLimit':failure),true)}
+  try{await task()}catch(e){
+   if(!live())return;
+   tell(t(e?.code==='zip_limit'?'zipLimit':failure),true);
+   if(!ready){
+    const retry=action('retry','minutesRetry');retry.onclick=load;
+    find('.mn-status').append(' ',retry);
+   }
+  }
   finally{if(live()){busy=false;controls()}}
  }
  function calendar(){
@@ -229,13 +246,14 @@ function mount(host,row){
   }
   return days;
  }
- function selectDay(d){
-  if(busy||!live()||selected!==null||(!d&& !writable()))return;
+ function openForm(d){
   selected=d?.day||0;
   manual.value='';date.value=d?.date||'';
-  tell();renderArchive();controls();
+  renderArchive();controls();
   (selected?find('.mn-detail-title h3'):manual).focus();
  }
+ function dayFiles(day){return files.filter(item=>item.mode===mode.value&&item.day===day)}
+ function focusDay(day){(find('[data-minutes-day="'+day+'"]')||extra).focus({preventScroll:true})}
  function renderArchive(){
   find('.mn-count').textContent=fileCount(files.length);
   const days=calendar();
@@ -250,6 +268,8 @@ function mount(host,row){
   find('[data-minutes-no-days]').hidden=!!days.size;
   const fragment=document.createDocumentFragment();
   for(const d of [...days.values()].sort((a,b)=>a.day-b.day)){
+   const wrapper=document.createElement('div'),items=dayFiles(d.day);
+   wrapper.className='mn-slot';
    const tile=document.createElement('button');
    tile.type='button';tile.className='mn-tile';tile.dataset.minutesDay=d.day;
    tile.dataset.filled=String(d.count>0);
@@ -258,21 +278,47 @@ function mount(host,row){
    const stamp=tile.querySelector('.mn-date');
    stamp.textContent=d.date||t('noDate');if(d.date)stamp.dir='ltr';
    tile.querySelector('.mn-badge').textContent=d.count?fileCount(d.count):t('noFile');
-   tile.onclick=()=>selectDay(d);
-   fragment.append(tile);
+   const name=dayName(d.day),hint=[name,d.date,d.route,d.count?fileCount(d.count):t('noFile')];
+   if(d.count){
+    tile.setAttribute('aria-label',[t('download'),...hint].filter(Boolean).join(' · '));
+    tile.title=[t('download'),...items.map(item=>item.filename)].join(' · ');
+    tile.onclick=()=>downloadDay(d.day);
+   }else if(writable()){
+    tile.setAttribute('aria-label',[t('add'),...hint].filter(Boolean).join(' · '));
+    tile.title=[t('add'),d.route,t('limit')].filter(Boolean).join(' · ');
+    tile.onclick=()=>{
+     if(busy||!writable())return;
+     quickDay=d;picker.click();
+    };
+    tile.ondragover=e=>{e.preventDefault();tile.classList.add('mn-over')};
+    tile.ondragleave=()=>tile.classList.remove('mn-over');
+    tile.ondrop=e=>{
+     e.preventDefault();tile.classList.remove('mn-over');
+     selectFiles([...e.dataTransfer.files],d);
+    };
+   }else tile.disabled=true;
+   wrapper.append(tile);
+   if(writable()&&items.some(item=>item.can_delete)){
+    const clear=document.createElement('button');
+    clear.type='button';clear.className='mn-clear-day';clear.dataset.minutesRemoveDay=d.day;
+    clear.title=t('remove')+' · '+name;clear.setAttribute('aria-label',clear.title);
+    clear.textContent='×';clear.onclick=()=>removeFiles(items,d.day);
+    wrapper.append(clear);
+   }
+   fragment.append(wrapper);
   }
   grid.append(fragment);
  }
- extra.onclick=()=>selectDay(null);
+ extra.onclick=()=>{if(!busy&&writable()&&selected===null){quickDay=null;tell();openForm(null)}};
  back.onclick=()=>{
   if(busy||!live()||pending.length&&!window.confirm(t('leave')))return;
   const previous=selected;
   pending=[];selected=null;manual.value='';date.value='';
   tell();renderArchive();controls();
-  (find('[data-minutes-day="'+previous+'"]')||(!extra.hidden&&extra)||find('[data-minutes-refresh]')).focus();
+  focusDay(previous);
  };
  function renderFiles(){
-  const daily=files.filter(item=>item.mode===mode.value&&item.day===currentDay());
+  const daily=dayFiles(currentDay());
   list.replaceChildren();
   if(!daily.length){const p=document.createElement('p');p.className='mn-empty';p.textContent=t('empty');list.append(p);return}
   for(const item of daily){
@@ -290,7 +336,7 @@ function mount(host,row){
     b.title=t(action);b.setAttribute('aria-label',b.title+' '+item.filename);
     b.onclick=()=>action==='download'?run(async()=>{
      tell(t('receiving'));const blob=await fetchFile(item);if(live()){download(blob,item.filename);tell()}
-    }):remove(item);
+    }):removeFiles([item]);
    }
    list.append(el);
   }
@@ -313,14 +359,14 @@ function mount(host,row){
   pending=pending.filter(p=>!files.some(f=>f.path===p.path&&f.size===p.file.size));
   renderArchive();
  }
- mode.onchange=()=>{if(selected===null){tell();renderArchive()}};
+ mode.onchange=()=>{if(selected===null){quickDay=null;tell();renderArchive()}};
  for(const field of [manual,date])field.oninput=()=>{
   const at=field.selectionStart,next=visible(field.value);
   if(field.value!==next){field.value=next;field.setSelectionRange(at,at)}
   if(field===manual){renderFiles();find('.mn-library').hidden=!currentDay()}
  };
- function selectFiles(batch){
-  if(!batch.length||busy||selected===null||!writable())return;
+ function selectFiles(batch,d=null){
+  if(!batch.length||busy||!writable()||(!d&&selected===null))return;
   const items=[];
   for(const file of batch){
    const name=safeLeaf(file.name),ext=name.split('.').pop().toLowerCase();
@@ -330,20 +376,28 @@ function mount(host,row){
    items.push({file,name,ext});
   }
   pending.push(...items);tell();controls();
+  if(d)send(d);
  }
- picker.onchange=()=>{selectFiles([...picker.files]);picker.value=''};
+ picker.onchange=()=>{
+  const batch=[...picker.files],d=quickDay;
+  quickDay=null;picker.value='';selectFiles(batch,d);
+ };
+ picker.oncancel=()=>{quickDay=null};
  find('[data-minutes-pick]').onclick=()=>picker.click();
  find('[data-minutes-clear]').onclick=()=>{pending=[];tell();controls()};
  target.ondragover=e=>{e.preventDefault();target.classList.add('mn-over')};
  target.ondragleave=()=>target.classList.remove('mn-over');
  target.ondrop=e=>{e.preventDefault();target.classList.remove('mn-over');selectFiles([...e.dataTransfer.files])};
- upload.onclick=()=>{
+ upload.onclick=()=>send();
+ function send(d){
   if(!pending.length||!writable()||busy)return;
-  const dayNo=digits(selected||manual.value).trim();
+  const dayNo=digits(d?.day||selected||manual.value).trim();
   if(!/^[1-9][0-9]{0,4}$/.test(dayNo)){tell(t('invalidDay'),true);manual.focus();return}
-  const when=dateKey(date.value);if(!when){tell(t('invalidDate'),true);date.focus();return}
+  const when=dateKey(d?d.date:date.value);if(!when){tell(t('invalidDate'),true);date.focus();return}
   const folder=[id,mode.value,dayNo,when].join('/');
   run(async()=>{
+   // Retry only files not already saved if the previous listing timed out.
+   if(pending.some(p=>p.path))await refresh();
    const batch=[...pending];let failed=false;
    for(const [i,p] of batch.entries()){
     if(!writable())throw Error('Closed');
@@ -358,24 +412,52 @@ function mount(host,row){
    if(!live())return;
    await refresh();
    if(pending.length||(failed&&!files.some(item=>item.path===batch.at(-1)?.path)))throw Error('Unconfirmed upload');
-   if(!selected){selected=+dayNo;renderArchive()}
+   selected=null;manual.value='';date.value='';renderArchive();
    tell(t('success'));
-  },'partial');
- };
+  },'partial').then(()=>{
+   if(!live())return;
+   if(pending.length){if(d)openForm(d);return}
+   focusDay(dayNo);
+  });
+ }
  async function fetchFile(item){
   if(!live())throw Error('Closed');
   const blob=await portal.minuteFile(item.path,{method:'GET',signal});
   if(!live()||blob.size!==item.size)throw Error('Missing file');
   return blob;
  }
- function remove(item){
-  if(!writable()||!item.can_delete||!window.confirm(t('confirm')+'\n'+dayName(item.day)+' · '+item.filename))return;
+ async function downloadZip(items,name){
+  tell(t('packing'));
+  const blob=await window.BAMCO_MINUTES_ZIP.create(items,fetchFile,(done,total)=>{if(live())tell(t('packing')+' '+num(done)+' / '+num(total))});
+  if(live()){download(blob,name+'.zip');tell()}
+ }
+ function downloadDay(day){
+  const items=dayFiles(day);
+  if(!items.length)return;
   run(async()=>{
-   await portal.minuteFile(item.path,{method:'DELETE',signal});
-   await refresh();
-   if(files.some(f=>f.path===item.path))throw Error('Delete not confirmed');
+   if(items.length>1)return downloadZip(items,[row.title||'BAMCO',t(mode.value),dayName(day)].join(' - '));
+   tell(t('receiving'));const blob=await fetchFile(items[0]);
+   if(live()){download(blob,items[0].filename);tell()}
+  },items.length>1?'zipFail':'failure');
+ }
+ function removeFiles(items,day){
+  const allowed=items.filter(item=>item.can_delete);
+  if(!writable()||busy||!allowed.length)return;
+  const message=[allowed.length===1?t('confirm'):t('confirmDay'),
+   t(mode.value)+' · '+dayName(allowed[0].day)+' · '+fileCount(allowed.length),
+   ...allowed.map(item=>item.filename)];
+  if(allowed.length!==items.length)message.push(t('protected'));
+  if(!window.confirm(message.join('\n')))return;
+  run(async()=>{
+   try{
+    for(const item of allowed){
+     if(!writable())throw Error('Closed');
+     await portal.minuteFile(item.path,{method:'DELETE',signal});
+    }
+   }finally{if(live())await refresh()}
+   if(allowed.some(item=>files.some(f=>f.path===item.path)))throw Error('Delete not confirmed');
    tell(t('deleted'));
-  });
+  }).then(()=>{if(day&&live())focusDay(day)});
  }
  for(const b of all('[data-minutes-template]'))b.onclick=()=>run(async()=>{
   tell(t('receiving'));
@@ -387,11 +469,10 @@ function mount(host,row){
  zip.onclick=()=>run(async()=>{
   tell(t('packing'));await refresh();
   if(!files.length){tell(t('empty'));return}
-  const blob=await window.BAMCO_MINUTES_ZIP.create(files,fetchFile,(done,total)=>{if(live())tell(t('packing')+' '+num(done)+' / '+num(total))});
-  if(live()){download(blob,(row.title||'BAMCO')+' - '+t('title')+'.zip');tell()}
+  await downloadZip(files,(row.title||'BAMCO')+' - '+t('title'));
  },'zipFail');
  const load=()=>run(async()=>{tell(t('loading'));await refresh();tell()});
- find('[data-minutes-refresh]').onclick=load;
+
  // Preserve draft files, upload paths and the selected date when switching languages.
  active.translate=()=>{
   page.dir=lang()==='fa'?'rtl':'ltr';
@@ -401,8 +482,8 @@ function mount(host,row){
    const [key,ext]=b.dataset.minutesTemplate.split('.');
    b.setAttribute('aria-label',t(key==='minutes'?'blank':'full')+' '+ext);
   }
-  const refreshButton=find('[data-minutes-refresh]');
-  refreshButton.setAttribute('aria-label',refreshButton.title=t('refresh'));
+  extra.textContent=t('manual');zip.textContent=t('zip');
+  const retry=find('[data-minutes-retry]');if(retry)retry.textContent=t('retry');
   date.placeholder=visible('1405/09/28');
   for(const field of [manual,date])field.value=visible(digits(field.value));
   for(const option of mode.options)option.textContent=t(option.value);

@@ -87,8 +87,9 @@ function page() {
       return { data: { content: Buffer.from(body).toString('base64') } };
     }
     assert.equal(operation, 'list');
+    if (state.offline) throw Error('offline');
     const files = [...storage].filter(([path]) => path.startsWith(args.id + '/')).map(([path, blob]) => ({
-      path, size: blob.size, created_at: '2026-12-01T04:30:00Z', can_delete: state.status === 'active'
+      path, size: blob.size, created_at: '2026-12-01T04:30:00Z', can_delete: state.status === 'active' && path !== state.protectedFile
     }));
     const data = { files, kind: state.kind, status: state.status };
     // Simulate a stale response even if the portal receives an abort signal.
@@ -104,7 +105,11 @@ function page() {
       return storage.get(path);
     }
     assert.equal(state.status, 'active');
-    if (method === 'DELETE') return storage.delete(path);
+    if (method === 'DELETE') {
+      if (state.failDeleteAt && --state.failDeleteAt === 0) throw Error('offline');
+      assert.notEqual(path, state.protectedFile);
+      return storage.delete(path);
+    }
     assert.equal(method, 'POST');
     assert(!storage.has(path));
     if (state.failUploadAt && --state.failUploadAt === 0) throw Error('offline');
@@ -174,18 +179,38 @@ async function uploadFromCase() {
   const day = find('[data-minutes-day="27"]');
   assert(day.querySelector('svg') && day.textContent.includes(draft.dailyFormDraft.date));
   assert.equal(day.dataset.filled, 'false');
+  assert(!find('[data-minutes-refresh],#assessmentTabActions svg'));
+  assert.equal(find('#assessmentTabActions > [data-minutes-extra]').textContent,'افزودن روز');
+  assert.equal(find('#assessmentTabActions > [data-minutes-zip]').textContent,'دانلود همه در ZIP');
+  let picker = 0;
+  find('[data-minutes-file]').onclick = () => ++picker;
   day.click();
-  assert.match(find('.mn-detail-title').textContent,/۲۷/);
-  assert.equal(find('[data-minutes-date]').value, draft.dailyFormDraft.date);
-  assert.notEqual(find('[data-minutes-date]').value, find('#bamco-day-form [name=date]').value);
+  assert.equal(picker, 1);
+  assert(!enabled('[data-minutes-upload]'));
+  find('[data-minutes-file]').dispatchEvent(new w.Event('cancel'));
+  assert(enabled('[data-minutes-day="27"]'));
+  choose('invalid.exe');
+  assert(!calls.some(c=>c.method==='POST'));
+  day.click();
+  choose('invalid.exe');
+  assert(!calls.some(c=>c.method==='POST'));
+  assert(enabled('[data-minutes-day="27"]'));
+  day.click();
   const names = ['صورت‌جلسه روز ۲۷.pdf', 'پیوست.pdf'];
   state.failUploadAt = 2;
   choose(...names);
+  assert(!enabled('[data-minutes-zip]'));
   await until(() => enabled('[data-minutes-upload]'));
+  assert.match(find('.mn-detail-title').textContent,/۲۷/);
+  assert.equal(find('[data-minutes-date]').value, draft.dailyFormDraft.date);
+  assert.notEqual(find('[data-minutes-date]').value, find('#bamco-day-form [name=date]').value);
   const currentPage = find('#minutesDialog');
+  const before = calls.length;
+  find('#assessmentTabActions').replaceChildren();
   emit('render');
   assert.equal(currentPage, find('#minutesDialog'));
-  assert.equal(calls.length, 1, 'Rendering twice should not remount or refetch the list');
+  assert.equal(all('#assessmentTabActions > button').length,2);
+  assert.equal(calls.length, before, 'Rendering twice should not remount or refetch the list');
   assert(!w.dispatchEvent(new w.Event('beforeunload', {cancelable:true})));
   find('[data-minutes-back]').click();
   assert(enabled('[data-minutes-upload]'), 'Refusing to leave this day keeps the queue');
@@ -193,22 +218,26 @@ async function uploadFromCase() {
   assert.equal(currentPage, find('#minutesDialog'), 'Cancel leaving keeps selected files');
   w.BAMCO_I18N.setLanguage('en');
   assert.equal(find('[data-minutes-upload]').textContent,'Upload');
+  assert.equal(find('[data-minutes-zip]').textContent,'Download all as ZIP');
+  assert.equal(find('[data-minutes-extra]').textContent,'Add day');
   assert.match(find('.mn-detail-title').textContent,/Day 27/);
   assert.equal(find('[data-minutes-date]').value, '1405/08/27');
   w.BAMCO_I18N.setLanguage('fa');
   assert.equal(find('[data-minutes-date]').value, draft.dailyFormDraft.date);
   assert(enabled('[data-minutes-upload]'));
+  assert.equal(all('[data-minutes-download]').length,1);
   find('[data-minutes-upload]').click();
-  await until(() => all('[data-minutes-download]').length === 1 && enabled('[data-minutes-upload]'));
-  assert(find('#minutesDialog [role=status]').textContent);
-  find('[data-minutes-upload]').click();
-  await until(() => all('[data-minutes-download]').length === 2);
+  await until(() => enabled('[data-minutes-day="27"][data-filled=true]'));
   assert(w.dispatchEvent(new w.Event('beforeunload', {cancelable:true})));
-  find('[data-minutes-back]').click();
-  assert.equal(find('[data-minutes-day="27"]').dataset.filled,'true');
   assert.match(find('[data-minutes-day="27"] .mn-badge').textContent,/۲ فایل/);
-  find('[data-minutes-day="2"]').click();
-  assert(!find('[data-minutes-download]') && enabled('[data-minutes-zip]'));
+  assert(enabled('[data-minutes-remove-day="27"]'));
+  assert(!find('[data-minutes-remove-day="2"]'));
+  find('[data-minutes-day="27"]').click();
+  await until(() => downloads.length === 1);
+  const daily = await JSZip.loadAsync(await downloads.pop().blob.arrayBuffer(), { checkCRC32: true });
+  assert.equal(Object.keys(daily.files).length,2);
+  assert.equal(daily.file(/^drive\/Day-27\//).length,2);
+  assert(enabled('[data-minutes-zip]'));
   const posts = calls.filter(c => c.method === 'POST');
   assert.equal(posts.length, 3);
   assert.equal(posts[1].path, posts[2].path, 'Retry only the outstanding file with its original path');
@@ -243,12 +272,11 @@ async function verifyArchive() {
   await open();
   await until(() => enabled('[data-minutes-day="1"]'));
   assert(!enabled('[data-minutes-extra]'));
-  find('[data-minutes-day="1"]').click();
-  assert.equal(all('[data-minutes-download]').length,1);
-  assert(!enabled('[data-minutes-upload]') && !enabled('[data-minutes-pick]') && !enabled('[data-minutes-remove]'));
+  assert(!enabled('[data-minutes-day="2"]'));
+  assert(!enabled('[data-minutes-upload]') && !enabled('[data-minutes-pick]') && !find('[data-minutes-remove-day]'));
   assert(!find('#minutesDialog img[src="x"]'));
-  assert.match(find('#minutesDialog').textContent, /آزمون/);
-  find('[data-minutes-download]').click();
+  assert.match(find('[data-minutes-day="1"]').title, /آزمون/);
+  find('[data-minutes-day="1"]').click();
   await until(() => downloads.length === 1);
   assert.equal(await downloads.pop().blob.text(), pdf);
   const zip = '[data-minutes-zip]';
@@ -273,17 +301,17 @@ async function verifyIsolation() {
   const { w, state, find, all, emit, open, choose, render, close, enabled, calls } = page();
   await open();
   await until(() => enabled('[data-minutes-day="1"]'));
-  find('[data-minutes-day="1"]').click();
-  await until(() => enabled('[data-minutes-remove]'));
-  find('[data-minutes-remove]').click();
+  find('[data-minutes-remove-day="1"]').click();
   await tick();
   assert.equal(storage.size, 3);
+  assert(!calls.some(c=>c.method==='GET'), 'The separate remove control must never download');
   state.confirm = true;
-  find('[data-minutes-remove]').click();
-  await until(() => storage.size === 2 && all('[data-minutes-download]').length === 0);
+  find('[data-minutes-remove-day="1"]').click();
+  await until(() => storage.size === 2 && enabled('[data-minutes-day="1"][data-filled=false]'));
   assert.equal(calls.filter(c => c.method === 'DELETE').length, 1);
   find('#backModulesBtn').click();
   assert(!find('#minutesDialog') && enabled('#caseMinutes'));
+  assert(!find('[data-minutes-extra],[data-minutes-zip]'));
   let release;
   state.hold = new Promise(resolve => { release = resolve });
   const before = calls.length;
@@ -302,12 +330,12 @@ async function verifyIsolation() {
   assert.doesNotMatch(find('#minutesDialog').textContent, /آزمون<img|روز ۲۷.pdf|پیوست.pdf/);
   const mode = find('[data-minutes-mode]');
   assert.deepEqual([...mode.options].map(o => o.value), ['drive', 'durability', 'comprehensive', 'static']);
-  find('[data-minutes-day="1"]').click();
-  assert.equal(find('[data-minutes-date]').value, '۱۴۰۵/۰۸/۰۱');
-  find('[data-minutes-back]').click();
-  find('[data-minutes-day="2"]').click();
-  assert.equal(find('[data-minutes-date]').value, '۱۴۰۵/۰۹/۲۹');
-  find('[data-minutes-back]').click();
+  for (const [day,date] of [[1,'1405-08-01'],[2,'1405-09-29']]) {
+    find('[data-minutes-day="'+day+'"]').click();
+    choose('day.pdf');
+    await until(() => enabled('[data-minutes-day="'+day+'"][data-filled=true]'));
+    assert(calls.some(c=>c.method==='POST' && c.path.startsWith(caseB+'/drive/'+day+'/'+date+'/')));
+  }
   mode.value = 'static';
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
   assert(!find('[data-minutes-day]'));
@@ -317,16 +345,13 @@ async function verifyIsolation() {
   choose('بازدید.pdf');
   find('[data-minutes-manual]').value = '۰';
   find('[data-minutes-upload]').click();
-  assert(!calls.some(c => c.method === 'POST'));
+  assert(!calls.some(c => c.method === 'POST' && c.path.includes('/static/')));
   find('[data-minutes-manual]').value = '۳';
   find('[data-minutes-upload]').click();
-  await until(() => enabled('[data-minutes-download]'));
-  assert(calls.find(c => c.method === 'POST').path.startsWith(caseB + '/static/3/0/'));
-  assert.equal(all('[data-minutes-download]').length, 1);
-  find('[data-minutes-back]').click();
-  assert.equal(find('[data-minutes-day="3"]').dataset.filled,'true');
-  find('[data-minutes-day="3"]').click();
-  assert.match(find('.mn-record').textContent,/بازدید/);
+  await until(() => enabled('[data-minutes-day="3"][data-filled=true]'));
+  assert(calls.some(c => c.method === 'POST' && c.path.startsWith(caseB + '/static/3/0/')));
+  assert.equal(all('[data-minutes-day]').length,1);
+  assert.match(find('[data-minutes-day="3"]').title,/بازدید/);
   emit('session-expired');
   assert(!find('#minutesDialog') && !enabled('#caseMinutes'));
   state.allowed = false;
@@ -343,7 +368,9 @@ async function verifySwitch() {
   render(null,'caseMinutes');
   await until(() => enabled('[data-minutes-day="2"]'));
   find('[data-minutes-day="2"]').click();
+  state.failUploadAt = 1;
   choose('pending.pdf');
+  await until(() => enabled('[data-minutes-upload]'));
   state.confirm = true;
   find('#backModulesBtn').click();
   assert(!find('#minutesDialog') && enabled('#caseMinutes'));
@@ -352,6 +379,8 @@ async function verifySwitch() {
   find('[data-minutes-day="2"]').click();
   assert(!enabled('[data-minutes-upload]'));
   const previous = find('#minutesDialog');
+  // The target case in this test only allows static assessments.
+  for(const path of storage.keys())if(path.startsWith(caseB+'/drive/'))storage.delete(path);
   Object.assign(state,{id:caseB, kind:'static'});
   render(null,'caseMinutes');
   await until(() => enabled('[data-minutes-day="3"]'));
@@ -362,10 +391,53 @@ async function verifySwitch() {
   close();
 }
 
+async function verifyDayRemoval() {
+  const { state, find, render, close, enabled, calls } = page();
+  state.offline = true;
+  render(null,'caseMinutes');
+  await until(() => enabled('[data-minutes-retry]'));
+  state.offline = false;
+  find('[data-minutes-retry]').click();
+  const clear = '[data-minutes-remove-day="27"]';
+  await until(() => enabled(clear));
+  const others = [...storage.keys()].filter(k=>k.startsWith(caseB));
+  state.confirm = true;
+  state.failDeleteAt = 2;
+  find(clear).click();
+  await until(() => enabled(clear) && find('.mn-status.mn-error'));
+  assert.match(find('[data-minutes-day="27"] .mn-badge').textContent,/۱ فایل/);
+  find(clear).click();
+  await until(() => enabled('[data-minutes-day="27"][data-filled=false]'));
+  assert(!find(clear) && !enabled('[data-minutes-zip]'));
+  assert.deepEqual([...storage.keys()],others);
+  assert(!calls.some(c=>c.method==='GET'));
+  close();
+}
+
+async function verifyMixedPermissions() {
+  const { state, find, render, close, enabled, calls } = page();
+  for (const key of ['mine','protected']) {
+    const path = [caseA,'drive','1','0',crypto.randomUUID(),Buffer.from(key+'.pdf').toString('base64url')+'.pdf'].join('/');
+    storage.set(path,file(key+'.pdf'));
+    if(key==='protected') state.protectedFile = path;
+  }
+  render(null,'caseMinutes');
+  const clear = '[data-minutes-remove-day="1"]';
+  await until(() => enabled(clear));
+  state.confirm = true;
+  find(clear).click();
+  await until(() => enabled('[data-minutes-day="1"][data-filled=true]') && !find(clear));
+  assert(storage.has(state.protectedFile));
+  assert.equal(calls.filter(c=>c.method==='DELETE').length,1);
+  close();
+}
+
 (async () => {
   await uploadFromCase();
   await verifyArchive();
   await verifyIsolation();
   await verifySwitch();
+  await verifyDayRemoval();
+  await verifyMixedPermissions();
   console.log('PASS daily minutes page: day cards, per-day archives, navigation guards, uploads, drafts, templates, history, ZIP retry, deletion and case isolation');
 })().catch(error => { console.error(error); process.exitCode = 1 });

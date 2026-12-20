@@ -121,9 +121,9 @@ html[lang=fa] body :is(#minutesDialog,#minutesDialog *){
  background:linear-gradient(157deg,var(--mn-wash),#fff 82%);color:var(--mn-ink);
  box-shadow:0 6px 17px #21353207;transition:box-shadow .16s ease,transform .16s ease;
 }
-#minutesDialog .mn-tile:nth-child(4n+2){--mn-edge:#dcd0ee;--mn-wash:#f7f3ff;--mn-folder:#d9c8fb;--mn-ink-icon:#9272b8}
-#minutesDialog .mn-tile:nth-child(4n+3){--mn-edge:#efd9be;--mn-wash:#fff8eb;--mn-folder:#ffdc95;--mn-ink-icon:#bc8245}
-#minutesDialog .mn-tile:nth-child(4n){--mn-edge:#bfe2d7;--mn-wash:#ecfaf6;--mn-folder:#b4edda;--mn-ink-icon:#478f7f}
+#minutesDialog .mn-slot:nth-child(4n+2) .mn-tile{--mn-edge:#dcd0ee;--mn-wash:#f7f3ff;--mn-folder:#d9c8fb;--mn-ink-icon:#9272b8}
+#minutesDialog .mn-slot:nth-child(4n+3) .mn-tile{--mn-edge:#efd9be;--mn-wash:#fff8eb;--mn-folder:#ffdc95;--mn-ink-icon:#bc8245}
+#minutesDialog .mn-slot:nth-child(4n) .mn-tile{--mn-edge:#bfe2d7;--mn-wash:#ecfaf6;--mn-folder:#b4edda;--mn-ink-icon:#478f7f}
 #minutesDialog .mn-tile .mn-folder{color:var(--mn-ink-icon);height:100%;max-height:92px;width:100%;min-height:0}
 #minutesDialog .mn-tile strong{font-size:21px;line-height:1.2;color:var(--mn-ink)}
 #minutesDialog .mn-date{font-size:16px;line-height:1.3;color:var(--mn-muted)}
@@ -137,7 +137,15 @@ html[lang=fa] body :is(#minutesDialog,#minutesDialog *){
 #minutesDialog button.mn-tile:hover:not(:disabled){
  border-color:var(--mn-ink-icon);background:var(--mn-wash);box-shadow:0 9px 22px #21353212;transform:translateY(-3px)
 }
-#minutesDialog [data-minutes-extra]{margin-top:16px;border-style:dashed}
+#minutesDialog .mn-slot{position:relative;min-width:0}
+#minutesDialog button.mn-clear-day{
+ position:absolute;inset-block-start:6px;inset-inline-end:6px;display:grid;place-items:center;
+ width:30px;height:30px;min-height:0;padding:0;line-height:1;font-size:23px;border-radius:50%;
+ color:#ad4656;background:#fff7f8;border-color:#efcfd6;
+}
+#minutesDialog button.mn-clear-day:hover:not(:disabled){color:#92283c;background:#ffe8eb;border-color:#e2acb7}
+#minutesDialog button.mn-tile.mn-over{background:#e8fff3;border:2px dashed #459178}
+#minutesDialog [data-minutes-retry]{margin-inline-start:10px}
 #minutesDialog .mn-status:not(:empty),#minutesDialog .mn-locked{margin-bottom:14px}
 #minutesDialog .mn-detail-title{
  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
@@ -153,6 +161,7 @@ html[lang=fa] body :is(#minutesDialog,#minutesDialog *){
  #minutesDialog .mn-date,#minutesDialog .mn-badge{font-size:14px}
  #minutesDialog .mn-tools{margin:15px 0 12px}
  #minutesDialog .mn-detail-title h3{font-size:18px}
+ #minutesDialog button.mn-clear-day{inset-block-start:4px;inset-inline-end:4px;width:26px;height:26px;font-size:21px}
 }
 @media(min-width:300px) and (max-width:380px){
  #minutesDialog .mn-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}

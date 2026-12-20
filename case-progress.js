@@ -3,6 +3,10 @@
 const app=window.BAMCO_ASSESSMENT;
 const trigger=document.getElementById('caseProgress');
 const words={
+ excel:['خروجی اکسل','Export to Excel','导出 Excel'],wait:['در حال آماده‌سازی…','Preparing…','正在准备…'],
+ workbook:['کنترل پیشرفت','Progress','进度跟踪'],
+ allDays:['خروجی همه روزها','Export all days','导出所有日期'],
+ failed:['ساخت فایل اکسل انجام نشد. دوباره تلاش کنید.','Could not create the Excel file. Please try again.','生成 Excel 文件失败，请重试。'],
  viewOnly:['دسترسی به این بخش فقط برای مشاهده پیشرفت است.','Progress view only','仅可查看进度'],
  drive:['قابلیت رانندگی','Drivability','驾驶性能'],durability:['دوام','Durability','耐久性'],
  comprehensive:['ارزیابی جامع','Comprehensive assessment','综合评估'],supplementary:['ارزیابی استاتیک','Static assessment','静态评估'],
@@ -118,7 +122,36 @@ function section(group){
  }).join('');
  return summary+groups+rows;
 }
+function exportAction(id,groups){
+ const bar=document.getElementById('assessmentTabActions');
+ if(!bar||!groups.some(group=>group.days.length))return;
+ const button=document.createElement('button'),status=document.createElement('p');
+ button.id='cpExcel';button.type='button';button.className='assessment-action';
+ button.dataset.noTranslate='';button.textContent=t('excel');button.title=t('allDays');
+ status.setAttribute('role','status');status.hidden=true;status.className='cp-empty';
+ page.prepend(status);bar.append(button);
+ const active=()=>button.isConnected&&document.body.dataset.view==='caseProgress'&&
+  window.BAMCO_CASES?.current?.()?.id===id&&app.canCheckProgress();
+ button.addEventListener('click',async()=>{
+  if(button.disabled||!active())return;
+  button.disabled=true;button.textContent=t('wait');status.hidden=true;
+  try{
+   const Excel=await window.BAMCO_EXCEL.load();
+   if(!active())return;
+   const title=window.BAMCO_CASES.current().title||document.getElementById('assessmentName')?.textContent||'BAMCO';
+   const book=window.BAMCO_PROGRESS_EXPORT.build(Excel,app.progressSections(),app.reportContext(),{title,language:locale()});
+   if(!book.worksheets.length){status.textContent=t('none');status.hidden=false;return}
+   const buffer=await book.xlsx.writeBuffer();
+   if(active())app.exportFile(buffer,title.replace(/[\\/:*?"<>|]/g,'-').slice(0,100)+' - '+t('workbook')+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  }catch{
+   if(active()){status.textContent=t('failed');status.hidden=false}
+  }finally{
+   if(active()){button.disabled=false;button.textContent=t('excel')}
+  }
+ });
+}
 function reset(){
+ document.getElementById('cpExcel')?.remove();
  page?.remove();page=null;trigger.hidden=true;
 }
 function sync(){
@@ -136,11 +169,12 @@ function sync(){
  const filter=groups.some(g=>g.days.length)?'<label class="cp-filter"><input type="checkbox" id="cpRemaining"><span>'+t('remaining')+'</span></label>':'';
  page.innerHTML='<div class="cp-body">'+groups.map(g=>'<section data-progress-tab="'+g.tab+'">'+section(g)+'</section>').join('')+'<p class="cp-empty" hidden>'+t('none')+'</p></div>';
  document.getElementById('caseToolPage').append(page);
+ exportAction(id,groups);
  if(filter)page.querySelector('.cp-summary').insertAdjacentHTML('beforeend',filter);
  const only=page.querySelector('#cpRemaining');
  function filterRows(){
   for(const row of page.querySelectorAll('[data-done]'))row.hidden=!!only?.checked&&row.dataset.done==='true';
-  page.querySelector('.cp-empty').hidden=!!page.querySelector('[data-done]:not([hidden])');
+  page.querySelector('.cp-body .cp-empty').hidden=!!page.querySelector('[data-done]:not([hidden])');
  }
  if(only){only.checked=!!onlyIncomplete;only.onchange=filterRows}
  filterRows();

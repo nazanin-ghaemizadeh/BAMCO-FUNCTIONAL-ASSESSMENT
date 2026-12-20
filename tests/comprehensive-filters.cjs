@@ -107,6 +107,15 @@ async function checkLanguages() {
     click('#finalReview');
     await tick();
     checkOptions('#frReview [data-fr-filter=score]');
+    const scale = find('#frReview .question .scores');
+    assert.deepEqual([...scale.querySelectorAll('strong')].map(e=>e.textContent),scores.map(format));
+    assert.deepEqual([...scale.querySelectorAll('small')].map(e=>e.textContent),
+      [...find('#questionsPanel .question .scores').querySelectorAll('small')].map(e=>e.textContent));
+    assert.equal(scale.querySelector('.selected').dataset.frScore,'1');
+    assert.equal(scale.querySelector('[data-fr-score="4"]').style.cssText, find('#questionsPanel [data-score="4"]').style.cssText);
+    assert(!scale.querySelector('[data-score]'),'Review controls must not also trigger the day score handler');
+    assert(find('#frReview .fr-evidence[open] [data-fr-note]').value);
+    assert(find('#frReview .question .test-conditions dd').textContent);
     reviewScore('strength'); rows(8, 9, 10);
     const title = () => find('#frReview [data-fr-filter=score] + button span').textContent;
     assert.equal(title(), bands[3]);

@@ -1130,6 +1130,29 @@ body[data-view=home]:has(#assessmentHub .gate-grid) {padding-inline:28px}
   text-align: center !important;
   justify-content: center;
 }
+/* Use the same mint palette for navigation, save and export in every page bar. */
+:is(#assessmentEditorBar #assessmentPageActions, #assessmentHub .assessment-page-toolbar)
+button:not(.assessment-delete-action,.bank-delete,.eb-destructive) {
+  color: #195642;
+  background: var(--page-button-bg, #f4faf7);
+  border: 1px solid var(--page-button-border, #b9d7cb);
+  box-shadow: none;
+}
+:is(#assessmentPageActions, .assessment-page-toolbar) button:enabled:hover {
+  --page-button-bg: #e8f5ee;
+  --page-button-border: #80b6a3;
+}
+:is(#assessmentPageActions, .assessment-page-toolbar) button:enabled:active {
+  --page-button-bg: #d7eee4;
+  --page-button-border: #579883;
+}
+:is(#assessmentEditorBar #assessmentPageActions, #assessmentHub .assessment-page-toolbar) button:focus-visible {
+  outline: 2px solid #287c66;
+  outline-offset: 3px;
+}
+:is(#assessmentEditorBar #assessmentPageActions, #assessmentHub .assessment-page-toolbar) button:disabled {
+  opacity: .58;
+}
 #assessmentEditorBar #assessmentPageActions:has(> :is(#dayFormExcel,#dayScoresExcel):not([hidden])) {padding-inline:0}
 #assessmentEditorBar #assessmentPageActions :is(#dayFormExcel,#dayScoresExcel,#dayQuestionsPdf),
 #assessmentHub .assessment-page-toolbar > :is(.bank-excel,.drive-settings-excel) {

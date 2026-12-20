@@ -8,6 +8,7 @@ const labels={
  comprehensive:['ارزیابی جامع','Comprehensive assessment','综合评估'],supplementary:['ارزیابی استاتیک','Static assessment','静态评估'],
  find:['جستجوی آزمون، مسیر یا یادداشت','Search tests, routes or notes','搜索测试、路线或备注'],
  day:['روز','Day','第'],phase:['فاز','Phase','阶段'],periods:['همه نوبت‌ها','All occurrences','全部场次'],
+ categories:['شاخص‌های ارزیابی','Assessment criteria','评估指标'],response:['وضعیت پاسخ','Response status','作答状态'],
  criteria:['همه شاخص‌ها','All criteria','所有指标'],modes:['همه بخش‌ها','All sections','所有部分'],
  all:['همه','All','全部'],answered:['پاسخ‌داده‌شده','Answered','已作答'],open:['بدون پاسخ','Unanswered','未作答'],
  removed:['حذف‌شده‌ها','Excluded','已排除'],undo:['بازگردانی','Restore','恢复'],
@@ -28,7 +29,8 @@ const tr=x=>window.BAMCO_I18N?.text(x)||x||'';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const name=r=>r.custom||r.test.id.startsWith('CUSTOM-')?r.test.name:tr(r.test.name);
 const period=r=>r.phase?t('phase')+' '+number(r.phase):r.day?(locale()==='zh'?'第'+number(r.day)+'天':t('day')+' '+number(r.day)):'';
-const location=r=>[t(r.tab),period(r),r.date,tr(r.route)].filter(Boolean).join(' · ');
+const digits=value=>window.BAMCO_I18N?.displayDigits?.(value)??value;
+const location=r=>[t(r.tab),period(r),digits(r.date),digits(tr(r.route))].filter(Boolean).join(' · ');
 const textKey=value=>String(value).toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/[\s\u200c]+/g,'');
 const card=document.getElementById('caseReview');
 const trigger=document.createElement('button');
@@ -81,19 +83,26 @@ function openReview(){
   r.search=searchKey(r);
  });
  const inline=document.body.dataset.view==='caseReview';
+ const catFilter=filter('cat','criteria',rows.map(r=>r.cat));
+ const sidebar=inline&&Boolean(catFilter);
  const form=`
   ${inline?'<span class="fr-sync" role="status"></span>':`<header><span class="fr-icon">${window.BAMCO_REPORT_ART?.image('focus')||''}</span><h2 id="frTitle">${t('title')}</h2><span class="fr-sync" role="status"></span>
    <button type="button" class="fr-close" aria-label="${t('close')}" data-fr-close>×</button></header>`}
-  <div class="fr-filters">
-   <input type="search" aria-label="${t('find')}" placeholder="${t('find')}" ${inline?'':'autofocus'}>
-   ${ctx.tabs.length>1?filter('section','modes',rows.map(r=>r.section)):''}
-   ${filter('cat','criteria',rows.map(r=>r.cat))}${filter('period','periods',rows.map(r=>r.period))}
-   ${ctx.tabs.includes('comprehensive')?`<select data-fr-filter="score" aria-label="${t('score')}">${app.questionFilters.scoreOptions('',tr)}</select>`:''}
+  ${sidebar?`<aside class="surface sidebar fr-sidebar"><h3>${t('categories')}</h3><div class="fr-categories"></div></aside>`:''}
+  <div class="fr-content">
+  <div class="fr-filters comprehensive-filters question-filters">
+   <div class="fr-tabs question-status" role="group" aria-label="${t('response')}"></div>
+   <div class="fr-fields">
+    <input type="search" aria-label="${t('find')}" placeholder="${t('find')}" ${inline?'':'autofocus'}>
+    ${ctx.tabs.length>1?filter('section','modes',rows.map(r=>r.section)):''}
+    ${catFilter?`<div class="fr-cat-filter">${catFilter}</div>`:''}
+    ${filter('period','periods',rows.map(r=>r.period))}
+    ${ctx.tabs.includes('comprehensive')?`<select data-fr-filter="score" aria-label="${t('score')}">${app.questionFilters.scoreOptions('',tr)}</select>`:''}
+   </div>
   </div>
-  <div class="fr-tabs"></div>
   <div class="fr-items"></div>
   <footer><button type="button" class="secondary" data-fr-prev>${t('prev')}</button>
-   <select data-fr-page aria-label="${t('page')}"></select><button type="button" class="secondary" data-fr-next>${t('next')}</button></footer>`;
+   <select data-fr-page aria-label="${t('page')}"></select><button type="button" class="secondary" data-fr-next>${t('next')}</button></footer></div>`;
  const dlg=panel=inline?document.createElement('section'):modal('frReview','frTitle',form);
  if(inline){
   dlg.id='frReview';dlg.className='fr-dialog';dlg.setAttribute('aria-labelledby','pageTitle');
@@ -107,26 +116,53 @@ function openReview(){
   dlg.statusObserver=new MutationObserver(showStatus);
   dlg.statusObserver.observe(saved,{childList:true});
  }
- const scoreFilter=$('[data-fr-filter="score"]');
+ const scoreFilter=$('[data-fr-filter="score"]'),category=$('[data-fr-filter="cat"]');
+ // The desktop sidebar and compact dropdown control one filter.
+ const categoryList=$('.fr-categories');
+ if(categoryList)categoryList.innerHTML=Array.from(category.options,(item,index)=>
+  `<button type="button" class="cat-item" data-fr-category="${index}"><span>${esc(item.textContent)}</span><span></span></button>`).join('');
+ function updateCategories(filtered){
+  if(!categoryList)return;
+  const counts=new Map();
+  for(const row of filtered)counts.set(row.cat,(counts.get(row.cat)||0)+1);
+  [...categoryList.children].forEach((item,i)=>{
+   const selected=category.selectedIndex===i;
+   item.classList.toggle('active',selected);
+   item.setAttribute('aria-pressed',String(selected));
+   item.lastElementChild.textContent=number(i?(counts.get(category.options[i].value)||0):filtered.length);
+  });
+ }
  let status='all',page=0;
  function card(r){
   const editable=!ctx.readOnly&&!r.excluded;
-  const colors=['','red','red','red','orange','orange','gold','gold','green','green','green'];
-  const action=ctx.readOnly?'':r.excluded?`<button type="button" data-fr-undo>${t('undo')}</button>`:
+  const action=ctx.readOnly?'':r.excluded?`<button type="button" class="secondary" data-fr-undo>${t('undo')}</button>`:
     `<button type="button" class="question-exclude" data-fr-remove title="${t('exclude')}" aria-label="${t('exclude')}">×</button>`;
-  const rating=editable&&!r.blocked?`<div class="fr-scale" role="group" aria-label="${t('score')}" dir="ltr">
-   ${colors.slice(1).map((tone,i)=>`<button type="button" data-fr-score="${i+1}" class="${tone}" aria-pressed="${r.score===i+1}">${number(i+1)}</button>`).join('')}
+  const conditions=app.questionConditions(r.test,r.tab).map(([label,value])=>
+   `<div><dt>${esc(tr(label))}</dt><dd>${esc(digits(r.custom||r.test.id.startsWith('CUSTOM-')?value:tr(value)))}</dd></div>`).join('');
+  const selected=app.scoreScale.find(choice=>choice.value===r.score);
+  const rating=editable&&!r.blocked?`<div class="fr-scale scores" role="group" aria-label="${t('score')}">
+   ${app.scoreScale.map(({value,label,style})=>`<button type="button" data-fr-score="${value}" class="score${r.score===value?' selected':''}" aria-pressed="${r.score===value}" style="${style}"><strong>${number(value)}</strong><small>${esc(tr(label))}</small></button>`).join('')}
    </div>`:'';
   const picture=typeof r.photo==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(r.photo);
-  return `<article data-fr-row="${r.index}" class="${r.excluded?'fr-muted':''}">
-    <div class="fr-meta"><b>${esc(location(r))}</b><span>${esc([r.cat,r.sub].filter(Boolean).join(' · '))}</span>${action}</div>
-    <h3 dir="auto">${esc(name(r))}</h3>
-    <div class="fr-rate">${rating?'':`<strong class="${colors[r.score]||''}">${r.score?t('score')+' '+number(r.score):t('open')}</strong>`}
-     ${r.blocked&&!r.excluded?`<small>${t('mileage')}</small>`:rating}
+  const evidence=editable||r.note||picture?`<details class="assessment-attachment fr-evidence" ${r.note||picture?'open':''}>
+      <summary><span class="attachment-plus" aria-hidden="true">+</span>${t('note')}${picture?' · '+t('photo'):''}</summary>
+      <div class="note-wrap fr-note">${picture?`<img loading="lazy" src="${r.photo}" alt="${t('photo')}">`:''}${editable?
+       `<textarea rows="2" dir="${locale()==='fa'?'rtl':'ltr'}" data-fr-note aria-label="${t('note')}" placeholder="${t('addNote')}">${esc(r.note)}</textarea>`:
+       `<span class="report-user-text" data-local-comment dir="auto">${esc(r.note)}</span>`}</div>
+    </details>`:'';
+  return `<article data-fr-row="${r.index}" class="question${r.excluded?' fr-muted':''}">
+    <div class="question-head">
+     <div><div class="test-hierarchy fr-meta"><b>${esc(location(r))}</b>
+      ${r.cat?`<span>${esc(tr('شاخص'))}: ${esc(r.cat)}</span>`:''}
+      ${r.sub?`<span>${esc(tr('زیرشاخص'))}: ${esc(r.sub)}</span>`:''}</div>
+      <h3 dir="auto">${esc(name(r))}</h3>
+     </div>${action}
+    </div>
+    ${conditions?`<dl class="test-conditions">${conditions}</dl>`:''}
+    ${rating||`<div class="fr-score-summary"><strong style="${selected?.style||''}">${r.score?t('score')+' '+number(r.score):t('open')}${selected?' · '+esc(tr(selected.label)):''}</strong>
+       ${r.blocked&&!r.excluded?`<span>${t('mileage')}</span>`:''}</div>`}
+    <div class="fr-answer">${evidence}
      ${rating&&r.score?`<button type="button" data-fr-clear>${t('clear')}</button>`:''}</div>
-    ${editable||r.note||picture?`<div class="fr-evidence">${picture?`<img loading="lazy" src="${r.photo}" alt="${t('photo')}">`:''}${editable?
-     `<label class="fr-note"><span>${t('note')}</span><textarea rows="1" dir="${locale()==='fa'?'rtl':'ltr'}" data-fr-note placeholder="${t('addNote')}">${esc(r.note)}</textarea></label>`:
-     `<span class="report-user-text" data-local-comment dir="auto">${esc(r.note)}</span>`}</div>`:''}
    </article>`;
  }
  let pendingNote,timer;
@@ -152,9 +188,11 @@ function openReview(){
  function draw(reset=false){
   flushNote();
   if(reset)page=0;
-  const q=textKey($('input').value),filters=[...dlg.querySelectorAll('[data-fr-filter]')].filter(s=>s!==scoreFilter&&s.value);
+  const q=textKey($('input').value),filters=[...dlg.querySelectorAll('[data-fr-filter]')].filter(s=>s!==scoreFilter&&s!==category&&s.value);
   const matches=rows.filter(r=>(!q||r.search.includes(q))&&filters.every(s=>r[s.dataset.frFilter]===s.value));
   const groups=app.questionFilters.groups(matches,scoreFilter?.value);
+  if(categoryList)updateCategories(groups[status]);
+  if(category?.value)for(const key of Object.keys(groups))groups[key]=groups[key].filter(r=>r.cat===category.value);
   tabs.innerHTML=Object.entries(groups).map(([key,items])=>`<button type="button" data-fr-status="${key}" aria-pressed="${status===key}">${t(key)} <b>${number(items.length)}</b></button>`).join('');
   const selected=groups[status],total=Math.max(1,Math.ceil(selected.length/size));
   page=Math.min(total-1,Math.max(page,0));
@@ -185,6 +223,11 @@ function openReview(){
   if(!btn||!context?.valid())return;
   flushNote();
   if(btn.hasAttribute('data-fr-close'))return dlg.close();
+  if(btn.hasAttribute('data-fr-category')){
+   category.selectedIndex=Number(btn.dataset.frCategory);
+   window.BAMCO_DROPDOWNS?.(category);
+   draw(true);scrollToList();return;
+  }
   if(btn.dataset.frStatus){
    status=btn.dataset.frStatus;
    if(status==='open'&&scoreFilter){scoreFilter.value='';window.BAMCO_DROPDOWNS?.(scoreFilter)}

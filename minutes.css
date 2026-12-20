@@ -1,12 +1,6 @@
-/* Private daily meeting minutes in the vehicle file and day form */
-#assessmentPageActions #caseMinutes[hidden],#minutesDialog [hidden]{display:none!important}
-#assessmentPageActions #caseMinutes:not([hidden]){
- display:inline-flex;align-items:center;justify-content:center;gap:7px;
- border:1px solid #bfdccc;color:#1b604a;background:#edf7f1;
-}
-html[lang=fa] body[data-view=modules] #assessmentPageActions #caseMinutes{font-size:18px;min-height:54px}
-#assessmentPageActions #caseMinutes:hover{border-color:#6fa990;background:#e1f3ea}
-#caseMinutes svg,#minutesDialog svg{flex:none}
+/* Daily meeting minutes dialog */
+#minutesDialog [hidden]{display:none!important}
+#minutesDialog svg{flex:none}
 #minutesDialog{
  --mn-green:#196550;--mn-ink:#193f3a;--mn-line:#dbe9e3;--mn-muted:#526d68;
  padding:0;border:0;border-radius:20px;margin:auto;
@@ -16,7 +10,7 @@ html[lang=fa] body[data-view=modules] #assessmentPageActions #caseMinutes{font-s
 }
 #minutesDialog[open]{display:flex;flex-direction:column}
 #minutesDialog::backdrop{background:#102e2a75;backdrop-filter:blur(4px)}
-html[lang=fa] body :is(#minutesDialog,#minutesDialog *,#caseMinutes){
+html[lang=fa] body :is(#minutesDialog,#minutesDialog *){
  font-family:"B Nazanin",BNazanin,"Daily Mileage Nazanin","Assessment Latin",serif!important;
 }
 #minutesDialog *{box-sizing:border-box}

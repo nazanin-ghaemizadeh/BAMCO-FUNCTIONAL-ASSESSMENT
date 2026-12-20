@@ -824,9 +824,10 @@ function excludeButton(test){
  return '<button type="button" class="question-exclude" data-exclude-test="'+esc(test.id)+'" aria-label="حذف این نوبت از ارزیابی" title="حذف این نوبت از ارزیابی">×</button>';
 }
 function reviewModes(){
- if(!state.setupComplete||['form','forms','phase','routing','route'].includes(dayScreen))return [];
+ if(!state.setupComplete)return [];
+ if(state.tab!=='modules'&&['form','forms','phase','routing','route'].includes(dayScreen))return [];
  const mode=state.tab.replace(/Menu$/,'');
- const list=state.tab==='assessmentTypes'?Object.keys(modes):[mode];
+ const list=['modules','assessmentTypes'].includes(state.tab)?Object.keys(modes):[mode];
  return list.filter(tab=>Object.hasOwn(modes,tab)&&(!caseType||caseMode()===tab)&&hasPermission(tab==='supplementary'?'static':tab));
 }
 // Share the same plan, optional tests and phase assignments as the progress window.
@@ -887,7 +888,7 @@ function reviewContext(){
    Object.assign(row,fields);
    return true;
  }
- return {tabs,readOnly,generation,valid,rows:()=>valid()?tabs.flatMap(reviewRows):[],
+ return {tabs,setupComplete:state.setupComplete,readOnly,generation,valid,rows:()=>valid()?tabs.flatMap(reviewRows):[],
   setExcluded(row,value){
    if(!canChange(row))return false;
    const original=state.missions,next={...original[omissionKey]};

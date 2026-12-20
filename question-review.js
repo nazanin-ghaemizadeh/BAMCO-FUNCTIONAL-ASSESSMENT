@@ -30,6 +30,7 @@ const name=r=>r.custom||r.test.id.startsWith('CUSTOM-')?r.test.name:tr(r.test.na
 const period=r=>r.phase?t('phase')+' '+number(r.phase):r.day?(locale()==='zh'?'第'+number(r.day)+'天':t('day')+' '+number(r.day)):'';
 const location=r=>[t(r.tab),period(r),r.date,tr(r.route)].filter(Boolean).join(' · ');
 const textKey=value=>String(value).toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/[\s\u200c]+/g,'');
+const card=document.getElementById('caseReview');
 const trigger=document.createElement('button');
 trigger.id='finalReview';trigger.type='button';trigger.className='secondary';
 trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('data-no-translate','');
@@ -208,9 +209,14 @@ function dismiss(){
 function sync(){
  if(context&&!context.valid())dismiss();
  trigger.textContent=t('title');
- if(app.reviewContext().tabs.length)document.getElementById('assessmentTabActions').append(trigger);
+ const inCase=document.body.dataset.view==='modules';
+ const allowed=app.reviewContext().tabs.length>0;
+ card.hidden=!inCase||!window.BAMCO_CASES?.current?.()?.id||!app.canCheckProgress();
+ card.disabled=!allowed;
+ if(!inCase&&allowed)document.getElementById('assessmentTabActions').append(trigger);
  else trigger.remove();
 }
+card.onclick=()=>{if(!card.hidden&&!card.disabled)openReview()};
 trigger.onclick=openReview;
 document.addEventListener('click',e=>{
  const button=e.target.closest('[data-exclude-test]');
@@ -219,7 +225,9 @@ document.addEventListener('click',e=>{
  const row=ctx.rows().find(r=>r.key===key&&r.test.id===button.dataset.excludeTest);
  if(row)confirmExclusion(row,ctx,()=>app.refresh());
 });
-document.addEventListener('bamco:assessment-close',dismiss);
+function reset(){dismiss();card.hidden=true;trigger.remove()}
+document.addEventListener('bamco:assessment-close',reset);
+document.addEventListener('bamco:session-expired',reset);
 document.addEventListener('bamco:render',sync);
 new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 sync();

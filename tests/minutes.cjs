@@ -30,11 +30,16 @@ function page() {
     <div id="caseView"><section id="assessmentEditorBar">
       <strong id="assessmentName">پرونده آزمایشی</strong>
       <nav id="assessmentPageActions">
-        <button id="assessmentBack"></button><button id="caseProgress"></button>
-        <button id="expertOpinion"></button><span id="assessmentTabActions"></span>
+        <button id="assessmentBack"></button><span id="assessmentTabActions"></span>
         <button id="assessmentShare"></button><button id="assessmentStop"></button>
         <span id="dayFormActions" hidden></span><button id="dayFormExcel" hidden></button>
       </nav></section><section id="moduleLanding"></section>
+      <div id="caseTools" data-no-translate>
+        <button type="button" id="caseProgress" aria-haspopup="dialog" hidden></button>
+        <button type="button" id="caseReview" aria-haspopup="dialog" hidden></button>
+        <button type="button" id="expertOpinion" aria-haspopup="dialog" hidden></button>
+        <button type="button" id="caseMinutes" aria-haspopup="dialog" hidden></button>
+      </div>
       <form id="bamco-day-form"><input name="driver" value="ویرایش ذخیره‌نشده"><input name="date" value="۱۴۰۵/۰۸/۲۸"></form>
     </div></body></html>`, {
     url: 'https://example.test/case.html?id=' + caseA,
@@ -63,6 +68,7 @@ function page() {
   };
   w.BAMCO_ASSESSMENT = {
     canCheckProgress: () => state.allowed,
+    reviewContext: () => ({ tabs: state.allowed ? [state.kind || 'drive'] : [] }),
     isReadOnly: () => state.status !== 'active',
     dayContext: () => state.day,
     mission: key => key === 'drive:27' ? mission : {},
@@ -104,7 +110,7 @@ function page() {
     storage.set(path, file);
     return true;
   };
-  for (const script of ['i18n.js', 'minutes-zip.js', 'minutes.js']) w.eval(fs.readFileSync(script, 'utf8'));
+  for (const script of ['i18n.js', 'case-tools.js', 'minutes-zip.js', 'minutes.js']) w.eval(fs.readFileSync(script, 'utf8'));
   function render(day = null) {
     state.day = day ? { tab: 'drive', day, key: 'drive:' + day, section: 'form' } : null;
     d.body.dataset.view = day ? 'drive' : 'modules';
@@ -135,19 +141,28 @@ function page() {
   return { w, find, all, state, render, open, choose, close, emit, enabled, downloads, calls };
 }
 
-async function uploadFromDay() {
+async function uploadFromCase() {
   const { w, find, all, enabled, render, open, choose, close, calls, downloads, state } = page();
-  const title = () => find('#caseMinutes').textContent.trim();
-  assert.match(title(), /صورت/);
+  const title = () => find('#caseTools #caseMinutes strong').textContent.trim();
+  assert.equal(title(), 'صورت‌جلسه‌ها');
+  assert(!find('#assessmentPageActions #caseMinutes'));
   for (const [language, pattern] of [['en', /minutes/i], ['zh', /纪要/], ['fa', /صورت/]]) {
     w.BAMCO_I18N.setLanguage(language);
     await until(() => pattern.test(title()));
   }
   render(27);
+  assert(!enabled('#caseMinutes'));
+  find('#caseMinutes').click();
+  assert(!find('#minutesDialog') && !calls.length);
+  render();
   await open();
   await until(() => enabled('[data-minutes-pick]'));
-  assert.equal(find('[data-minutes-day]').value, '27');
-  assert.equal(find('[data-minutes-date]').value, '۱۴۰۵/۰۸/۲۸');
+  const day = find('[data-minutes-day]');
+  day.value = '27';
+  day.dispatchEvent(new w.Event('change', { bubbles: true }));
+  assert.equal(day.value, '27');
+  assert.equal(find('[data-minutes-date]').value, draft.dailyFormDraft.date);
+  assert.notEqual(find('[data-minutes-date]').value, find('#bamco-day-form [name=date]').value);
   const names = ['صورت‌جلسه روز ۲۷.pdf', 'پیوست.pdf'];
   state.failUploadAt = 2;
   choose(...names);
@@ -163,7 +178,7 @@ async function uploadFromDay() {
   assert.deepEqual([...storage].map(([path]) => {
     const [id, mode, day, date, uuid, filename] = path.split('/');
     assert.deepEqual([id, mode, day], [caseA, 'drive', '27']);
-    assert.equal(date, '1405-08-28');
+    assert.equal(date, '1405-08-27');
     assert.match(uuid, /^[0-9a-f-]{36}$/i);
     assert.match(filename, /^[\w-]+\.pdf$/);
     return Buffer.from(filename.slice(0, -4), 'base64url').toString();
@@ -186,6 +201,8 @@ async function verifyArchive() {
   const { state, find, all, open, render, close, enabled, downloads, calls } = page();
   state.status = 'completed';
   render(27);
+  assert(!enabled('#caseMinutes'));
+  render();
   await open();
   await until(() => all('[data-minutes-download]').length === 3);
   assert(!enabled('[data-minutes-upload]') && !enabled('[data-minutes-pick]') && !enabled('[data-minutes-remove]'));
@@ -269,7 +286,7 @@ async function verifyIsolation() {
 }
 
 (async () => {
-  await uploadFromDay();
+  await uploadFromCase();
   await verifyArchive();
   await verifyIsolation();
   console.log('PASS daily minutes: uploads, drafts, templates, history, ZIP retry, deletion and case isolation');

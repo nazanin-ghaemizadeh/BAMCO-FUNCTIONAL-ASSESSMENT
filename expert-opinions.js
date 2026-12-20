@@ -37,11 +37,7 @@
     if (cls) node.className=cls;
     return node;
   };
-  const trigger=element('button',t('title'),'secondary');
-  trigger.id='expertOpinion';trigger.type='button';trigger.hidden=true;
-  trigger.dataset.noTranslate='';
-  trigger.setAttribute('aria-haspopup','dialog');
-  document.getElementById('caseProgress').after(trigger);
+  const trigger=document.getElementById('expertOpinion');
   const writable = id => current()?.id===id && current().status==='active' && !app.isReadOnly() && app.canCheckProgress();
   const meaningful = value => /[^\s\u200c\u200d]/u.test(value);
   const onCasePage = () => document.body.dataset.view==='modules' &&
@@ -256,7 +252,6 @@
   document.addEventListener('bamco:render',sync);
   document.addEventListener('bamco:assessment-close',reset);
   document.addEventListener('bamco:session-expired',reset);
-  new MutationObserver(()=>{trigger.textContent=t('title')}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   window.BAMCO_EXPERT_OPINIONS={
     title:()=>t('title'),load,
     async forReport(id,{withRevision=false}={}) {

@@ -683,14 +683,6 @@ html[dir] body .drive-day-number {margin:0;display:grid;place-items:center;gap:2
 
 /* Vehicle file progress and question navigation */
 #assessmentPageActions .case-inner-back {order:-1}
-body:not([data-view="modules"]) #assessmentPageActions :is(#caseProgress,#expertOpinion),
-#assessmentPageActions :is(#caseProgress,#expertOpinion)[hidden] {display:none!important}
-#assessmentPageActions :is(#caseProgress,#expertOpinion):not([hidden]) {
- display:inline-flex;align-items:center;justify-content:center;gap:8px;
- border:1px solid #bfdccc;color:#1b604a;background:#edf7f1;
-}
-#caseProgress svg{width:20px;height:20px;flex-shrink:0}
-#assessmentPageActions :is(#caseProgress,#expertOpinion):hover{border-color:#6fa990;background:#e1f3ea}
 #questionsPanel .case-page-picker {display:inline-block;width:clamp(146px,16vw,190px);min-width:0}
 #questionsPanel .case-page-picker .vehicle-dropdown-trigger {padding:8px 14px;min-height:44px;background:#f4faf6}
 #questionsPanel .case-page-picker .vehicle-dropdown-option {min-height:36px;margin:0;padding:6px 12px;width:100%}

@@ -1,11 +1,7 @@
 (()=>{
 'use strict';
 const app=window.BAMCO_ASSESSMENT;
-const trigger=document.createElement('button');
-trigger.id='caseProgress';trigger.type='button';trigger.className='secondary';trigger.hidden=true;
-trigger.setAttribute('aria-haspopup','dialog');
-trigger.appendChild(document.createElement('span'));
-document.getElementById('assessmentTabActions').before(trigger);
+const trigger=document.getElementById('caseProgress');
 const words={
  title:['کنترل پیشرفت','Progress check','进度检查'],close:['بستن','Close','关闭'],
  drive:['قابلیت رانندگی','Drivability','驾驶性能'],durability:['دوام','Durability','耐久性'],
@@ -22,9 +18,6 @@ const n=v=>v.toLocaleString(locale()==='fa'?'fa-IR':'en-US');
 const ratio=(a,b)=>'<bdi dir="ltr">'+n(a)+' / '+n(b)+'</bdi>';
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let dialog;
-function label(){trigger.lastChild.textContent=t('title')}
-label();
-new MutationObserver(label).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 const finished=s=>!s||!s.total||s.answered===s.total&&!s.draft;
 const ready=d=>d.report==='complete'&&finished(d.check)&&finished(d.scores);
 function progress(s){

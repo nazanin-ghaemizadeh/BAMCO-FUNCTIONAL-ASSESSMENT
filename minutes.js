@@ -1,8 +1,8 @@
 (() => {
 'use strict';
 const app=window.BAMCO_ASSESSMENT, current=()=>window.BAMCO_CASES?.current?.();
-const anchor=document.getElementById('assessmentTabActions');
-if(!app||!anchor)return;
+const button=document.getElementById('caseMinutes');
+if(!app||!button)return;
 const lang=()=>window.BAMCO_I18N?.language||'fa';
 const copy={
  title:['صورت‌جلسات روزانه','Daily meeting minutes','每日会议纪要'],
@@ -97,14 +97,10 @@ function download(blob,name){
  link.href=url;link.download=safeLeaf(name);document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
-const button=document.createElement('button');
-button.id='caseMinutes';button.type='button';button.className='secondary';button.dataset.noTranslate='';
-button.setAttribute('aria-haspopup','dialog');button.hidden=true;
-anchor.before(button);
 let active;
 function available(){
  const page=document.body.dataset.view==='modules'&&!document.getElementById('moduleLanding')?.classList.contains('hidden');
- return Boolean(current()?.id&&app.canCheckProgress?.()&&(page||app.dayContext?.()?.section==='form'));
+ return Boolean(current()?.id&&app.canCheckProgress?.()&&page);
 }
 function close(){
  if(!active)return;
@@ -112,15 +108,13 @@ function close(){
  if(!button.hidden)button.focus({preventScroll:true});
 }
 function sync(){
- const label=t('title');
- if(button.textContent!==label)button.innerHTML=icon('minutes')+'<span>'+label+'</span>';
  button.hidden=!available();
  if(active&&(button.hidden||active.id!==current()?.id))close();
 }
 function reset(){close();button.hidden=true}
 button.onclick=()=>{
  if(!available()||active)return;
- const row=current(),id=row.id,context=app.dayContext?.();
+ const row=current(),id=row.id;
  const dialog=document.createElement('dialog'),controller=new AbortController(),signal=controller.signal;
  active={id,controller,dialog};
  const live=()=>active?.dialog===dialog&&current()?.id===id&&!signal.aborted;
@@ -212,9 +206,7 @@ button.onclick=()=>{
  }
  function updateDate(){
   const group=groups.find(g=>modeOf(g.tab)===mode.value),d=group?.days.find(p=>String(p.day)===day.value);
-  const ownForm=context?.section==='form'&&modeOf(context.tab)===mode.value&&String(context.day)===day.value;
-  const source=ownForm?document.querySelector('#bamco-day-form [name=date]')?.value??d?.date:d?.date;
-  date.value=meetingDate(source);
+  date.value=meetingDate(d?.date);
   find('.mn-manual').hidden=day.value!=='manual';
   if(!find('.mn-manual').hidden)manual.value='';
  }
@@ -227,10 +219,7 @@ button.onclick=()=>{
   }
   const hasPlan=day.length>0;
   day.add(new Option(t('manual'),'manual'));
-  const dayInForm=context?.section==='form'&&modeOf(context.tab)===mode.value?Number(context.day):0;
-  if(dayInForm&&![...day.options].some(o=>+o.value===dayInForm))day.add(new Option(dayName(dayInForm),String(dayInForm)),0);
-  if(dayInForm)day.value=String(dayInForm);
-  find('.mn-days').hidden=!hasPlan&&!dayInForm;
+  find('.mn-days').hidden=!hasPlan;
   day._refreshDropdown?.();updateDate();
  }
  async function refresh(){
@@ -243,7 +232,6 @@ button.onclick=()=>{
    if(!groups.length&&modes.includes(data.kind))groups=[{tab:data.kind,days:[]}];
    if(!groups.length)throw Error('Missing assessment');
    for(const g of groups)mode.add(new Option(t(modeOf(g.tab)),modeOf(g.tab)));
-   if(context&&groups.some(g=>modeOf(g.tab)===modeOf(context.tab)))mode.value=modeOf(context.tab);
    find('.mn-mode').hidden=groups.length===1;
    updateDays();window.BAMCO_DROPDOWNS?.(find('.mn-fields'));
   }
@@ -334,7 +322,6 @@ button.onclick=()=>{
  document.body.append(dialog);dialog.showModal();load();
 };
 document.addEventListener('bamco:render',sync);
-document.addEventListener('bamco:day-render',sync);
 document.addEventListener('bamco:assessment-close',reset);
 document.addEventListener('bamco:session-expired',reset);
 document.addEventListener('bamco:language',sync);

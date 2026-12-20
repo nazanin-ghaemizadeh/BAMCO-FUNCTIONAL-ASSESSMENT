@@ -84,13 +84,15 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
   for(const script of [...d.scripts])if(script.id!=='portal-runtime')w.eval(script.textContent);
   await until(()=>!find('#caseView').hidden);
   const button=find('#expertOpinion');
-  assert(button);
-  assert.equal(button.previousElementSibling,find('#caseProgress'));
+  assert(button&&button.closest('#caseTools'));
+  assert.equal(button.previousElementSibling,find('#caseReview'));
+  assert.equal(button.nextElementSibling,find('#caseMinutes'));
+  assert(!find('#assessmentPageActions #expertOpinion'));
   const input=()=>find(dialog+' textarea'), submit=()=>find(dialog+' [type=submit]');
   const entries=selector=>[...d.querySelectorAll(selector+' [data-expert-entry]')];
   async function show(){
     assert(!button.hidden);
-    assert.equal(button.textContent.trim(),'نظر نهایی خبره');
+    assert.equal(button.querySelector('strong').textContent.trim(),'نظر نهایی خبره');
     button.click();
     await until(()=>find(dialog)&&reads.length);
     if(!history)await until(()=>input()&&!input().disabled);
@@ -124,6 +126,9 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
 
 (async()=>{
   const editor=await open(caseA);
+  assert(editor.find('#caseReview').disabled,'A results grant alone does not grant question review access');
+  editor.find('#caseReview').click();
+  assert(!editor.find('#frReview'));
   await editor.show();
   assert.equal(editor.input().placeholder,'نظر خود را درباره این خودرو بنویسید…');
   editor.type('   ');

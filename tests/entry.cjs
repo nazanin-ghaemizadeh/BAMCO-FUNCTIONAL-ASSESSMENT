@@ -39,12 +39,27 @@ function visit(path,url,reply,options={}){
   return {w,d,fetched,close:()=>w.close()};
 }
 function caseActions(doc,visible){
-  for(const id of ['caseProgress','expertOpinion']){
+  const cards=[
+    ['caseProgress','کنترل پیشرفت','caseProgressDialog'],
+    ['caseReview','بررسی نهایی سوالات','frReview'],
+    ['expertOpinion','نظر نهایی خبره','expertOpinionDialog'],
+    ['caseMinutes','صورت‌جلسه‌ها','minutesDialog']
+  ];
+  assert.deepEqual([...doc.querySelectorAll('#caseTools button')].map(el=>el.id),cards.map(([id])=>id));
+  assert(!doc.querySelector('#assessmentPageActions :is(#caseProgress,#caseReview,#expertOpinion,#caseMinutes)'));
+  if(visible)assert(!doc.querySelector('#finalReview'));
+  for(const [id,title,dialog] of cards){
     const button=doc.getElementById(id);
     assert.equal(button.hidden,!visible,id+' in '+doc.body.dataset.view);
-    if(!visible){
+    if(visible){
+      assert.equal(button.getAttribute('aria-haspopup'),'dialog');
+      assert(button.querySelector('svg'));
+      assert.equal(button.querySelector('strong').textContent.trim(),title);
+      assert(button.querySelector('small').textContent.trim());
+      assert.doesNotMatch(button.textContent,/ه[\u0654\u0655]|[\u0629\u06be\u06c0-\u06c3\u06d5\u06ff\ufba4-\ufbad\ufe93\ufe94\ufee9-\ufeec]/u);
+    }else{
       button.click();
-      assert(!doc.getElementById(id+'Dialog'));
+      assert(!doc.getElementById(dialog));
     }
   }
 }
@@ -444,8 +459,11 @@ function caseActions(doc,visible){
     await until(()=>!doc.getElementById('caseView').hidden);
     assert.equal(typed.w.location.hash,'');
     caseActions(doc,true);
+    assert(doc.getElementById('caseReview').disabled);
+    doc.getElementById('caseReview').click();
+    assert(!doc.getElementById('frReview'));
     const progress=()=>{
-      assert.equal(doc.querySelectorAll('#assessmentPageActions #caseProgress').length,1);
+      assert.equal(doc.querySelectorAll('#caseTools #caseProgress').length,1);
       doc.getElementById('caseProgress').click();
       const dlg=doc.querySelector('#caseProgressDialog[open]');assert(dlg,kind);
       assert.equal(dlg.querySelectorAll('section[data-progress-tab]').length,1);
@@ -494,6 +512,14 @@ function caseActions(doc,visible){
     if(kind==='durability'){assert.equal(stored.durabilitySchedule.length,84);assert.equal(doc.querySelectorAll('.phase-card').length,4)}
     else assert.equal(stored.durabilitySchedule,undefined);
     assert.equal(doc.getElementById('backModulesBtn').dataset.open,'modules');
+    doc.getElementById('backModulesBtn').click();
+    caseActions(doc,true);
+    assert(!doc.getElementById('caseReview').disabled);
+    doc.getElementById('caseReview').click();
+    assert(doc.querySelector('#frReview[open]'),kind);
+    assert(!doc.querySelector('#frReview [data-fr-filter=section]'),'Typed reviews must stay in their own section');
+    doc.querySelector('#frReview [data-fr-close]').click();
+    await until(()=>!doc.querySelector('#frReview[open]'));
     typed.close();
   }
 
@@ -511,6 +537,10 @@ function caseActions(doc,visible){
   assert.deepEqual(choices(),['setup','equipment','assessmentTypes','results']);
   const click=s=>d.querySelector(s).click();
   caseActions(d,true);
+  click('#caseReview');
+  assert(d.querySelector('#frReview[open] [data-fr-filter=section]'),'Legacy case must expose the section filter');
+  click('[data-fr-close]');
+  await until(()=>!d.querySelector('#frReview[open]'));
   click('[data-open="equipment"]');
   assert.equal(d.body.dataset.view,'equipment');caseActions(d,false);
   w.history.back();await until(()=>d.body.dataset.view==='modules');

@@ -142,6 +142,24 @@ async function token(){
  return refreshing;
 }
 async function rpc(name,args={},signal){try{return {data:await request('/rest/v1/rpc/'+name,args,await token(),'POST',signal),error:null}}catch(error){return {data:null,error}}}
+// Private storage only. Object access is checked against the case on every request.
+async function minuteFile(path,{method='GET',file,signal}={}){
+ const bucket='bamco-assessment-minutes';
+ if(!/^[a-zA-Z0-9_/-]+[.][a-z]+$/.test(path)||!['GET','POST','DELETE'].includes(method))throw Error('Invalid attachment');
+ const base='/storage/v1/object/',access=await token();
+ if(method==='DELETE'){
+  await request(base+bucket,{prefixes:[path]},access,'DELETE',signal);
+  return true;
+ }
+ const upload=method==='POST';
+ const headers={apikey:apiKey,Authorization:'Bearer '+access};
+ if(upload){headers['Content-Type']=file.type;headers['x-upsert']='false'}
+ const response=await fetch(root+base+(upload?'':'authenticated/')+bucket+'/'+path,{
+  method,headers,cache:'no-store',signal,body:upload?file:undefined
+ });
+ if(!response.ok){const e=new Error('Attachment request failed');e.status=response.status;throw e}
+ return upload?true:response.blob();
+}
 // Realtime carries only a revision hint. Read the actual case through the normal, authorized RPC.
 function watchAssessment(id,onRevision,onConnection){
  if(typeof window.WebSocket!=='function'||!session||!profile||!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id))return ()=>{};
@@ -492,5 +510,5 @@ async function start(onReady,initialLanguage){
  retry.onclick=resume;
  await resume();
 }
-window.BAMCO_PORTAL={start,can,rpc,token,watchAssessment,applyLanguage,openUsers,configureSections,activity,visit,text:t,get user(){return profile}};
+window.BAMCO_PORTAL={start,can,rpc,token,minuteFile,watchAssessment,applyLanguage,openUsers,configureSections,activity,visit,text:t,get user(){return profile}};
 })();

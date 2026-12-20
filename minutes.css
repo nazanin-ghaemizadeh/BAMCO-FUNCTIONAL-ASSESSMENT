@@ -1,15 +1,11 @@
-/* Daily meeting minutes dialog */
+/* Daily meeting minutes page */
 #minutesDialog [hidden]{display:none!important}
 #minutesDialog svg{flex:none}
 #minutesDialog{
  --mn-green:#196550;--mn-ink:#193f3a;--mn-line:#dbe9e3;--mn-muted:#526d68;
- padding:0;border:0;border-radius:20px;margin:auto;
- width:min(922px,94vw);max-width:96vw;max-height:91vh;max-height:91dvh;
- background:#fff;color:var(--mn-ink);overflow:hidden;box-shadow:0 24px 96px #102f3947;
+ background:#fff;color:var(--mn-ink);
  font:inherit;font-size:16px;line-height:1.55;
 }
-#minutesDialog[open]{display:flex;flex-direction:column}
-#minutesDialog::backdrop{background:#102e2a75;backdrop-filter:blur(4px)}
 html[lang=fa] body :is(#minutesDialog,#minutesDialog *){
  font-family:"B Nazanin",BNazanin,"Daily Mileage Nazanin","Assessment Latin",serif!important;
 }
@@ -28,15 +24,7 @@ html[lang=fa] body :is(#minutesDialog,#minutesDialog *){
 #minutesDialog button.mn-primary{background:var(--mn-green);color:#fff;border-color:transparent;padding-inline:20px;min-height:42px}
 #minutesDialog button.mn-primary:hover:not(:disabled){background:#104c3f}
 #minutesDialog button.mn-icon{padding:0;width:38px;min-height:38px;flex:none}
-#minutesDialog .mn-head{display:flex;align-items:center;gap:13px;flex:none;background:linear-gradient(112deg,#204856,#196550);padding:16px 24px;color:white}
-#minutesDialog .mn-mark{display:grid;place-items:center;width:45px;height:45px;flex:none;border:1px solid #ffffff4d;background:#ffffff1a;border-radius:14px}
-#minutesDialog .mn-mark svg{width:28px;height:28px}
-#minutesDialog .mn-head h2{color:#fff;font-size:23px;line-height:1.3}
-#minutesDialog .mn-head>div{min-width:0}
-#minutesDialog .mn-case{display:block;color:#daf3ec;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-#minutesDialog .mn-head button{margin-inline-start:auto;border-color:#ffffff52;color:#fff;background:transparent}
-#minutesDialog .mn-head button:hover{background:#ffffff24}
-#minutesDialog .mn-scroll{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:20px 24px 24px}
+#minutesDialog .mn-scroll{padding:20px 24px 24px}
 #minutesDialog .mn-templates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 #minutesDialog .mn-template{display:flex;align-items:center;gap:8px;padding:14px;border:1px solid #cee7db;border-radius:14px;background:#eff9f4}
 #minutesDialog .mn-doc{display:flex;color:#207b60}
@@ -96,9 +84,6 @@ html[lang=fa] body :is(#minutesDialog,#minutesDialog *){
  #minutesDialog .mn-template{padding:9px 12px}
 }
 @media(max-width:600px){
- #minutesDialog{border-radius:16px;max-height:94dvh}
- #minutesDialog .mn-head{padding:12px 14px;gap:9px}
- #minutesDialog .mn-head h2{font-size:20px}
  #minutesDialog .mn-scroll{padding:14px}
  #minutesDialog .mn-template{padding:8px;gap:6px}
  #minutesDialog .mn-template strong{font-size:16px}

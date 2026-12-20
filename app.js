@@ -737,7 +737,7 @@ function renderComprehensiveNavigation(host){
   const days=comprehensiveDays();
   host.innerHTML=days.length?'<div class="assessment-days-grid comprehensive-days">'+days.map(day=>{
    const saved=mission('comprehensive:day-'+day),meta={...saved,...saved.dailyFormDraft},theme=dayRouteAppearance({routeId:meta.roadType});
-   const icon=meta.roadType?theme.icon:'<svg viewBox="0 0 160 128" aria-hidden="true"><use href="./assets/assessment-modules.svg#comprehensive"></use></svg>';
+   const icon=meta.roadType?theme.icon:sectionIcon('comprehensive');
    const status=saved.dailyFormDraft?'پیش‌نویس':saved.dailyInfoSavedAt?'ذخیره شده':'ثبت نشده';
    return '<article class="comprehensive-day-card"><button type="button" class="assessment-day-tile" data-route="'+esc(meta.roadType||'urban')+'" data-comprehensive-day="'+day+'"'+(deletingComprehensiveDay?' disabled':'')+'><span class="day-card-top"><strong>روز '+number(day)+'</strong></span><span class="day-route-icon">'+icon+'</span><span class="day-card-footer"><span class="day-route-label report-user-text">'+esc([meta.origin,meta.destination].filter(Boolean).join(' — '))+'</span><small>'+esc(meta.date||'')+'</small><span class="comprehensive-day-status">'+status+'</span></span></button>'+(readOnly?'':'<button type="button" class="comprehensive-day-delete" data-delete-comprehensive-day="'+day+'" aria-label="حذف روز '+number(day)+'"'+(addingComprehensiveDay||deletingComprehensiveDay?' disabled':'')+'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg><span>حذف روز</span></button>')+'</article>';
   }).join('')+'</div>':'<div class="empty">هنوز روزی برای ارزیابی ثبت نشده است.</div>';
@@ -772,6 +772,10 @@ function dayRouteAppearance(p){
  };
  return {kind,icon:'<svg viewBox="0 0 96 96" aria-hidden="true">'+(icons[kind]||icons.rural)+'</svg>',label:p.name||p.route||text};
 }
+function sectionIcon(id){
+ const file='./assets/assessment-modules.svg',src=window.BAMCO_RELEASE?.asset(file)||file;
+ return '<svg viewBox="0 0 160 128" width="100%" height="100%" aria-hidden="true"><use href="'+esc(src)+'#'+id+'"></use></svg>';
+}
 function renderDayNavigation(){
  if(state.tab==='comprehensive'){renderComprehensiveNavigation(byId('dayNavigation'));return}
  if(phaseView()){const host=byId('dayNavigation');host.classList.toggle('hidden',dayScreen==='phaseScores');if(dayScreen!=='phaseScores')window.BAMCO_PHASE_UI?.render(host,dayScreen,state.durPhase);return}
@@ -794,10 +798,10 @@ function renderDayNavigation(){
   }).join('')+'</div>';
  }else if(dayScreen==='menu'){
   host.innerHTML='<div class="assessment-day-sections">'+[
-   ['form','فرم روزانه','ثبت اطلاعات پیمایش و شرایط روز','▤'],
-   ['route','مسیر پیمایش','مشاهده نقشه و مشخصات مسیر','↗'],
-   [phases&&state.tab==='durability'?'phaseScores':'scores',phases&&state.tab==='durability'?'امتیازدهی فاز':'امتیازدهی','ثبت نمره، یادداشت و تصویر آزمون‌ها','☆'],
-   ...(phases&&state.tab==='durability'&&Object.keys(state.records).some(k=>k.startsWith('durability:'+state.durDay+':'))?[['scores','پاسخ‌های قبلی این روز','مشاهده سوابق ثبت‌شده','▤']]:[])
+   ['form','فرم روزانه','ثبت اطلاعات پیمایش و شرایط روز',sectionIcon('form')],
+   ['route','مسیر پیمایش','مشاهده نقشه و مشخصات مسیر',sectionIcon('routes')],
+   [phases&&state.tab==='durability'?'phaseScores':'scores',phases&&state.tab==='durability'?'امتیازدهی فاز':'امتیازدهی','ثبت نمره، یادداشت و تصویر آزمون‌ها',sectionIcon('rating')],
+   ...(phases&&state.tab==='durability'&&Object.keys(state.records).some(k=>k.startsWith('durability:'+state.durDay+':'))?[['scores','پاسخ‌های قبلی این روز','مشاهده سوابق ثبت‌شده',sectionIcon('history')]]:[])
   ].map(([key,title,detail,icon])=>'<button type="button" class="assessment-day-card" data-daysection="'+key+'"><span class="assessment-day-icon" aria-hidden="true">'+icon+'</span><strong>'+title+'</strong><small>'+detail+'</small></button>').join('')+'</div>';
  }
 }
@@ -823,11 +827,12 @@ function excludeButton(test){
  if(readOnly)return '';
  return '<button type="button" class="question-exclude" data-exclude-test="'+esc(test.id)+'" aria-label="حذف این نوبت از ارزیابی" title="حذف این نوبت از ارزیابی">×</button>';
 }
-function reviewModes(){
+function reviewModes(view=state.tab){
  if(!state.setupComplete)return [];
- if(state.tab!=='modules'&&['form','forms','phase','routing','route'].includes(dayScreen))return [];
- const mode=state.tab.replace(/Menu$/,'');
- const list=['modules','assessmentTypes'].includes(state.tab)?Object.keys(modes):[mode];
+ const overview=['modules','caseReview','assessmentTypes'].includes(view);
+ if(!overview&&['form','forms','phase','routing','route'].includes(dayScreen))return [];
+ const mode=view.replace(/Menu$/,'');
+ const list=overview?Object.keys(modes):[mode];
  return list.filter(tab=>Object.hasOwn(modes,tab)&&(!caseType||caseMode()===tab)&&hasPermission(tab==='supplementary'?'static':tab));
 }
 // Share the same plan, optional tests and phase assignments as the progress window.
@@ -1115,9 +1120,23 @@ function equipmentPermission(){
  if(hasPermission('equipment'))return authorized||!types.some(hasPermission);
  return !hasPermission('equipment-custom')&&authorized;
 }
+const caseToolRoutes={
+ caseProgress:['progress','کنترل پیشرفت'],
+ caseReview:['review','بررسی نهایی سوالات'],
+ expertOpinion:['expert-opinion','نظر نهایی خبره'],
+ caseMinutes:['minutes','صورت‌جلسه‌ها']
+};
+const isCaseTool=tab=>Object.hasOwn(caseToolRoutes,tab);
+function canCheckProgress(){
+ return hasPermission('results')||(caseType?hasPermission(caseType):['drive','durability','static','comprehensive'].some(key=>hasPermission(key)));
+}
 function pageAllowed(page){
  if(!page)return false;
  if(page.tab==='modules')return true;
+ if(isCaseTool(page.tab)){
+  if(!window.BAMCO_CASES?.current?.()?.id||!canCheckProgress())return false;
+  return page.tab!=='caseReview'||(state.setupComplete&&reviewModes('caseReview').length>0);
+ }
  if(page.tab==='results')return hasPermission('results');
  if(page.tab==='setup')return hasPermission('setup');
  if(page.tab==='equipment')return equipmentPermission();
@@ -1136,6 +1155,7 @@ function definePage(tab,path,parent,title,cards=null,scope=null){
  pages.set(tab,{tab,path,parent,title,cards,scope});
 }
 definePage('modules','',null,'پرونده خودرو',[['setup','مشخصات','editSetup'],['equipment','آپشن‌ها و اکسسوری‌ها','equipment'],['assessmentTypes','شروع ارزیابی','comprehensive'],['results','داشبورد نتایج','results']]);
+for(const [tab,[path,title]] of Object.entries(caseToolRoutes))definePage(tab,path,'modules',title);
 definePage('equipment','equipment','modules','آپشن‌ها و اکسسوری‌ها');
 definePage('results','dashboard','modules','داشبورد نتایج');
 definePage('setup','specifications','modules','تنظیم مشخصات خودرو و برنامه آزمون');
@@ -1153,6 +1173,8 @@ function currentPage(){
 function renderGate(){
  const page=currentPage(),modules=byId('moduleLanding');
  modules.classList.toggle('hidden',!page?.cards);
+ byId('caseToolLanding').classList.toggle('hidden',state.tab!=='modules'||!canCheckProgress());
+ byId('caseToolPage').classList.toggle('hidden',!isCaseTool(state.tab));
  modules.replaceChildren();
  if(page?.cards){
    const grid=document.createElement('div');grid.className='gate-grid';
@@ -1213,7 +1235,7 @@ function restoreRoute(){
    }
  }
  if(!pageAllowed(page)){page=pages.get('modules');section='days'}
- if(!state.setupComplete&&!page.cards&&!['setup','equipment'].includes(page.tab)){page=pages.get(hasPermission('setup')?'setup':'modules');section='days'}
+ if(!state.setupComplete&&!page.cards&&!isCaseTool(page.tab)&&!['setup','equipment'].includes(page.tab)){page=pages.get(hasPermission('setup')?'setup':'modules');section='days'}
  activatePage(page);
  dayScreen=section;
  if(page.tab==='comprehensive')state.comprehensiveDay=day;
@@ -1225,7 +1247,18 @@ function restoreRoute(){
  window.BAMCO_PORTAL?.visit?.(canonical||'case',window.BAMCO_CASES?.current()?.id);
  window.scrollTo({top:0,behavior:'instant'});
 }
-window.addEventListener('popstate',()=>{if(cloudSave&&caseDocument()&&location.hash.slice(1)!==routePath())restoreRoute()});
+function mayLeaveTool(){
+ return !isCaseTool(state.tab)||document.dispatchEvent(new Event('bamco:before-tool-leave',{cancelable:true}));
+}
+window.addEventListener('popstate',()=>{
+ if(!cloudSave||!caseDocument()||location.hash.slice(1)===routePath())return;
+ if(!mayLeaveTool()){
+  const url=new URL(location.href);url.hash=routePath();
+  history.pushState({from:location.hash.slice(1)},'',url);
+  return;
+ }
+ restoreRoute();
+});
 function activatePage(page){
  const keepFilters=state.tab==='comprehensive'&&page.tab==='comprehensive';
  dashboardModule=page.scope;
@@ -1245,6 +1278,7 @@ const titles={home:['',''],modules:['پرونده خودرو',''],setup:['تنظ
 const daily=dayContext();
 const page=currentPage();
 const sectionNames={menu:'',form:'فرم روزانه',route:'مسیر پیمایش',scores:'امتیازدهی'};
+byId('pageTitle').toggleAttribute('data-no-translate',isCaseTool(state.tab));
 byId('pageTitle').textContent=state.tab==='comprehensive'&&dayScreen==='routing'?'مسیریابی ارزیابی جامع':state.tab==='comprehensive'&&['forms','form'].includes(dayScreen)?'فرم ارزیابی جامع':(state.tab==='setup'&&caseType)?'ویرایش مشخصات':(page?.cards||page?.scope)?page.title:(titles[state.tab]?.[0]||page?.title||'پرونده خودرو');
 let pageContext=byId('pageContext');
 if(!pageContext){pageContext=document.createElement('div');pageContext.id='pageContext';pageContext.className='page-context';byId('pageTitle').insertAdjacentElement('afterend',pageContext)}
@@ -1358,9 +1392,9 @@ document.dispatchEvent(new Event('bamco:render'));
 }
 function changeTab(tab){
  let page=pages.get(tab);
- if(!pageAllowed(page))return;
+ if(!pageAllowed(page)||!mayLeaveTool())return;
  startAfterSetup=Boolean(caseType&&tab===caseMode()&&!state.setupComplete);
- if(!state.setupComplete&&!page.cards&&!['setup','equipment'].includes(tab)){
+ if(!state.setupComplete&&!page.cards&&!isCaseTool(page.tab)&&!['setup','equipment'].includes(tab)){
    toast('ابتدا مشخصات خودرو را ثبت کنید.');
    page=pages.get(hasPermission('setup')?'setup':'modules');
  }
@@ -1557,7 +1591,10 @@ byId('vehicleForm').addEventListener('submit',async e=>{
 document.addEventListener('click',e=>{const el=e.target.closest('button');if(!el)return;if(el.dataset.moduleDashboard){
  changeTab(el.dataset.moduleDashboard+'Dashboard');return;
 }
-if(el.dataset.open){changeTab(el.dataset.open);return}
+if(el.dataset.open){
+ if(isCaseTool(el.dataset.open)&&(el.hidden||el.disabled||state.tab!=='modules'))return;
+ changeTab(el.dataset.open);return;
+}
 if(el.dataset.deleteComprehensiveDay){deleteComprehensiveDay(Number(el.dataset.deleteComprehensiveDay));return}
 if(el.dataset.comprehensiveSection){openComprehensive(el.dataset.comprehensiveSection);return}
 if(el.dataset.comprehensiveDay){openComprehensive('form',Number(el.dataset.comprehensiveDay));return}
@@ -1673,7 +1710,7 @@ window.BAMCO_ASSESSMENT={
     return Boolean(ok&&generation===caseGeneration);
   },
   criterionNames(){return categories.slice()},
-  canCheckProgress(){return hasPermission('results')||(caseType?hasPermission(caseType):['drive','durability','static','comprehensive'].some(key=>hasPermission(key)))},
+  canCheckProgress,
   questionFilters:{scoreOptions,groups:questionGroups},
   progressSections,excluded,excludeButton,reviewContext,snapshot:workingSnapshot,sourceFields,buildExcelReport,exportFile,reportContext(){return {snapshot:snapshot(),drivePlan:driveProgram(),durabilityPlan:dayCategoryPlan(),categories}},eligibleTests:candidates,currentTests:dayItems,dayQuestionCards(){return scoreContext()?.section==='scores'?dayItems().map(t=>({id:t.id,html:questionCard(t,false,true)})):[]},drivePlan:driveProgram,refresh:render,
   durabilityPlan(){return dayCategoryPlan()},

@@ -94,6 +94,23 @@ define('fuel','apricot',(a,b)=>path('M65 45h7q8 0 8 9v14q0 11 8 11t8-11V41L84 26
 define('equipment','lilac',(a,b)=>box(42,14,28,21,6,'#f7f3ff',b)+box(16,26,80,61,11,a,b)+path('M16 40V55Q56 68 96 55V40Q96 26 85 26H27Q16 26 16 40Z','#ebddff',b)+smile(52,44,.95)+box(45,58,14,12,3,yellow,'#cf9851',2)+dot(88,76,15,'#68cbaa','#42977d',2)+path('M81 76l5 5 9-10','none',white,3));
 define('camera','sky',(a,b)=>box(35,21,42,19,7,a,b)+box(15,31,82,53,12,a,b)+dot(56,57,21,white,b)+dot(56,57,16,'#c7e9fd','#a3ccdd',2)+dot(84,42,5,yellow)+smile(56,55,.8));
 define('compare','sky',()=>group('translate(30 -1) scale(.8)',car('#c9b8ff','#9470c9'))+group('translate(-6 18) scale(.85)',car('#8edfc3','#47a581')));
+// These two headers distinguish the expert from evaluator feedback, and cargo from the vehicle overview.
+define('expertOwl','apricot',(a,b)=>
+ dot(54,63,31,a,b)+dot(54,73,18,'#fff5db')+
+ path('M24 37Q18 20 24 11L43 19Q54 15 66 19L84 11Q90 26 84 37C97 80 10 80 24 37Z','#ffde9e',b)+
+ dot(40,42,15,white)+dot(68,42,15,white)+
+ [40,68].map(x=>dot(x,42,12,'none',navy,2.7)+dot(x,42,4,navy)+dot(x-1,40.5,1.3,white)).join('')+
+ path('M52 41q2-3 4 0','none',navy,2.5)+path('M50 50Q54 46 58 50L54 55Z',yellow,b,1.8)+
+ path('M31 55h5m36 0h5','none',pink,4)+
+ path('M54 77 44 72Q40 77 44 82ZM54 77 64 72Q68 77 64 82Z','#81d6bd','#408e80',2)+
+ path('M79 10h17q5 0 5 5v12q0 5-5 5H86l-7 6 1-6q-6 0-6-5V15q0-5 5-5Z','#e7f6ff','#6797c2',2.4)+
+ repeat(3,i=>dot(81+6*i,21,1.7,'#5284b1')));
+define('pickup','sky',(a,b)=>
+ path('M11 45h42V29q0-7 7-7h14q6 0 9 6l8 17 7 3q4 2 4 7v16q0 5-5 5H14q-5 0-5-5V47Z',a,b)+
+ path('M61 44V30h12q4 0 6 5l4 9Z','#efffff',b,2)+
+ path('M10 45h43M64 54h6','none',b,4)+path('M95 57h6','none','#ffeca2',5)+
+ [27,82].map(x=>dot(x,75,12,navy)+dot(x,75,6,white)).join('')+smile(32,54,.92)+
+ box(13,25,32,14,3,yellow,'#ce9141',2.5)+path('M20 26v6m8-6v4m8-4v6','none','#a7752b',2.2));
 ['mint','sky','apricot','lilac','rose','sea'].forEach((tone,i)=>define('car'+i,tone,car));
 const aliases={bed:'car1',overview:'car0',executive:'award',summary:'performance',summaryNav:'performance',details:'focus',pointSummary:'strength',points:'strength',testNotes:'feedback',notes:'feedback',quality:'share',distribution:'share',records:'dailyNotes',photos:'camera',routes:'car1',fuelLog:'fuel'};
 const resolve=key=>Object.hasOwn(illustrations,key)?key:Object.hasOwn(aliases,key)?aliases[key]:'dailyNotes';
@@ -115,5 +132,58 @@ function image(key){
  }
  return `<svg aria-hidden="true" focusable="false" class="rd-art" viewBox="0 0 112 104"><use href="#rd-art-${resolve(key)}"/></svg>`;
 }
-window.BAMCO_REPORT_ART={style,svg,image,get,resolve};
+// The sidebar only has 21 px per icon. Use simpler silhouettes and larger faces
+// than the full illustrations to keep each one readable in both tab states.
+function compactSymbols(){
+ const green='#339178',blue='#5383b9',purple='#8661b3',red='#cb6f86',gold='#bb7d39';
+ const mint='#9ce1ca',sky='#b1dcff',lilac='#d9c2ff',rose='#ffbccb',cream='#ffdb94';
+ const line=(d,stroke,w=2)=>path(d,'none',stroke,w);
+ const face=(x,y,s=1,ink='#2e445f')=>group(`translate(${x} ${y}) scale(${s})`,
+   dot(-4.9,0,1.6,ink)+dot(4.9,0,1.6,ink)+line('M-2 2Q0 5 2 2',ink,1.7)+
+   line('M-7 2.6h1.7m10.6 0H7',pink,1.8));
+ const star=(x,y,r)=>group(`translate(${x} ${y}) scale(${r})`,path('M0-5Q1-1 5 0Q1 1 0 5Q-1 1-5 0Q-1-1 0-5Z',yellow));
+ return {
+  overview:path('M5 14 8 7q1-2 4-2h8q3 0 4 2l3 7',sky,blue,2)+
+   box(4,21,6,7,2,navy)+box(22,21,6,7,2,navy)+box(2,13,28,12,5,mint,green,2)+
+   dot(6,18,1.7,white)+dot(26,18,1.7,white)+face(16,18,.91),
+  opinions:path('M4 13Q1 7 4 3l7 3q5-2 10 0l7-3q3 4 0 10C34 34-2 34 4 13Z',cream,gold,2)+
+   dot(10,14,5,white,navy,1.8)+dot(22,14,5,white,navy,1.8)+line('M15 14h2',navy)+
+   dot(10,14,2,navy)+dot(22,14,2,navy)+path('M13 19h6l-3 4Z','#ee8846')+line('M6 20h2m16 0h2',pink,2.5),
+  alignment:box(3,4,21,24,4,'#f9f5ff',purple,2)+box(8,2,11,6,2,cream,gold,1.6)+
+   face(13,13,.9)+line('M7 21l2 2 4-5',green,2.5)+line('M25 25l5 5',purple,3.8)+
+   dot(22,22,6.6,mint,green,2)+line('M19 22l2 2 4-4',green,2.2),
+  equipment:box(10,3,12,9,3,'none',purple,2.4)+box(2,8,28,20,4,lilac,purple,2)+
+   path('M2 13q0-5 5-5h18q5 0 5 5v5Q16 22 2 18Z','#f4eaff',purple,1.8)+
+   box(13,19,6,5,1.5,cream,gold,1.5)+face(16,13,.93),
+  bed:path('M2 13h13V6h8l5 8 2 2v8H2Z',sky,blue,2)+path('M19 9h3l3 5h-6Z',white)+
+   box(2,6,11,5,1.5,cream,gold,1.5)+face(9,17,.75)+dot(8,25,3.7,navy)+dot(24,25,3.7,navy)+
+   dot(8,25,1.5,white)+dot(24,25,1.5,white),
+  summaryNav:box(3,3,26,26,4,'#f3f9ff',blue,2)+box(4,4,24,7,3,sky)+face(16,7,.8)+
+   box(7,19,4,6,1,mint,green,1.5)+box(14,15,4,10,1,cream,gold,1.5)+box(21,12,4,13,1,lilac,purple,1.5),
+  details:line('M20 20l9 9',gold,6)+line('M20 20l9 9',cream,2.6)+dot(13,13,11,'#cbf3f0',green,2.5)+
+   line('M7 9q2-3 6-3',white,2.6)+face(13,13,1.1)+star(27,5,.9),
+  trends:box(2,4,28,23,5,'#e1faff','#478eac',2)+line('M6 15l6-6 6 4 8-6',green,2.5)+
+   dot(12,9,2.6,yellow)+dot(18,13,2.4,pink)+face(16,19),
+  pointSummary:path('M14 4q2-3 4 0l4 7 7 1q3 .5 1 3l-6 6 1 7q0 2-3 1l-6-3-7 3q-2 1-2-2l1-6-6-6q-2-2 1-3l7-1Z',cream,gold,2)+
+   face(16,16,1.12),
+  feedback:path('M13 3h12q5 0 5 5v7q0 4-4 4v5l-8-5h-5q-5 0-5-5V8q0-5 5-5Z',sky,blue,2)+
+   path('M7 9h13q5 0 5 5v6q0 5-5 5h-6l-8 5v-5q-4 0-4-5v-6q0-5 5-5Z',rose,red,2)+face(13,16,1.15),
+  technical:line('M16 8V4',purple,2.4)+dot(16,3,2.4,yellow,gold,1.4)+box(8,20,16,10,4,lilac,purple,2)+
+   box(2,8,28,16,6,'#eee4ff',purple,2)+box(5,11,22,10,4,navy)+face(16,15,1.04,'#acffde')+dot(16,27,1.7,pink)+star(27,4,.86),
+  compare:line('M3 9h24l-5-5',purple,2.8)+line('M29 23H5l5 5',green,2.8)+
+   dot(8,9,6.8,lilac,purple,2)+face(8,8,.7)+dot(24,23,6.8,mint,green,2)+face(24,22,.7),
+  fuel:line('M20 13q4 0 4 4v5q0 3 3 3t3-3V10l-5-5',gold,2.4)+
+   box(4,3,17,25,3,cream,gold,2)+box(7,6,11,7,1.5,'#e0faff','#6596ac',1.5)+face(12.5,18.5,.92)+line('M3 28h20',gold,3),
+  routes:path('M2 15l9-4 10 4 9-4v15l-9 4-10-4-9 4Z',mint,green,2)+
+   path('M11 13l10 4v11l-10-4Z','#e3fff4')+path('M16 24Q6 16 6 11a10 9 0 0 1 20 0q0 6-10 13Z',rose,red,2)+face(16,10,1.01),
+  calendar:box(3,5,26,24,4,'#fff8e9',gold,2)+box(4,6,24,7,3,rose)+
+   line('M10 3v6m12-6v6',navy,3)+face(16,19,1.18),
+  mileage:path('M10 5h12l8 23H2Z','#a1b7d0',navy,2)+line('M16 8v3m0 4v3m0 5v3',white,2.5)+star(27,6,1)
+ };
+}
+const compact=compactSymbols();
+function navigation(key){
+ return `<svg class="rd-icon" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><g stroke-linecap="round" stroke-linejoin="round">${compact[key]||compact.summaryNav}</g></svg>`;
+}
+window.BAMCO_REPORT_ART={style,svg,image,get,resolve,navigation};
 })();

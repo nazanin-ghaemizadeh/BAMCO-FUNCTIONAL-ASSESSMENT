@@ -52,7 +52,7 @@ function caseActions(doc,visible){
     const button=doc.getElementById(id);
     assert.equal(button.hidden,!visible,id+' in '+doc.body.dataset.view);
     if(visible){
-      assert.equal(button.getAttribute('aria-haspopup'),'dialog');
+      assert.equal(button.dataset.open,id);assert(!button.hasAttribute('aria-haspopup'));
       assert(button.querySelector('svg'));
       assert.equal(button.querySelector('strong').textContent.trim(),title);
       assert(button.querySelector('small').textContent.trim());
@@ -386,7 +386,7 @@ function caseActions(doc,visible){
   const sprite=new JSDOM(fs.readFileSync('assets/assessment-modules.svg','utf8'),{contentType:'image/svg+xml'});
   for(const card of ui.querySelectorAll('.assessment-type-card')){
     const type=card.dataset.type;
-    assert.equal(card.querySelector('use').getAttribute('href'),'./assets/assessment-modules.svg?v=settings-2#'+type);
+    assert.equal(card.querySelector('use').getAttribute('href'),typedHome.w.BAMCO_RELEASE.asset('./assets/assessment-modules.svg')+'#'+type);
     assert(sprite.window.document.getElementById(type));
   }
   sprite.window.close();
@@ -465,14 +465,16 @@ function caseActions(doc,visible){
     const progress=()=>{
       assert.equal(doc.querySelectorAll('#caseTools #caseProgress').length,1);
       doc.getElementById('caseProgress').click();
-      const dlg=doc.querySelector('#caseProgressDialog[open]');assert(dlg,kind);
+      const dlg=doc.querySelector('#caseToolPage > section#caseProgressDialog');assert(dlg,kind);
+      assert.equal(typed.w.location.hash,'#progress');assert(!doc.querySelector('dialog[open]'));
       assert.equal(dlg.querySelectorAll('section[data-progress-tab]').length,1);
       assert.equal(dlg.querySelector('section').dataset.progressTab,mode);
       if(kind==='drive')assert.equal(dlg.querySelectorAll('tr[data-day-progress]').length,1);
       if(kind==='durability')assert.equal(dlg.querySelectorAll('.cp-groups article').length,4);
-      dlg.querySelector('button').click();
+      doc.getElementById('backModulesBtn').click();
     };
     progress();
+    await until(()=>!typed.w.location.hash);
     const gates=[...doc.querySelectorAll('#moduleLanding button')];
     assert.deepEqual(gates.map(b=>b.dataset.open),['setup','equipment',mode,undefined]);assert.equal(gates[3].dataset.moduleDashboard,mode);
     gates[2].click();assert.equal(doc.body.dataset.view,'setup');
@@ -516,10 +518,11 @@ function caseActions(doc,visible){
     caseActions(doc,true);
     assert(!doc.getElementById('caseReview').disabled);
     doc.getElementById('caseReview').click();
-    assert(doc.querySelector('#frReview[open]'),kind);
+    assert(doc.querySelector('#caseToolPage > section#frReview'),kind);
+    assert.equal(typed.w.location.hash,'#review');assert(!doc.querySelector('dialog[open]'));
     assert(!doc.querySelector('#frReview [data-fr-filter=section]'),'Typed reviews must stay in their own section');
-    doc.querySelector('#frReview [data-fr-close]').click();
-    await until(()=>!doc.querySelector('#frReview[open]'));
+    doc.querySelector('#backModulesBtn').click();
+    await until(()=>!doc.querySelector('#frReview')&&!typed.w.location.hash);
     typed.close();
   }
 
@@ -538,9 +541,9 @@ function caseActions(doc,visible){
   const click=s=>d.querySelector(s).click();
   caseActions(d,true);
   click('#caseReview');
-  assert(d.querySelector('#frReview[open] [data-fr-filter=section]'),'Legacy case must expose the section filter');
-  click('[data-fr-close]');
-  await until(()=>!d.querySelector('#frReview[open]'));
+  assert(d.querySelector('#caseToolPage section#frReview [data-fr-filter=section]'),'Legacy case must expose the section filter');
+  click('#backModulesBtn');
+  await until(()=>!d.querySelector('#frReview')&&!w.location.hash);
   click('[data-open="equipment"]');
   assert.equal(d.body.dataset.view,'equipment');caseActions(d,false);
   w.history.back();await until(()=>d.body.dataset.view==='modules');

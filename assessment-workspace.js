@@ -4,6 +4,12 @@
 const $ = id => document.getElementById(id);
 const hub = $('assessmentHub');
 const editor = $('assessmentEditorBar');
+// Keep the initial home artwork and its cached copies on the same release as settings.
+if (hub && window.BAMCO_RELEASE?.asset) {
+  for (const use of hub.querySelectorAll('.gate-illustration use[href]')) {
+    use.setAttribute('href',window.BAMCO_RELEASE.asset(use.getAttribute('href')));
+  }
+}
 const welcome = hub?.firstElementChild ? [...hub.children].map(el=>el.cloneNode(true)) : [];
 let app = window.BAMCO_ASSESSMENT;
 const portal=window.BAMCO_PORTAL;
@@ -616,7 +622,7 @@ async function navigate(next,writeURL=true,type=null) {
   render();
 }
 
-function typeIcon(key,source='./assets/assessment-modules.svg?v=settings-2'){
+function typeIcon(key,source='./assets/assessment-modules.svg'){
   const ns='http://www.w3.org/2000/svg';
   const svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
   svg.setAttribute('viewBox','0 0 160 128');svg.setAttribute('aria-hidden','true');

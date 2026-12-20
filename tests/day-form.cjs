@@ -220,7 +220,7 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   assert.equal(first.dataset.done,'true');
   assert.equal(first.querySelector('td:last-child progress').value,items.length+1);
   click('#cpRemaining');assert(first.hidden);assert(!find('tr[data-day-progress="2"]').hidden);
-  click('#caseProgressDialog header button');
+  assert(find('#caseToolPage > section#caseProgressDialog'));click('#backModulesBtn');
   delete data.records['drive:1:'+items[0].id];
   app.open(data,()=>{},true,()=>true,'drive');
   click('#caseProgress');assert.equal(find('tr[data-day-progress="1"] td:last-child progress').value,items.length);

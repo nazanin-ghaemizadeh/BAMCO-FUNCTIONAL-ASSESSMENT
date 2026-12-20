@@ -7,7 +7,7 @@ const author='کارشناس نمونه';
 const first='بررسی در مسیر کوهستانی\nمتن <em>آزمایشی</em> & نتیجه';
 const second='تکمیل آزمایش رانندگی · ۲\nبررسی حالت 4L';
 const records=new Map([[caseA,[]],[caseB,[]]]);
-const dialog='#expertOpinionDialog[open]', dashboard='#assessmentDashboard [data-expert-opinions]';
+const page='#caseToolPage section#expertOpinionDialog', dashboard='#assessmentDashboard [data-expert-opinions]';
 async function until(check){
   for(let i=0;i<200;i++){
     if(check())return;
@@ -16,8 +16,8 @@ async function until(check){
   assert.fail('Timed out waiting for '+check);
 }
 
-async function open(id, {history=false,grants=[history?'history':'active','results']}={}){
-  const url='https://example.test/case.html?id='+id+(history?'&from=history':'');
+async function open(id, {history=false,direct=false,grants=[history?'history':'active','results']}={}){
+  const url='https://example.test/case.html?id='+id+(history?'&from=history':'')+(direct?'#expert-opinion':'');
   const w=new JSDOM(read('case.html'),{url,runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:new VirtualConsole()}).window;
   const d=w.document, find=s=>d.querySelector(s), adds=[], reads=[], changes=[];
   let confirmed=false, confirmations=0;
@@ -26,8 +26,6 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
     revision:1,snapshot:{setupComplete:true,missions:{},records:{}}};
   w.structuredClone=structuredClone;
   w.scrollTo=w.HTMLElement.prototype.scrollIntoView=()=>{};
-  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
-  w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
   w.fetch=async()=>({ok:true,json:async()=>JSON.parse(read('release.json'))});
   const append=d.head.append.bind(d.head);
   d.head.append=(...nodes)=>{
@@ -88,14 +86,31 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
   assert.equal(button.previousElementSibling,find('#caseReview'));
   assert.equal(button.nextElementSibling,find('#caseMinutes'));
   assert(!find('#assessmentPageActions #expertOpinion'));
-  const input=()=>find(dialog+' textarea'), submit=()=>find(dialog+' [type=submit]');
+  const input=()=>find(page+' textarea'), submit=()=>find(page+' [type=submit]');
   const entries=selector=>[...d.querySelectorAll(selector+' [data-expert-entry]')];
   async function show(){
     assert(!button.hidden);
     assert.equal(button.querySelector('strong').textContent.trim(),'نظر نهایی خبره');
     button.click();
-    await until(()=>find(dialog)&&reads.length);
+    await until(()=>find(page)&&reads.length);
+    assert.equal(w.location.hash,'#expert-opinion');
+    assert.equal(d.body.dataset.view,'expertOpinion');
+    assert(!find('dialog[open], [data-expert-close]'));
+    assert(!find('#caseToolPage').classList.contains('hidden'));
+    assert(find('#moduleLanding').classList.contains('hidden'));
+    assert(!find('#backModulesBtn').classList.contains('hidden'));
     if(!history)await until(()=>input()&&!input().disabled);
+  }
+  async function back(){
+    find('#backModulesBtn').click();
+    await until(()=>!button.hidden&&!find(page)&&!w.location.hash);
+  }
+  async function language(code){
+    const readsBefore=reads.length;
+    find('#assessmentLanguages [data-language="'+code+'"]').click();
+    await until(()=>d.documentElement.lang===code);
+    assert.equal(reads.length,readsBefore,'Changing language must not reload the opinion list');
+    assert.equal(w.location.hash,'#expert-opinion');
   }
   function type(text,field=input()){
     field.value=text;
@@ -119,7 +134,7 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
     await checkEntries(dashboard,second.replace('4L','۴L'));
     assert(!find('#assessmentDashboard :is([data-expert-edit],[data-expert-delete])'));
   }
-  return {find,button,input,submit,adds,reads,changes,show,type,entries,checkEntries,checkDashboard,
+  return {find,button,input,submit,adds,reads,changes,show,back,language,type,entries,checkEntries,checkDashboard,
     confirmDelete:()=>{confirmed=true},confirmations:()=>confirmations,
     failNext:()=>{loseReply=true},deferList:()=>{delayList=true},finishList:()=>resolveList(),close:()=>w.close()};
 }
@@ -133,17 +148,28 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
   assert.equal(editor.input().placeholder,'نظر خود را درباره این خودرو بنویسید…');
   editor.type('   ');
   editor.submit().click();assert.equal(editor.adds.length,0);
-  editor.type(first);editor.failNext();editor.submit().click();
-  await until(()=>editor.adds.length===1&&!editor.submit().disabled&&editor.find(dialog+' [data-expert-status]').textContent);
+  editor.type(first);
+  await editor.language('en');
+  assert.equal(editor.input().value,first);
+  assert.equal(editor.input().placeholder,'Write your opinion about this vehicle…');
+  assert.equal(editor.submit().textContent,'Add opinion');
+  await editor.language('fa');
+  await editor.back();
+  await editor.show();
+  assert.equal(editor.input().value,first,'The add draft must survive a round trip to the case.');
+  editor.failNext();editor.submit().click();
+  editor.find('#backModulesBtn').click();
+  assert(editor.find(page),'Cannot leave while saving');
+  await until(()=>editor.adds.length===1&&!editor.submit().disabled&&editor.find(page+' [data-expert-status]').textContent);
   assert.equal(editor.input().value,first);
   editor.submit().click();
-  await until(()=>editor.entries(dialog).length===1&&!editor.input().value);
+  await until(()=>editor.entries(page).length===1&&!editor.input().value);
   assert.equal(editor.adds[0].request_id,editor.adds[1].request_id);
   editor.type(second);editor.submit().click();
-  await editor.checkEntries(dialog);
+  await editor.checkEntries(page);
   assert.notEqual(editor.adds[1].request_id,editor.adds[2].request_id);
   assert.equal(records.get(caseA).length,2);
-  editor.find(dialog+' [data-expert-close]').click();
+  await editor.back();
   await editor.checkDashboard();
   editor.find('#backModulesBtn').click();
   await until(()=>!editor.button.hidden&&!editor.find('#caseProgress').hidden);
@@ -154,26 +180,26 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
   legacy.body=first+'\u0654';
   legacy.can_edit=false;
   const reopened=await open(caseA);
-  await reopened.show();await reopened.checkEntries(dialog);
-  assert.equal(reopened.entries(dialog)[1].querySelector('.expert-body').textContent,first);
-  assert(!reopened.entries(dialog)[1].querySelector('[data-expert-edit],[data-expert-delete]'));
-  reopened.find(dialog+' [data-expert-close]').click();
+  await reopened.show();await reopened.checkEntries(page);
+  assert.equal(reopened.entries(page)[1].querySelector('.expert-body').textContent,first);
+  assert(!reopened.entries(page)[1].querySelector('[data-expert-edit],[data-expert-delete]'));
+  await reopened.back();
   await reopened.checkDashboard();assert(reopened.reads.length);
   assert.equal(reopened.entries(dashboard)[1].querySelector('.expert-body').textContent,first);
   assert.equal(legacy.body,first+'\u0654');
   reopened.close();
 
   const other=await open(caseB,{grants:['active','static']});
-  other.deferList();await other.show();assert.equal(other.entries(dialog).length,0);
-  assert(!other.find(dialog).textContent.includes(first));
+  other.deferList();await other.show();assert.equal(other.entries(page).length,0);
+  assert(!other.find(page).textContent.includes(first));
   // A slow initial read may arrive after an add already succeeded.
   other.type('نظر ارزیابی استاتیک');other.submit().click();
-  await until(()=>other.entries(dialog).length===1);
+  await until(()=>other.entries(page).length===1);
   other.finishList();
   await new Promise(resolve=>setTimeout(resolve,0));
-  assert.equal(other.entries(dialog).length,1,'Late list response replaced the new opinion');
+  assert.equal(other.entries(page).length,1,'Late list response replaced the new opinion');
   assert.equal(records.get(caseA).length,2);
-  const item=s=>other.entries(dialog)[0]?.querySelector(s);
+  const item=s=>other.entries(page)[0]?.querySelector(s);
   const note=records.get(caseB)[0], original=note.body;
   const bullets='نقاط قوت\n• فرمان نرم\n• ترمز مناسب\nنقاط ضعف\n• لرزش';
   item('[data-expert-edit]').click();
@@ -184,7 +210,7 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
   other.type(bullets,item('textarea'));item('[data-expert-save]').click();
   await until(()=>item('li')&&!item('textarea'));
   assert.equal(note.body,bullets);assert.equal(note.revision,2);
-  assert.deepEqual([...other.entries(dialog)[0].querySelectorAll('li')].map(li=>li.textContent),['فرمان نرم','ترمز مناسب','لرزش']);
+  assert.deepEqual([...other.entries(page)[0].querySelectorAll('li')].map(li=>li.textContent),['فرمان نرم','ترمز مناسب','لرزش']);
   item('[data-expert-delete]').click();
   assert.equal(other.confirmations(),1);assert.deepEqual(other.changes,['update']);
 
@@ -192,9 +218,17 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
   item('[data-expert-edit]').click();
   const draft='یادداشت جدید';
   other.type(draft,item('textarea'));note.revision++;
+  await other.language('zh');
+  assert.equal(item('textarea').value,draft);
+  assert.equal(item('[data-expert-save]').textContent,'保存更改');
+  await other.language('fa');
+  assert.equal(item('textarea').value,draft);
   item('[data-expert-save]').click();
   await until(()=>other.changes.length===2&&item('textarea')&&!item('textarea').disabled);
   assert.equal(item('textarea').value,draft);assert.equal(note.body,bullets);
+  other.find('#backModulesBtn').click();
+  assert.equal(other.confirmations(),2);
+  assert.equal(item('textarea').value,draft,'Declining discard keeps the edit visible');
   other.close();
 
   const refreshed=await open(caseB,{grants:['active','static','results']});
@@ -204,21 +238,22 @@ async function open(id, {history=false,grants=[history?'history':'active','resul
   refreshed.find('#backModulesBtn').click();
   await until(()=>!refreshed.button.hidden);
   await refreshed.show();
-  await until(()=>refreshed.find(dialog+' [data-expert-delete]'));
-  refreshed.confirmDelete();refreshed.find(dialog+' [data-expert-delete]').click();
-  await until(()=>!refreshed.entries(dialog).length);
+  await until(()=>refreshed.find(page+' [data-expert-delete]'));
+  refreshed.confirmDelete();refreshed.find(page+' [data-expert-delete]').click();
+  await until(()=>!refreshed.entries(page).length);
   assert.equal(refreshed.confirmations(),1);assert.deepEqual(refreshed.changes,['delete']);
   assert.equal(records.get(caseB).length,0);assert.equal(records.get(caseA).length,2);
   refreshed.close();
 
-  const archived=await open(caseA,{history:true});
-  await archived.show();await archived.checkEntries(dialog);
-  assert(!archived.find(dialog+' :is([data-expert-edit],[data-expert-delete])'));
+  const archived=await open(caseA,{history:true,direct:true});
+  await archived.checkEntries(page);
+  assert(!archived.find(page+' :is([data-expert-edit],[data-expert-delete])'));
   assert(!archived.input()||archived.input().disabled||archived.input().readOnly);
   assert(!archived.submit()||archived.submit().disabled||archived.submit().hidden);
   assert.equal(archived.adds.length,0);archived.close();
 
-  const limited=await open(caseA,{grants:['active','equipment','equipment-custom']});
+  const limited=await open(caseA,{direct:true,grants:['active','equipment','equipment-custom']});
+  assert(!limited.find(page));
   assert(limited.button.hidden);assert.equal(limited.reads.length,0);limited.close();
   console.log('PASS expert opinions: retry, edit conflicts, delete, lists, safe text, dashboard, navigation, case isolation, history and permissions.');
 })().catch(error=>{console.error(error);process.exit(1)});

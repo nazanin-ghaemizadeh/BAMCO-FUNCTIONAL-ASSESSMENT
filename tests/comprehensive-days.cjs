@@ -41,7 +41,7 @@ const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('node:fs'),assert=requi
  click('#caseProgress');assert.equal(d.querySelectorAll('tr[data-day-progress]').length,2);
  assert.equal(find('tr[data-day-progress="1"] .cp-badge').dataset.state,'complete');
  assert.equal(find('tr[data-day-progress="2"] .cp-badge').dataset.state,'draft');
- assert.equal(find('.cp-groups progress').value,1);click('#caseProgressDialog button');
+ assert.equal(find('.cp-groups progress').value,1);assert(find('#caseToolPage > section#caseProgressDialog'));click('#backModulesBtn');for(let i=0;i<30&&w.location.hash;i++)await tick();
  open(stored,false,'#types/comprehensive/scores');
  const pages=find('#questionPage').options.length;assert(pages>5);
  click('.case-page-picker .vehicle-dropdown-trigger');

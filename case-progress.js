@@ -3,7 +3,6 @@
 const app=window.BAMCO_ASSESSMENT;
 const trigger=document.getElementById('caseProgress');
 const words={
- title:['کنترل پیشرفت','Progress check','进度检查'],close:['بستن','Close','关闭'],
  drive:['قابلیت رانندگی','Drivability','驾驶性能'],durability:['دوام','Durability','耐久性'],
  comprehensive:['ارزیابی جامع','Comprehensive assessment','综合评估'],supplementary:['ارزیابی استاتیک','Static assessment','静态评估'],
  day:['روز','Day','天'],phase:['فاز','Phase','阶段'],scoring:['امتیازدهی','Scoring','评分'],
@@ -17,7 +16,7 @@ const t=k=>words[k][['fa','en','zh'].indexOf(locale())]||words[k][0];
 const n=v=>v.toLocaleString(locale()==='fa'?'fa-IR':'en-US');
 const ratio=(a,b)=>'<bdi dir="ltr">'+n(a)+' / '+n(b)+'</bdi>';
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let dialog;
+let page;
 const finished=s=>!s||!s.total||s.answered===s.total&&!s.draft;
 const ready=d=>d.report==='complete'&&finished(d.check)&&finished(d.scores);
 function progress(s){
@@ -51,40 +50,36 @@ function section(group){
  }).join('');
  return summary+groups+'<table><thead><tr>'+headers.map(key=>'<th scope="col">'+t(key)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table>';
 }
-function dismiss(){dialog?.remove();dialog=null}
-function available(){
- return document.body.dataset.view==='modules'&&Boolean(window.BAMCO_CASES?.current?.()?.id)&&
-  !document.getElementById('moduleLanding').classList.contains('hidden')&&app.canCheckProgress();
+
+function reset(){
+ page?.remove();page=null;trigger.hidden=true;
 }
-trigger.onclick=()=>{
- if(trigger.hidden||!available())return;
- dismiss();
+function sync(){
+ const view=document.body.dataset.view;
+ const allowed=Boolean(window.BAMCO_CASES?.current?.()?.id)&&app.canCheckProgress();
+ const onlyIncomplete=page?.querySelector('#cpRemaining')?.checked;
+ reset();
+ trigger.hidden=!allowed||view!=='modules';
+ if(!allowed||view!=='caseProgress')return;
  const groups=app.progressSections();
- dialog=document.createElement('dialog');
- dialog.id='caseProgressDialog';dialog.setAttribute('aria-labelledby','cpTitle');
- const filter=groups.some(g=>g.days.length)?'<label><input type="checkbox" id="cpRemaining">'+t('remaining')+'</label>':'';
- dialog.innerHTML=`<header><h2 id="cpTitle">${t('title')}</h2>${filter}<button type="button" aria-label="${t('close')}" autofocus>×</button></header>
-  <div class="cp-body">${groups.map(g=>'<section data-progress-tab="'+g.tab+'">'+section(g)+'</section>').join('')}<p ${groups.length?'hidden':''}>${t('none')}</p></div>`;
- const only=dialog.querySelector('#cpRemaining');
- if(only)only.onchange=()=>{
-  const rows=dialog.querySelectorAll('tr[data-done]');
+ page=document.createElement('section');
+ page.id='caseProgressDialog';page.setAttribute('aria-labelledby','pageTitle');
+ const filter=groups.some(g=>g.days.length)?'<header><label><input type="checkbox" id="cpRemaining">'+t('remaining')+'</label></header>':'';
+ page.innerHTML=filter+'<div class="cp-body">'+groups.map(g=>'<section data-progress-tab="'+g.tab+'">'+section(g)+'</section>').join('')+'<p '+(groups.length?'hidden':'')+'>'+t('none')+'</p></div>';
+ document.getElementById('caseToolPage').append(page);
+ const only=page.querySelector('#cpRemaining');
+ if(!only)return;
+ only.onchange=()=>{
+  const rows=page.querySelectorAll('tr[data-done]');
   for(const row of rows)row.hidden=only.checked&&row.dataset.done==='true';
-  for(const section of dialog.querySelectorAll('section'))section.hidden=only.checked&&!section.querySelector('tr[data-done=false]');
-  dialog.querySelector('p').hidden=!!dialog.querySelector('section:not([hidden])');
-  dialog.querySelector('.cp-body').scrollTop=0;
+  for(const group of page.querySelectorAll('section'))group.hidden=only.checked&&!group.querySelector('tr[data-done=false]');
+  page.querySelector('p').hidden=!!page.querySelector('section:not([hidden])');
  };
- dialog.querySelector('button').onclick=()=>dialog.close();
- dialog.onclose=event=>{if(event.target===dialog)dismiss()};
- dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
- document.body.append(dialog);dialog.showModal();
-};
-function reset(){dismiss();trigger.hidden=true}
+ if(onlyIncomplete){only.checked=true;only.onchange()}
+}
 document.addEventListener('bamco:assessment-close',reset);
 document.addEventListener('bamco:session-expired',reset);
-function sync(){
- dismiss();
- trigger.hidden=!available();
-}
 document.addEventListener('bamco:render',sync);
+document.addEventListener('bamco:language',sync);
 sync();
 })();

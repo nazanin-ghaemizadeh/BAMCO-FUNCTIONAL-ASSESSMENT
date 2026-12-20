@@ -12,7 +12,7 @@ module.exports = function prepareRelease(pages, root = process.cwd()) {
   for (const dir of ['assets', 'vendor']) {
     if (!fs.existsSync(path.join(root, dir))) continue;
     for (const name of fs.readdirSync(path.join(root, dir)).sort()) {
-      if (/\.(js|css|json)$/.test(name) || /^progress-(car|road)-[a-z]+\.webp$/.test(name) || name === 'rely-r8-trail.webp' || name === 'settings-icons.svg') add(dir + '/' + name);
+      if (/\.(js|css|json)$/.test(name) || /^progress-(car|road)-[a-z]+\.webp$/.test(name) || name === 'rely-r8-trail.webp' || ['settings-icons.svg','assessment-modules.svg'].includes(name)) add(dir + '/' + name);
     }
   }
   if (fs.existsSync(path.join(root,'vendor/highs'))) for (const name of ['highs.js','highs.wasm']) add('vendor/highs/' + name);

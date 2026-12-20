@@ -94,12 +94,12 @@ const labels={
  minutesRead:['فرم خام و دریافت ZIP','Templates and ZIP download','模板与 ZIP 下载']
 };
 for(const card of panel.querySelectorAll('button')){
- card.innerHTML=`<svg viewBox="0 0 160 122" aria-hidden="true" focusable="false" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+ card.innerHTML=`<span class="gate-illustration" aria-hidden="true"><svg viewBox="0 0 160 122" aria-hidden="true" focusable="false" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
  <ellipse cx="79" cy="112" rx="45" ry="5.2" fill="currentColor" opacity=".12"/>
  <circle cx="79" cy="60" r="53" fill="currentColor" opacity=".08"/>
  ${sparkle(20,33,.88)}${sparkle(141,57,.76,'currentColor')}
  <circle cx="124" cy="14" r="3.4" fill="#ffadc2"/><circle cx="21" cy="91" r="2.7" fill="currentColor" opacity=".6"/>
- ${art[card.id]}</svg><strong></strong><small></small>`;
+ ${art[card.id]}</svg></span><strong></strong><small class="gate-cta"></small>`;
 }
 function refresh(){
  const i18n=window.BAMCO_I18N, index={fa:0,en:1,zh:2}[i18n?.language]||0;
@@ -113,10 +113,11 @@ function refresh(){
  };
  for(const card of panel.querySelectorAll('button')){
   card.querySelector('strong').textContent=t(card.id);
+  if(document.body.dataset.view===card.id)document.getElementById('pageTitle').textContent=t(card.id);
   card.querySelector('small').textContent=t(descriptions[card.id]);
  }
 }
 document.addEventListener('bamco:language',refresh);
-document.addEventListener('bamco:render',()=>{if(document.body.dataset.view==='modules')refresh()});
+document.addEventListener('bamco:render',()=>{if(document.body.dataset.view==='modules'||art[document.body.dataset.view])refresh()});
 refresh();
 })();

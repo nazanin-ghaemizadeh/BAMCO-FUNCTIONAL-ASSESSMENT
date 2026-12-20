@@ -80,11 +80,12 @@ function openReview(){
   r.index=index;r.cat=tr(r.test.cat);r.sub=tr(r.test.sub);r.period=period(r);r.section=t(r.tab);
   r.search=searchKey(r);
  });
- const dlg=panel=modal('frReview','frTitle',`
-  <header><span class="fr-icon">${window.BAMCO_REPORT_ART?.image('focus')||''}</span><h2 id="frTitle">${t('title')}</h2><span class="fr-sync" role="status"></span>
-   <button type="button" class="fr-close" aria-label="${t('close')}" data-fr-close>×</button></header>
+ const inline=document.body.dataset.view==='caseReview';
+ const form=`
+  ${inline?'<span class="fr-sync" role="status"></span>':`<header><span class="fr-icon">${window.BAMCO_REPORT_ART?.image('focus')||''}</span><h2 id="frTitle">${t('title')}</h2><span class="fr-sync" role="status"></span>
+   <button type="button" class="fr-close" aria-label="${t('close')}" data-fr-close>×</button></header>`}
   <div class="fr-filters">
-   <input type="search" aria-label="${t('find')}" placeholder="${t('find')}" autofocus>
+   <input type="search" aria-label="${t('find')}" placeholder="${t('find')}" ${inline?'':'autofocus'}>
    ${ctx.tabs.length>1?filter('section','modes',rows.map(r=>r.section)):''}
    ${filter('cat','criteria',rows.map(r=>r.cat))}${filter('period','periods',rows.map(r=>r.period))}
    ${ctx.tabs.includes('comprehensive')?`<select data-fr-filter="score" aria-label="${t('score')}">${app.questionFilters.scoreOptions('',tr)}</select>`:''}
@@ -92,10 +93,16 @@ function openReview(){
   <div class="fr-tabs"></div>
   <div class="fr-items"></div>
   <footer><button type="button" class="secondary" data-fr-prev>${t('prev')}</button>
-   <select data-fr-page aria-label="${t('page')}"></select><button type="button" class="secondary" data-fr-next>${t('next')}</button></footer>`);
+   <select data-fr-page aria-label="${t('page')}"></select><button type="button" class="secondary" data-fr-next>${t('next')}</button></footer>`;
+ const dlg=panel=inline?document.createElement('section'):modal('frReview','frTitle',form);
+ if(inline){
+  dlg.id='frReview';dlg.className='fr-dialog';dlg.setAttribute('aria-labelledby','pageTitle');
+  dlg.innerHTML=form;
+  document.getElementById('caseToolPage').append(dlg);
+ }
  const $=q=>dlg.querySelector(q),list=$('.fr-items'),tabs=$('.fr-tabs');
  const saved=document.getElementById('assessmentSync');
- if(saved){
+ if(saved&&!inline){
   const showStatus=()=>{$('.fr-sync').textContent=saved.firstChild?.textContent||''};
   dlg.statusObserver=new MutationObserver(showStatus);
   dlg.statusObserver.observe(saved,{childList:true});
@@ -129,10 +136,11 @@ function openReview(){
   const {row,value}=pendingNote;
   pendingNote=null;
   if(row.note===value||!ctx.valid())return;
-  if(!ctx.setNote(row,value)){$('.fr-sync').textContent=t('failed');return}
+  if(!ctx.setNote(row,value)){pendingNote={row,value};$('.fr-sync').textContent=t('failed');return false}
   row.search=searchKey(row);
   changed=true;
  }
+ if(inline)dlg.savePendingNote=flushNote;
  list.addEventListener('input',e=>{
   if(!e.target.matches('[data-fr-note]'))return;
   const row=rows[e.target.closest('[data-fr-row]').dataset.frRow];
@@ -163,11 +171,14 @@ function openReview(){
   window.BAMCO_DROPDOWNS?.($('footer'));
   $('[data-fr-prev]').disabled=page===0;$('[data-fr-next]').disabled=page>=total-1;
  }
+ function scrollToList(){
+  if(inline)dlg.scrollIntoView?.({block:'start',behavior:'instant'});
+ }
  $('input').oninput=()=>draw(true);
  dlg.onchange=e=>{
   if(e.target===scoreFilter&&scoreFilter.value&&status==='open')status='answered';
   if(e.target.matches('[data-fr-filter]'))draw(true);
-  if(e.target.matches('[data-fr-page]')){page=Number(e.target.value);list.scrollTop=0;draw()}
+  if(e.target.matches('[data-fr-page]')){page=Number(e.target.value);list.scrollTop=0;draw();scrollToList()}
  };
  dlg.onclick=e=>{
   const btn=e.target.closest('button');
@@ -179,7 +190,7 @@ function openReview(){
    if(status==='open'&&scoreFilter){scoreFilter.value='';window.BAMCO_DROPDOWNS?.(scoreFilter)}
    draw(true);$('[data-fr-status="'+status+'"]').focus();return;
   }
-  if(btn.matches('[data-fr-prev],[data-fr-next]')){page+=btn.hasAttribute('data-fr-prev')?-1:1;list.scrollTop=0;draw();return}
+  if(btn.matches('[data-fr-prev],[data-fr-next]')){page+=btn.hasAttribute('data-fr-prev')?-1:1;list.scrollTop=0;draw();scrollToList();return}
   const index=btn.closest('[data-fr-row]')?.dataset.frRow,r=rows[index];
   if(!r||ctx.readOnly)return;
   function refresh(){
@@ -210,13 +221,21 @@ function sync(){
  if(context&&!context.valid())dismiss();
  trigger.textContent=t('title');
  const inCase=document.body.dataset.view==='modules';
+ const reviewing=document.body.dataset.view==='caseReview';
  const allowed=app.reviewContext().tabs.length>0;
  card.hidden=!inCase||!window.BAMCO_CASES?.current?.()?.id||!app.canCheckProgress();
  card.disabled=!allowed;
- if(!inCase&&allowed)document.getElementById('assessmentTabActions').append(trigger);
+ if(reviewing&&allowed&&!panel)openReview();
+ if(!inCase&&!reviewing&&allowed)document.getElementById('assessmentTabActions').append(trigger);
  else trigger.remove();
 }
-card.onclick=()=>{if(!card.hidden&&!card.disabled)openReview()};
+document.addEventListener('bamco:before-tool-leave',event=>{
+ if(panel?.savePendingNote?.()===false)event.preventDefault();
+});
+document.addEventListener('bamco:language',()=>{
+ if(!panel?.savePendingNote||panel.savePendingNote()===false)return;
+ dismiss();sync();
+});
 trigger.onclick=openReview;
 document.addEventListener('click',e=>{
  const button=e.target.closest('[data-exclude-test]');

@@ -30,16 +30,17 @@ function page() {
     <div id="caseView"><section id="assessmentEditorBar">
       <strong id="assessmentName">پرونده آزمایشی</strong>
       <nav id="assessmentPageActions">
-        <button id="assessmentBack"></button><span id="assessmentTabActions"></span>
+        <button id="assessmentBack"></button><button id="backModulesBtn" data-open="modules"></button><span id="assessmentTabActions"></span>
         <button id="assessmentShare"></button><button id="assessmentStop"></button>
         <span id="dayFormActions" hidden></span><button id="dayFormExcel" hidden></button>
       </nav></section><section id="moduleLanding"></section>
       <div id="caseTools" data-no-translate>
-        <button type="button" id="caseProgress" aria-haspopup="dialog" hidden></button>
-        <button type="button" id="caseReview" aria-haspopup="dialog" hidden></button>
-        <button type="button" id="expertOpinion" aria-haspopup="dialog" hidden></button>
-        <button type="button" id="caseMinutes" aria-haspopup="dialog" hidden></button>
+        <button type="button" id="caseProgress" data-open="caseProgress" hidden></button>
+        <button type="button" id="caseReview" data-open="caseReview" hidden></button>
+        <button type="button" id="expertOpinion" data-open="expertOpinion" hidden></button>
+        <button type="button" id="caseMinutes" data-open="caseMinutes" hidden></button>
       </div>
+      <h1 id="pageTitle"></h1><section id="caseToolPage" class="hidden"></section>
       <form id="bamco-day-form"><input name="driver" value="ویرایش ذخیره‌نشده"><input name="date" value="۱۴۰۵/۰۸/۲۸"></form>
     </div></body></html>`, {
     url: 'https://example.test/case.html?id=' + caseA,
@@ -53,7 +54,7 @@ function page() {
   const state = { id: caseA, kind: 'drive', status: 'active', allowed: true, day: null, confirm: false };
   const mission = structuredClone(draft);
   Object.assign(w, { File, Blob, TextDecoder, TextEncoder, structuredClone, confirm: () => state.confirm });
-  w.HTMLDialogElement.prototype.showModal = function () { this.open = true };
+  w.HTMLDialogElement.prototype.showModal = () => assert.fail('Minutes must use their own page');
   const blobs = new Map();
   w.URL.createObjectURL = blob => {
     const url = 'blob:' + crypto.randomUUID();
@@ -111,18 +112,29 @@ function page() {
     return true;
   };
   for (const script of ['i18n.js', 'case-tools.js', 'minutes-zip.js', 'minutes.js']) w.eval(fs.readFileSync(script, 'utf8'));
-  function render(day = null) {
+  function render(day = null, view = 'modules') {
     state.day = day ? { tab: 'drive', day, key: 'drive:' + day, section: 'form' } : null;
-    d.body.dataset.view = day ? 'drive' : 'modules';
-    find('#moduleLanding').classList.toggle('hidden', !!day);
+    d.body.dataset.view = day ? 'drive' : view;
+    find('#moduleLanding').classList.toggle('hidden', d.body.dataset.view !== 'modules');
+    find('#backModulesBtn').hidden = view === 'modules';
+    find('#caseToolPage').classList.toggle('hidden', view !== 'caseMinutes');
     find('#dayFormActions').hidden = !day || state.status === 'completed';
     find('#dayFormExcel').hidden = !day;
     emit('render');
   }
+  // Simulate app.js router and the cancelable guard for navigation.
+  d.addEventListener('click', event => {
+    const link = event.target.closest('[data-open]');
+    if (!link || link.hidden || !d.dispatchEvent(new w.Event('bamco:before-tool-leave', {cancelable: true}))) return;
+    render(null, link.dataset.open);
+  });
   async function open() {
     assert(enabled('#caseMinutes'));
     find('#caseMinutes').click();
-    await until(() => find('#minutesDialog[open]'));
+    await until(() => visible('#caseToolPage > section#minutesDialog'));
+    assert.equal(d.body.dataset.view, 'caseMinutes');
+    assert(!enabled('#caseMinutes') && enabled('#backModulesBtn'));
+    assert(!find('dialog,[role=dialog],[data-minutes-close]'));
   }
   function choose(...names) {
     const input = find('[data-minutes-file]');
@@ -142,7 +154,7 @@ function page() {
 }
 
 async function uploadFromCase() {
-  const { w, find, all, enabled, render, open, choose, close, calls, downloads, state } = page();
+  const { w, find, all, enabled, render, emit, open, choose, close, calls, downloads, state } = page();
   const title = () => find('#caseTools #caseMinutes strong').textContent.trim();
   assert.equal(title(), 'صورت‌جلسه‌ها');
   assert(!find('#assessmentPageActions #caseMinutes'));
@@ -167,11 +179,26 @@ async function uploadFromCase() {
   state.failUploadAt = 2;
   choose(...names);
   await until(() => enabled('[data-minutes-upload]'));
+  const currentPage = find('#minutesDialog');
+  emit('render');
+  assert.equal(currentPage, find('#minutesDialog'));
+  assert.equal(calls.length, 1, 'Rendering twice should not remount or refetch the list');
+  assert(!w.dispatchEvent(new w.Event('beforeunload', {cancelable:true})));
+  find('#backModulesBtn').click();
+  assert.equal(currentPage, find('#minutesDialog'), 'Cancel leaving keeps selected files');
+  w.BAMCO_I18N.setLanguage('en');
+  assert.equal(find('[data-minutes-upload]').textContent,'Upload');
+  assert.equal(day.value, '27');
+  assert.equal(find('[data-minutes-date]').value, '1405/08/27');
+  w.BAMCO_I18N.setLanguage('fa');
+  assert.equal(find('[data-minutes-date]').value, draft.dailyFormDraft.date);
+  assert(enabled('[data-minutes-upload]'));
   find('[data-minutes-upload]').click();
   await until(() => all('[data-minutes-download]').length === 1 && enabled('[data-minutes-upload]'));
   assert(find('#minutesDialog [role=status]').textContent);
   find('[data-minutes-upload]').click();
   await until(() => all('[data-minutes-download]').length === 2);
+  assert(w.dispatchEvent(new w.Event('beforeunload', {cancelable:true})));
   const posts = calls.filter(c => c.method === 'POST');
   assert.equal(posts.length, 3);
   assert.equal(posts[1].path, posts[2].path, 'Retry only the outstanding file with its original path');
@@ -240,14 +267,15 @@ async function verifyIsolation() {
   find('[data-minutes-remove]').click();
   await until(() => storage.size === 2 && all('[data-minutes-download]').length === 2);
   assert.equal(calls.filter(c => c.method === 'DELETE').length, 1);
-  find('[data-minutes-close]').click();
+  find('#backModulesBtn').click();
+  assert(!find('#minutesDialog') && enabled('#caseMinutes'));
   let release;
   state.hold = new Promise(resolve => { release = resolve });
   const before = calls.length;
   await open();
   await until(() => calls.length > before);
   emit('assessment-close');
-  assert(!find('#minutesDialog[open]'));
+  assert(!find('#minutesDialog'));
   Object.assign(state, { id: caseB, kind: null, hold: null });
   render();
   await open();
@@ -278,10 +306,35 @@ async function verifyIsolation() {
   assert(calls.find(c => c.method === 'POST').path.startsWith(caseB + '/static/3/0/'));
   assert.equal(all('[data-minutes-download]').length, 1);
   emit('session-expired');
-  assert(!find('#minutesDialog[open]') && !enabled('#caseMinutes'));
+  assert(!find('#minutesDialog') && !enabled('#caseMinutes'));
   state.allowed = false;
   render();
   assert(!enabled('#caseMinutes'));
+  const count = calls.length;
+  render(null,'caseMinutes');
+  assert(!find('#minutesDialog') && calls.length === count, 'Direct page access requires permission');
+  close();
+}
+
+async function verifySwitch() {
+  const { state, find, all, render, choose, close, enabled, calls } = page();
+  render(null,'caseMinutes');
+  await until(() => enabled('[data-minutes-pick]'));
+  choose('pending.pdf');
+  state.confirm = true;
+  find('#backModulesBtn').click();
+  assert(!find('#minutesDialog') && enabled('#caseMinutes'));
+  render(null,'caseMinutes');
+  await until(() => enabled('[data-minutes-pick]'));
+  assert(!enabled('[data-minutes-upload]'));
+  const previous = find('#minutesDialog');
+  Object.assign(state,{id:caseB, kind:'static'});
+  render(null,'caseMinutes');
+  await until(() => enabled('[data-minutes-pick]'));
+  assert(!previous.isConnected);
+  assert.equal(all('#minutesDialog').length,1);
+  assert.equal(calls.at(-1).id,caseB);
+  assert.deepEqual(all('#minutesDialog [data-minutes-mode] option').map(x=>x.value),['static']);
   close();
 }
 
@@ -289,5 +342,6 @@ async function verifyIsolation() {
   await uploadFromCase();
   await verifyArchive();
   await verifyIsolation();
-  console.log('PASS daily minutes: uploads, drafts, templates, history, ZIP retry, deletion and case isolation');
+  await verifySwitch();
+  console.log('PASS daily minutes page: navigation guards, uploads, drafts, templates, history, ZIP retry, deletion and case isolation');
 })().catch(error => { console.error(error); process.exitCode = 1 });

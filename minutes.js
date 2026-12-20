@@ -6,7 +6,7 @@ if(!app||!button)return;
 const lang=()=>window.BAMCO_I18N?.language||'fa';
 const copy={
  title:['صورت‌جلسات روزانه','Daily meeting minutes','每日会议纪要'],
- close:['بستن','Close','关闭'], blank:['فرم خام صورت‌جلسه','Blank meeting form','空白会议表'],
+ blank:['فرم خام صورت‌جلسه','Blank meeting form','空白会议表'],
  full:['دستورالعمل و فرم','Instructions and form','操作指南和表格'],
  templates:['دریافت فرم‌ها','Download templates','下载模板'],
  add:['بارگذاری صورت‌جلسه','Upload minutes','上传纪要'],
@@ -29,13 +29,13 @@ const copy={
  success:['فایل‌های انتخاب‌شده ذخیره شدند.','Selected files saved.','所选文件已保存。'],
  deleted:['فایل حذف شد.','File deleted.','文件已删除。'],
  confirm:['این فایل از پرونده حذف شود؟','Delete this file from the case?','确定从档案中删除此文件吗？'],
- leave:['بارگذاری هنوز کامل نشده است. پنجره بسته شود؟','The upload is unfinished. Close the window?','上传尚未完成，确定关闭吗？'],
- invalidDay:['شمارهٔ روز معتبر وارد کنید.','Enter a valid day number.','请输入有效的天数。'],
+ leave:['بارگذاری هنوز کامل نشده است. از صفحه خارج می‌شوید؟','The upload is unfinished. Leave this page?','上传尚未完成，确定离开当前页面吗？'],
+ invalidDay:['شماره روز معتبر وارد کنید.','Enter a valid day number.','请输入有效的天数。'],
  invalidDate:['تاریخ را به شکل ۱۴۰۵/۰۹/۲۸ وارد کنید.','Enter a Jalali date as 1405/09/28.','请输入波斯历日期，如 1405/09/28。'],
- invalidFile:['قالب، نام یا اندازهٔ فایل مجاز نیست.','Unsupported file type, name or size.','文件格式、名称或大小不符合要求。'],
+ invalidFile:['قالب، نام یا اندازه فایل مجاز نیست.','Unsupported file type, name or size.','文件格式、名称或大小不符合要求。'],
  failure:['عملیات کامل نشد. اتصال و دسترسی پرونده را بررسی و دوباره تلاش کنید.','Could not finish. Check your connection and case access, then retry.','操作失败，请检查网络及权限后重试。'],
- partial:['همهٔ فایل‌ها تأیید نشدند. فهرست را به‌روز کنید و فایل‌های باقی‌مانده را دوباره بارگذاری کنید.','Some uploads were not confirmed. Refresh and retry the remaining files.','部分文件未确认，请刷新并重试。'],
- zipFail:['دریافت همهٔ فایل‌ها ممکن نشد. ZIP ناقص ساخته نشد.','Some files could not be retrieved. No partial ZIP was created.','部分文件下载失败，未生成不完整的 ZIP 文件。'],
+ partial:['همه فایل‌ها تأیید نشدند. فهرست را به‌روز کنید و فایل‌های باقی‌مانده را دوباره بارگذاری کنید.','Some uploads were not confirmed. Refresh and retry the remaining files.','部分文件未确认，请刷新并重试。'],
+ zipFail:['دریافت همه فایل‌ها ممکن نشد. ZIP ناقص ساخته نشد.','Some files could not be retrieved. No partial ZIP was created.','部分文件下载失败，未生成不完整的 ZIP 文件。'],
  zipLimit:['حجم بایگانی از ظرفیت ZIP بیشتر است. فایل‌ها را جداگانه دریافت کنید.','Archive exceeds ZIP capacity. Download files separately.','超出 ZIP 容量，请分别下载文件。']
 };
 const t=key=>copy[key][lang()==='fa'?0:lang()==='zh'?2:1];
@@ -53,7 +53,7 @@ const icons={
  minutes:'M8 5H5v16h14V5h-3M9 3h6v4H9zM8 12l1.5 1.5 3-3M14 12h2M8 17h8',
  download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
  upload:'M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5',
- close:'M6 6l12 12M6 18 18 6',remove:'M3 6h18M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7',
+ remove:'M3 6h18M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7',
  refresh:'M20 6v5h-5M4 18v-5h5M5 8a8 8 0 0 1 15 3M4 13a8 8 0 0 0 15 3',
  file:'M6 2h8l5 5v15H5V2zM14 2v6h5M9 12h6M9 16h6',
  zip:'M4 8h16v13H4zM3 3h18v5H3zM10 12h4M12 12v5'
@@ -98,60 +98,56 @@ function download(blob,name){
  setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 let active;
-function available(){
- const page=document.body.dataset.view==='modules'&&!document.getElementById('moduleLanding')?.classList.contains('hidden');
- return Boolean(current()?.id&&app.canCheckProgress?.()&&page);
-}
-function close(){
+function unmount(){
  if(!active)return;
- const old=active;active=null;old.controller.abort();old.dialog.remove();
- if(!button.hidden)button.focus({preventScroll:true});
+ const old=active;active=null;old.controller.abort();old.page.remove();
 }
 function sync(){
- button.hidden=!available();
- if(active&&(button.hidden||active.id!==current()?.id))close();
+ const row=current(),view=document.body.dataset.view;
+ const allowed=Boolean(row?.id&&app.canCheckProgress?.());
+ button.hidden=!allowed||view!=='modules'||document.getElementById('moduleLanding')?.classList.contains('hidden');
+ const host=document.getElementById('caseToolPage');
+ if(!allowed||view!=='caseMinutes'||!host){unmount();return}
+ if(active&&(active.id!==row.id||active.status!==row.status||!host.contains(active.page)))unmount();
+ if(!active)mount(host,row);
 }
-function reset(){close();button.hidden=true}
-button.onclick=()=>{
- if(!available()||active)return;
- const row=current(),id=row.id;
- const dialog=document.createElement('dialog'),controller=new AbortController(),signal=controller.signal;
- active={id,controller,dialog};
- const live=()=>active?.dialog===dialog&&current()?.id===id&&!signal.aborted;
+function reset(){unmount();button.hidden=true}
+function mount(host,row){
+ const id=row.id,page=document.createElement('section'),controller=new AbortController(),signal=controller.signal;
+ active={id,status:row.status,controller,page};
+ const live=()=>active?.page===page&&current()?.id===id&&!signal.aborted;
  const portal=window.BAMCO_PORTAL;
- const find=selector=>dialog.querySelector(selector);
- const all=selector=>dialog.querySelectorAll(selector);
- const templates=(key,file)=>'<div class="mn-template"><span class="mn-doc">'+icon(key==='blank'?'minutes':'file')+'</span><strong>'+t(key)+'</strong>'+
+ const find=selector=>page.querySelector(selector);
+ const all=selector=>page.querySelectorAll(selector);
+ const label=key=>'<span data-mn-label="'+key+'">'+t(key)+'</span>';
+ const templates=(key,file)=>'<div class="mn-template"><span class="mn-doc">'+icon(key==='blank'?'minutes':'file')+'</span><strong>'+label(key)+'</strong>'+
  ['docx','pdf'].map(ext=>'<button type="button" class="mn-'+ext+'" data-minutes-template="'+file+'.'+ext+'" aria-label="'+t(key)+' '+ext+'">'+icon('download')+(ext==='pdf'?'PDF':'Word')+'</button>').join('')+'</div>';
- dialog.id='minutesDialog';dialog.dir=lang()==='fa'?'rtl':'ltr';dialog.dataset.noTranslate='';
- dialog.setAttribute('aria-labelledby','mnTitle');
- dialog.innerHTML=`
- <header class="mn-head"><span class="mn-mark">${icon('minutes')}</span><div><h2 id="mnTitle">${t('title')}</h2><span class="mn-case"></span></div>
- <button type="button" class="mn-icon" data-minutes-close aria-label="${t('close')}">${icon('close')}</button></header>
+ page.id='minutesDialog';page.dir=lang()==='fa'?'rtl':'ltr';page.dataset.noTranslate='';
+ page.setAttribute('aria-labelledby','pageTitle');
+ page.innerHTML=`
  <div class="mn-scroll">
   <section class="mn-templates" aria-label="${t('templates')}">${templates('blank','minutes')}${templates('full','SOP')}</section>
   <section class="mn-uploader" hidden>
-   <h3>${t('add')}</h3>
-   <div class="mn-fields"><div class="mn-mode" hidden><label id="mnModeLabel">${t('section')}</label><select aria-labelledby="mnModeLabel" data-minutes-mode></select></div>
-    <div class="mn-days"><label id="mnDayLabel">${t('testDay')}</label><select aria-labelledby="mnDayLabel" data-minutes-day></select></div>
-    <label class="mn-manual" hidden>${t('testDay')}<input data-minutes-manual maxlength="5" inputmode="numeric" dir="ltr"></label>
-    <label>${t('date')}<input data-minutes-date placeholder="${visible('1405/09/28')}" maxlength="10" inputmode="text" dir="ltr"></label>
+   <h3>${label('add')}</h3>
+   <div class="mn-fields"><div class="mn-mode" hidden><label id="mnModeLabel">${label('section')}</label><select aria-labelledby="mnModeLabel" data-minutes-mode></select></div>
+    <div class="mn-days"><label id="mnDayLabel">${label('testDay')}</label><select aria-labelledby="mnDayLabel" data-minutes-day></select></div>
+    <label class="mn-manual" hidden>${label('testDay')}<input data-minutes-manual maxlength="5" inputmode="numeric" dir="ltr"></label>
+    <label>${label('date')}<input data-minutes-date placeholder="${visible('1405/09/28')}" maxlength="10" inputmode="text" dir="ltr"></label>
    </div>
    <div class="mn-target">
     <input type="file" data-minutes-file multiple hidden accept="${Object.keys(mime).map(k=>'.'+k).join(',')}">
-    <button class="mn-pick" type="button" data-minutes-pick>${icon('upload')}<span><b>${t('pick')}</b> ${t('drop')}<small>${t('limit')}</small></span></button>
-    <button class="mn-primary" type="button" data-minutes-upload disabled>${t('upload')}</button>
-   </div><div class="mn-queue" hidden><span></span><button type="button" data-minutes-clear>${t('clear')}</button></div>
+    <button class="mn-pick" type="button" data-minutes-pick>${icon('upload')}<span><b>${label('pick')}</b> ${label('drop')}<small>${label('limit')}</small></span></button>
+    <button class="mn-primary" type="button" data-minutes-upload disabled>${label('upload')}</button>
+   </div><div class="mn-queue" hidden><span></span><button type="button" data-minutes-clear>${label('clear')}</button></div>
   </section>
-  <p class="mn-locked" hidden>${t('locked')}</p>
+  <p class="mn-locked" hidden>${label('locked')}</p>
   <div class="mn-status" role="status" aria-live="polite"></div>
-  <section class="mn-library"><div class="mn-tools"><h3>${t('archive')} <span class="mn-count"></span></h3>
+  <section class="mn-library"><div class="mn-tools"><h3>${label('archive')} <span class="mn-count"></span></h3>
    <button type="button" class="mn-icon" data-minutes-refresh aria-label="${t('refresh')}" title="${t('refresh')}">${icon('refresh')}</button>
-   <button type="button" class="mn-primary" data-minutes-zip disabled>${icon('zip')}${t('zip')}</button></div>
+   <button type="button" class="mn-primary" data-minutes-zip disabled>${icon('zip')}${label('zip')}</button></div>
    <div class="mn-list"></div>
   </section>
  </div>`;
- find('.mn-case').textContent=row.title;
  const mode=find('[data-minutes-mode]'),day=find('[data-minutes-day]'),manual=find('[data-minutes-manual]'),date=find('[data-minutes-date]');
  const picker=find('[data-minutes-file]'),upload=find('[data-minutes-upload]'),zip=find('[data-minutes-zip]');
  const queue=find('.mn-queue'),target=find('.mn-target'),list=find('.mn-list');
@@ -165,7 +161,7 @@ button.onclick=()=>{
   return data;
  };
  function controls(){
-  for(const node of all('button:not([data-minutes-close]),select,input'))node.disabled=busy;
+  for(const node of all('button,select,input'))node.disabled=busy;
   for(const el of [mode,day])el._refreshDropdown?.();
   const canWrite=writable();
   find('.mn-uploader').hidden=!canWrite;
@@ -210,13 +206,11 @@ button.onclick=()=>{
   find('.mn-manual').hidden=day.value!=='manual';
   if(!find('.mn-manual').hidden)manual.value='';
  }
+ const dayLabel=p=>[dayName(p.day),p.phase?t('phase')+' '+num(p.phase):'',p.route?visible(p.route):''].filter(Boolean).join(' · ');
  function updateDays(){
   const group=groups.find(g=>modeOf(g.tab)===mode.value);
   day.replaceChildren();
-  for(const p of group?.days||[]){
-   const label=[dayName(p.day),p.phase?t('phase')+' '+num(p.phase):'',p.route?visible(p.route):''].filter(Boolean).join(' · ');
-   day.add(new Option(label,String(p.day)));
-  }
+  for(const p of group?.days||[])day.add(new Option(dayLabel(p),String(p.day)));
   const hasPlan=day.length>0;
   day.add(new Option(t('manual'),'manual'));
   find('.mn-days').hidden=!hasPlan;
@@ -316,14 +310,37 @@ button.onclick=()=>{
  },'zipFail');
  const load=()=>run(async()=>{tell(t('loading'));await refresh();tell()});
  find('[data-minutes-refresh]').onclick=load;
- function dismiss(){if(!pending.length||window.confirm(t('leave')))close()}
- find('[data-minutes-close]').onclick=dismiss;
- dialog.oncancel=e=>{e.preventDefault();dismiss()};
- document.body.append(dialog);dialog.showModal();load();
-};
+ // Preserve draft files, upload paths and the selected date when switching languages.
+ active.translate=()=>{
+  page.dir=lang()==='fa'?'rtl':'ltr';
+  for(const node of all('[data-mn-label]'))node.textContent=t(node.dataset.mnLabel);
+  find('.mn-templates').setAttribute('aria-label',t('templates'));
+  for(const b of all('[data-minutes-template]')){
+   const [key,ext]=b.dataset.minutesTemplate.split('.');
+   b.setAttribute('aria-label',t(key==='minutes'?'blank':'full')+' '+ext);
+  }
+  const refreshButton=find('[data-minutes-refresh]');
+  refreshButton.setAttribute('aria-label',refreshButton.title=t('refresh'));
+  date.placeholder=visible('1405/09/28');
+  for(const field of [manual,date])field.value=visible(digits(field.value));
+  for(const option of mode.options)option.textContent=t(option.value);
+  const plan=groups.find(g=>modeOf(g.tab)===mode.value)?.days;
+  for(const option of day.options)option.textContent=option.value==='manual'?t('manual'):dayLabel(plan[option.index]);
+  if(ready)renderFiles();
+  controls();
+ };
+ active.hasPending=()=>pending.length>0;
+ host.append(page);load();
+}
+document.addEventListener('bamco:before-tool-leave',event=>{
+ if(!event.defaultPrevented&&active?.hasPending()&&!window.confirm(t('leave')))event.preventDefault();
+});
+window.addEventListener('beforeunload',event=>{
+ if(active?.hasPending()){event.preventDefault();event.returnValue=''}
+});
 document.addEventListener('bamco:render',sync);
 document.addEventListener('bamco:assessment-close',reset);
 document.addEventListener('bamco:session-expired',reset);
-document.addEventListener('bamco:language',sync);
+document.addEventListener('bamco:language',()=>active?.translate());
 sync();
 })();

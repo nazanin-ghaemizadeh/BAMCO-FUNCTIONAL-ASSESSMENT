@@ -6,7 +6,6 @@
   const plainHeh = text => window.BAMCO_I18N?.plainHeh?.(text) ?? text;
   const words = {
     title:['نظر نهایی خبره','Final expert opinion','专家最终意见'],
-    close:['بستن','Close','关闭'],
     placeholder:['نظر خود را درباره این خودرو بنویسید…','Write your opinion about this vehicle…','请填写对该车辆的意见…'],
     add:['افزودن نظر','Add opinion','添加意见'],
     previous:['نظرهای ثبت‌شده','Recorded opinions','已提交的意见'],
@@ -24,7 +23,7 @@
     confirm:['این نظر حذف شود؟','Delete this opinion?','删除此意见？'],
     confirmList:['کل این پیام و همه موارد آن حذف شوند؟ برای حذف یک مورد، «ویرایش» را بزنید و همان سطر را حذف کنید.','Delete this message and all its items? To remove one item, choose Edit and remove that line.','确定删除整条消息及所有条目吗？如需删除单项，请点击编辑并删除对应行。'],
     discard:['تغییرات ذخیره نشده را کنار می‌گذارید؟','Discard unsaved changes?','放弃未保存的更改？'],
-    conflict:['این نظر تغییر کرده یا حذف شده است. متن ویرایش شما هنوز اینجاست. پیش از باز کردن دوباره پنجره، متن را کپی کنید.','This opinion changed or was deleted. Copy your draft before reopening the dialog.','意见已更改或删除。请先复制草稿，再重新打开窗口。'],
+    conflict:['این نظر تغییر کرده یا حذف شده است. متن ویرایش شما هنوز اینجاست. پیش از بارگذاری دوباره صفحه، متن را کپی کنید.','This opinion changed or was deleted. Copy your draft before reloading the page.','意见已更改或删除。请先复制草稿，再重新加载页面。'],
     edited:['تغییرات ذخیره شد.','Changes saved.','更改已保存。'],
     deleted:['نظر حذف شد.','Opinion deleted.','意见已删除。'],
     editList:['برای ویرایش یا حذف هر مورد، سطر آن را تغییر دهید یا پاک کنید.','Edit or remove a line to change or delete an item.','编辑或删除对应行即可更改或删除条目。'],
@@ -37,12 +36,20 @@
     if (cls) node.className=cls;
     return node;
   };
+  function label(node,key) {
+    node.dataset.expertLabel=key;
+    node.textContent=key?t(key):'';
+    return node;
+  }
+  const timestamp=()=>new Intl.DateTimeFormat(language()==='fa'?'fa-IR':language(),{
+    year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Tehran'
+  });
   const trigger=document.getElementById('expertOpinion');
   const writable = id => current()?.id===id && current().status==='active' && !app.isReadOnly() && app.canCheckProgress();
   const meaningful = value => /[^\s\u200c\u200d]/u.test(value);
   const onCasePage = () => document.body.dataset.view==='modules' &&
     !document.getElementById('moduleLanding')?.classList.contains('hidden');
-  let dialog, draft;
+  let page, draft;
   async function request(operation,args) {
     const {data,error}=await window.BAMCO_PORTAL.rpc('bamco_expert_opinions',{operation,args});
     if (error) throw error;
@@ -75,10 +82,10 @@
     const controls=element('div','','expert-row-actions');
     const status=element('span');status.setAttribute('role','status');
     const button=(key,tag,style='secondary')=>{
-      const b=element('button',t(key),style);b.type='button';b.setAttribute('data-expert-'+tag,'');return b;
+      const b=label(element('button','',style),key);b.type='button';b.setAttribute('data-expert-'+tag,'');return b;
     };
     const edit=button('edit','edit'),remove=button('remove','delete');
-    const active=()=>panel===dialog && row.isConnected && writable(id);
+    const active=()=>panel===page && row.isConnected && writable(id);
     function lock(locked) {
       panel.querySelectorAll('form button,[data-expert-edit],[data-expert-delete]').forEach(b=>b.disabled=locked);
       const input=panel.querySelector('form textarea');
@@ -87,31 +94,29 @@
     }
     function standard() {
       controls.replaceChildren(status,edit,remove);
-      status.textContent='';note.hidden=false;delete panel.dataset.editing;
+      label(status,'');note.hidden=false;delete panel.dataset.editing;
     }
     async function change(operation,body) {
       if (!active() || panel.dataset.busy) return;
       const message=panel.querySelector('[data-expert-status]');
-      message.textContent='';message.className='';
+      label(message,'');message.className='';
       panel.dataset.busy='1';lock(true);
-      const close=panel.querySelector('[data-expert-close]');
-      close.disabled=true;
       row.querySelectorAll('textarea,button').forEach(el=>el.disabled=true);
-      status.textContent=t('saving');status.className='';
+      label(status,'saving');status.className='';
       try {
         const saved=await request(operation,{id,request_id:entry.id,revision:entry.revision,body});
         if (!active()) return;
         delete panel.dataset.editing;
         showEntries(host,saved);
-        message.textContent=t(operation==='delete'?'deleted':'edited');
+        label(message,operation==='delete'?'deleted':'edited');
       } catch(error) {
         if (!active()) return;
         const conflict=error.code==='40001'||error.status===409;
         status.className='expert-error';
-        status.textContent=t(conflict?'conflict':error.code==='42501'||error.status===403?'denied':'failed');
+        label(status,conflict?'conflict':error.code==='42501'||error.status===403?'denied':'failed');
       } finally {
-        if (panel===dialog) {
-          delete panel.dataset.busy;close.disabled=false;
+        if (panel===page) {
+          delete panel.dataset.busy;
           if (!panel.dataset.editing) lock(false);
           else row.querySelectorAll('textarea,button').forEach(el=>el.disabled=false);
         }
@@ -127,9 +132,9 @@
       save.onclick=()=>{const value=plainHeh(input.value.trim());if(meaningful(value))change('update',value)};
       input.oninput=()=>{save.disabled=!meaningful(input.value)};
       cancel.onclick=()=>{standard();lock(false);edit.focus()};
-      status.className='';status.textContent='';
+      status.className='';label(status,'');
       controls.replaceChildren();
-      if (note.querySelector('li')) controls.append(element('small',t('editList')));
+      if (note.querySelector('li')) controls.append(label(element('small'),'editList'));
       controls.append(input,status,save,cancel);
       note.hidden=true;input.focus();
     };
@@ -140,10 +145,8 @@
   }
   function showEntries(host,entries) {
     host.replaceChildren();
-    if (!entries.length) {host.append(element('p',t('empty'),'expert-empty'));return}
-    const dateFormat=new Intl.DateTimeFormat(language()==='fa'?'fa-IR':language(),{
-      year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Tehran'
-    });
+    if (!entries.length) {host.append(label(element('p','','expert-empty'),'empty'));return}
+    const dateFormat=timestamp();
     const display=host.closest('.rd-feedback')?window.BAMCO_I18N?.displayDigits:null;
     for (const entry of entries) {
       const row=element('article'),meta=element('div','','expert-meta');
@@ -154,7 +157,7 @@
       // A localized feedback card must never change the editable opinion.
       const note=noteBody(display?.(entry.body)??entry.body);
       row.append(meta,note);host.append(row);
-      if (dialog?.contains(host) && entry.can_edit===true && writable(current().id)) manageRow(host,row,note,entry,dialog);
+      if (page?.contains(host) && entry.can_edit===true && writable(current().id)) manageRow(host,row,note,entry,page);
     }
     host.scrollTop=0;
   }
@@ -163,7 +166,7 @@
     if (!id || !app.canCheckProgress()) return;
     host.dataset.noTranslate='';
     host.classList.add('expert-entries');
-    const loading=element('p',t('loading'),'expert-empty');
+    const loading=label(element('p','','expert-empty'),'loading');
     host.replaceChildren(loading);
     // A faster save or a newer request can replace this loading state.
     const active=()=>loading.isConnected && current()?.id===id && app.canCheckProgress();
@@ -171,83 +174,88 @@
       if (active()) showEntries(host,entries);
     }).catch(()=>{
       if (!active()) return;
-      const retry=element('button',t('retry'),'secondary');retry.type='button';
+      const retry=label(element('button','','secondary'),'retry');retry.type='button';
       retry.onclick=()=>load(host);
-      host.replaceChildren(element('p',t('readFailed'),'expert-empty'),retry);
+      host.replaceChildren(label(element('p','','expert-empty'),'readFailed'),retry);
     });
   }
   function dismiss() {
-    dialog?.remove();dialog=null;
+    page?.remove();page=null;
   }
-  function showDialog() {
-    const vehicle=current();
-    if (!vehicle || trigger.hidden || !onCasePage() || !app.canCheckProgress()) return;
-    dismiss();
-    const id=vehicle.id;
-    const panel=element('dialog');dialog=panel;
+  function mount(host,id) {
+    const panel=element('section');page=panel;
     panel.id='expertOpinionDialog';panel.dataset.noTranslate='';
-    panel.setAttribute('aria-labelledby','expertOpinionTitle');
-    const header=element('header'),title=element('h2',t('title'));
-    title.id='expertOpinionTitle';
-    const close=element('button','×');
-    close.type='button';close.dataset.expertClose='';close.setAttribute('aria-label',t('close'));
-    const mayClose=()=>!panel.dataset.busy && (!panel.dataset.editing||confirm(t('discard')));
-    close.onclick=()=>{if(mayClose())panel.close()};header.append(title,close);panel.append(header);
-    panel.onclose=()=>{if(dialog===panel)dismiss()};
-    const body=element('div','','expert-panel'),vehicleName=element('bdi',vehicle.title,'expert-vehicle');
-    const entries=element('div');
-    body.append(vehicleName);
+    panel.dataset.caseId=id;
+    panel.setAttribute('aria-labelledby','pageTitle');
+    const body=element('div','','expert-panel'),entries=element('div');
     if (writable(id)) {
       if (draft?.id!==id) draft={id,text:'',attempt:null};
       const editor=draft;
       const form=element('form'),input=element('textarea');
       input.placeholder=t('placeholder');input.setAttribute('aria-label',t('title'));
-      input.rows=4;input.maxLength=4000;input.required=true;input.autofocus=true;
+      input.rows=4;input.maxLength=4000;input.required=true;
       input.value=editor.text;
-      const actions=element('div','','expert-actions'),submit=element('button',t('add'),'primary');
+      const actions=element('div','','expert-actions'),submit=label(element('button','','primary'),'add');
       submit.type='submit';submit.disabled=!meaningful(input.value);
       const status=element('span');status.dataset.expertStatus='';status.setAttribute('role','status');
       actions.append(status,submit);form.append(input,actions);body.append(form);
       input.oninput=()=>{
-        editor.text=input.value;submit.disabled=!meaningful(input.value);status.textContent='';
+        editor.text=input.value;submit.disabled=!meaningful(input.value);label(status,'');
       };
-      panel.oncancel=event=>{if(!mayClose())event.preventDefault()};
       form.onsubmit=async event=>{
         event.preventDefault();
         const text=plainHeh(input.value.trim());
-        if (submit.disabled || !meaningful(text) || !writable(id) || panel!==dialog || panel.dataset.editing || panel.dataset.busy) return;
+        if (submit.disabled || !meaningful(text) || !writable(id) || panel!==page || panel.dataset.editing || panel.dataset.busy) return;
         // A retry after a lost response must not create a duplicate entry.
         if (editor.attempt?.body!==text) editor.attempt={id,body:text,request_id:crypto.randomUUID()};
-        close.disabled=input.disabled=submit.disabled=true;panel.dataset.busy='1';
+        input.disabled=submit.disabled=true;panel.dataset.busy='1';
         entries.inert=true;
-        status.textContent=t('saving');status.className='';
+        label(status,'saving');status.className='';
         try {
           const saved=await request('add',editor.attempt);
           editor.text='';editor.attempt=null;
-          if (panel!==dialog || current()?.id!==id) return;
-          input.value='';showEntries(entries,saved);status.textContent=t('saved');
+          if (panel!==page || current()?.id!==id) return;
+          input.value='';showEntries(entries,saved);label(status,'saved');
         } catch (error) {
-          if (panel!==dialog || current()?.id!==id) return;
-          status.className='expert-error';status.textContent=t(error?.status===403?'denied':'failed');
+          if (panel!==page || current()?.id!==id) return;
+          status.className='expert-error';label(status,error?.status===403?'denied':'failed');
         } finally {
-          if (panel===dialog) {
+          if (panel===page) {
             delete panel.dataset.busy;entries.inert=false;
-            input.disabled=close.disabled=false;submit.disabled=!meaningful(input.value);
+            input.disabled=false;submit.disabled=!meaningful(input.value);
             input.focus({preventScroll:true});
           }
         }
       };
     }
-    body.append(element('h3',t('previous')),entries);panel.append(body);
-    document.body.append(panel);panel.showModal();load(entries);
+    body.append(label(element('h3'),'previous'),entries);panel.append(body);
+    host.append(panel);load(entries);
   }
-  trigger.onclick=showDialog;
   function sync() {
-    const id=current()?.id;
-    trigger.hidden=!onCasePage()||!id||!app.canCheckProgress();
-    if (trigger.hidden || draft?.id!==id) dismiss();
-    if (draft?.id!==id) draft=null;
+    const id=current()?.id,allowed=Boolean(id && app.canCheckProgress());
+    trigger.hidden=!onCasePage()||!allowed;
+    if (draft && (draft.id!==id || !allowed || !writable(id))) draft=null;
+    const host=document.getElementById('caseToolPage');
+    if (!host || !allowed || document.body.dataset.view!=='expertOpinion') return dismiss();
+    if (page?.parentElement===host && page.dataset.caseId===id && Boolean(page.querySelector('form'))===writable(id)) return;
+    dismiss();mount(host,id);
   }
+  document.addEventListener('bamco:before-tool-leave',event=>{
+    if (page?.dataset.busy || (page?.dataset.editing && !confirm(t('discard')))) event.preventDefault();
+  });
+  document.addEventListener('bamco:language',()=>{
+    if (!page) return;
+    // Keep unsaved inputs and in-flight requests intact while relabeling the page.
+    const add=page.querySelector('form textarea');
+    if (add) {
+      add.placeholder=t('placeholder');add.setAttribute('aria-label',t('title'));
+    }
+    const edit=page.querySelector('.expert-row-actions textarea');
+    if (edit) edit.setAttribute('aria-label',t('edit')+' · '+t('title'));
+    page.querySelectorAll('[data-expert-label]').forEach(node=>label(node,node.dataset.expertLabel));
+    const format=timestamp();
+    page.querySelectorAll('time').forEach(at=>at.textContent=format.format(new Date(at.dateTime)));
+  });
   function reset(){dismiss();draft=null;trigger.hidden=true}
   document.addEventListener('bamco:render',sync);
   document.addEventListener('bamco:assessment-close',reset);
@@ -262,7 +270,7 @@
         ...(withRevision?{id,revision}:{}),author:plainHeh(author),body:plainHeh(body),created_at
       }));
     },
-    hasDraft:()=>Boolean(dialog?.dataset.editing || (draft && draft.id===current()?.id && meaningful(draft.text)))
+    hasDraft:()=>Boolean(page?.dataset.busy || page?.dataset.editing || (draft && draft.id===current()?.id && meaningful(draft.text)))
   };
   sync();
 })();

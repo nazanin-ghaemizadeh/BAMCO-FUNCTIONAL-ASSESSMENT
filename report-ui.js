@@ -269,7 +269,7 @@ const icons={
 const icon=key=>`<svg class="rd-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[key]||icons[view.tab]}"/></svg>`;
 const card=(label,body,illustration='',cls='',symbol)=>{
  const key=illustration||symbol||view.tab;
- const heading=view.tab==='routes'?`<header>${icon(symbol)}<h2>${esc(label)}</h2></header>`:
+ const heading=view.tab==='routes'?`<header>${Art.navigation(symbol||key)}<h2>${esc(label)}</h2></header>`:
   `<header class="rd-banner" style="${Art.style(key)}">${key==='technical'?'':art(key)}<h2>${esc(label)}</h2></header>`;
  return `<section class="report-card ${cls}">${heading}${body}</section>`;
 };
@@ -389,7 +389,7 @@ function render(){
  const visibleTabs=tabs.filter(k=>(k!=='bed'||api.hasBed(model.snapshot.config||{}))&&(k!=='opinions'||hasExpertOpinions())&&
    (k!=='alignment'||(hasExpertOpinions()&&window.BAMCO_ALIGNMENT&&window.BAMCO_PORTAL?.can('results'))));
  if(!visibleTabs.includes(view.tab))view.tab='overview';
- const nav=visibleTabs.map(k=>`<button type="button" class="rd-nav-${k}" data-report-tab="${k}" aria-current="${view.tab===k?'page':'false'}">${icon(k)}<span>${t(k)}</span></button>`).join('');
+ const nav=visibleTabs.map(k=>`<button type="button" class="rd-nav-${k}" data-report-tab="${k}" aria-current="${view.tab===k?'page':'false'}">${Art.navigation(k)}<span>${t(k)}</span></button>`).join('');
  const pages={overview,opinions:expertOpinions,
   alignment:alignmentPanel,
   bed:bedPanel,equipment:()=>card(t('equipment'),window.BAMCO_EQUIPMENT.dashboard()),summaryNav:()=>card(t('summary'),summaryTable(model)),details:()=>details()+evidence(),trends:trendView,pointSummary:pointsView,feedback:feedbackView,technical,compare:comparison,fuel:()=>roadView(true),routes:()=>roadView(false)};
@@ -495,7 +495,7 @@ function hasExpertOpinions(){
 }
 function expertOpinions(){
  if(!hasExpertOpinions())return '';
- return card(t('opinions'),'<div data-expert-opinions data-no-translate></div>','feedback',
+ return card(t('opinions'),'<div data-expert-opinions data-no-translate></div>','expertOwl',
   'rd-expert-opinions'+(view.tab==='opinions'?' rd-all-opinions':''));
 }
 function overview(){
@@ -882,7 +882,7 @@ function bedPanel(){
   </div>`;
  const details=`<div class="bed-layout"><div class="bed-views">${api.bedDiagram('rd-bed-')}</div>
   <div class="bed-fields">${api.bedFields(result,true)}</div></div>`;
- return card(t('bedTitle')+' · '+t('bedUnit'),summary+alerts+bedGuide()+details,'car1','bed-report');
+ return card(t('bedTitle')+' · '+t('bedUnit'),summary+alerts+bedGuide()+details,'pickup','bed-report');
 }
 function documentedFuel(){
  const doc=model.snapshot.config?.documentFuel;

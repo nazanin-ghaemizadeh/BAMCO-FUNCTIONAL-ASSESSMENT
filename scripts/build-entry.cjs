@@ -49,13 +49,8 @@ function withController(source) {
 const landing = withController(html).replace(/(<style id="landing-critical">)[\s\S]*?(<\/style>)/, (_,open,close)=>open+'\n'+css+'\n'+close);
 const sharedHeader = /<header class="app-header">[\s\S]*?<\/header>/;
 const caseSource = fs.readFileSync('case.html','utf8');
-// Keep the read-only dashboard prompt identical to the server's assessment rules.
-const auditPrompt = fs.readFileSync('supabase/functions/expert-alignment/prompt.ts','utf8')
-  .trim().match(/^export const AUDIT_PROMPT = `([^`]+)`;$/);
-if (!auditPrompt) throw new Error('Unrecognized expert alignment prompt');
-const promptPreview = auditPrompt[1].replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const casePage = withController(caseSource.replace(sharedHeader,()=>html.match(sharedHeader)[0]))
-  .replace(/<template id="expertAlignmentPrompt">[\s\S]*?<\/template>/,()=>'<template id="expertAlignmentPrompt">'+promptPreview+'</template>');
+  .replace(/<template id="expertAlignmentPrompt">[\s\S]*?<\/template>/,'');
 const expert = fs.readFileSync('expert.html','utf8');
 const release = require('./release-assets.cjs')({'index.html': landing, 'case.html': casePage, 'expert.html': expert});
 for (const [path,original,result] of [['index.html',html,release.pages['index.html']],['case.html',caseSource,release.pages['case.html']],['expert.html',expert,release.pages['expert.html']],['release.json',fs.existsSync('release.json') ? fs.readFileSync('release.json','utf8') : '',release.manifest]]) {

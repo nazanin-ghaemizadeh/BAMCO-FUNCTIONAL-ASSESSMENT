@@ -160,6 +160,12 @@ Object.assign(text,{
  reportOpinionsFailed:['نظرهای ارزیاب دریافت نشد. دوباره تلاش کنید.','Could not load evaluator opinions. Please retry.','无法加载评估员意见，请重试。'],
  reportTranslationFailed:['ترجمه گزارش کامل نشد. دوباره تلاش کنید.','Translation failed. Please retry.','报告翻译失败，请重试。']
 });
+Object.assign(text,{
+ promptManaged:["متن پرامپت فقط از بانک پرامپت‌ها مدیریت می‌شود.","Prompt text is managed only in the prompt bank.","提示词文本仅在提示词库中管理。"],
+ promptLoading:["در حال دریافت پرامپت از بانک…","Loading the prompt from the bank…","正在从提示词库加载…"],
+ promptUnavailable:["پرامپت فعال دریافت نشد؛ وضعیت آن را در بانک پرامپت‌ها بررسی کنید.","The active prompt could not be loaded. Check its status in the prompt bank.","无法加载启用的提示词，请检查提示词库中的状态。"],
+ promptChanged:["پرامپت تغییر کرده است؛ متن تازه را بررسی و دوباره تحلیل کنید.","The prompt changed. Review the current text and run the analysis again.","提示词已更新，请检查当前文本并重新分析。"]
+});
 window.BAMCO_DASHBOARD_TEXT=text;
 for(const values of Object.values(text))for(const [i,lang] of [[1,'en'],[2,'zh']])window.BAMCO_TRANSLATIONS[lang][values[0]]=values[i];
 })();

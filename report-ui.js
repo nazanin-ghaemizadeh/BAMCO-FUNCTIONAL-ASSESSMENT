@@ -191,7 +191,7 @@ function details(){
  return card(t('details'),picker+body);
 }
 
-let view,model,caseKey,journeys,notes,sequence=0,activePromptRow,lastLanguage=lang();
+let view,model,caseKey,journeys,notes,sequence=0,lastLanguage=lang();
 const tabs=['overview','opinions','alignment','equipment','bed','summaryNav','details','trends','pointSummary','feedback','technical','compare','fuel','routes'];
 const icons={
  alignment:'M9 3h6v4H9zM9 5H5v16h14V5h-4M8 11l2 2 5-4M8 17h8',
@@ -334,7 +334,7 @@ function roadTags(keys){
 const resetFilters=()=>({category:'',day:'',road:'',test:'',search:'',page:0});
 function reset(){
  sequence++;caseKey=stateKey();
- view={session:api.editSession(),mode:api.reportMode()||'all',tab:'overview',detail:'',filters:resetFilters(),selected:[],caseList:null,comparisons:[],compareStatus:'',radarMode:'overlap',aiStatus:'',saveStatus:'',prompt:null};
+ view={session:api.editSession(),mode:api.reportMode()||'all',tab:'overview',detail:'',filters:resetFilters(),selected:[],caseList:null,comparisons:[],compareStatus:'',radarMode:'overlap',aiStatus:'',saveStatus:'',prompts:{},promptErrors:{}};
 }
 const current=v=>v===view&&stateKey()===caseKey&&api.editSession()===v.session;
 async function refreshWeights(v){
@@ -402,11 +402,11 @@ function render(){
   stale:technicalResult.dataset.technicalResult==='stale'?t('analysisStale'):''
  }));
  const alignment=host.querySelector('[data-alignment-panel]');
- if(alignment){
+ if(alignment&&(view.prompts.expert_opinion||view.promptErrors.expert_opinion)){
   const active=view;
   const sameSession=()=>current(active)&&document.body.dataset.view==='results'&&
    hasExpertOpinions()&&window.BAMCO_PORTAL?.can('results');
-  window.BAMCO_ALIGNMENT.mount(alignment,{view:active,caseId:caseKey,model,language:lang(),t,n,tx,reviewCaption,
+  window.BAMCO_ALIGNMENT.mount(alignment,{view:active,caseId:caseKey,model,language:lang(),t,n,tx,reviewCaption,bankPrompt:view.prompts.expert_opinion,onPromptChanged:()=>loadPrompt('expert_opinion'),
    active:()=>sameSession()&&active.tab==='alignment',sameSession,readOnly:api.isReadOnly(),
    reviews:()=>settings().alignmentReviews||{},
    async saveReview(key,entry){
@@ -1169,7 +1169,12 @@ function comparison(){
 }
 const endpoint='https://cwpfzvcwuiawjtvsnpkq.supabase.co/functions/v1/vehicle-technical-review';
 const review=()=>view.transientTechnical||settings().technicalReview;
-const getPrompt=()=>view.prompt??activePromptRow?.definition?.content??Contract.prompt(lang());
+const getPrompt=(purpose='improvement')=>view.prompts[purpose]?.definition?.content||'';
+function promptField(purpose,id){
+ const text=getPrompt(purpose),error=view.promptErrors[purpose];
+ const note=error?t('promptUnavailable'):!text?t('promptLoading'):t('promptManaged');
+ return `<label class="field">${t('prompt')}<textarea id="${id}" dir="auto" rows="8" readonly>${esc(text)}</textarea></label><p class="rd-prompt-hint" role="status">${esc(note)} ${error?button(t('retry'),'data-prompt-reload="'+purpose+'"'):''}</p>`;
+}
 function suggestions(){
  const list=review()?.report?.suggestions||[];
  return {heads:['opportunity','reasoning','causes','diagnostic','correction','relatedStandards'].map(t),rows:list.map(s=>[s.improvementOpportunity,s.linkedResultsReasoning,s.probableCauses.join(' / '),s.diagnosticTest,s.correctiveActionIfConfirmed,[s.relatedStandards||t('standardUnverified'),...(s.standardSources||[]).map(a=>a.url)].join('\n')])};
@@ -1218,15 +1223,14 @@ function reviewStudio(illustration,field,controls){
  return `<div class="rd-studio"><aside>${art(illustration)}<dl>${facts.map(([name,value])=>`<div><dt>${esc(name)}</dt><dd>${n(value)}</dd></div>`).join('')}</dl></aside><div>${field}${controls}</div></div>`;
 }
 function alignmentPanel(){
- const prompt=$('expertAlignmentPrompt').content.textContent;
- const field=`<label class="field">${t('prompt')}<textarea id="rdAlignmentPrompt" lang="fa" dir="rtl" rows="8" readonly>${esc(prompt)}</textarea></label>`;
+ const field=promptField('expert_opinion','rdAlignmentPrompt');
  const controls=`<div class="report-actions">${button(t('send'),'data-alignment-run','primary',true)}</div>`;
  const panel=reviewStudio('alignment',field,controls);
  return card(t('alignment'),`<div data-alignment-panel data-no-translate>${panel}<div data-alignment-output></div></div>`,'technical','rd-analysis rd-alignment');
 }
 function technical(){
  const saved=review(),{heads,rows}=suggestions();
- const field=`<label class="field">${t('prompt')}<textarea id="rdPrompt" dir="auto" maxlength="12000" rows="8" ${view.running?'readonly':''}>${esc(getPrompt())}</textarea></label>`;
+ const field=promptField('improvement','rdPrompt');
  const controls=`<div class="report-actions">${button(t('send'),'data-ai-run','primary',view.running||!hasEvidence()||!getPrompt().trim())}</div>`;
  const cells=rows.map((r,i)=>r.map((v,col)=>col===5?comment(saved.report.suggestions[i].relatedStandards||t('standardUnverified'))+(saved.report.suggestions[i].standardSources||[]).filter(a=>/^https:\/\//.test(a.url)).map(a=>'<a class="rd-standard-source" target="_blank" rel="noopener noreferrer" href="'+esc(a.url)+'">'+(a.title?comment(a.title):esc(t('source')))+'</a>').join(''):comment(v)));
  const stale=rows.length&&saved.fingerprint!==fingerprint();
@@ -1234,26 +1238,27 @@ function technical(){
  const panel=reviewStudio('technical',field,controls);
  return card(t('technical'),panel+'<p role="status">'+esc(view.aiStatus||(!hasEvidence()?t('empty'):''))+'</p>'+results,'technical','rd-analysis');
 }
-async function loadPrompt(){
- if(activePromptRow)return;
- const v=view;
+async function loadPrompt(purpose='improvement'){
+ const v=view,tab=purpose==='improvement'?'technical':'alignment';
+ const request={};v.promptLoads??={};v.promptLoads[purpose]=request;
+ v.prompts[purpose]=null;v.promptErrors[purpose]=false;
+ if(current(v)&&v.tab===tab)render();
  try{
-  activePromptRow=await window.BAMCO_BANKS.activePrompt();
-  if(!current(v)||v.tab!=='technical')return;
-  const field=$('rdPrompt');
-  if(field&&v.prompt===null){
-   field.value=getPrompt();
-   window.BAMCO_COMMENTS?.preview(field,lang());
-  }
-  document.querySelector('[data-ai-run]').disabled=!!v.running||!hasEvidence()||!getPrompt().trim();
- }catch{/* A manually supplied prompt works without a bank entry. */}
+  const row=await window.BAMCO_BANKS.activePrompt(purpose);
+  if(!current(v)||v.promptLoads[purpose]!==request)return;
+  v.prompts[purpose]=row;
+ }catch{
+  if(!current(v)||v.promptLoads[purpose]!==request)return;
+  v.promptErrors[purpose]=true;
+ }
+ if(current(v)&&v.tab===tab)render();
 }
 async function runAI(){
  const v=view,prompt=getPrompt();
  if(v.running||!hasEvidence()||!prompt.trim())return;
- const payload={...analysisPayload(),prompt},stamp=fingerprint(),language=lang();
+ const payload={...analysisPayload(),bankPromptId:v.prompts.improvement.id},stamp=fingerprint(),language=lang();
  if(new TextEncoder().encode(JSON.stringify(payload)).length>10000000||payload.photos.length>300){v.aiStatus=t('analysisLarge');render();return}
- v.running=true;v.prompt=prompt;v.aiStatus=t('analyzing');render();
+ v.running=true;v.aiStatus=t('analyzing');render();
  try{
   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await window.BAMCO_PORTAL.token()},body:JSON.stringify(payload),signal:AbortSignal.timeout(145000)});
   const result=await response.json();
@@ -1263,7 +1268,7 @@ async function runAI(){
   v.aiStatus='';
   if(api.isReadOnly())v.transientTechnical=entry;
   else{saveSettings({technicalReview:entry});await persist()}
- }catch(error){v.aiStatus=t(error.message==='payload_too_large'?'analysisLarge':error.message==='insufficient_quota'?'apiQuota':error.message==='openai_key_missing'?'apiMissing':(error.name==='TimeoutError'||error.message==='openai_timeout')?'apiTimeout':'analysisFailed')}
+ }catch(error){if(current(v)&&['prompt_changed','no_active_prompt','prompt_bank_unavailable'].includes(error.message)){await loadPrompt('improvement');v.aiStatus=t('promptChanged')}else v.aiStatus=t(error.message==='payload_too_large'?'analysisLarge':error.message==='insufficient_quota'?'apiQuota':error.message==='openai_key_missing'?'apiMissing':(error.name==='TimeoutError'||error.message==='openai_timeout')?'apiTimeout':'analysisFailed')}
  finally{v.running=false;if(current(v))render()}
 }
 
@@ -1545,17 +1550,18 @@ async function exportScores(){
 }
 function changeTab(tab,extra={}){
  view.tab=tab;view.detail='';view.filters=resetFilters();Object.assign(view,extra);
- render();
+ if(tab==='technical'||tab==='alignment')loadPrompt(tab==='technical'?'improvement':'expert_opinion');else render();
  const panel=$('assessmentDashboard');
  if(panel.getBoundingClientRect().top<0)panel.scrollIntoView({block:'start',behavior:'instant'});
  if(tab==='compare'&&view.caseList===null)listCases();
- if(tab==='technical')loadPrompt();
 }
+
 document.addEventListener('click',async event=>{
  if(document.body.dataset.view!=='results')return;
  const b=event.target.closest('button,[data-point],svg [data-point-group],svg [data-radar-criterion],svg [data-report-detail],svg [data-compare-detail],svg [data-mileage]');
  if(!b)return;
  const d=b.dataset;
+ if(d.promptReload)return loadPrompt(d.promptReload);
  if(d.dashboardPdf!==undefined)return reportOptions();
  if(d.dashboardExcel!==undefined)return exportScores();
  if(!b.closest('#assessmentDashboard'))return;
@@ -1612,10 +1618,6 @@ document.addEventListener('keydown',event=>{
  if(!['Enter',' '].includes(event.key))return;
  const target=event.target.closest('#assessmentDashboard svg [role=button]');
  if(target){event.preventDefault();target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}
-});
-document.addEventListener('input',event=>{
- const field=event.target;
- if(field.id==='rdPrompt'){view.prompt=field.value;document.querySelector('[data-ai-run]').disabled=view.running||!hasEvidence()||!view.prompt.trim()}
 });
 document.addEventListener('bamco:assessment-close',()=>{view=null;model=null;journeys=notes=null;sequence++;document.querySelector('.rd-dialog')?.remove()});
 document.addEventListener('bamco:render',()=>{if(document.body.dataset.view!=='results')document.querySelector('.rd-dialog')?.remove()});

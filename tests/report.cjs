@@ -417,9 +417,15 @@ const reviewExcel='[data-review-excel=technical]';
 assert(!d.querySelector(reviewExcel),'Do not offer a workbook until the review exists');
 assert(d.querySelector('.rd-studio use[href="#rd-art-technical"]'));
 assert.equal(d.querySelector('[data-ai-run]').textContent,'تحلیل');const payload=w.BAMCO_DASHBOARD.analysisPayload();assert.equal(payload.version,4);assert(!JSON.stringify(payload).includes('ARCHIVED'));assert.equal(payload.criteria.flatMap(c=>c.subgroups.flatMap(s=>s.items)).length,7);assert.equal(payload.photos.length,2);assert.equal(payload.photos[0].src,oldPhoto);assert(payload.dailyForms.some(day=>day.fields.some(f=>f.value==='FORM NOTE')));assert(payload.dailyForms.some(day=>day.checklist.some(f=>f.value==='INSPECTION NOTE')));assert(payload.vehicle.specifications.length);assert(!payload.criteria.some(c=>c.subgroups.some(sub=>sub.items.some(e=>e.route==='rural'))));assert(!w.BAMCO_DASHBOARD.validReport({suggestions:[]}));
+// A missing bank prompt blocks inference instead of silently using an embedded default.
+const workingRpc=w.BAMCO_PORTAL.rpc;w.BAMCO_PORTAL.rpc=async()=>({data:null});
+click('[data-report-tab="feedback"]');click('[data-report-tab="technical"]');await tick();
+assert(d.querySelector('[data-ai-run]').disabled);assert.equal(d.querySelector('#rdPrompt').value,'');
+assert(d.querySelector('[data-prompt-reload]'));w.BAMCO_PORTAL.rpc=workingRpc;
+click('[data-prompt-reload]');await tick();assert.equal(d.querySelector('#rdPrompt').value,'Analyse recorded answers.');
 const report={suggestions:Array.from({length:5},(_,i)=>({improvementOpportunity:'Opportunity '+i,linkedResultsReasoning:'Evidence',probableCauses:['Possible'],diagnosticTest:'Diagnostic',correctiveActionIfConfirmed:'Conditional'}))};
-w.fetch=async(url,options)=>{assert(url.endsWith('/vehicle-technical-review'));assert(JSON.parse(options.body).criteria.length);assert.equal(JSON.parse(options.body).prompt,'Analyse recorded answers.');return {ok:true,json:async()=>({ok:true,report})}};
-await tick();assert(!d.querySelector('[data-ai-run]').disabled);click('[data-ai-run]');await tick();assert(saved.missions['results:general'].technicalReview);assert.equal(saved.missions['results:general'].technicalReview.prompt,'Analyse recorded answers.');assert(!d.querySelector('[data-ai-export]'));
+w.fetch=async(url,options)=>{assert(url.endsWith('/vehicle-technical-review'));assert(JSON.parse(options.body).criteria.length);assert.equal(JSON.parse(options.body).bankPromptId,'prompt-fixture');assert(!Object.hasOwn(JSON.parse(options.body),'prompt'));return {ok:true,json:async()=>({ok:true,report})}};
+await tick();assert(d.querySelector('#rdPrompt').readOnly);d.querySelector('#rdPrompt').value='Attempted local edit';d.querySelector('#rdPrompt').dispatchEvent(new w.Event('input',{bubbles:true}));assert(!d.querySelector('[data-ai-run]').disabled);click('[data-ai-run]');await tick();assert(saved.missions['results:general'].technicalReview);assert.equal(saved.missions['results:general'].technicalReview.prompt,'Analyse recorded answers.');assert(!d.querySelector('[data-ai-export]'));
 assert.equal(d.querySelector('.report-content .result-table tbody').rows.length,5);
 assert(!JSON.stringify(w.BAMCO_DASHBOARD.pdfData()).includes('Analyse recorded answers.'),'Saved prompts remain in the editor only');
 assert.equal(d.querySelectorAll('.report-content button').length,2);
@@ -452,7 +458,7 @@ assert.equal(saved.missions['results:general'].photos.cover,newPhoto);
 assert.equal(d.querySelector('.rd-preview img').src,newPhoto);
 assert.equal(w.BAMCO_DASHBOARD.pdfData().pictures[0][1],newPhoto);
 // No writes in a completed/read-only assessment; AI can be inspected without saving.
-api.open(source,()=>{throw Error('readonly write')},true);click('[data-open="results"]');assert(!d.querySelector('[data-report-photo]'));assert(d.querySelector('.rd-preview img'));click('[data-report-tab="technical"]');click('[data-ai-run]');await tick();assert(!d.querySelector('[data-ai-export]'));
+api.open(source,()=>{throw Error('readonly write')},true);click('[data-open="results"]');assert(!d.querySelector('[data-report-photo]'));assert(d.querySelector('.rd-preview img'));click('[data-report-tab="technical"]');await tick();click('[data-ai-run]');await tick();assert(!d.querySelector('[data-ai-export]'));
 assert.equal(d.querySelector('.report-content .result-table tbody').rows.length,5);
 assert(!JSON.stringify(w.BAMCO_DASHBOARD.pdfData()).includes('Analyse recorded answers.'),'Saved prompts remain in the editor only');
 assert.equal(d.querySelectorAll('.report-content button').length,2);

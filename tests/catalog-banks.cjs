@@ -26,6 +26,20 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require
  const search=host.querySelector('input[type=search]');search.value='Inactive';search.dispatchEvent(new w.Event('input'));assert.equal(host.querySelectorAll('.bank-card').length,1);assert.match(host.querySelector('.bank-card').textContent,/Activate/);
  w.BAMCO_PORTAL.user.admin=false;w.BAMCO_PORTAL.can=()=>false;w.BAMCO_BANKS.mount(host,{kind:'routes',language:'en',home(){}});await tick();assert(!button('Add route'));assert(!button('Edit'));assert(!button('Delete'));
  failed=true;await assert.rejects(w.BAMCO_BANKS.activePrompt());
+ failed=false;w.BAMCO_PORTAL.user.admin=true;
+ rows=[{id:'improve',revision:2,definition:{title:'Vehicle review',purpose:'improvement',content:'Improve <img src=x>',version:9,active:true}},
+  {id:'expert',revision:1,definition:{title:'Opinion review',purpose:'expert_opinion',content:'Compare opinions',version:3,active:true}}];
+ w.BAMCO_BANKS.mount(host,{kind:'prompts',language:'en',home(){}});await tick();
+ assert.equal(host.querySelectorAll('.bank-card').length,2);
+ assert.deepEqual([...host.querySelectorAll('.bank-prompt-purpose')].map(e=>e.textContent),['Improvement analysis','Expert opinion analysis']);
+ assert(!host.textContent.includes('Version'));assert(!host.querySelector('img'));
+ const purposeFilter=host.querySelector('.bank-filters select');purposeFilter.value='expert_opinion';purposeFilter.dispatchEvent(new w.Event('change'));
+ assert.equal(host.querySelectorAll('.bank-card').length,1);assert.equal(host.querySelector('.bank-card').dataset.purpose,'expert_opinion');
+ button('Edit').click();const promptForm=d.querySelector('dialog form');assert.equal(promptForm.elements.purpose.value,'expert_opinion');
+ promptForm.elements.content.value='Managed review';promptForm.dispatchEvent(new w.Event('submit',{cancelable:true}));
+ assert.equal(last.args.definition.purpose,'expert_opinion');await tick();
+ await w.BAMCO_BANKS.activePrompt('expert_opinion');assert.deepEqual(JSON.parse(JSON.stringify(last.args)),{purpose:'expert_opinion'});
+ await assert.rejects(w.BAMCO_BANKS.activePrompt('invalid'));
  const catalog=[{id:'one',name:'Named route',routeId:'urban',origin:'A',destination:'B',km:20,active:true,bidirectional:false},{id:'two',name:'Second path',routeId:'urban',origin:'A',destination:'B',km:30,active:true,bidirectional:true},{id:'disabled',routeId:'urban',origin:'A',destination:'C',active:false}];
  assert.deepEqual(planner.optionsFrom(catalog,'A','urban').map(r=>r.id),['one','two']);assert.deepEqual(planner.optionsFrom(catalog,'B','urban').map(r=>r.id),['two:reverse']);
  const plan=planner.calculate({target:100,origin:'A',catalog,shares:{urban:100}});assert.equal(plan.schedule[0].route,'Named route');

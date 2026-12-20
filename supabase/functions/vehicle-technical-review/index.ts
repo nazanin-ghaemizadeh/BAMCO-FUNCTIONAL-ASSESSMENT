@@ -187,7 +187,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(origin) });
 
   const apiKey = Deno.env.get("OPENAI_API_KEY") || "";
-  if (req.method === "GET") return jsonResponse({ ok: true, configured: Boolean(apiKey), model: MODEL, version: 12, functional: { promptId: FunctionalReview.promptId, prompt: FunctionalReview.prompt("fa") } }, 200, origin);
+  if (req.method === "GET") return jsonResponse({ ok: true, configured: Boolean(apiKey), model: MODEL, version: 13, functional: { promptId: FunctionalReview.promptId, promptSource:"bank" } }, 200, origin);
   if (req.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405, origin);
   if (!apiKey) return jsonResponse({ error: "openai_key_missing" }, 503, origin);
 
@@ -198,7 +198,6 @@ Deno.serve(async (req: Request) => {
   let needsPortalAccess = false;
   let expectedPromptId: string | undefined;
   let selectedPrompt: any = null;
-  let userPrompt = "";
   let payload: ReturnType<typeof normalizePayload>;
   try {
     const body = await req.text();
@@ -207,10 +206,7 @@ Deno.serve(async (req: Request) => {
     if (raw?.version !== 4 && new TextEncoder().encode(body).length>220000) return jsonResponse({error:"payload_too_large"},413,origin);
     expectedPromptId = typeof raw.bankPromptId === "string" ? raw.bankPromptId : undefined;
     needsPortalAccess = raw?.version === 4 || raw?.portal === "functional";
-    if (raw?.version === 4 && raw.prompt !== undefined) {
-      if (typeof raw.prompt !== "string" || !raw.prompt.trim() || raw.prompt.length > 12000) throw Error("invalid_prompt");
-      userPrompt = raw.prompt;
-    }
+    // Older dashboards may still send text; only the managed bank prompt is used.
     payload = normalizePayload(raw);
   }
   catch (error) {
@@ -227,11 +223,11 @@ Deno.serve(async (req: Request) => {
     const profile = r.ok ? await r.json() : null;
     if (!profile || !(profile.admin || profile.grants?.includes("results"))) return jsonResponse({error:"forbidden"},403,origin);
   }
-  if (payload.promptId && !userPrompt) {
+  if (payload.promptId) {
     try {
       const response = await fetch(Deno.env.get("SUPABASE_URL")+"/rest/v1/rpc/bamco_banks", {
         method:"POST", headers:{apikey:Deno.env.get("SUPABASE_ANON_KEY")!, Authorization:req.headers.get("Authorization")!, "Content-Type":"application/json"},
-        body:JSON.stringify({operation:"active_prompt",args:{}}),signal:AbortSignal.timeout(10000)
+        body:JSON.stringify({operation:"active_prompt",args:{purpose:"improvement"}}),signal:AbortSignal.timeout(10000)
       });
       if (!response.ok) return jsonResponse({error:"prompt_bank_unavailable"},503,origin);
       selectedPrompt = await response.json();
@@ -257,8 +253,7 @@ Deno.serve(async (req: Request) => {
         store: false,
         reasoning: { effort: "low" },
         input: [
-          { role: "system", content: userPrompt ? FunctionalReview.composePrompt("Review the supplied vehicle assessment. The first user message is the requested analysis and the second is evidence.",payload.language) : selectedPrompt ? FunctionalReview.composePrompt(selectedPrompt.definition.content,payload.language) : FIXED_PROMPT },
-          ...(userPrompt ? [{role:"user", content:userPrompt}] : []),
+          { role: "system", content: selectedPrompt ? FunctionalReview.composePrompt(selectedPrompt.definition.content,payload.language) : FIXED_PROMPT },
           { role: "user", content }
         ],
         ...(payload.promptId ? {tools:[{type:"web_search",filters:{allowed_domains:STANDARD_DOMAINS}}],include:["web_search_call.action.sources"]} : {}),
@@ -280,7 +275,7 @@ Deno.serve(async (req: Request) => {
     try {
       const report = validateReport(JSON.parse(text));
       if(payload.promptId)verifyStandards(report,data,payload.language);
-      return jsonResponse({ ok: true, report, model: MODEL, answeredItems: payload.answeredItems, ...(payload.promptId?{imageCount:payload.photos.length,contractVersion:FunctionalReview.promptId}:{}), ...(userPrompt ? {promptId:"custom",language:payload.language} : payload.promptId ? {promptId:selectedPrompt.id,promptRevision:selectedPrompt.definition.version,promptTitle:selectedPrompt.definition.title,language:payload.language} : {}) }, 200, origin);
+      return jsonResponse({ ok: true, report, model: MODEL, answeredItems: payload.answeredItems, ...(payload.promptId?{imageCount:payload.photos.length,contractVersion:FunctionalReview.promptId}:{}), ...(payload.promptId ? {promptId:selectedPrompt.id,promptRevision:selectedPrompt.definition.version,promptTitle:selectedPrompt.definition.title,language:payload.language} : {}) }, 200, origin);
     } catch (error) {
       console.error("Invalid structured model response", error);
       return jsonResponse({ error: "invalid_model_response" }, 502, origin);

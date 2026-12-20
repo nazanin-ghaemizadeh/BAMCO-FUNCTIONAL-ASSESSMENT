@@ -35,6 +35,7 @@ function fixture() {
     profile:{admin:false,grants:['results']},
     rows:[{body:opinion.replace('پره','پرۀ'),author:'internal-author'}],
     key:'model-key',
+    prompt:{id:'expert-managed',definition:{content:read('prompt.ts').split('`')[1]}},
     report:{
       claims:[structuredClone(claim),{quote:'پره فن بررسی شود',verdict:'insufficient',reason:'پیشنهاد است.',
         question:'چه مشاهده‌ای ثبت شد؟',supports:[],opposes:[]}],
@@ -53,6 +54,7 @@ function fixture() {
         const rpc=url.split('/').pop();
         calls.rpc.push({rpc,auth:options.headers.Authorization,body:JSON.parse(options.body)});
         if (rpc==='bamco_access_profile') return Response.json(state.profile);
+        if (rpc==='bamco_banks'){assert.deepEqual(JSON.parse(options.body),{operation:'active_prompt',args:{purpose:'expert_opinion'}});return Response.json(state.prompt);}
         assert.equal(rpc,'bamco_expert_opinions');
         if (state.denied) return new Response(null,{status:403});
         return Response.json(state.rows);
@@ -276,4 +278,16 @@ test('do not report full alignment when the model silently skipped an explicit b
   assert.equal(claims[1].quote,'دنده در سرما گیر می‌کند');
   assert.equal(claims[1].verdict,'insufficient');
   assert.deepEqual(claims[1].supports,[]);
+});
+
+
+test('use managed expert text and reject a stale or inactive prompt before inference',async()=>{
+ const {post,state,calls}=fixture();
+ state.prompt={id:'current',definition:{content:'Managed expert review instructions.'}};
+ assert.equal((await post({...input,bankPromptId:'current'})).status,200);
+ assert(calls.models[0].instructions.startsWith(state.prompt.definition.content));
+ assert.equal((await post({...input,bankPromptId:'old'})).status,409);
+ state.prompt=null;
+ assert.equal((await post()).status,409);
+ assert.equal(calls.models.length,1);
 });

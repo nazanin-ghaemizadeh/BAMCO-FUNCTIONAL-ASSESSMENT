@@ -84,3 +84,6 @@ html[lang=fa] .bank-route-card .bank-actions>.assessment-action{font-family:'B N
 .bank-route-preview{overflow-anchor:none}
 .bank-route-preview .bank-route-status{display:block;min-height:3.8em}
 .bank-route-preview .bank-route-status:empty{display:block}
+
+.bank-card[data-purpose="improvement"] .bank-prompt-purpose{background:#e8f4ec;color:#286c50}
+.bank-card[data-purpose="expert_opinion"] .bank-prompt-purpose{background:#efe8fb;color:#755299}

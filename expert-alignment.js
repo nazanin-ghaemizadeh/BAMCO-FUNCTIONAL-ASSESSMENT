@@ -273,7 +273,7 @@
   // The evaluator label changed, but the rules used by saved reviews did not.
   // Keep the original role name only in the fingerprint, never in the prompt or user data.
   const stampRules=rules.replace(/ ارزیاب(?=»| درباره یک ضعف| بنویس)/g,' خبره');
-  const stamp=fingerprint([language,stampRules,evidence]);
+  const stamp=ctx.bankPrompt?fingerprint([language,stampRules,evidence]):states.get(view)?.stamp||'';
   let state=states.get(view);
   if(!state||state.stamp!==stamp){
    state={stamp,temporary:new Map(),selected:state?.selected,message:''};
@@ -317,13 +317,13 @@
    select.selectedIndex=index;select.disabled=!!state.pending;
    const previous=reviewFor(entries[index]);
    run.textContent=previous?w('repeat'):t('send');
-   run.disabled=!!state.pending||!scores.length;
+   run.disabled=!!state.pending||!scores.length||!ctx.bankPrompt;
    run.setAttribute('aria-busy',String(!!state.pending));
    status.textContent=state.pending?w('busy'):!scores.length?w('noScore'):state.message?(words[state.message]?w(state.message):t(state.message)):'';
    output.replaceChildren();
    if(previous){
     const {entry,refs:savedRefs}=previous;
-    const op=entries[index],stale=entry.stamp!==stamp?w('stale'):'';
+    const op=entries[index],stale=ctx.bankPrompt&&entry.stamp!==stamp?w('stale'):'';
     const issues=entry.report.issues;
     const notice=[issues?.claims&&w('verification'),issues?.omissions&&w('skippedWeakness')].filter(Boolean).join(' ');
     output.append(ctx.reviewCaption('alignment',entry,{
@@ -338,9 +338,9 @@
   }
   state.repaint=paint;
   async function start(){
-   if(!live()||state.pending||!scores.length||states.get(view)!==state)return;
+   if(!live()||state.pending||!scores.length||!ctx.bankPrompt||states.get(view)!==state)return;
    const selected=state.selected,op=entries[keys.indexOf(selected)],opinion=op.body;
-   const payload=JSON.stringify({caseId,opinion,language,evidence});
+   const payload=JSON.stringify({caseId,opinion,language,evidence,bankPromptId:ctx.bankPrompt?.id});
    if(new Blob([payload]).size>1500000){state.message='analysisLarge';paint();return}
    state.pending=true;state.message='';paint();
    try{
@@ -369,6 +369,7 @@
     state.message=({payload_too_large:'analysisLarge',insufficient_quota:'apiQuota',openai_key_missing:'apiMissing',
      openai_timeout:'apiTimeout',opinion_changed:'changed',incomplete_response:'incomplete',
      quote_mismatch:'failedQuote',citation_mismatch:'failedEvidence',invalid_model_response:'failedCheck'})[code]||'analysisFailed';
+    if(['prompt_changed','no_active_prompt','prompt_bank_unavailable'].includes(code)&&live()){state.message='promptChanged';await ctx.onPromptChanged?.();return}
     if(code==='opinion_changed'&&live())return mount(host,ctx);
    }finally{
     state.pending=false;state.repaint();

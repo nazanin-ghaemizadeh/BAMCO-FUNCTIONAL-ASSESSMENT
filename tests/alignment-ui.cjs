@@ -22,12 +22,12 @@ async function until(test) {
   assert.fail('Timed out waiting for '+test);
 }
 
-async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,history=false,failSave=false}={}) {
+async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,history=false,failSave=false,proposals,admin=false,approvalError}={}) {
   const w = new JSDOM(read('case.html'), {
     url:'https://example.test/case.html?id='+caseId+(history?'&from=history':''),runScripts:'outside-only',
     pretendToBeVisual:true,virtualConsole:new VirtualConsole()
   }).window;
-  const d=w.document, find=s=>d.querySelector(s), calls=[],saves=[],unexpected=[];
+  const d=w.document, find=s=>d.querySelector(s), calls=[],saves=[],approvals=[],unexpected=[];
   const row = {id:caseId,title:'PRIVATE-CASE',assessment_type:'drive',status:history?'completed':'active',revision:1,
     snapshot:snapshot?structuredClone(snapshot):{setupComplete:true,missions:{'drive:7':{driver:'PRIVATE-DRIVER'},'results:general':{technicalReview}},
       records:{'drive:7:CR-0457':{score,photo:'data:image/jpeg;base64,QQ==',note:'ثبت آزمون'}}}};
@@ -70,9 +70,10 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     return Response.json({ok:true,report:{claims:[{
       quote:JSON.parse(request.body).opinion,verdict:'conflict',reason,question:'این ارزیابی به کدام شرایط مربوط است؟',
       supports:[],opposes:[ref]
-    }],omissions:[]}});
+    }],omissions:[],...(proposals?{proposals,missingQuestions:[]}: {})}});
   };
   require('./portal-fixture.cjs')(w,[history?'history':'active','results']);
+  if(admin)w.BAMCO_PORTAL.user.admin=true;
   const rpc=w.BAMCO_PORTAL.rpc;
   w.BAMCO_PORTAL.token=async()=>'synthetic-jwt';
   let reads=0;
@@ -85,6 +86,15 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
       row.snapshot=structuredClone(snapshot);
       saves.push(row.snapshot);
       return {data:{revision:++row.revision,updated_at:new Date().toISOString()}};
+    }
+    if(name==='bamco_alignment_approve'){
+      approvals.push(structuredClone(payload.args));
+      if(approvalError)return {data:{error:approvalError}};
+      const a=payload.args;assert.equal(a.revision,row.revision);assert.equal(a.confirmed,true);
+      assert.equal(a.performed,true);assert.equal(a.questionId,'CR-0002');assert.equal(a.day,1);
+      row.snapshot.records['drive:1:CR-0002']={score:a.score,note:a.comment};
+      row.snapshot.missions['alignment:general']={assignments:[{id:a.questionId,day:a.day,section:'drive'}]};row.revision++;
+      return {data:{ok:true,case:structuredClone(row)}};
     }
     if(name==='bamco_assessment_revision')return {data:{revision:row.revision,status:row.status}};
     if(name==='bamco_expert_opinions'&&payload.operation==='list'&&payload.args.id===caseId){
@@ -108,7 +118,7 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     select.selectedIndex=index;
     select.dispatchEvent(new w.Event('change',{bubbles:true}));
   }
-  return {find,calls,saves,tab,choose,respond:(status=200)=>respond(status),close(){
+  return {find,calls,saves,approvals,tab,choose,w,row,respond:(status=200)=>respond(status),close(){
     w.close();assert.deepEqual(unexpected,[],'Unexpected request or case mutation');
   }};
 }
@@ -390,7 +400,7 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     assert.equal(changed.saves.length,0);
   }finally{changed.close()}
 
-  for(const input of [{score:null},{opinions:[]}]){
+  for(const input of [{opinions:[]}]){
     const empty=await open(input);
     try{
       assert(!empty.find(run)||empty.find(run).disabled);
@@ -398,6 +408,43 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
       await tick();
       assert.equal(empty.calls.length,0);
     }finally{empty.close()}
+  }
+  const unrated=await open({score:null});
+  try{
+    await until(()=>unrated.find(run)&&!unrated.find(run).disabled);
+    unrated.find(run).click();await until(()=>unrated.calls.length===1);
+    assert.equal(JSON.parse(unrated.calls[0].body).completion,true,'Unrated opinions may request bank suggestions');
+  }finally{unrated.close()}
+  const proposals=[{questionId:'CR-0002',questionVersion:'fresh',title:'قرار داشتن سطح مایع ترمز در محدوده مجاز',criterion:'ایمنی',subcriterion:'مدار هیدرولیک ترمز',
+   quote:'سطح مایع ترمز پایین است.',day:1,score:3,reason:'این سؤال سطح مخزن ترمز را بررسی می‌کند.',dayReason:'در روز اول، پیش از پیمایش شهری و روی سطح صاف بررسی شود.',scoreReason:'نمره پیشنهادی بر اساس شدت ضعف در نظر ارزیاب است و نیاز به تأیید دارد.',comment:'سطح مایع ترمز و شرایط مشاهده ثبت شود.',existing:false,options:[{day:1,existing:false},{day:2,existing:false}],days:[{day:1,route:'داخل تهران'},{day:2,route:'داخل تهران'}]}];
+  const completion=await open({proposals,admin:true});
+  try{
+   completion.find(run).click();await until(()=>completion.calls.length);completion.respond();
+   await until(()=>completion.find('[data-proposal-approve]'));
+   const q=s=>completion.find(s),change=(el,v)=>{el.value=v;el.dispatchEvent(new completion.w.Event('change',{bubbles:true}))};
+   assert.equal(completion.approvals.length,0);assert(q('[data-proposal-approve]').disabled);
+   assert.equal(completion.row.snapshot.records['drive:1:CR-0002'],undefined);
+   if(process.env.BAMCO_COMPLETION_PREVIEW)fs.writeFileSync(process.env.BAMCO_COMPLETION_PREVIEW,
+    '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/report-ui.css"><link rel="stylesheet" href="/src/dropdowns.css"><body style="background:#fafcfb;padding:24px"><main style="max-width:980px;margin:auto">'+q('.ea-proposals').outerHTML+'</main></body></html>');
+   const performed=q('[data-proposal-performed]');performed.checked=true;performed.dispatchEvent(new completion.w.Event('change',{bubbles:true}));
+   assert(!q('[data-proposal-approve]').disabled);
+   change(q('[data-proposal-day]'),'2');assert(q('[data-proposal-approve]').disabled,'Changing day requires renewed execution confirmation');
+   change(q('[data-proposal-day]'),'1');change(q('[data-proposal-score]'),'4');
+   q('[data-proposal-comment]').value='کامنت تأیید شده <script>literal</script>';
+   q('[data-proposal-comment]').dispatchEvent(new completion.w.Event('input',{bubbles:true}));
+   performed.checked=true;performed.dispatchEvent(new completion.w.Event('change',{bubbles:true}));
+   q('[data-proposal-approve]').click();q('[data-proposal-approve]')?.click();
+   await until(()=>completion.approvals.length===1);
+   await until(()=>completion.w.BAMCO_ASSESSMENT.snapshot().records['drive:1:CR-0002']?.score===4);
+   assert.equal(completion.approvals[0].comment,'کامنت تأیید شده <script>literal</script>');
+   assert.equal(completion.row.snapshot.records['drive:1:CR-0002'].score,4);
+   assert(completion.w.BAMCO_ASSESSMENT.eligibleTests('drive').some(t=>t.id==='CR-0002'&&t.days.includes(1)));
+  }finally{completion.close()}
+  for(const options of [{admin:false},{admin:true,history:true}]){
+   const viewer=await open({proposals,...options});
+   try{viewer.find(run).click();await until(()=>viewer.calls.length);viewer.respond();await until(()=>viewer.find('.ea-proposal'));
+    assert(!viewer.find('[data-proposal-approve]'));assert(viewer.find('[data-proposal-comment]').disabled);assert.equal(viewer.approvals.length,0);
+   }finally{viewer.close()}
   }
   console.log('PASS expert alignment UI: explicit requests, safe evidence, case persistence, opinion selection, stale scores, failed rerun, read-only history and empty states.');
 })().catch(error=>{console.error(error);process.exit(1)});

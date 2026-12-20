@@ -28,7 +28,7 @@
   failedEvidence:['ارجاع‌های پاسخ با نمرات ثبت‌شده قابل تطبیق نبودند. پاسخ جدید ذخیره نشد.','Citations could not be matched to valid scores. The new response was not saved.','引用与记录的有效评分不匹配，未保存本次回复。'],
   loading:['در حال دریافت نظرها…','Loading opinions…','正在加载意见…'],
   busy:['در حال بررسی بندهای نظر و نمرات مرتبط…','Checking each claim against the scores…','正在逐条核对意见与评分…'],
-  info:['با شروع بررسی، نظر انتخابی، نمرات، مشخصات آزمون‌ها و یادداشت‌ها به OpenAI ارسال می‌شود. نتیجه در پرونده فعال ذخیره می‌شود.','Starting the review sends the selected opinion, scores, test details and notes to OpenAI. Results are saved in the active case.','开始后，会将所选意见、评分、测试信息及备注发送至 OpenAI。核对结果保存在活动档案中。'],
+  info:['با شروع بررسی، نظر انتخابی، نمرات، مشخصات آزمون‌ها، بانک سؤالات مرتبط و برنامه روزها به OpenAI ارسال می‌شود. تحلیل ذخیره می‌شود؛ پیشنهادها فقط با تأیید شما وارد پرونده می‌شوند.','Starting the review sends the selected opinion, scores, test details and notes to OpenAI. Results are saved in the active case.','开始后，会将所选意见、评分、测试信息及备注发送至 OpenAI。核对结果保存在活动档案中。'],
   stale:['داده‌ها یا پرامپت از زمان این تحلیل تغییر کرده‌اند. نمرات زیر مربوط به زمان تحلیل هستند.','The data or prompt have changed. The scores below are from the time of this review.','数据或提示词已更新。下方评分为核对时的记录。'],
   temporary:['پرونده فقط خواندنی است. نتیجه جدید ذخیره نمی‌شود.','This case is read-only. New results will not be saved.','此档案为只读，新结果不会保存。'],
   repeat:['تحلیل مجدد','Run again','重新分析'],
@@ -248,6 +248,72 @@
   }
   return area;
  }
+
+ function proposalCards(entry,op,ctx,state){
+  const fa=ctx.language==='fa',zh=ctx.language==='zh',l=(f,e,z)=>fa?f:zh?z:e,n=ctx.n;
+  const root=el('section',null,'ea-proposals');
+  const proposals=entry.report.proposals;
+  if(!Array.isArray(proposals)){
+   root.append(el('p',l('برای دریافت پیشنهاد سؤال، تحلیل را دوباره اجرا کنید.','Run a new analysis to receive question suggestions.','请重新分析以获取问题建议。'),'ea-status'));return root;
+  }
+  root.append(el('h3',l('از نظر ارزیاب تا تکمیل پرونده','From opinion to completed assessment','从意见到完善评估')));
+  root.append(el('p',l('سؤال، روز و نمره را بررسی کنید. فقط تأیید شما باعث ثبت در پرونده می‌شود.','Review the question, day and score. Only your approval writes them to the case.','请检查问题、日期和评分。仅在您确认后才会写入档案。'),'ea-proposal-intro'));
+  state.proposalDrafts??=new Map();
+  for(const [index,p] of proposals.entries()){
+   if(!p||typeof p.questionId!=='string'||typeof p.title!=='string'||!Array.isArray(p.options))continue;
+   const key=op.id+':'+entry.at+':'+index;
+   if(!state.proposalDrafts.has(key))state.proposalDrafts.set(key,{day:p.day,score:p.score,comment:p.comment||'',performed:false,requestId:crypto.randomUUID()});
+   const draft=state.proposalDrafts.get(key),card=el('article',null,'ea-proposal');card.dataset.proposal=String(index);
+   const head=el('div',null,'ea-proposal-head');
+   head.append(el('span',l('پیشنهاد ','Suggestion ','建议 ')+n(index+1),'ea-proposal-number'),el('span',p.existing?l('تکمیل پاسخ موجود','Complete existing question','完善已有问题'):l('افزودن از بانک سؤال','Add from question bank','从题库添加'),'ea-proposal-badge'));
+   card.append(head,el('blockquote',ctx.tx(p.quote)),el('small',[p.criterion,p.subcriterion].filter(Boolean).map(ctx.tx).join(' · ')),el('h4',ctx.tx(p.title)),el('p',ctx.tx(p.reason)));
+   const grid=el('div',null,'ea-proposal-fields');
+   const dayLabel=el('label',l('روز پیشنهادی','Suggested day','建议日期')),day=el('select');day.dataset.proposalDay='';
+   for(const option of p.options){const route=p.days?.find(d=>d.day===option.day)?.route||'';const o=el('option',option.day===null?l('بدون روز؛ ارزیابی استاتیک','No day · static assessment','无日期 · 静态评估'):l('روز ','Day ','第 ')+n(option.day)+(route?' · '+ctx.tx(route):''));o.value=option.day===null?'':String(option.day);day.append(o)}
+   if(!p.options.length){day.append(el('option',l('ابتدا برنامه روز آزمون را تکمیل کنید','Complete the test-day programme first','请先完善测试日程')));day.disabled=true}
+   day.value=draft.day===null?'':String(draft.day);day.onchange=()=>{draft.day=day.value===''?null:Number(day.value);draft.performed=false;performed.checked=false;update()};
+   dayLabel.append(day,el('small',ctx.tx(p.dayReason)));grid.append(dayLabel);
+   const scoreLabel=el('label',l('نمره پیشنهادی · قابل بازبینی','Suggested score · reviewable','建议评分 · 可修改')),score=el('select');score.dataset.proposalScore='';
+   let o=el('option',l('بدون نمره؛ نیازمند ارزیابی','Unrated · needs evaluation','未评分 · 需要评估'));o.value='';score.append(o);
+   for(let v=1;v<=10;v++){o=el('option',n(v));o.value=String(v);score.append(o)}
+   score.value=draft.score===null?'':String(draft.score);score.onchange=()=>{draft.score=score.value===''?null:Number(score.value);draft.performed=false;performed.checked=false;update()};
+   scoreLabel.append(score,el('small',ctx.tx(p.scoreReason)));grid.append(scoreLabel);card.append(grid);
+   const label=el('label',l('کامنت شما','Your comment','您的备注'),'ea-proposal-comment'),comment=el('textarea');comment.rows=3;comment.maxLength=12000;comment.value=draft.comment;comment.dataset.proposalComment='';comment.oninput=()=>{draft.comment=comment.value};label.append(comment);card.append(label);
+   const performed=el('input');performed.type='checkbox';performed.checked=draft.performed;performed.dataset.proposalPerformed='';
+   const check=el('label',null,'ea-proposal-confirm');check.append(performed,el('span',l('تأیید می‌کنم آزمون انجام شده و نمرهٔ انتخابی مورد تأیید من است.','I confirm the test was performed and I approve the selected score.','我确认测试已完成并认可所选评分。')));performed.onchange=()=>{draft.performed=performed.checked;update()};
+   const status=el('p',null,'ea-proposal-status');status.setAttribute('role','status');
+   const button=action(l('تأیید و ثبت در همین پرونده','Approve and save to this case','确认并保存到此档案'),submit,'primary');button.dataset.proposalApprove='';
+   const readonly=ctx.readOnly||window.BAMCO_PORTAL?.user?.admin!==true;
+   if(readonly){card.append(el('p',l('ثبت پیشنهاد فقط با تأیید مدیر سامانه و در پروندهٔ فعال امکان‌پذیر است.','Only the administrator can approve proposals in active cases.','仅管理员可在活动档案中确认建议。'),'ea-status'))}
+   else card.append(check,button);
+   card.append(status);root.append(card);update();
+   function update(){
+    const done=draft.done;
+    check.hidden=draft.score===null;
+    for(const field of [day,score,comment,performed])field.disabled=readonly||draft.pending||done||field===day&&!p.options.length;
+    button.disabled=readonly||draft.pending||done||!p.options.length||draft.score!==null&&!draft.performed;
+    status.textContent=done?l('با تأیید شما در پرونده ثبت شد.','Saved to the case with your approval.','已按您的确认保存至档案。'):draft.pending?l('در حال ثبت…','Saving…','正在保存…'):draft.error||'';
+   }
+   async function submit(){
+    if(button.disabled||!ctx.sameSession())return;
+    draft.pending=true;draft.error='';update();
+    try{
+     await window.BAMCO_CASES.approveSuggestion({caseId:ctx.caseId,requestId:draft.requestId,opinionId:op.id,opinionRevision:op.revision,
+      questionId:p.questionId,questionVersion:p.questionVersion,day:draft.day,score:draft.score,comment:draft.comment,performed:draft.performed,confirmed:true});
+     draft.done=true;
+    }catch(error){
+     const specific={case_closed:l('پرونده مختومه است؛ چیزی ثبت نشد.','The case is closed; nothing was saved.','档案已关闭，未保存。'),
+      opinion_changed:l('نظر ارزیاب تغییر کرده؛ تحلیل را دوباره اجرا کنید.','The opinion changed; run a new analysis.','意见已更改，请重新分析。'),
+      question_changed:l('سؤال بانک تغییر کرده؛ تحلیل را دوباره اجرا کنید.','The bank question changed; run a new analysis.','题库问题已更改，请重新分析。'),
+      slot_unavailable:l('روز یا وضعیت پاسخ تغییر کرده؛ تحلیل را دوباره اجرا کنید.','The day or answer changed; run a new analysis.','日期或答复已更改，请重新分析。')};
+     draft.error=specific[error.message]||l('ثبت انجام نشد. داده‌های پرونده را تازه‌سازی و دوباره بررسی کنید.','Not saved. Refresh the case and review again.','未保存。请刷新档案并重新检查。');
+    }finally{draft.pending=false;update()}
+   }
+  }
+  for(const item of entry.report.missingQuestions||[]){const card=el('article',null,'ea-proposal ea-proposal-missing');card.append(el('strong',l('سؤال مناسب در بانک پیدا نشد','No suitable bank question found','题库中未找到合适的问题')),el('blockquote',ctx.tx(item.quote)),el('p',ctx.tx(item.reason)));root.append(card)}
+  if(!proposals.length&&!entry.report.missingQuestions?.length)root.append(el('p',l('پیشنهاد تکمیلی برای این نظر وجود ندارد.','No completion suggestions for this opinion.','此意见暂无补充建议。')));
+  return root;
+ }
  async function mount(host,ctx){
   const {view,caseId,language,active,sameSession,readOnly,t}=ctx;
   const w=k=>words[k][language==='fa'?0:language==='zh'?2:1];
@@ -276,7 +342,7 @@
   const stamp=ctx.bankPrompt?fingerprint([language,stampRules,evidence]):states.get(view)?.stamp||'';
   let state=states.get(view);
   if(!state||state.stamp!==stamp){
-   state={stamp,temporary:new Map(),selected:state?.selected,message:''};
+   state={stamp,temporary:new Map(),selected:state?.selected,proposalDrafts:state?.proposalDrafts,message:''};
    states.set(view,state);
   }
   const keys=entries.map(opinionKey);
@@ -317,7 +383,7 @@
    select.selectedIndex=index;select.disabled=!!state.pending;
    const previous=reviewFor(entries[index]);
    run.textContent=previous?w('repeat'):t('send');
-   run.disabled=!!state.pending||!scores.length||!ctx.bankPrompt;
+   run.disabled=!!state.pending||!ctx.bankPrompt;
    run.setAttribute('aria-busy',String(!!state.pending));
    status.textContent=state.pending?w('busy'):!scores.length?w('noScore'):state.message?(words[state.message]?w(state.message):t(state.message)):'';
    output.replaceChildren();
@@ -334,13 +400,14 @@
     if(readOnly&&state.temporary.has(storageKey(entries[index])))output.append(el('p',w('temporary'),'ea-stale'));
     const display=window.BAMCO_ALIGNMENT_EVIDENCE.displayText(language,entry.tests,ctx.tx);
     output.append(results(entry.report,savedRefs,{...ctx,w,display,tx:value=>display(ctx.tx(value)),provisional:entry.provisional}));
+    output.append(proposalCards(entry,op,ctx,state));
    }
   }
   state.repaint=paint;
   async function start(){
-   if(!live()||state.pending||!scores.length||!ctx.bankPrompt||states.get(view)!==state)return;
+   if(!live()||state.pending||!ctx.bankPrompt||states.get(view)!==state)return;
    const selected=state.selected,op=entries[keys.indexOf(selected)],opinion=op.body;
-   const payload=JSON.stringify({caseId,opinion,language,evidence,bankPromptId:ctx.bankPrompt?.id});
+   const payload=JSON.stringify({caseId,opinion,language,evidence,completion:true,bankPromptId:ctx.bankPrompt?.id});
    if(new Blob([payload]).size>1500000){state.message='analysisLarge';paint();return}
    state.pending=true;state.message='';paint();
    try{

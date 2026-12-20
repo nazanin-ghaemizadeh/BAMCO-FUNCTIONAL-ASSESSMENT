@@ -41,7 +41,7 @@ let activeBank=DB.tests,assessmentFreeze=null,blockedEquipment=null;
 function selectBank(data){
  assessmentFreeze=readOnly?data.assessmentFreeze:null;
  blockedEquipment=data.blockedEquipment;
- activeBank=readOnly&&!assessmentFreeze?DB.tests:window.BAMCO_ASSESSMENT_RULES?.context?.({assessmentFreeze})?.tests||DB.tests;
+ activeBank=readOnly&&!assessmentFreeze?DB.tests:window.BAMCO_ASSESSMENT_RULES?.context?.({...data,assessmentFreeze})?.tests||DB.tests;
  testById.clear();
  for(const test of activeBank)testById.set(test.id,test);
  categories.splice(0,categories.length,...new Set(activeBank.map(x=>x.cat)));
@@ -1811,7 +1811,7 @@ window.BAMCO_ASSESSMENT={
         }
       }
     }
-    blockedEquipment=data.blockedEquipment;
+    selectBank(data);
     state.config=normalizeConfig(data.config||{},Boolean(data.setupComplete));
     state.records=data.records||{};
     state.missions=data.missions||{};

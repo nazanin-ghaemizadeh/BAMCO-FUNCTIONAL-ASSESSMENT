@@ -1275,6 +1275,21 @@ window.addEventListener('beforeunload',event => {
 });
 
 window.BAMCO_CASES={
+ async approveSuggestion(args){
+  const row=current;
+  if(!row||row.id!==args.caseId||row.status!=='active'||app.isReadOnly()||portal.user?.admin!==true)throw Error('case_closed');
+  const submitted=app.snapshot();
+  if(!await this.saveNow(submitted))throw Error('case_changed');
+  if(current!==row||pending||saving)throw Error('case_changed');
+  const revision=row.revision;
+  const {data,error}=await requestRpc('bamco_alignment_approve',{args:{...args,revision}});
+  if(error||!data?.ok)throw Error(data?.error||'approval_failed');
+  if(current===row&&row.revision===revision&&!pending&&!saving){
+   Object.assign(row,data.case);syncState='saved';announceRevision(row);
+   app.applyReconciledSnapshot(structuredClone(row.snapshot),submitted);
+  }else if(current===row){watchBoard(true)}
+  return data;
+ },
  async prepareReportLanguage(locale){
   if(!['fa','en','zh'].includes(locale))throw Error('Unsupported report language');
   const styles=locale==='zh'?loadStyles('zh').catch(()=>{}):null;

@@ -119,3 +119,14 @@ assert.equal(R.build(frozen,{mode:'supplementary',archived:true}).final,60);
 assert.equal(R.journey(frozen,'drive',frozen.config.driveDays).sum.km,120);
 assert.equal(w.BAMCO_WEIGHTING_POLICY.active.mode,'equal');
 console.log('PASS report eligibility, retained evidence, historical checkpoints, frozen bank and weights.');
+
+// A manager-approved bank question is assigned to this case only.
+w.BAMCO_DATA.tests=[test('bank-only',{scope:['durability'],days:[]})];
+const approved={config:{},missions:{'alignment:general':{assignments:[{id:'bank-only',section:'drive',day:2}]}},records:{'drive:2:bank-only':{score:7,note:'approved comment'}}};
+const approvedReport=R.build(approved,{mode:'drive'});
+assert.equal(approvedReport.answered,1);assert.equal(approvedReport.total,1);assert.equal(approvedReport.final,70);
+assert.equal(approvedReport.entries[0].day,2);assert.equal(approvedReport.entries[0].note,'approved comment');
+assert.equal(R.build({...approved,missions:{}},{mode:'drive'}).total,0);
+assert.deepEqual(Array.from(w.BAMCO_DATA.tests[0].scope),['durability']);
+const frozenApproved={...approved,assessmentFreeze:{tests:structuredClone(w.BAMCO_DATA.tests),policy:null}};
+assert.equal(R.build(frozenApproved,{mode:'drive',archived:true}).final,70);

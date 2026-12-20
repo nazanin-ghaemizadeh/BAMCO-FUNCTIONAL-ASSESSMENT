@@ -76,8 +76,13 @@ function context(snapshot={}){
  const freeze=snapshot.assessmentFreeze;
  const tests=freeze?archivedTests(freeze):root.BAMCO_DATA?.tests||[];
  // Use the entire immutable answer key for exclusions, evidence, scores and checkpoints.
+ const assignments=snapshot.missions?.['alignment:general']?.assignments||[];
  return {frozen:!!freeze,policy:freeze?freeze.policy:root.BAMCO_WEIGHTING_POLICY?.active,
-  tests:tests.map(t=>t.meaningVersion?{...t,bankId:t.id,id:t.id+'~'+t.meaningVersion}:t)};
+  tests:tests.map(t=>{
+   const current=t.meaningVersion?{...t,bankId:t.id,id:t.id+'~'+t.meaningVersion}:t;
+   const days=assignments.filter(a=>a.section==='drive'&&a.id===current.id&&Number.isInteger(a.day)).map(a=>a.day);
+   return days.length?{...current,scope:[...new Set([...(current.scope||[]),'drive'])],days:[...new Set([...(current.days||[]),...days])]}:current;
+  })};
 }
 const api={staticNames,isStatic,scopeFor,apply,seed,offroadOnly,equipmentBlocked,applicable,context};
 if(typeof module==='object'&&module.exports)module.exports=api;

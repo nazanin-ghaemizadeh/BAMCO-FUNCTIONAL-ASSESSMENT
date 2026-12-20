@@ -55,6 +55,7 @@ function fixture() {
         calls.rpc.push({rpc,auth:options.headers.Authorization,body:JSON.parse(options.body)});
         if (rpc==='bamco_access_profile') return Response.json(state.profile);
         if (rpc==='bamco_banks'){assert.deepEqual(JSON.parse(options.body),{operation:'active_prompt',args:{purpose:'expert_opinion'}});return Response.json(state.prompt);}
+        if(rpc==='bamco_alignment_context')return state.contextError?new Response(null,{status:503}):Response.json(state.completion);
         assert.equal(rpc,'bamco_expert_opinions');
         if (state.denied) return new Response(null,{status:403});
         return Response.json(state.rows);
@@ -290,4 +291,39 @@ test('use managed expert text and reject a stale or inactive prompt before infer
  state.prompt=null;
  assert.equal((await post()).status,409);
  assert.equal(calls.models.length,1);
+});
+
+
+test('use server bank and programme, validate proposals, preserve unknown scores and reject invented IDs/days',async()=>{
+ const {state,post,calls}=fixture();
+ state.completion={active:true,canApprove:true,revision:12,days:[{day:5,route:'مسیر تست',road:'شهری'}],bank:[{
+  id:'private-bank-id',bankId:'internal-bank',title:'آزمون فن',criterion:'خنک کاری',subcriterion:'فن',profile:'ایستا',method:'بازدید',version:'fresh',
+  options:[{day:5,key:'private-record-key',existing:false}]
+ }]};
+ state.report.proposals=[{quote:'پره فن بررسی شود',bankRef:'B1',day:5,score:null,reason:'آزمون فن مربوط است.',dayReason:'پس از پیمایش روز پنجم.',scoreReason:'هنوز آزمون انجام نشده است.',comment:'فن بررسی شود.'}];
+ state.report.missingQuestions=[];
+ const response=await post({...input,completion:true});assert.equal(response.status,200);
+ const result=await response.json();const p=result.report.proposals[0];
+ assert.equal(p.title,'آزمون فن');assert.equal(p.questionId,'private-bank-id');assert.equal(p.day,5);assert.equal(p.score,null);
+ assert.equal(p.questionVersion,'fresh');assert.deepEqual(p.options,[{day:5,existing:false}]);
+ const request=calls.models.at(-1),sent=JSON.parse(request.input);
+ assert.equal(sent.bank[0].bankRef,'B1');assert.equal(sent.bank[0].title,'آزمون فن');assert.equal(sent.days[0].day,5);
+ assert.doesNotMatch(JSON.stringify(request),/private-bank-id|internal-bank|private-record-key|canApprove|revision/);
+ assert(request.text.format.schema.required.includes('proposals'));
+ assert(request.instructions.includes('Scores are suggestions only'));
+ for(const change of [{bankRef:'B999'},{day:6},{day:null},{score:11},{score:4.5},{quote:'invented quote'}]){
+  const original=structuredClone(state.report.proposals[0]);Object.assign(state.report.proposals[0],change);
+  assert.equal((await post({...input,completion:true})).status,502,JSON.stringify(change));state.report.proposals[0]=original;
+ }
+ state.contextError=true;const count=calls.models.length;
+ assert.equal((await post({...input,completion:true})).status,503);assert.equal(calls.models.length,count);
+});
+
+test('an opinion without scores can find bank questions without manufacturing evidence',async()=>{
+ const {state,post}=fixture();state.completion={active:true,days:[],bank:[]};
+ state.report={claims:[{quote:'پره فن بررسی شود',verdict:'insufficient',reason:'نیاز به آزمون دارد.',question:'آزمون انجام شده؟',supports:[],opposes:[]}],omissions:[],proposals:[],missingQuestions:[{quote:'پره فن بررسی شود',reason:'سؤال مناسب موجود نیست.'}]};
+ const body={...input,completion:true,evidence:{mode:'drive',final:null,provisional:true,criteria:[],tests:[]}};
+ const response=await post(body);assert.equal(response.status,200);
+ const result=await response.json();assert(result.report.claims.every(c=>c.verdict==='insufficient'));
+ assert.equal(result.report.missingQuestions.length,1);
 });

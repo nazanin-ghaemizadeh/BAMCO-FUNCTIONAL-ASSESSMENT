@@ -27,9 +27,7 @@
 #caseToolPage #frReview article{min-width:0}
 #caseToolPage #frReview .fr-note{min-width:0}
 #caseToolPage #frReview .fr-items:last-of-type{border-radius:0 0 18px 18px}
-#caseToolPage #caseProgressDialog header{border-radius:20px 20px 0 0}
 #caseToolPage .expert-entries{max-height:none;overflow:visible}
 @media(max-width:680px){
  #caseToolPage>section{border-radius:16px}
- #caseToolPage #caseProgressDialog header{border-radius:16px 16px 0 0}
 }

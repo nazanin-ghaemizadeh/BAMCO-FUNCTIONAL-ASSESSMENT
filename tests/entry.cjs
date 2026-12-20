@@ -469,7 +469,7 @@ function caseActions(doc,visible){
       assert.equal(typed.w.location.hash,'#progress');assert(!doc.querySelector('dialog[open]'));
       assert.equal(dlg.querySelectorAll('section[data-progress-tab]').length,1);
       assert.equal(dlg.querySelector('section').dataset.progressTab,mode);
-      if(kind==='drive')assert.equal(dlg.querySelectorAll('tr[data-day-progress]').length,1);
+      if(kind==='drive')assert.equal(dlg.querySelectorAll('article[data-day-progress]').length,1);
       if(kind==='durability')assert.equal(dlg.querySelectorAll('.cp-groups article').length,4);
       doc.getElementById('backModulesBtn').click();
     };

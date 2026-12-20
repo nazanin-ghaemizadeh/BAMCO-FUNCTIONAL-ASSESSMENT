@@ -808,7 +808,7 @@ function renderDayNavigation(){
 function navigateDay(section){
  if(phases&&state.tab==='durability'&&section==='phaseScores'){dayScreen='phaseScores';finishNavigation();return}
  if(!dayContext()||!['days','menu','form','route','scores'].includes(section))return;
- dayScreen=section;finishNavigation();
+ checklistTarget=false;dayScreen=section;finishNavigation();
 }
 
 function renderSchedule(){
@@ -965,7 +965,7 @@ function progressSections(){
  const types=caseType?[caseMode()]:Object.keys(modes);
  for(const tab of types){
   if(!hasPermission('results')&&!hasPermission(tab==='supplementary'?'static':tab))continue;
-  const items=candidates(tab),group={tab,days:[],scores:[]};
+  const items=candidates(tab),group={tab,days:[],scores:[],accessible:state.setupComplete&&pageAllowed(pages.get(tab))};
   if(tab==='comprehensive'||tab==='supplementary'){
    group.scores.push(count(tab+':general',items));
    if(tab==='comprehensive')for(const day of comprehensiveDays())group.days.push({day,...formStatus('comprehensive:day-'+day,false)});
@@ -1170,6 +1170,50 @@ const pathPages=new Map([...pages.values()].map(page=>[page.path,page]));
 function currentPage(){
  return pages.get(state.tab==='results'&&dashboardModule?dashboardModule+'Dashboard':state.tab);
 }
+// A progress shortcut opens the existing editor with its own permissions and history.
+let checklistTarget=false;
+function backToProgress(){
+ return caseDocument()&&Object.hasOwn(modes,state.tab)&&history.state?.from==='progress'&&location.hash.slice(1)===routePath();
+}
+function openProgressTarget(tab,action,value){
+ if(state.tab!=='caseProgress'||!state.setupComplete||!pageAllowed(pages.get(tab)))return false;
+ const group=progressSections().find(g=>g.tab===tab);
+ if(!group?.accessible)return false;
+ const day=group.days.find(d=>d.day===value);
+ let section;
+ if(action==='group'){
+   if(!group.scores.some(s=>(s.phase||0)===value))return false;
+   section=value?'phaseScores':'scores';
+ }else{
+   if(!day)return false;
+   if(action==='day')section=tab==='comprehensive'?'form':'menu';
+   else if(action==='report'||(action==='check'&&day.check))section='form';
+   else if(action==='scores'&&day.scores)section='scores';
+   else return false;
+ }
+ if(!mayLeaveTool())return false;
+ activatePage(pages.get(tab));
+ dayScreen=section;checklistTarget=action==='check';
+ if(tab==='durability'){
+   state.durPhase=day?.phase||value||1;
+   if(day)state.durDay=day.day;
+ }else if(day&&tab==='drive')state.driveDay=day.day;
+ else if(day&&tab==='comprehensive')state.comprehensiveDay=day.day;
+ finishNavigation();
+ return true;
+}
+function scrollToSection(){
+ if(checklistTarget&&dayScreen==='form'){
+  const title=byId('preDriveTitle');
+  if(title){
+   title.tabIndex=-1;
+   title.focus({preventScroll:true});
+   title.scrollIntoView?.({block:'start',behavior:'instant'});
+   return;
+  }
+ }
+ window.scrollTo({top:0,behavior:'instant'});
+}
 function renderGate(){
  const page=currentPage(),modules=byId('moduleLanding');
  modules.classList.toggle('hidden',!page?.cards);
@@ -1194,6 +1238,7 @@ function renderGate(){
  const back=byId('backModulesBtn');
  back.classList.toggle('hidden',(state.tab==='comprehensive'&&dayScreen!=='menu')||state.tab==='home'||state.tab==='modules'||Boolean(dayContext()&&dayScreen!=='days')||Boolean(phases&&state.tab==='durability'&&dayScreen!=='phases'));
  back.dataset.open=caseType&&page?.scope?'modules':caseType&&[caseMode()+'Menu','assessmentTypes'].includes(page?.parent)?'modules':page?.parent||'modules';
+ if(backToProgress()){back.classList.remove('hidden');back.dataset.open='caseProgress'}
  back.textContent='بازگشت';
  byId('assessmentBack').classList.toggle('hidden',state.tab!=='modules');
 }
@@ -1203,6 +1248,7 @@ function routePath(){
  const page=currentPage();
  if(!page)return '';
  const daily=dayContext();
+ if(checklistTarget&&daily&&dayScreen==='form')return page.path+'/'+daily.day+'/checklist';
  return daily&&dayScreen!=='days'?page.path+'/'+daily.day+(dayScreen==='menu'?'':'/'+dayScreen):page.path;
 }
 function caseDocument(){return location.pathname.endsWith('/case.html')}
@@ -1215,7 +1261,7 @@ function finishNavigation(){
  }
  render();
  window.BAMCO_PORTAL?.visit?.(path||'case',window.BAMCO_CASES?.current()?.id);
- window.scrollTo({top:0,behavior:'instant'});
+ scrollToSection();
 }
 function restoreRoute(){
  const path=location.hash.slice(1);
@@ -1227,7 +1273,7 @@ function restoreRoute(){
  }
  if(phases){const match=/^types\/durability\/phases(?:\/([1-9][0-9]*)(?:\/(scores|days))?)?$/.exec(path);if(match){page=pages.get('durability');phase=Number(match[1]||1);if(phase>phaseCount()){phase=1;match[1]=undefined;}section=match[1]?(match[2]==='scores'?'phaseScores':match[2]==='days'?'days':'phase'):'phases'}else if(page?.tab==='durability')section='phases';}
  if(!page){
-   const daily=/^(types\/(?:drive|durability)\/calendar)\/([1-9]\d*)(?:\/(form|route|scores))?$/.exec(path);
+   const daily=/^(types\/(?:drive|durability)\/calendar)\/([1-9]\d*)(?:\/(form|checklist|route|scores))?$/.exec(path);
    if(daily && state.setupComplete){
      const max=daily[1].includes('/drive/')?driveProgram().length:dayCategoryPlan().length;
      day=Number(daily[2]);
@@ -1237,15 +1283,16 @@ function restoreRoute(){
  if(!pageAllowed(page)){page=pages.get('modules');section='days'}
  if(!state.setupComplete&&!page.cards&&!isCaseTool(page.tab)&&!['setup','equipment'].includes(page.tab)){page=pages.get(hasPermission('setup')?'setup':'modules');section='days'}
  activatePage(page);
- dayScreen=section;
+ checklistTarget=section==='checklist';
+ dayScreen=checklistTarget?'form':section;
  if(page.tab==='comprehensive')state.comprehensiveDay=day;
  if(page.tab==='drive')state.driveDay=day;
- if(page.tab==='durability'){state.durDay=day;state.durPhase=section==='menu'||['form','route','scores'].includes(section)?dayCategoryPlan().find(p=>p.day===day)?.phase||1:phase;}
+ if(page.tab==='durability'){state.durDay=day;state.durPhase=dayScreen==='menu'||['form','route','scores'].includes(dayScreen)?dayCategoryPlan().find(p=>p.day===day)?.phase||1:phase;}
  const canonical=routePath();
  if(path!==canonical){const url=new URL(location.href);url.hash=canonical;history.replaceState(null,'',url)}
  render();
  window.BAMCO_PORTAL?.visit?.(canonical||'case',window.BAMCO_CASES?.current()?.id);
- window.scrollTo({top:0,behavior:'instant'});
+ scrollToSection();
 }
 function mayLeaveTool(){
  return !isCaseTool(state.tab)||document.dispatchEvent(new Event('bamco:before-tool-leave',{cancelable:true}));
@@ -1260,6 +1307,7 @@ window.addEventListener('popstate',()=>{
  restoreRoute();
 });
 function activatePage(page){
+ checklistTarget=false;
  const keepFilters=state.tab==='comprehensive'&&page.tab==='comprehensive';
  dashboardModule=page.scope;
  state.tab=page.scope?'results':page.tab;
@@ -1384,7 +1432,10 @@ if(daily&&daily.tab!=='comprehensive'&&dayScreen!=='days'){
  back.addEventListener('click',()=>navigateDay(dayScreen==='menu'?'days':'menu'));
  actions.prepend(back);
 }
-if(state.tab!=='results'&&actions.firstElementChild?.classList.contains('secondary'))actions.firstElementChild.classList.add('case-inner-back');
+if(state.tab!=='results'&&actions.firstElementChild?.classList.contains('secondary')){
+ if(backToProgress())actions.firstElementChild.remove();
+ else actions.firstElementChild.classList.add('case-inner-back');
+}
 const routing=state.tab==='comprehensive'&&dayScreen==='routing',routingHost=byId('comprehensiveRoutingPanel');
 if(routingHost){routingHost.classList.toggle('hidden',!routing);if(routing)window.BAMCO_COMPREHENSIVE_ROUTING?.mount(routingHost,actions);else window.BAMCO_COMPREHENSIVE_ROUTING?.unmount();}
 if(state.tab==='durability'&&dayScreen==='phase')window.BAMCO_PHASE_UI?.actions(actions);else window.BAMCO_PHASE_UI?.unmount();
@@ -1592,7 +1643,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('button');if(!el
  changeTab(el.dataset.moduleDashboard+'Dashboard');return;
 }
 if(el.dataset.open){
- if(isCaseTool(el.dataset.open)&&(el.hidden||el.disabled||state.tab!=='modules'))return;
+ if(isCaseTool(el.dataset.open)&&(el.hidden||el.disabled||(state.tab!=='modules'&&!(el.id==='backModulesBtn'&&backToProgress()))))return;
  changeTab(el.dataset.open);return;
 }
 if(el.dataset.deleteComprehensiveDay){deleteComprehensiveDay(Number(el.dataset.deleteComprehensiveDay));return}
@@ -1648,7 +1699,7 @@ window.BAMCO_ASSESSMENT={
   open(data,onSave,locked,permission=()=>true,type=null,options={}){
     liveScores=!!(options.liveScores&&onSave&&!locked);
     caseType=type||null;startAfterSetup=false;hasPermission=permission;phaseSettingsNotice='';
-    caseGeneration++;draft=null;cloudSave=onSave;readOnly=locked;dayScreen='days';dashboardModule=null;
+    checklistTarget=false;caseGeneration++;draft=null;cloudSave=onSave;readOnly=locked;dayScreen='days';dashboardModule=null;
     document.querySelectorAll('#vehicleForm button,#vehicleForm input,#vehicleForm select').forEach(el=>el.disabled=locked);
     Object.assign(state,{
       config:normalizeConfig(data.config||{},Boolean(data.setupComplete)),
@@ -1712,7 +1763,7 @@ window.BAMCO_ASSESSMENT={
   criterionNames(){return categories.slice()},
   canCheckProgress,
   questionFilters:{scoreOptions,groups:questionGroups},
-  progressSections,excluded,excludeButton,reviewContext,snapshot:workingSnapshot,sourceFields,buildExcelReport,exportFile,reportContext(){return {snapshot:snapshot(),drivePlan:driveProgram(),durabilityPlan:dayCategoryPlan(),categories}},eligibleTests:candidates,currentTests:dayItems,dayQuestionCards(){return scoreContext()?.section==='scores'?dayItems().map(t=>({id:t.id,html:questionCard(t,false,true)})):[]},drivePlan:driveProgram,refresh:render,
+  progressSections,openProgressTarget,excluded,excludeButton,reviewContext,snapshot:workingSnapshot,sourceFields,buildExcelReport,exportFile,reportContext(){return {snapshot:snapshot(),drivePlan:driveProgram(),durabilityPlan:dayCategoryPlan(),categories}},eligibleTests:candidates,currentTests:dayItems,dayQuestionCards(){return scoreContext()?.section==='scores'?dayItems().map(t=>({id:t.id,html:questionCard(t,false,true)})):[]},drivePlan:driveProgram,refresh:render,
   durabilityPlan(){return dayCategoryPlan()},
   phaseState(){return {settingsNotice:phaseSettingsNotice,origins:originOptions(),destinations:destinationOptions(),phaseCount:phaseCount(),active:state.tab==='durability'&&dayScreen==='phase',generation:caseGeneration,snapshot:workingSnapshot(),plan:dayCategoryPlan(),rows:targetRows(),phase:state.durPhase,tests:candidates('durability'),catalog:DB.roadCatalog,readOnly:readOnly||!hasPermission('durability')}},
   openPhase(phase,section='phase'){if(!phases||!Number.isInteger(phase)||phase<1||phase>phaseCount())return;state.durPhase=phase;dayScreen=section;state.category='همه';state.query='';state.page=0;finishNavigation()},

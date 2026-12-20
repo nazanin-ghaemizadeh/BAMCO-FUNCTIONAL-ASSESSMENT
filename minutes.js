@@ -13,7 +13,12 @@ const copy={
  drive:['قابلیت رانندگی','Drivability','驾驶性能'],durability:['دوام','Durability','耐久性'],
  static:['بررسی استاتیک','Static inspection','静态检查'],comprehensive:['ارزیابی جامع','Comprehensive assessment','综合评估'],
  section:['بخش ارزیابی','Assessment','评估项目'],day:['روز','Day','第'],testDay:['روز آزمون','Test day','试验日'],
- phase:['فاز','Phase','阶段'],manual:['شماره روز دیگر','Other day number','其他天数'],
+ phase:['فاز','Phase','阶段'],manual:['افزودن روز','Add day','添加日期'],
+ back:['بازگشت به روزها','Back to days','返回日期列表'],
+ noDate:['بدون تاریخ','No date','无日期'],
+ noFile:['بدون فایل','No files','暂无文件'],
+ noDays:['هنوز روزی برای این بخش ثبت نشده است.','No days recorded for this assessment.','此评估尚未记录日期。'],
+ dailyFiles:['فایل‌های این روز','Files for this day','当天文件'],
  date:['تاریخ شمسی جلسه (اختیاری)','Jalali meeting date (optional)','波斯历会议日期（选填）'],
  pick:['انتخاب فایل','Choose files','选择文件'],drop:['یا فایل‌ها را اینجا رها کنید','or drop files here','或将文件拖放到此处'],
  limit:['PDF، ورد، اکسل یا تصویر · هر فایل تا ۲۰ مگابایت','PDF, Word, Excel or images · 20 MB per file','PDF、Word、Excel 或图片 · 每个文件限 20 MB'],
@@ -22,7 +27,7 @@ const copy={
  file:['فایل','files','个文件'],
  zip:['دانلود همه در ZIP','Download all as ZIP','下载全部 ZIP'],
  download:['دانلود','Download','下载'],remove:['حذف','Delete','删除'],refresh:['به‌روزرسانی','Refresh','刷新'],
- uploaded:['بارگذاری','Uploaded','上传时间'],empty:['هنوز صورت‌جلسه‌ای در این پرونده ثبت نشده است.','This case has no meeting minutes yet.','此档案暂无会议纪要。'],
+ uploaded:['بارگذاری','Uploaded','上传时间'],empty:['هنوز صورت‌جلسه‌ای برای این روز ثبت نشده است.','No minutes uploaded for this day.','当天尚未上传会议纪要。'],
  locked:['پرونده تکمیل شده است. فقط دریافت فایل‌ها امکان‌پذیر است.','Completed case · Downloads only.','档案已完成，仅可下载。'],
  loading:['در حال دریافت فهرست…','Loading files…','正在加载文件…'],receiving:['در حال دریافت فایل…','Downloading…','正在下载…'],
  sending:['در حال بارگذاری','Uploading','正在上传'],packing:['در حال آماده‌سازی ZIP','Creating ZIP','正在创建 ZIP'],
@@ -49,7 +54,26 @@ const mime={
  xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
  jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',heic:'image/heic',heif:'image/heif'
 };
+const fileCount=n=>num(n)+' '+(lang()==='en'&&n===1?'file':t('file'));
+const folderArt=filled=>`<svg class="mn-folder" viewBox="0 0 116 84" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+ <ellipse cx="57" cy="78" rx="33" ry="4" fill="currentColor" opacity=".14" stroke="none"/>
+ <path d="M11 23q7 1 7 8 1-7 8-8-7-1-8-8-1 7-7 8M88 11q5 1 6 6 1-5 6-6-5-1-6-6-1 5-6 6" fill="#ffca68" stroke="none"/>
+ <path d="M23 58V22q0-7 7-7h14l9 8h32q7 0 7 7v29z" fill="var(--mn-folder)"/>
+ <g transform="rotate(7 63 30)">
+  <rect x="39" y="9" width="46" height="51" rx="6" fill="#fff"/>
+  <path d="M40 21V15q0-5 5-5h34q5 0 5 5v6" stroke="none" fill="#ffb5ad"/>
+  <path d="M50 6v8M74 6v8M47 28h20M47 34h30"/>
+ </g>
+ <path d="M16 45q-1-7 7-7h69q8 0 7 7l-4 18q-2 9-10 9H30q-9 0-10-9z" fill="var(--mn-folder)"/>
+ <path d="M24 44h30" stroke="#fff" opacity=".84"/>
+ <g stroke="none" fill="#324860"><circle cx="47" cy="53" r="2.7"/><circle cx="68" cy="53" r="2.7"/>
+ <ellipse cx="42" cy="59" rx="4" ry="2.25" fill="#ff9aa8"/><ellipse cx="73" cy="59" rx="4" ry="2.25" fill="#ff9aa8"/></g>
+ <path d="M54 57q3.5 5 7 0" stroke="#324860"/>
+ ${filled?'<circle cx="93" cy="63" r="13" fill="#e1fff0" stroke="#32967e"/><path d="M87 63l4 4 8-9" stroke="#25896e" stroke-width="3.3"/>':''}
+</svg>`;
 const icons={
+ grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ plus:'M4 12h16M12 4v16',
  minutes:'M8 5H5v16h14V5h-3M9 3h6v4H9zM8 12l1.5 1.5 3-3M14 12h2M8 17h8',
  download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
  upload:'M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5',
@@ -127,10 +151,22 @@ function mount(host,row){
  page.innerHTML=`
  <div class="mn-scroll">
   <section class="mn-templates" aria-label="${t('templates')}">${templates('blank','minutes')}${templates('full','SOP')}</section>
+  <div class="mn-tools"><h3>${label('archive')} <span class="mn-count"></span></h3>
+   <button type="button" class="mn-icon" data-minutes-refresh aria-label="${t('refresh')}" title="${t('refresh')}">${icon('refresh')}</button>
+   <button type="button" class="mn-primary" data-minutes-zip disabled>${icon('zip')}${label('zip')}</button></div>
+  <p class="mn-locked" hidden>${label('locked')}</p>
+  <div class="mn-status" role="status" aria-live="polite"></div>
+  <section class="mn-overview" hidden>
+   <div class="mn-mode" hidden><label id="mnModeLabel">${label('section')}</label><select aria-labelledby="mnModeLabel" data-minutes-mode></select></div>
+   <div class="mn-grid" data-minutes-grid></div>
+   <p class="mn-empty" data-minutes-no-days hidden>${label('noDays')}</p>
+   <button type="button" data-minutes-extra hidden>${icon('plus')}${label('manual')}</button>
+  </section>
+  <section class="mn-detail" hidden>
+   <div class="mn-detail-title"><h3 tabindex="-1"></h3><button type="button" data-minutes-back>${icon('grid')}${label('back')}</button></div>
   <section class="mn-uploader" hidden>
    <h3>${label('add')}</h3>
-   <div class="mn-fields"><div class="mn-mode" hidden><label id="mnModeLabel">${label('section')}</label><select aria-labelledby="mnModeLabel" data-minutes-mode></select></div>
-    <div class="mn-days"><label id="mnDayLabel">${label('testDay')}</label><select aria-labelledby="mnDayLabel" data-minutes-day></select></div>
+   <div class="mn-fields">
     <label class="mn-manual" hidden>${label('testDay')}<input data-minutes-manual maxlength="5" inputmode="numeric" dir="ltr"></label>
     <label>${label('date')}<input data-minutes-date placeholder="${visible('1405/09/28')}" maxlength="10" inputmode="text" dir="ltr"></label>
    </div>
@@ -140,18 +176,16 @@ function mount(host,row){
     <button class="mn-primary" type="button" data-minutes-upload disabled>${label('upload')}</button>
    </div><div class="mn-queue" hidden><span></span><button type="button" data-minutes-clear>${label('clear')}</button></div>
   </section>
-  <p class="mn-locked" hidden>${label('locked')}</p>
-  <div class="mn-status" role="status" aria-live="polite"></div>
-  <section class="mn-library"><div class="mn-tools"><h3>${label('archive')} <span class="mn-count"></span></h3>
-   <button type="button" class="mn-icon" data-minutes-refresh aria-label="${t('refresh')}" title="${t('refresh')}">${icon('refresh')}</button>
-   <button type="button" class="mn-primary" data-minutes-zip disabled>${icon('zip')}${label('zip')}</button></div>
-   <div class="mn-list"></div>
+  <section class="mn-library"><h3>${label('dailyFiles')}</h3><div class="mn-list"></div></section>
   </section>
  </div>`;
- const mode=find('[data-minutes-mode]'),day=find('[data-minutes-day]'),manual=find('[data-minutes-manual]'),date=find('[data-minutes-date]');
+ const mode=find('[data-minutes-mode]'),manual=find('[data-minutes-manual]'),date=find('[data-minutes-date]');
+ const grid=find('[data-minutes-grid]'),extra=find('[data-minutes-extra]'),back=find('[data-minutes-back]');
  const picker=find('[data-minutes-file]'),upload=find('[data-minutes-upload]'),zip=find('[data-minutes-zip]');
  const queue=find('.mn-queue'),target=find('.mn-target'),list=find('.mn-list');
- let files=[],pending=[],busy=false,status='',ready=false,groups=[];
+ // null is the overview, 0 an unnumbered day, otherwise a selected test day.
+ let files=[],pending=[],busy=false,status='',ready=false,groups=[],selected=null;
+ const currentDay=()=>selected||Number(digits(manual.value).trim());
  const writable=()=>live()&&status==='active'&&current()?.status==='active'&&!app.isReadOnly();
  const tell=(text='',error=false)=>{find('.mn-status').textContent=text;find('.mn-status').classList.toggle('mn-error',error)};
  const rpc=async(operation,template)=>{
@@ -162,9 +196,14 @@ function mount(host,row){
  };
  function controls(){
   for(const node of all('button,select,input'))node.disabled=busy;
-  for(const el of [mode,day])el._refreshDropdown?.();
+  mode._refreshDropdown?.();
   const canWrite=writable();
-  find('.mn-uploader').hidden=!canWrite;
+  find('.mn-overview').hidden=!ready||selected!==null;
+  find('.mn-detail').hidden=!ready||selected===null;
+  find('.mn-uploader').hidden=!canWrite||selected===null;
+  find('.mn-manual').hidden=selected!==0;
+  find('.mn-library').hidden=selected===null||!currentDay();
+  extra.hidden=!canWrite;
   find('.mn-locked').hidden=!ready||canWrite;
   zip.disabled=busy||!files.length;
   upload.disabled=busy||!canWrite||!pending.length;
@@ -177,10 +216,66 @@ function mount(host,row){
   try{await task()}catch(e){if(live())tell(t(e?.code==='zip_limit'?'zipLimit':failure),true)}
   finally{if(live()){busy=false;controls()}}
  }
+ function calendar(){
+  const days=new Map();
+  for(const p of groups.find(g=>modeOf(g.tab)===mode.value)?.days||[]){
+   if(Number.isSafeInteger(+p.day)&&+p.day>0)days.set(+p.day,{...p,day:+p.day,date:meetingDate(p.date),count:0});
+  }
+  for(const file of files){
+   if(file.mode!==mode.value)continue;
+   if(!days.has(file.day))days.set(file.day,{day:file.day,count:0});
+   const d=days.get(file.day);
+   d.count++;d.date ||= meetingDate(file.date);
+  }
+  return days;
+ }
+ function selectDay(d){
+  if(busy||!live()||selected!==null||(!d&& !writable()))return;
+  selected=d?.day||0;
+  manual.value='';date.value=d?.date||'';
+  tell();renderArchive();controls();
+  (selected?find('.mn-detail-title h3'):manual).focus();
+ }
+ function renderArchive(){
+  find('.mn-count').textContent=fileCount(files.length);
+  const days=calendar();
+  grid.replaceChildren();
+  if(selected!==null){
+   const d=days.get(selected);
+   const name=selected?dayName(selected):t('manual');
+   find('.mn-detail-title h3').textContent=[name,t(mode.value),d?.phase?t('phase')+' '+num(d.phase):'',d?.route?visible(d.route):'',d?.date].filter(Boolean).join(' · ');
+   renderFiles();return;
+  }
+  list.replaceChildren();
+  find('[data-minutes-no-days]').hidden=!!days.size;
+  const fragment=document.createDocumentFragment();
+  for(const d of [...days.values()].sort((a,b)=>a.day-b.day)){
+   const tile=document.createElement('button');
+   tile.type='button';tile.className='mn-tile';tile.dataset.minutesDay=d.day;
+   tile.dataset.filled=String(d.count>0);
+   tile.innerHTML=folderArt(d.count>0)+'<strong></strong><span class="mn-date"></span><span class="mn-badge"></span>';
+   tile.querySelector('strong').textContent=dayName(d.day);
+   const stamp=tile.querySelector('.mn-date');
+   stamp.textContent=d.date||t('noDate');if(d.date)stamp.dir='ltr';
+   tile.querySelector('.mn-badge').textContent=d.count?fileCount(d.count):t('noFile');
+   tile.onclick=()=>selectDay(d);
+   fragment.append(tile);
+  }
+  grid.append(fragment);
+ }
+ extra.onclick=()=>selectDay(null);
+ back.onclick=()=>{
+  if(busy||!live()||pending.length&&!window.confirm(t('leave')))return;
+  const previous=selected;
+  pending=[];selected=null;manual.value='';date.value='';
+  tell();renderArchive();controls();
+  (find('[data-minutes-day="'+previous+'"]')||(!extra.hidden&&extra)||find('[data-minutes-refresh]')).focus();
+ };
  function renderFiles(){
-  list.replaceChildren();find('.mn-count').textContent=num(files.length)+' '+t('file');
-  if(!files.length){const p=document.createElement('p');p.className='mn-empty';p.textContent=t('empty');list.append(p);return}
-  for(const item of files){
+  const daily=files.filter(item=>item.mode===mode.value&&item.day===currentDay());
+  list.replaceChildren();
+  if(!daily.length){const p=document.createElement('p');p.className='mn-empty';p.textContent=t('empty');list.append(p);return}
+  for(const item of daily){
    const el=document.createElement('article');el.className='mn-record';
    const label=dayName(item.day);
    el.innerHTML=`<span class="mn-day">${label}</span><div class="mn-info"><bdi></bdi><small></small></div>
@@ -200,46 +295,32 @@ function mount(host,row){
    list.append(el);
   }
  }
- function updateDate(){
-  const group=groups.find(g=>modeOf(g.tab)===mode.value),d=group?.days.find(p=>String(p.day)===day.value);
-  date.value=meetingDate(d?.date);
-  find('.mn-manual').hidden=day.value!=='manual';
-  if(!find('.mn-manual').hidden)manual.value='';
- }
- const dayLabel=p=>[dayName(p.day),p.phase?t('phase')+' '+num(p.phase):'',p.route?visible(p.route):''].filter(Boolean).join(' · ');
- function updateDays(){
-  const group=groups.find(g=>modeOf(g.tab)===mode.value);
-  day.replaceChildren();
-  for(const p of group?.days||[])day.add(new Option(dayLabel(p),String(p.day)));
-  const hasPlan=day.length>0;
-  day.add(new Option(t('manual'),'manual'));
-  find('.mn-days').hidden=!hasPlan;
-  day._refreshDropdown?.();updateDate();
- }
  async function refresh(){
   const data=await rpc('list');
   if(!Array.isArray(data.files))throw Error('Invalid listing');
   status=data.status;
   files=data.files.map(item=>unpack(item,id)).sort((a,b)=>a.mode.localeCompare(b.mode)||a.day-b.day||String(b.created_at).localeCompare(String(a.created_at)));
-  if(!mode.options.length&&writable()){
+  if(!mode.options.length){
    groups=app.progressSections().filter(g=>modes.includes(modeOf(g.tab))&&(!data.kind||modeOf(g.tab)===data.kind));
    if(!groups.length&&modes.includes(data.kind))groups=[{tab:data.kind,days:[]}];
+   for(const file of files)if(!groups.some(g=>modeOf(g.tab)===file.mode))groups.push({tab:file.mode,days:[]});
    if(!groups.length)throw Error('Missing assessment');
    for(const g of groups)mode.add(new Option(t(modeOf(g.tab)),modeOf(g.tab)));
    find('.mn-mode').hidden=groups.length===1;
-   updateDays();window.BAMCO_DROPDOWNS?.(find('.mn-fields'));
+   window.BAMCO_DROPDOWNS?.(find('.mn-mode'));
   }
   ready=true;
   pending=pending.filter(p=>!files.some(f=>f.path===p.path&&f.size===p.file.size));
-  renderFiles();
+  renderArchive();
  }
- mode.onchange=updateDays;day.onchange=updateDate;
+ mode.onchange=()=>{if(selected===null){tell();renderArchive()}};
  for(const field of [manual,date])field.oninput=()=>{
   const at=field.selectionStart,next=visible(field.value);
   if(field.value!==next){field.value=next;field.setSelectionRange(at,at)}
+  if(field===manual){renderFiles();find('.mn-library').hidden=!currentDay()}
  };
  function selectFiles(batch){
-  if(!batch.length||busy||!writable())return;
+  if(!batch.length||busy||selected===null||!writable())return;
   const items=[];
   for(const file of batch){
    const name=safeLeaf(file.name),ext=name.split('.').pop().toLowerCase();
@@ -258,7 +339,7 @@ function mount(host,row){
  target.ondrop=e=>{e.preventDefault();target.classList.remove('mn-over');selectFiles([...e.dataTransfer.files])};
  upload.onclick=()=>{
   if(!pending.length||!writable()||busy)return;
-  const dayNo=digits(day.value==='manual'?manual.value:day.value).trim();
+  const dayNo=digits(selected||manual.value).trim();
   if(!/^[1-9][0-9]{0,4}$/.test(dayNo)){tell(t('invalidDay'),true);manual.focus();return}
   const when=dateKey(date.value);if(!when){tell(t('invalidDate'),true);date.focus();return}
   const folder=[id,mode.value,dayNo,when].join('/');
@@ -277,6 +358,7 @@ function mount(host,row){
    if(!live())return;
    await refresh();
    if(pending.length||(failed&&!files.some(item=>item.path===batch.at(-1)?.path)))throw Error('Unconfirmed upload');
+   if(!selected){selected=+dayNo;renderArchive()}
    tell(t('success'));
   },'partial');
  };
@@ -324,9 +406,7 @@ function mount(host,row){
   date.placeholder=visible('1405/09/28');
   for(const field of [manual,date])field.value=visible(digits(field.value));
   for(const option of mode.options)option.textContent=t(option.value);
-  const plan=groups.find(g=>modeOf(g.tab)===mode.value)?.days;
-  for(const option of day.options)option.textContent=option.value==='manual'?t('manual'):dayLabel(plan[option.index]);
-  if(ready)renderFiles();
+  if(ready)renderArchive();
   controls();
  };
  active.hasPending=()=>pending.length>0;

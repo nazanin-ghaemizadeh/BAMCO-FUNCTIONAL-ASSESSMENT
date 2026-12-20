@@ -216,14 +216,30 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   const data={setupComplete:true,records,missions:{'drive:1':{dailyInfoSavedAt:'saved',preDrive:{reviewed},customTests:[{id:'custom',score:4}]}}};
   app.open(data,()=>{},true,()=>true,'drive');
   click('#caseProgress');
-  const first=find('tr[data-day-progress="1"]');
+  const first=find('article[data-day-progress="1"]');
   assert.equal(first.dataset.done,'true');
-  assert.equal(first.querySelector('td:last-child progress').value,items.length+1);
-  click('#cpRemaining');assert(first.hidden);assert(!find('tr[data-day-progress="2"]').hidden);
+  assert.equal(first.querySelector('[data-cp-open="scores"] progress').value,items.length+1);
+  assert.equal(first.querySelector('[data-cp-open="check"] progress').value,71);
+  assert.equal(first.querySelectorAll('button[data-cp-open]').length,4);
+  click('#cpRemaining');assert(first.hidden);assert(!find('article[data-day-progress="2"]').hidden);
   assert(find('#caseToolPage > section#caseProgressDialog'));click('#backModulesBtn');
   delete data.records['drive:1:'+items[0].id];
   app.open(data,()=>{},true,()=>true,'drive');
-  click('#caseProgress');assert.equal(find('tr[data-day-progress="1"] td:last-child progress').value,items.length);
+  click('#caseProgress');assert.equal(find('article[data-day-progress="1"] [data-cp-open="scores"] progress').value,items.length);
+  let scrolled;
+  w.HTMLElement.prototype.scrollIntoView=function(){scrolled=this};
+  click('[data-day-progress="2"] [data-cp-open="check"]');
+  assert.equal(app.dayContext().key,'drive:2');assert.equal(app.dayContext().section,'form');
+  assert.equal(scrolled,find('#bamco-day-form #preDriveTitle'));
+  for(const [action,section] of [['day','menu'],['report','form'],['scores','scores']]){
+   app.open(data,()=>{},true,()=>true,'drive');click('#caseProgress');
+   click('[data-day-progress="1"] [data-cp-open="'+action+'"]');
+   assert.equal(app.dayContext().key,'drive:1');assert.equal(app.dayContext().section,section);
+  }
+  app.open(data,()=>{},true,k=>k==='results','drive');click('#caseProgress');
+  assert(find('[data-cp-open="day"]').disabled);
+  assert.equal(app.openProgressTarget('drive','report',1),false);
+  assert.equal(d.body.dataset.view,'caseProgress');
   app.home();assert(!id('caseProgressDialog'));
   assert.deepEqual(errors,[]);w.close();
   process.stdout.write('PASS daily form: 71 items, draft/full saves, comments, Persian display, fuel precision, simulation flags, reopen, read-only, isolation, toolbar and styled Excel.\n');

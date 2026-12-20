@@ -11,6 +11,7 @@ const technicalReview = {at:entry.created_at,language:'fa',prompt:'Saved prompt'
 const settings = snapshot => snapshot.missions['results:general'];
 const panel = '[data-alignment-panel]';
 const run = '[data-alignment-run]';
+const exportReview = '[data-review-excel=alignment]';
 const finding = panel+' [data-verdict=conflict]';
 const tick = () => new Promise(resolve => setTimeout(resolve,5));
 async function until(test) {
@@ -53,6 +54,7 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     }
     calls.push(request);
     const status=await new Promise(resolve=>{respond=resolve});
+    if(status===502)return Response.json({error:'invalid_model_response',reason:'citation'},{status});
     if(status!==200)return Response.json({ok:false,error:'analysis_failed'},{status});
     if(multi){
       const ids=JSON.parse(request.body).evidence.tests;
@@ -129,6 +131,7 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     assert(!find(panel).textContent.includes('مشاهده نظر خبره'));
     assert.equal(find(panel+' .report-actions').querySelectorAll('button').length,1);
     assert(!find(panel+' em'));
+    assert(!find(exportReview));
     find(run).click();
     await until(()=>calls.length===1);
     find(run)?.click();
@@ -153,6 +156,7 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     assert.deepEqual(settings(first).technicalReview,technicalReview);
     assert.equal(Object.keys(settings(first).alignmentReviews).length,1);
     assert(find('.ea-reviewed-at')?.textContent.trim());
+    assert.equal(find(exportReview).textContent,'خروجی اکسل');
     assert(!find('.ea-stale'));
     assert(!find('#unsafe'),'Model output may not inject markup');
     assert.match(result().textContent,/[۷7]/);
@@ -173,10 +177,12 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     const {find,calls,saves}=second;
     await until(()=>find(finding)&&!find(run).disabled);
     assert(find(finding).textContent.includes(opinion));
+    assert(find(exportReview));
     assert(!find('#unsafe')&&!find(finding+' em'));
     assert(!find('.ea-stale'));
     assert.equal(calls.length,0);
     second.choose(1);
+    assert(!find(exportReview));
     assert(!find(finding),'The other opinion has not been analysed yet');
     assert.equal(saves.length,0);
     find(run).click();
@@ -198,6 +204,7 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     assert(find(finding).textContent.includes(other.body));
     reopened.choose(0);
     assert(find(finding).textContent.includes(opinion));
+    assert(find(exportReview));
     assert.equal(calls.length,0);
     assert.equal(saves.length,0);
     find(run).click();
@@ -215,6 +222,25 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     assert.equal(edited.calls.length,0);
     assert.equal(edited.saves.length,0);
   }finally{edited.close()}
+
+  const subset=structuredClone(first);
+  const review=Object.values(settings(subset).alignmentReviews)[0];
+  const savedClaim=review.report.claims[0];
+  savedClaim.verdict='aligned';savedClaim.supports=savedClaim.opposes;savedClaim.opposes=[];
+  review.report.issues={claims:true,omissions:true};
+  const partial=await open({snapshot:subset});
+  try{
+    await until(()=>partial.find(exportReview)&&!partial.find(run).disabled);
+    assert.match(partial.find('.ea-verification').textContent,/شواهد.*ضعف/);
+    assert(!partial.find('.ea-results').textContent.includes('همهٔ موارد با نمرات منطبق‌اند'));
+    partial.find(run).click();
+    await until(()=>partial.calls.length===1);
+    partial.respond(502);
+    await until(()=>!partial.find(run).disabled);
+    assert.match(partial.find('.ea-status').textContent,/ارجاع/);
+    assert(partial.find(exportReview),'failed analysis must not remove last valid download');
+    assert.equal(partial.saves.length,0);
+  }finally{partial.close()}
 
   const rescored=structuredClone(first);
   rescored.records['drive:7:CR-0457'].score=9;

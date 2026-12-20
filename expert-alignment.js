@@ -20,7 +20,12 @@
   provisional:['ارزیابی هنوز کامل نشده است.','Assessment in progress.','评估尚未完成。'],
   failure:['دریافت نظر خبره ممکن نشد.','Could not load the expert opinion.','无法加载专家意见。'],
   changed:['نظر یا نمرات تغییر کرده است. بررسی را دوباره اجرا کنید.','The opinion or scores changed. Run a new check.','意见或评分有更新，请重新核对。'],
-  failedCheck:['امکان تأیید شواهد پاسخ نبود. بررسی را دوباره اجرا کنید.','The evidence in the response could not be verified. Please retry.','无法核实答复中的证据，请重试。'],
+  incomplete:['پاسخ تحلیل کامل دریافت نشد. دوباره تلاش کنید.','The review was incomplete. Please retry.','分析结果不完整，请重试。'],
+  verification:['برای بخشی از نظر، نقل‌قول یا شواهد قابل تأیید نبود. از این بخش برای تأیید یا رد نظر استفاده نشده است.','Some statements or citations could not be verified and were not used to confirm or contradict the opinion.','部分引文或证据无法核实，未据此判断意见是否一致。'],
+  skippedWeakness:['برخی ضعف‌های پیشنهادی شواهد معتبر نداشتند و در فهرست نیامده‌اند.','Potential omissions without verifiable evidence were excluded.','部分未提及的弱项因证据无法核实而未列出。'],
+  failedCheck:['هیچ گزاره‌ای از پاسخ جدید قابل تأیید نبود. این پاسخ ذخیره نشد.','No claim in the new response could be verified. It was not saved.','新回复中没有可核实的陈述，未保存此回复。'],
+  failedQuote:['نقل‌قول‌های پاسخ در متن نظر خبره پیدا نشدند. پاسخ جدید ذخیره نشد.','Quotes could not be matched to the opinion. The new response was not saved.','无法在原始意见中找到引文，未保存本次回复。'],
+  failedEvidence:['ارجاع‌های پاسخ با نمرات ثبت‌شده قابل تطبیق نبودند. پاسخ جدید ذخیره نشد.','Citations could not be matched to valid scores. The new response was not saved.','引用与记录的有效评分不匹配，未保存本次回复。'],
   loading:['در حال دریافت نظرها…','Loading opinions…','正在加载意见…'],
   busy:['در حال بررسی بندهای نظر و نمرات مرتبط…','Checking each claim against the scores…','正在逐条核对意见与评分…'],
   info:['با شروع بررسی، نظر انتخابی، نمرات، مشخصات آزمون‌ها و یادداشت‌ها به OpenAI ارسال می‌شود. نتیجه در پرونده فعال ذخیره می‌شود.','Starting the review sends the selected opinion, scores, test details and notes to OpenAI. Results are saved in the active case.','开始后，会将所选意见、评分、测试信息及备注发送至 OpenAI。核对结果保存在活动档案中。'],
@@ -181,7 +186,7 @@
   const {w,n}=ctx;
   const area=el('section',null,'ea-results');
   const counts=Object.fromEntries(verdicts.map(v=>[v,report.claims.filter(c=>c.verdict===v).length]));
-  const overall=counts.conflict?'conflicts':counts.partial?'mixed':counts.insufficient?(counts.aligned?'unconfirmed':'none'):'agrees';
+  const overall=counts.conflict?'conflicts':counts.partial?'mixed':(counts.insufficient||report.issues?.claims)?(counts.aligned?'unconfirmed':'none'):'agrees';
   const title=el('div',null,'ea-title');
   title.append(el('h3',w('heading')),el('span',n(report.claims.length)+' '+w('total')));
   const description=el('p',w(overall)+(ctx.provisional?' '+w('provisional'):''));
@@ -308,10 +313,14 @@
    output.replaceChildren();
    if(previous){
     const {entry,refs:savedRefs}=previous;
-    const time=el('time',date.format(new Date(entry.at)));time.dateTime=entry.at;
-    const caption=el('div',null,'ea-reviewed-at');
-    caption.append(el('strong',t('lastAnalysis')),time);output.append(caption);
-    if(entry.stamp!==stamp)output.append(el('p',w('stale'),'ea-stale'));
+    const op=entries[index],stale=entry.stamp!==stamp?w('stale'):'';
+    const issues=entry.report.issues;
+    const notice=[issues?.claims&&w('verification'),issues?.omissions&&w('skippedWeakness')].filter(Boolean).join(' ');
+    output.append(ctx.reviewCaption('alignment',entry,{
+     stale,notice,author:op.author,opinionAt:date.format(new Date(op.created_at))
+    }));
+    if(stale)output.append(el('p',stale,'ea-stale'));
+    if(notice)output.append(el('p',notice,'ea-stale ea-verification'));
     if(readOnly&&state.temporary.has(storageKey(entries[index])))output.append(el('p',w('temporary'),'ea-stale'));
     output.append(results(entry.report,savedRefs,{...ctx,w,provisional:entry.provisional}));
    }
@@ -329,6 +338,10 @@
     const response=await fetch(endpoint,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
      body:payload,signal:AbortSignal.timeout(155000)});
     const data=await response.json();
+    if(data.error==='invalid_model_response'){
+     if(data.reason==='quote')throw Error('quote_mismatch');
+     if(data.reason==='citation'||data.reason==='unscored')throw Error('citation_mismatch');
+    }
     if(!response.ok||!data.ok)throw Error(data.openaiCode||data.error||'analysisFailed');
     if(!valid(data.report,refs))throw Error('invalid_model_response');
     if(!sameSession()||states.get(view)!==state)return;
@@ -343,7 +356,8 @@
    }catch(error){
     const code=error.name==='TimeoutError'?'openai_timeout':error.message;
     state.message=({payload_too_large:'analysisLarge',insufficient_quota:'apiQuota',openai_key_missing:'apiMissing',
-     openai_timeout:'apiTimeout',opinion_changed:'changed',invalid_model_response:'failedCheck'})[code]||'analysisFailed';
+     openai_timeout:'apiTimeout',opinion_changed:'changed',incomplete_response:'incomplete',
+     quote_mismatch:'failedQuote',citation_mismatch:'failedEvidence',invalid_model_response:'failedCheck'})[code]||'analysisFailed';
     if(code==='opinion_changed'&&live())return mount(host,ctx);
    }finally{
     state.pending=false;state.repaint();

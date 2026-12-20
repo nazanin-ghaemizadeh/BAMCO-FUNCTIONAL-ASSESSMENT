@@ -1,6 +1,7 @@
 (function(){
 const text={
  scoreExcel:['خروجی اکسل','Export scores to Excel','导出评分表'],
+ reviewExcel:['خروجی اکسل','Export to Excel','导出 Excel'],
  scoreExcelWait:['در حال ساخت اکسل…','Preparing workbook…','正在生成表格…'],
  scoreExcelFailed:['ساخت فایل اکسل انجام نشد. دوباره تلاش کنید.','Could not create the workbook. Please retry.','无法生成表格，请重试。'],
  scoreExcelTitle:['نمرات و محاسبات','Scores and calculations','评分与计算'],

@@ -394,6 +394,8 @@ checkMeters('.rd-meter-compare',w.BAMCO_DASHBOARD.pdfData().blocks.find(b=>b.met
 assert(d.querySelector('[data-report-chart="comparison-criterion-columns"]'));assert.equal(d.querySelectorAll('[data-report-chart="comparison-radar-separate"]').length,2);click('[data-radar-mode="overlap"]');assert(d.querySelector('[data-report-chart="comparison-radar-overlay"]'));assert.equal(w.BAMCO_DASHBOARD.exportCharts().length,7);click('button[data-compare-detail]');assert(d.querySelector('[data-report-chart="comparison-test-columns"]'));assert(w.BAMCO_DASHBOARD.exportCharts().some(c=>c.svg.includes('comparison-test-columns')));click('[data-compare-back]');
 click('[data-report-tab="technical"]');assert(!d.querySelector('a[href="https://chatgpt.com/"]'));
 assert.equal(d.querySelectorAll('.report-content button').length,1);
+const reviewExcel='[data-review-excel=technical]';
+assert(!d.querySelector(reviewExcel),'Do not offer a workbook until the review exists');
 assert(d.querySelector('.rd-studio use[href="#rd-art-technical"]'));
 assert.equal(d.querySelector('[data-ai-run]').textContent,'تحلیل');const payload=w.BAMCO_DASHBOARD.analysisPayload();assert.equal(payload.version,4);assert(!JSON.stringify(payload).includes('ARCHIVED'));assert.equal(payload.criteria.flatMap(c=>c.subgroups.flatMap(s=>s.items)).length,7);assert.equal(payload.photos.length,2);assert.equal(payload.photos[0].src,oldPhoto);assert(payload.dailyForms.some(day=>day.fields.some(f=>f.value==='FORM NOTE')));assert(payload.dailyForms.some(day=>day.checklist.some(f=>f.value==='INSPECTION NOTE')));assert(payload.vehicle.specifications.length);assert(!payload.criteria.some(c=>c.subgroups.some(sub=>sub.items.some(e=>e.route==='rural'))));assert(!w.BAMCO_DASHBOARD.validReport({suggestions:[]}));
 const report={suggestions:Array.from({length:5},(_,i)=>({improvementOpportunity:'Opportunity '+i,linkedResultsReasoning:'Evidence',probableCauses:['Possible'],diagnosticTest:'Diagnostic',correctiveActionIfConfirmed:'Conditional'}))};
@@ -401,7 +403,17 @@ w.fetch=async(url,options)=>{assert(url.endsWith('/vehicle-technical-review'));a
 await tick();assert(!d.querySelector('[data-ai-run]').disabled);click('[data-ai-run]');await tick();assert(saved.missions['results:general'].technicalReview);assert.equal(saved.missions['results:general'].technicalReview.prompt,'Analyse recorded answers.');assert(!d.querySelector('[data-ai-export]'));
 assert.equal(d.querySelector('.report-content .result-table tbody').rows.length,5);
 assert(!JSON.stringify(w.BAMCO_DASHBOARD.pdfData()).includes('Analyse recorded answers.'),'Saved prompts remain in the editor only');
-assert.equal(d.querySelectorAll('.report-content button').length,1);
+assert.equal(d.querySelectorAll('.report-content button').length,2);
+assert.equal(d.querySelector(reviewExcel).textContent,'خروجی اکسل');
+
+// A failed local Excel load should keep the result and allow a fresh download.
+const oldExcel=w.BAMCO_EXCEL;
+w.BAMCO_EXCEL={load:async()=>{throw Error('offline')}};
+click(reviewExcel);await tick();
+assert.match(d.querySelector('.rd-review-caption [role=status]').textContent,/اکسل/);
+assert(!d.querySelector(reviewExcel).disabled);
+assert.equal(d.querySelector('.report-content .result-table tbody').rows.length,5);
+w.BAMCO_EXCEL=oldExcel;
 // Replace the cover without deleting prior photos or including them as extra pages.
 click('[data-report-tab="overview"]');
 const newPhoto='data:image/jpeg;base64,Qw==',upload=d.querySelector('[data-report-photo]');
@@ -424,7 +436,9 @@ assert.equal(w.BAMCO_DASHBOARD.pdfData().pictures[0][1],newPhoto);
 api.open(source,()=>{throw Error('readonly write')},true);click('[data-open="results"]');assert(!d.querySelector('[data-report-photo]'));assert(d.querySelector('.rd-preview img'));click('[data-report-tab="technical"]');click('[data-ai-run]');await tick();assert(!d.querySelector('[data-ai-export]'));
 assert.equal(d.querySelector('.report-content .result-table tbody').rows.length,5);
 assert(!JSON.stringify(w.BAMCO_DASHBOARD.pdfData()).includes('Analyse recorded answers.'),'Saved prompts remain in the editor only');
-assert.equal(d.querySelectorAll('.report-content button').length,1);click('[data-report-tab="feedback"]');assert(!d.querySelector('#reportDetailsForm'));assert(dailyNotes().includes('FORM NOTE'));assert(testNotes().includes('KEEP USER TEXT'));
+assert.equal(d.querySelectorAll('.report-content button').length,2);
+assert.equal(d.querySelector(reviewExcel).textContent,'خروجی اکسل');
+click('[data-report-tab="feedback"]');assert(!d.querySelector('#reportDetailsForm'));assert(dailyNotes().includes('FORM NOTE'));assert(testNotes().includes('KEEP USER TEXT'));
 // Late comparison responses must not cross assessment boundaries.
 let resolve;w.BAMCO_CASES.listCompleted=()=>new Promise(r=>resolve=r);click('[data-report-tab="compare"]');click('[data-case-refresh]');await tick();current='C';api.open(source,()=>{},false);click('[data-open="results"]');resolve([{id:'LEAK',title:'OLD CASE'}]);await tick();click('[data-report-tab="compare"]');assert(!d.querySelector('[data-compare-id="LEAK"]'));resolve([]);await tick();
 // All new screens translate, while user-supplied notes remain untouched.

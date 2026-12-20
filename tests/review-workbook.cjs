@@ -1,0 +1,67 @@
+'use strict';
+const assert=require('node:assert/strict');
+const ExcelJS=require('../vendor/exceljs.min.js');
+global.window={};
+require('../review-workbook.js');
+const {build}=window.BAMCO_REVIEW_WORKBOOK;
+const base={language:'fa',title:'خودرو',section:'آزمون دوام',at:'۱۴۰۵/۰۹/۲۹'};
+const values=ws=>ws.getSheetValues().flat().filter(x=>x!=null);
+async function exportAndRead(data){
+ const book=build(ExcelJS,{...base,...data}),copy=new ExcelJS.Workbook();
+ await copy.xlsx.load(await book.xlsx.writeBuffer());
+ for(const ws of copy.worksheets){
+  assert(ws.getCell('A1').isMerged);
+  assert.equal(ws.views[0].state,'frozen');
+  assert.equal(ws.views[0].rightToLeft,book.worksheets[0].views[0].rightToLeft);
+  assert.equal(ws.autoFilter,undefined);
+  ws.eachRow(row=>{
+   assert(row.height<=409);
+   row.eachCell(c=>assert.equal(c.formula,undefined));
+  });
+ }
+ return copy.worksheets;
+}
+(async()=>{
+ const suggestion={improvementOpportunity:'=1+2',linkedResultsReasoning:'شواهد',probableCauses:['علت ۱','علت ۲'],
+  diagnosticTest:'آزمون',correctiveActionIfConfirmed:'اصلاح',relatedStandards:'استاندارد',
+  standardSources:[{title:'عنوان منبع',url:'https://example.test/a'}]};
+ const [technical]=await exportAndRead({kind:'technical',report:{suggestions:Array(5).fill(suggestion)}});
+ assert.equal(technical.getCell('A1').font.name,'B Nazanin');
+ assert.equal(technical.views[0].rightToLeft,true);
+ assert.equal(technical.rowCount,technical.views[0].ySplit+5);
+ assert.equal(technical.lastRow.getCell(2).value,'=1+2');
+ assert.match(technical.lastRow.getCell(4).text,/علت ۱.*\n.*علت ۲/);
+ assert.equal(technical.lastRow.getCell(8).text,'عنوان منبع\nhttps://example.test/a');
+
+ const note='نظر کارشناس\n'.repeat(650);
+ const data={kind:'alignment',author:'خبره',opinionAt:'۱۴۰۵/۰۹/۲۸',stale:'داده‌ها تغییر کرده‌اند',notice:'پاسخ کامل نیست',provisional:true,
+  report:{claims:[
+   {quote:'پاسخ مناسب بود',verdict:'partial',reason:'افت موردی',question:'کدام روز؟',supports:['T8.1','T8.3'],opposes:['T8.2']},
+   {quote:'بهبود یابد',verdict:'insufficient',reason:'پیشنهاد',question:'چگونه؟',supports:[],opposes:[]}
+  ],omissions:[{reason:'افت ثبت‌شده',refs:['T8.2']}]},
+  tests:[{section:'durability',criterion:'شاخص',subcriterion:'زیرشاخص',title:'آزمون',citations:[
+   ['T8.1',{score:9,day:1,phase:1,checkpoint:50,road:'شهری',note:'=1+2'}],
+   ['T8.2',{score:2,day:2,phase:2,checkpoint:100,road:'شهری',note:'یادداشت'}],
+   ['T8.3',{score:null,note}]
+  ]}]};
+ const [claims,evidence,omitted]=await exportAndRead(data);
+ assert.deepEqual([claims.name,evidence.name,omitted.name],['نتیجه تطبیق','شواهد آزمون‌ها','ضعف‌های ذکرنشده']);
+ assert(values(claims).includes('تا حدی منطبق')&&values(claims).includes('کدام روز؟')&&values(claims).includes('شواهد ناکافی'));
+ assert(values(claims).some(v=>String(v).includes(data.stale)));
+ assert(values(claims).some(v=>String(v).includes(data.notice)));
+ const rows=evidence.getSheetValues().slice(evidence.views[0].ySplit+1);
+ assert.equal(rows[0][9],.5);
+ assert.equal(rows[0][12],'=1+2');
+ assert.equal(rows.slice(1,-1).map(r=>r[12]).join(''),note);
+ assert.deepEqual(rows.map(r=>r[11]).filter(Number.isFinite),[9,2]);
+ assert.equal(rows.at(-1)[2],'مخالف');
+ assert.equal(omitted.lastRow.getCell(2).value,'افت ثبت‌شده');
+ assert.equal(omitted.lastRow.getCell(11).value,2);
+ assert(!values(evidence).some(v=>String(v).includes('T8.')));
+ for(const language of ['zh','en']){
+  const [results]=await exportAndRead({...data,language,tests:[],report:{claims:data.report.claims.slice(1),omissions:[]}});
+  assert.equal(results.views[0].rightToLeft,false);
+  assert.equal(results.name,language==='zh'?'核对结果':'Review results');
+ }
+ console.log('PASS AI workbook exports: technical, alignment, omissions, snapshot scores, multilingual labels and literal text.');
+})().catch(err=>{console.error(err);process.exitCode=1});

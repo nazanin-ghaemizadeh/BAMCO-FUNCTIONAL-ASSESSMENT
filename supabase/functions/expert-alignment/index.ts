@@ -36,12 +36,13 @@ quote must be a short, contiguous, verbatim substring of opinion in its original
 verdict is aligned (منطبق), partial (تا حدی منطبق), conflict (مغایر), or insufficient (شواهد ناکافی).
 Write concise reason and question fields in ${target}.
 Use one specific, neutral follow-up question for each non-aligned claim. For aligned claims use an empty question.
-Put evidence references in supports and opposes only. Each reference is the test id, a dot, and the ONE-BASED
-position within that test's observations array (T3.2 means the second observation of T3, regardless of day).
+Cite observations by copying the exact ref field from the corresponding observation into supports, opposes
+or omission refs. Never calculate an ID from a day, phase, score, or position. Never cite a test ID by itself.
 Use ASCII digits. Do not repeat references within a claim. Use [] for an absent side. Cite at least one scored
 observation supporting aligned or opposing conflict. Partial needs at least one scored observation. Notes with
 score=null are context only. For insufficient explain what is missing. Return omissions only for important unmentioned
-weaknesses, with at least one reference to a score below 4 in refs, or [] if none. Do not invent references.`;
+weaknesses. For each omission, refs must contain a ref with score < 4. If there are none return omissions: [].
+Do not paraphrase, combine disjoint text, change digits or insert ellipses into quotes. Do not invent references.`;
 }
 
 // Keep the same heh normalization as the dashboard's expert-opinion reader.
@@ -80,7 +81,8 @@ function parse(raw: any) {
         !Array.isArray(t.observations) || !t.observations.length) throw Error("invalid_payload");
     const observations = t.observations.map((o: any, j: number) => {
       const score = o.score === null ? null : numberIn(o.score, 1, 10);
-      const item: Record<string, unknown> = {score};
+      const ref = t.id + "." + (j + 1);
+      const item: Record<string, unknown> = {ref, score};
       if (o.note != null) item.note = field(o.note, 12000);
       if (score === null && !o.note?.trim()) throw Error("invalid_payload");
       if (o.road != null) item.road = field(o.road, 500);
@@ -90,7 +92,7 @@ function parse(raw: any) {
         item[key] = o[key];
       }
       if (o.checkpoint != null) item.checkpoint = numberIn(o.checkpoint, 0, 100);
-      refs.set(t.id + "." + (j + 1), score);
+      refs.set(ref, score);
       return item;
     });
     return {
@@ -104,63 +106,123 @@ function parse(raw: any) {
   return {language, caseId, opinion, refs, input};
 }
 
-// If the model skipped an explicit list item, surface the gap rather than
-// declaring full agreement based only on the subset it happened to return.
-function coverList(report: any, opinion: string, language: string) {
-  const marker = /^\s*(?:[•●▪◦*–—-]|[0-9۰-۹٠-٩]+[.)،-])\s*(.+)$/u;
-  const quotes = report.claims.map((c:any) => normalized(c.quote));
+// No fuzzy matching: allow only orthographic variants and always display the
+// original span. This normalization is never used for case authorization.
+const asciiDigits = (s: string) => s.replace(/[۰-۹٠-٩]/gu, c => String(c.charCodeAt(0) & 15));
+function quoteIndex(text: string) {
+  let key = "";
+  const offsets: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    let c = text[i];
+    if (/[\s\u200c]/u.test(c)) {
+      if (key.endsWith(" ")) continue;
+      c = " ";
+    }
+    offsets.push(i);
+    key += c;
+  }
+  offsets.push(text.length);
+  return {key:asciiDigits(key).replace(/ي/g,"ی").replace(/ك/g,"ک"), offsets};
+}
+function sourceQuote(value: unknown, opinion: string, index: ReturnType<typeof quoteIndex>) {
+  const quote = field(value,4000,true).trim();
+  if (!/[\p{L}\p{N}]/u.test(quote)) throw Error("quote");
+  if (opinion.includes(quote)) return quote;
+  const bare = quote.replace(/^(?:«(.+)»|“(.+)”|"(.+)")$/su,"$1$2$3").trim();
+  const key = quoteIndex(bare).key;
+  const start = index.key.indexOf(key);
+  if (start < 0) throw Error("quote");
+  return opinion.slice(index.offsets[start],index.offsets[start + key.length]);
+}
+
+function unverified(quote: string, language: string) {
   const fa = language === "fa", zh = language === "zh";
+  return {
+    quote, verdict:"insufficient", supports:[], opposes:[],
+    reason:fa ? "برای این بند در پاسخ تحلیلی شاهد قابل بررسی ارائه نشد." :
+      zh ? "分析结果未提供此条目的可核实证据。" : "The analysis provided no verifiable evidence for this item.",
+    question:fa ? "این بند به کدام آزمون و نوبت ارزیابی مربوط است؟" :
+      zh ? "此项对应哪项测试和哪次评估？" : "Which test and observation does this statement refer to?"
+  };
+}
+
+// A missed bullet cannot support a conclusion of full agreement.
+function coverList(claims: any[], opinion: string, language: string) {
+  const marker = /^\s*(?:[•●▪◦*–—-]|[0-9۰-۹٠-٩]+[.)،-])\s*(.+)$/u;
+  const quotes = claims.map(c => normalized(c.quote));
   for (const line of opinion.split(/\r?\n/)) {
     const item = line.match(marker)?.[1]?.trim();
     if (!item || !/[\p{L}\p{N}]/u.test(item) || /[:：]$/u.test(item)) continue;
     const value = normalized(item);
-    if (quotes.some((q:string) => value.includes(q) || q.includes(value))) continue;
-    report.claims.push({
-      quote:item, verdict:"insufficient", supports:[], opposes:[],
-      reason:fa ? "برای این بند در پاسخ تحلیلی شاهد قابل بررسی ارائه نشد." :
-        zh ? "分析结果未提供此条目的可核实证据。" : "The analysis provided no verifiable evidence for this item.",
-      question:fa ? "این بند به کدام آزمون و نوبت ارزیابی مربوط است؟" :
-        zh ? "此项对应哪项测试和哪次评估？" : "Which test and observation does this statement refer to?"
-    });
+    if (quotes.some(q => value.includes(q) || q.includes(value))) continue;
+    claims.push(unverified(item,language));
+    quotes.push(value);
   }
-  return report;
 }
 
-function validate(report: any, opinion: string, refs: Map<string, number | null>) {
+function validate(report: any, opinion: string, refs: Map<string, number | null>, language: string) {
   function exact(obj: any, keys: string[]) {
-    if (!obj || Object.keys(obj).length !== keys.length || keys.some(k => !Object.hasOwn(obj,k))) throw Error();
+    if (!obj || Object.keys(obj).length !== keys.length || keys.some(k => !Object.hasOwn(obj,k))) throw Error("format");
   }
-  function scored(list: unknown, used = new Set<string>()) {
-    if (!Array.isArray(list)) throw Error();
-    const scores: number[] = [];
-    for (const ref of list) {
-      if (!refs.has(ref) || used.has(ref)) throw Error();
-      used.add(ref);
-      const score = refs.get(ref);
-      if (typeof score === "number") scores.push(score);
+  function citations(list: unknown, excluded = new Set<string>()) {
+    if (!Array.isArray(list)) throw Error("format");
+    const ids = new Set<string>();
+    for (const raw of list) {
+      if (typeof raw !== "string") throw Error("citation");
+      const ref = asciiDigits(raw.trim()).replace(/^t/,"T").replace("٫",".");
+      if (!refs.has(ref) || excluded.has(ref)) throw Error("citation");
+      ids.add(ref);
     }
-    return scores;
+    return [...ids];
   }
   exact(report, schema.required);
-  if (!Array.isArray(report.claims) || !report.claims.length || !Array.isArray(report.omissions)) throw Error();
-  const source = normalized(opinion);
+  if (!Array.isArray(report.claims) || !report.claims.length || !Array.isArray(report.omissions)) throw Error("format");
+  const source = quoteIndex(opinion);
+  const claims: any[] = [], omissions = [];
+  const issues = {claims:false, omissions:false};
+  let verified = 0;
+  let failure = "format";
+  // A bad reference invalidates its whole judgment, never just the opposing
+  // evidence. Keep independent verified findings, and no fabricated prose.
   for (const c of report.claims) {
-    exact(c, claimSchema.required);
-    const quote = normalized(field(c.quote, 4000, true));
-    if (!/[\p{L}\p{N}]/u.test(quote) || !source.includes(quote) || !VERDICTS.includes(c.verdict)) throw Error();
-    field(c.reason, 3000, true);
-    field(c.question, 1000, c.verdict !== "aligned");
-    const used = new Set<string>();
-    const yes = scored(c.supports, used), no = scored(c.opposes, used);
-    if ((c.verdict === "aligned" && !yes.length) || (c.verdict === "conflict" && !no.length) ||
-        (c.verdict === "partial" && !yes.length && !no.length)) throw Error();
+    let quote = "";
+    try {
+      quote = sourceQuote(c?.quote,opinion,source);
+      exact(c, claimSchema.required);
+      if (!VERDICTS.includes(c.verdict)) throw Error("verdict");
+      field(c.reason, 3000, true);
+      field(c.question, 1000, c.verdict !== "aligned");
+      const supports = citations(c.supports), opposes = citations(c.opposes,new Set(supports));
+      const rated = (ref: string) => typeof refs.get(ref) === "number";
+      const yes = supports.some(rated), no = opposes.some(rated);
+      if ((c.verdict === "aligned" && !yes) || (c.verdict === "conflict" && !no) ||
+          (c.verdict === "partial" && !yes && !no)) throw Error("unscored");
+      claims.push({...c,quote,supports,opposes});
+      verified++;
+    } catch (e) {
+      failure = e instanceof Error ? e.message : "format";
+      issues.claims = true;
+      if (quote) claims.push(unverified(quote,language));
+    }
   }
+  if (!verified) throw Error(failure);
   for (const o of report.omissions) {
-    exact(o, omissionSchema.required);
-    field(o.reason, 3000, true);
-    if (!scored(o.refs).some(n => n < 4)) throw Error();
+    try {
+      exact(o, omissionSchema.required);
+      field(o.reason, 3000, true);
+      const ids = citations(o.refs);
+      if (!ids.some(id => (refs.get(id) ?? Infinity) < 4)) throw Error("unscored");
+      omissions.push({reason:o.reason,refs:ids});
+    } catch { issues.omissions = true; }
   }
-  return report;
+  const count = claims.length;
+  coverList(claims,opinion,language);
+  if (claims.length !== count) issues.claims = true;
+  if (issues.claims || issues.omissions) {
+    console.warn("alignment_partial", issues);
+    return {claims, omissions, issues};
+  }
+  return {claims, omissions};
 }
 
 Deno.serve(async (req: Request) => {
@@ -209,33 +271,50 @@ Deno.serve(async (req: Request) => {
 
   const key = Deno.env.get("OPENAI_API_KEY");
   if (!key) return reply(503,{error:"openai_key_missing"});
-  let output;
-  try {
-    const result = await fetch("https://api.openai.com/v1/responses", {
-      method:"POST", signal:AbortSignal.timeout(130000),
-      headers:{Authorization:"Bearer " + key, "Content-Type":"application/json"},
-      body:JSON.stringify({
-        model:MODEL, store:false, reasoning:{effort:"low"}, max_output_tokens:16000,
-        instructions:instructions(data.language), input:data.input,
-        text:{format:{type:"json_schema", name:"expert_alignment", strict:true, schema}}
-      })
-    });
-    if (!result.ok) {
-      const code = (await result.json().catch(() => null))?.error?.code;
-      if (code === "context_length_exceeded") return reply(413,{error:"payload_too_large"});
-      return reply(result.status === 429 ? 429 : 502, {
-        error:"openai_request_failed", openaiCode:code === "insufficient_quota" ? code : ""
+  // One shared deadline. Retry only if the entire response was unusable,
+  // never on HTTP errors, refusal, partial success or reopening a saved report.
+  const deadline = Date.now() + 120000;
+  const signal = AbortSignal.timeout(120000);
+  let correction = "";
+  for (let attempt = 0; ; attempt++) {
+    let output;
+    try {
+      const result = await fetch("https://api.openai.com/v1/responses", {
+        method:"POST", signal,
+        headers:{Authorization:"Bearer " + key, "Content-Type":"application/json"},
+        body:JSON.stringify({
+          model:MODEL, store:false, reasoning:{effort:"low"}, max_output_tokens:16000,
+          instructions:instructions(data.language) + correction, input:data.input,
+          text:{format:{type:"json_schema", name:"expert_alignment", strict:true, schema}}
+        })
       });
+      if (!result.ok) {
+        const code = (await result.json().catch(() => null))?.error?.code;
+        if (code === "context_length_exceeded") return reply(413,{error:"payload_too_large"});
+        return reply(result.status === 429 ? 429 : 502, {
+          error:"openai_request_failed", openaiCode:code === "insufficient_quota" ? code : ""
+        });
+      }
+      output = await result.json();
+    } catch (e) {
+      if (e instanceof Error && ["TimeoutError","AbortError"].includes(e.name)) return reply(504,{error:"openai_timeout"});
+      return reply(502,{error:"openai_request_failed"});
     }
-    output = await result.json();
-  } catch (e) {
-    if (e instanceof Error && ["TimeoutError","AbortError"].includes(e.name)) return reply(504,{error:"openai_timeout"});
-    return reply(502,{error:"openai_request_failed"});
+    if (output?.status && output.status !== "completed") return reply(502,{error:"incomplete_response"});
+    const parts = Array.isArray(output?.output) ? output.output.flatMap((m:any) => m?.content || []) : [];
+    if (parts.some((p:any) => p?.type === "refusal")) return reply(502,{error:"invalid_model_response"});
+    try {
+      const value = output?.output_text ?? parts.find((p:any) => p?.type === "output_text")?.text;
+      const report = validate(JSON.parse(value), data.opinion, data.refs, data.language);
+      return reply(200,{ok:true,report});
+    } catch (e) {
+      // Only fixed codes may reach logs or the corrective instruction.
+      const reason = e instanceof Error && ["quote","citation","unscored","verdict"].includes(e.message) ? e.message : "format";
+      console.warn("alignment_unverified", {reason, attempt});
+      if (attempt >= 1 || deadline - Date.now() < 30000) return reply(502,{error:"invalid_model_response",reason});
+      correction = "\nYour previous report failed verification (" + reason + "). Recheck each literal quote against opinion. " +
+        "Copy ref strings from observations, verify scored citations on the correct side and never guess a ref. " +
+        "If there is no direct score use insufficient. Give a follow-up question for every non-aligned claim.";
+    }
   }
-  try {
-    if (output.status && output.status !== "completed") throw Error();
-    const value = output.output_text ?? output.output.flatMap((m: any) => m.content || []).find((p: any) => p.type === "output_text")?.text;
-    const report = validate(JSON.parse(value), data.opinion, data.refs);
-    return reply(200,{ok:true,report:coverList(report,data.opinion,data.language)});
-  } catch { return reply(502,{error:"invalid_model_response"}); }
 });

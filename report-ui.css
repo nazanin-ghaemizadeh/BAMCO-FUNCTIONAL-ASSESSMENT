@@ -911,6 +911,11 @@ dialog.rd-report-options{width:min(720px,94vw);max-width:96vw;color:#224c41}
  .rd-alignment .ea-counts button svg{display:none}
  .rd-alignment .ea-counts strong{font-size:20px}
 }
-.rd-alignment .ea-reviewed-at{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;color:#435d55;font-size:15px;margin-block:10px}
-.rd-alignment .ea-reviewed-at time{font-variant-numeric:tabular-nums}
+#assessmentDashboard .rd-review-caption{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;color:#435d55;font-size:15px;padding:12px 0;margin-block:10px;border-block-start:1px solid #e1ece8}
+.rd-review-caption time{font-variant-numeric:tabular-nums}
+#assessmentDashboard [data-review-excel]{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;margin-inline-start:auto;border:1px solid #b5dccd;background:#edf9f3;color:#18634e;border-radius:10px;padding:7px 15px;font-weight:bold}
+#assessmentDashboard [data-review-excel]:hover{background:#dbf3e7;border-color:#65ac91}
+.rd-review-caption [role=status]{flex-basis:100%;color:#884813}
+.rd-review-caption [role=status]:empty{display:none}
+@media(max-width:540px){#assessmentDashboard [data-review-excel]{width:100%}}
 .rd-alignment [data-alignment-output] .ea-stale{border-inline-start:3px solid #d5a248;border-radius:8px;padding:8px 12px;color:#754806;background:#fff7e6;margin-block:10px}

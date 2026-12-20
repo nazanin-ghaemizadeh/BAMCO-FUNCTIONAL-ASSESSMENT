@@ -255,6 +255,7 @@ const icons={
  fuelLog:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2',
  calendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2',
  routes:'M6 3a3 3 0 1 0 .01 0 M18 15a3 3 0 1 0 .01 0 M9 6h9a3 3 0 0 1 0 6H6a3 3 0 0 0 0 6h9',
+ workbook:'M4 3h16v18H4z M4 9h16 M4 15h16 M10 9v12 M15 9v12',
  pdf:'M6 3h9l4 4v14H5V3h1 M14 3v5h5 M12 10v7m-3-3 3 3 3-3',
  camera:'M3 7h4l2-3h6l2 3h4v13H3z M12 10a3.5 3.5 0 1 0 .01 0',
  car:'M3 17v-6l3-6h12l3 6v6z M3 11h18 M6 14h2 M16 14h2 M5 17v3h2v-3 M17 17v3h2v-3',
@@ -394,12 +395,16 @@ function render(){
  if(columnScroll&&view.tab==='overview')columns().scrollLeft=columnScroll;
  const opinions=host.querySelector('[data-expert-opinions]');
  if(opinions)window.BAMCO_EXPERT_OPINIONS.load(opinions);
+ const technicalResult=host.querySelector('[data-technical-result]');
+ if(technicalResult)technicalResult.append(reviewCaption('technical',review(),{
+  stale:technicalResult.dataset.technicalResult==='stale'?t('analysisStale'):''
+ }));
  const alignment=host.querySelector('[data-alignment-panel]');
  if(alignment){
   const active=view;
   const sameSession=()=>current(active)&&document.body.dataset.view==='results'&&
    hasExpertOpinions()&&window.BAMCO_PORTAL?.can('results');
-  window.BAMCO_ALIGNMENT.mount(alignment,{view:active,caseId:caseKey,model,language:lang(),t,n,tx,
+  window.BAMCO_ALIGNMENT.mount(alignment,{view:active,caseId:caseKey,model,language:lang(),t,n,tx,reviewCaption,
    active:()=>sameSession()&&active.tab==='alignment',sameSession,readOnly:api.isReadOnly(),
    reviews:()=>settings().alignmentReviews||{},
    async saveReview(key,entry){
@@ -1152,6 +1157,45 @@ function suggestions(){
  const list=review()?.report?.suggestions||[];
  return {heads:['opportunity','reasoning','causes','diagnostic','correction','relatedStandards'].map(t),rows:list.map(s=>[s.improvementOpportunity,s.linkedResultsReasoning,s.probableCauses.join(' / '),s.diagnosticTest,s.correctiveActionIfConfirmed,[s.relatedStandards||t('standardUnverified'),...(s.standardSources||[]).map(a=>a.url)].join('\n')])};
 }
+// Bind each download to the exact result on screen, even for an archived
+// assessment or when a later rerun fails. The workbook never requests inference.
+function reviewCaption(kind,entry,details){
+ const v=view,language=lang(),name=title(),section=t(v.mode);
+ const header=document.createElement('div');
+ header.className='rd-review-caption'+(kind==='alignment'?' ea-reviewed-at':'');
+ const date=new Date(entry.at);
+ const at=Number.isFinite(date.valueOf())?new Intl.DateTimeFormat(
+  language==='fa'?'fa-IR':language,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'}
+ ).format(date):'';
+ header.innerHTML='<strong>'+esc(t('lastAnalysis'))+'</strong><time>'+esc(at)+'</time>'+
+  '<button type="button" class="secondary" data-review-excel="'+kind+'">'+icon('workbook')+'<span></span></button>'+
+  '<span role="status"></span>';
+ if(at)header.querySelector('time').dateTime=date.toISOString();
+ const btn=header.querySelector('button'),label=btn.querySelector('span'),status=header.lastElementChild;
+ label.textContent=t('reviewExcel');
+ const active=()=>btn.isConnected&&current(v)&&v.tab===kind&&v.mode===(api.reportMode()||'all')&&
+  lang()===language&&document.body.dataset.view==='results';
+ btn.onclick=async()=>{
+  if(btn.disabled||!active())return;
+  btn.disabled=true;label.textContent=t('scoreExcelWait');status.textContent='';
+  try{
+   const Excel=await window.BAMCO_EXCEL.load();
+   if(!active())return;
+   const book=window.BAMCO_REVIEW_WORKBOOK.build(Excel,{
+    kind,language,title:name,section,at,tx,t,report:entry.report,tests:entry.tests,provisional:entry.provisional,...details
+   });
+   const buffer=await book.xlsx.writeBuffer();
+   if(!active())return;
+   const filename=[name,t(kind),details.author].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]/g,'-').slice(0,160);
+   api.exportFile(buffer,filename+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  }catch{
+   if(active())status.textContent=t('scoreExcelFailed');
+  }finally{
+   btn.disabled=false;label.textContent=t('reviewExcel');
+  }
+ };
+ return header;
+}
 function reviewStudio(illustration,field,controls){
  const facts=[[t('recordCount'),model.entries.length],[t('ratedCriteria'),model.rows.filter(r=>r.avg!=null).length],[t('feedback'),notes.length]];
  return `<div class="rd-studio"><aside>${art(illustration)}<dl>${facts.map(([name,value])=>`<div><dt>${esc(name)}</dt><dd>${n(value)}</dd></div>`).join('')}</dl></aside><div>${field}${controls}</div></div>`;
@@ -1168,7 +1212,8 @@ function technical(){
  const field=`<label class="field">${t('prompt')}<textarea id="rdPrompt" dir="auto" maxlength="12000" rows="8" ${view.running?'readonly':''}>${esc(getPrompt())}</textarea></label>`;
  const controls=`<div class="report-actions">${button(t('send'),'data-ai-run','primary',view.running||!hasEvidence()||!getPrompt().trim())}</div>`;
  const cells=rows.map((r,i)=>r.map((v,col)=>col===5?comment(saved.report.suggestions[i].relatedStandards||t('standardUnverified'))+(saved.report.suggestions[i].standardSources||[]).filter(a=>/^https:\/\//.test(a.url)).map(a=>'<a class="rd-standard-source" target="_blank" rel="noopener noreferrer" href="'+esc(a.url)+'">'+(a.title?comment(a.title):esc(t('source')))+'</a>').join(''):comment(v)));
- const results=rows.length?(saved.fingerprint!==fingerprint()?'<p>'+t('analysisStale')+'</p>':'')+`<p>${t('lastAnalysis')} · ${esc(formatDate(saved.at))}</p>`+(saved.prompt&&saved.prompt!==getPrompt()?'<details><summary>'+t('analysisSaved')+'</summary>'+comment(saved.prompt)+'</details>':'')+table(heads,cells,'rd-analysis-table',true):'';
+ const stale=rows.length&&saved.fingerprint!==fingerprint();
+ const results=rows.length?`<div data-technical-result="${stale?'stale':''}"></div>`+(stale?'<p>'+t('analysisStale')+'</p>':'')+(saved.prompt&&saved.prompt!==getPrompt()?'<details><summary>'+t('analysisSaved')+'</summary>'+comment(saved.prompt)+'</details>':'')+table(heads,cells,'rd-analysis-table',true):'';
  const panel=reviewStudio('technical',field,controls);
  return card(t('technical'),panel+'<p role="status">'+esc(view.aiStatus||(!hasEvidence()?t('empty'):''))+'</p>'+results,'technical','rd-analysis');
 }

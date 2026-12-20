@@ -59,6 +59,7 @@ function fixture() {
       }
       assert.equal(url,'https://api.openai.com/v1/responses');
       calls.models.push(JSON.parse(options.body));
+      if (state.repaired && calls.models.length===2) return Response.json({status:'completed',output_text:JSON.stringify(state.repaired)});
       if (state.error) return Response.json({error:state.error},{status:429});
       return Response.json(state.output || {
         status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(state.report)}]}]
@@ -131,6 +132,8 @@ test('use the audit schema with no tools or persisted input, isolate untrusted s
     assert.deepEqual(Object.keys(sent),['opinion','evidence']);
     assert.equal(sent.opinion,body.opinion);
     assert.equal(sent.evidence.tests[0].observations[0].note,marker);
+    assert.deepEqual(sent.evidence.tests[0].observations.map(o=>o.ref),['T1.1','T1.2','T1.3']);
+    assert.equal(sent.evidence.tests[1].observations[0].ref,'T2.1');
     assert.equal(sent.evidence.tests[1].observations[0].phase,3);
     assert.equal(sent.evidence.tests[0].observations[2].score,null);
   }
@@ -150,32 +153,87 @@ test('reject malformed, empty, mixed-scope and oversized inputs without a model 
   assert.equal(calls.models.length,0);
 });
 
-test('reject invented quotes, references, duplicate evidence, ungrounded decisions and fabricated omissions', async()=>{
-  const {post,state}=fixture();
-  const invalid=async()=>{
-    const r=await post();
-    assert.equal(r.status,502);
-    assert.deepEqual(await r.json(),{error:'invalid_model_response'});
-  };
-  for(const change of [
+test('keep valid claims independently and never carry through an invalid judgment, quote or citation',async()=>{
+  const {post,state,calls}=fixture();
+  const valid=structuredClone(state.report.claims[1]);
+  const changes=[
     {quote:'این عبارت ساختگی است'},{quote:'•'},{verdict:'pass'},{reason:''},{question:' '},{extra:42},
-    {supports:['T1.1']},{opposes:['T1.2','T1.2']},{opposes:['T3.1']},{opposes:['T1.0']},
+    {supports:['T1.1']},{opposes:['T1.2']},{opposes:['T3.1']},{opposes:['T1.0']},
     {opposes:['T1.4']},{opposes:['T1.3']},{opposes:[]},{verdict:'aligned',supports:['T1.3']},
     {verdict:'partial',supports:[],opposes:[]}
-  ]) {
+  ];
+  for(const change of changes){
     state.report.claims[0]={...claim,...change};
-    await invalid();
+    const r=await post();
+    assert.equal(r.status,200);
+    const {report}=await r.json();
+    assert.equal(report.issues.claims,true);
+    assert.equal(report.claims.length,2);
+    assert.deepEqual(report.claims.find(c=>c.quote===valid.quote),valid);
+    assert(report.claims.every(c=>c.verdict==='insufficient'&&!c.supports.length&&!c.opposes.length));
+    assert(!JSON.stringify(report).includes('ساختگی'));
+    assert(!JSON.stringify(report).includes(claim.reason));
   }
+  assert.equal(calls.models.length,changes.length,'a usable response is never sent back for another model call');
   state.report.claims[0]=claim;
   for(const refs of [[],['T3.1'],['T1.3'],['T1.2']]) {
     state.report.omissions[0].refs=refs;
-    await invalid();
+    const r=await post();
+    assert.equal(r.status,200);
+    const {report}=await r.json();
+    assert.deepEqual(report.omissions,[]);
+    assert.equal(report.issues.omissions,true);
+    assert.deepEqual(report.claims,state.report.claims);
   }
   state.report.omissions=[];
-  state.report.claims=[];
-  await invalid();
-  state.output={status:'incomplete',output_text:JSON.stringify({claims:[claim],omissions:[]})};
-  await invalid();
+  for(const change of [...changes,null]){
+    state.report.claims=change?[{...claim,...change}]:[];
+    const n=calls.models.length;
+    const r=await post();
+    assert.equal(r.status,502);
+    const failed=await r.json();
+    assert.equal(failed.error,'invalid_model_response');
+    assert(['quote','format','citation','unscored','verdict'].includes(failed.reason));
+    assert.equal(calls.models.length,n+2);
+  }
+});
+
+test('retry an unusable report once without copying any failed model output into instructions',async()=>{
+  const {post,state,calls}=fixture();
+  state.repaired=structuredClone(state.report);
+  state.report.claims=[{...claim,opposes:['BAD-INVENTED-REF']}];
+  const r=await post();
+  assert.equal(r.status,200);
+  assert.deepEqual((await r.json()).report,state.repaired);
+  assert.equal(calls.models.length,2);
+  assert.equal(calls.models[0].input,calls.models[1].input);
+  assert(!calls.models[1].instructions.includes('BAD-INVENTED-REF'));
+  assert(calls.models[1].instructions.includes('citation'));
+  state.output={status:'incomplete',output_text:JSON.stringify(state.repaired)};
+  assert.deepEqual(await (await post()).json(),{error:'incomplete_response'});
+  state.output={status:'completed',output:[{content:[{type:'refusal'}]}]};
+  assert.equal((await post()).status,502);
+  assert.equal(calls.models.length,4,'no second attempt on refusal or incomplete output');
+});
+
+test('use the original Persian quote, explicit observation ids and unique citations, even with 626 rows',async()=>{
+  const {post,state,calls}=fixture();
+  const body=structuredClone(input);
+  body.opinion='• كشش خودرو در ۳۰ کیلومتر مناسب نیست';
+  state.rows=[{body:body.opinion}];
+  const obs=body.evidence.tests[0].observations;
+  for(let i=3;i<625;i++)obs.push({day:i+10,score:i===624?2:9,ref:'bad-ref'});
+  state.report.claims=[{...claim,quote:'«کشش خودرو در 30 كيلومتر مناسب نیست»',opposes:['T۱٫۶۲۵','t1.625','T1.625'],supports:['T١.٢']}];
+  const r=await post(body);
+  assert.equal(r.status,200);
+  const {report}=await r.json(),item=report.claims[0];
+  assert.equal(item.quote,body.opinion.slice(2));
+  assert.deepEqual(item.opposes,['T1.625']);
+  assert.deepEqual(item.supports,['T1.2']);
+  assert.equal(report.issues,undefined);
+  assert.equal(calls.models.length,1);
+  const last=JSON.parse(calls.models[0].input).evidence.tests[0].observations.at(-1);
+  assert.deepEqual(last,{ref:'T1.625',score:2,day:634});
 });
 
 test('accept more than five claims, literal normalized quotes and empty questions on aligned claims', async()=>{

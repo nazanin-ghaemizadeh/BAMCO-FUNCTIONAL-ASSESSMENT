@@ -10,7 +10,13 @@ async function png(svg,font){
 }
 async function build(Excel,sheets,charts,{rtl=false,font='serif'}={}){
  const book=new Excel.Workbook();book.creator='BAMCO';book.created=new Date();
- for(const data of sheets){const sheet=book.addWorksheet(data.name,{views:[{rightToLeft:rtl,state:'frozen',ySplit:1}]});sheet.columns=(data.widths||data.rows[0].map(()=>24)).map(width=>({width}));sheet.addRows(data.rows);sheet.eachRow((row,index)=>{row.height=index===1?34:42;row.eachCell(cell=>{cell.font={name:'Times New Roman',size:12,color:{argb:index===1?'FFFFFFFF':'FF173E62'}};cell.alignment={horizontal:'center',vertical:'middle',wrapText:true};cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:index===1?'FF204E70':index%2?'FFF4F8FB':'FFFFFFFF'}};cell.border={bottom:{style:'thin',color:{argb:'FFDCE7EE'}}}})});for(const col of data.percentCols||[])sheet.getColumn(col+1).numFmt='0.0%';sheet.autoFilter={from:{row:1,column:1},to:{row:Math.max(1,sheet.rowCount),column:data.rows[0].length}}}
+ for(const data of sheets){const sheet=book.addWorksheet(data.name,{views:[{rightToLeft:rtl,state:'frozen',ySplit:1}]});sheet.columns=(data.widths||data.rows[0].map(()=>24)).map(width=>({width}));sheet.addRows(data.rows);sheet.eachRow((row,index)=>{row.height=index===1?34:42;row.eachCell(cell=>{cell.font={name:'Times New Roman',size:12,color:{argb:index===1?'FFFFFFFF':'FF173E62'}};cell.alignment={horizontal:'center',vertical:'middle',wrapText:true};cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:index===1?'FF204E70':index%2?'FFF4F8FB':'FFFFFFFF'}};cell.border={bottom:{style:'thin',color:{argb:'FFDCE7EE'}}}})});for(const col of data.percentCols||[])sheet.getColumn(col+1).numFmt='0.0%';
+  // A number format keeps the original distance available to Excel formulas.
+  for(const [row,col,label] of data.readingLabels||[]){
+   const cell=sheet.getCell(row,col);
+   cell.numFmt=(Number.isInteger(cell.value)?'#,##0':'#,##0.0##')+'" '+label+'"';
+  }
+  sheet.autoFilter={from:{row:1,column:1},to:{row:Math.max(1,sheet.rowCount),column:data.rows[0].length}}}
  const sheet=book.addWorksheet('Charts',{views:[{rightToLeft:rtl}]});sheet.columns=Array.from({length:18},()=>({width:12}));let row=1;
  await document.fonts?.ready;
  for(const chart of charts){const bitmap=await png(chart.svg,font),width=Math.min(1400,bitmap.width),height=width/bitmap.width*bitmap.height;sheet.mergeCells(row,1,row,18);sheet.getCell(row,1).value=chart.name;sheet.getCell(row,1).font={name:'Times New Roman',size:16,bold:true,color:{argb:'FF173E62'}};sheet.getCell(row,1).alignment={horizontal:'center'};sheet.getRow(row).height=32;const image=book.addImage({base64:bitmap.data,extension:'png'});sheet.addImage(image,{tl:{col:0,row},ext:{width,height},editAs:'oneCell'});row+=Math.ceil(height/20)+4;}

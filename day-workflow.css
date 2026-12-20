@@ -583,3 +583,23 @@ html[dir=ltr] #assessmentPageActions:has(> :is(#dayFormExcel,#dayScoresExcel):no
 .comprehensive-day-delete:hover{background:#fbeceb;border-color:#dfb0ab;color:#8e413d}
 .comprehensive-day-delete:focus-visible{outline:2px solid #a35b57;outline-offset:3px}
 .comprehensive-day-delete:disabled{opacity:.5;cursor:wait}
+
+/* A compact field label, kept separate from the evaluator's notes. */
+span.simulated-reading {
+  display:inline-block;
+  vertical-align:middle;
+  margin-inline-start:.4em;
+  padding:1px 7px;
+  border:1px solid #ecd4a0;
+  border-radius:999px;
+  background:#fff5da;
+  color:#80500d;
+  font-family:inherit;
+  font-size:13px;
+  font-weight:700;
+  line-height:1.45;
+  white-space:nowrap;
+  unicode-bidi:isolate;
+}
+.rd-trip dd:has(> .simulated-reading) {justify-items:center}
+.rd-trip dd > .simulated-reading {margin-inline:0}

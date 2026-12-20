@@ -97,6 +97,8 @@ function build(snapshot={},filter={}){
   const daily=recordedDay?.m||dailyInfo(snapshot.missions?.[tab+':'+day]),distance=recordedDay?.actual??null;
   const cumulative=distance===null?null:days.filter(d=>d.day<=Number(day)&&d.actual!==null).reduce((sum,d)=>sum+d.actual,0);
   const entry={key,recordKey:tab+':'+day+':'+id,unitKey:unit.key,tab,day:day==='general'||phase?null:Number(day),phase,legacy:phaseMode&&tab==='durability'&&!phase,id,baseId:test.id,sourceId:test.sourceId||test.id,test,score:rated?num(record.score):null,note:record.note||'',photo:record.photo||'',routeId,quarter,distance,cumulative,date:daily.date||daily.dailyInfo?.date||'',updatedAt:record.updatedAt||daily.updatedAt||'',custom};
+  if(recordedDay?.simulated.distanceKm)entry.simulatedDistance=true;
+  if(cumulative!==null&&days.some(d=>d.day<=Number(day)&&d.simulated.distanceKm))entry.simulatedCumulative=true;
   observations.push(entry);if(rated){entries.push(entry);unit.entries.push(entry)}
  }
  for(const [key,record] of Object.entries(snapshot.records||{})){const [tab,day,...parts]=key.split(':'),id=parts.join(':');if(!modes.includes(tab)&&!(comprehensive&&tab==='comprehensive'))continue;add(tab,day,id,record,testMap.get(id.split('@')[0]));}
@@ -185,6 +187,16 @@ function reading(value){
  const v=num(String(value??'').trim());
  return Number.isFinite(v)&&v>=0?v:null;
 }
+// Compare the values actually being shown (including edits in a draft) to the
+// marked readings. A replacement must not inherit the previous value's label.
+function simulatedReadings(m={}){
+ const source=m.simulatedReadings;
+ const matches=(key,value=m[key])=>reading(source?.[key])!==null&&reading(source[key])===reading(value);
+ const startKm=matches('startKm'),endKm=matches('endKm');
+ const distanceKm=(startKm||endKm)&&reading(m.startKm)!==null&&reading(m.endKm)!==null&&reading(m.endKm)>=reading(m.startKm);
+ return {startKm,endKm,distanceKm,fuelLiters:matches('fuelLiters',m.fuelLiters??m.liters)};
+}
+const simulationLabel=language=>language==='en'?'Simulated':language==='zh'?'模拟':'نمایشی';
 // Saved drafts are the latest daily values, independent of form completion.
 // Never mutate stored missions or promote a draft to a completed form.
 function dailyInfo(raw={}){return {...raw.dailyInfo,...raw,...raw.dailyFormDraft}}
@@ -199,7 +211,7 @@ function dailyDistance(raw={},cached){
 function fuelSummary(journeys){
  // Each assessment has its own day numbering. Never bridge two independent odometers.
  const ranges=[];
- let liters=0,fills=0;
+ let liters=0,fills=0,simulatedLiters=false;
  for(const {tab,days,fuel} of journeys){
   const recorded=days.filter(d=>d.actual!==null||d.m.dailyInfoSavedAt||d.start!==null||d.end!==null||d.hasFill);
   if(!recorded.length)continue;
@@ -207,13 +219,17 @@ function fuelSummary(journeys){
   const first=recorded.find(d=>d.start!==null)??recorded[0];
   const last=recorded.at(-1),start=first.start,end=last.end;
   const distance=start!==null&&end!==null&&end>=start?end-start:null;
-  ranges.push({tab,first:first.day,last:last.day,start,end,distance});
+  ranges.push({tab,first:first.day,last:last.day,start,end,distance,simulatedStart:first.simulated?.startKm,simulatedEnd:last.simulated?.endKm});
   fills+=fuel.length;
-  for(const f of fuel)if(Number.isFinite(f.liters)&&f.liters>0)liters+=f.liters;
+  for(const f of fuel)if(Number.isFinite(f.liters)&&f.liters>0){
+   liters+=f.liters;
+   if(f.simulated)simulatedLiters=true;
+  }
  }
  const actual=ranges.length&&ranges.every(r=>r.distance!==null)?ranges.reduce((s,r)=>s+r.distance,0):null;
  const rate=actual>0&&liters>0?100*liters/actual:null;
- return {actual,fills,liters,rate,ranges};
+ const simulatedDistance=actual!==null&&ranges.some(r=>r.simulatedStart||r.simulatedEnd);
+ return {actual,fills,liters,rate,ranges,simulatedDistance,simulatedLiters};
 }
 function journey(snapshot,tab,plan=[]){
  const mileage=snapshot.mileage?.[tab]||{},missions=snapshot.missions||{};
@@ -221,16 +237,16 @@ function journey(snapshot,tab,plan=[]){
  const dailyKeys=Object.keys(missions).filter(k=>k.startsWith(prefix)).map(k=>Number(k.slice(prefix.length)));
  const dates=[...new Set([...plan.map(p=>Number(p.day)),...Object.keys(mileage).map(Number),...dailyKeys])].filter(d=>Number.isInteger(d)&&d>0).sort((a,b)=>a-b);
  const routes=new Map(),types=new Map(),days=[],fuel=[],sum={km:0,actual:0,count:0,unassigned:0};
- function add(map,key,kind,label,day,km,actual,unknown=false){
+ function add(map,key,kind,label,day,km,actual,unknown=false,simulated=false){
   if(!map.has(key))map.set(key,{kind,label,days:new Set(),km:0,actual:0,recorded:0,unknown:false});
   const r=map.get(key);if(day)r.days.add(day);r.km+=km;
-  if(actual!==null){r.actual+=actual;r.recorded++}
+  if(actual!==null){r.actual+=actual;r.recorded++;if(simulated)r.simulated=true}
   if(unknown)r.unknown=true;
  }
- function tally(leg,day,km,actual,uncertain=false){
+ function tally(leg,day,km,actual,uncertain=false,simulated=false){
   const kind=routeKind(leg),label=leg.route||leg.name||[leg.origin,leg.destination].filter(Boolean).join(' — ')||leg.type||'—';
-  add(routes,kind+'|'+canonical(label),kind,label,day,km,actual,uncertain);
-  add(types,kind,kind,'',day,km,actual,uncertain);
+  add(routes,kind+'|'+canonical(label),kind,label,day,km,actual,uncertain,simulated);
+  add(types,kind,kind,'',day,km,actual,uncertain,simulated);
   sum.km+=km;
  }
  if(tab==='comprehensive')for(const g of missions['comprehensive:routing']?.groups||[])
@@ -239,17 +255,19 @@ function journey(snapshot,tab,plan=[]){
   const raw=missions[prefix+day]||{},m=dailyInfo(raw);
   const p=plan.find(p=>Number(p.day)===day)||{origin:m.origin,destination:m.destination,routeId:m.roadType,km:0};
   const legs=p.legs?.length?p.legs:[p],km=legs.reduce((s,l)=>s+(num(l.km)||0),0);
-  const a=dailyDistance(raw,mileage[day]);
+  const a=dailyDistance(raw,mileage[day]),simulated=simulatedReadings(m);
   const manual=m.legMileage||[];
   const valid=manual.length===legs.length&&legs.every((leg,i)=>manual[i]?.key===(leg.roadId||leg.route||'')&&num(manual[i].km)>=0)&&a!==null&&Math.abs(manual.reduce((s,x)=>s+num(x.km),0)-a)<.01;
   const split=legs.length>1&&a!==null&&!valid;
   if(a!==null){sum.actual+=a;sum.count++;if(split)sum.unassigned+=a}
-  for(const [i,l] of legs.entries())tally(l,day,num(l.km)||0,split?null:valid?num(manual[i].km):a,split);
+  if(simulated.distanceKm){sum.simulated=true;if(split)sum.simulatedUnassigned=true}
+  for(const [i,l] of legs.entries())tally(l,day,num(l.km)||0,split?null:valid?num(manual[i].km):a,split,simulated.distanceKm);
   const d={tab,day,km,actual:a,split,m,legs,kinds:routeIds(p),start:reading(m.startKm),end:reading(m.endKm),label:legs.map(l=>l.route||[l.origin,l.destination].filter(Boolean).join(' — ')||l.type||'—').join(' / ')};
+  d.simulated=simulated;
   days.push(d);
   const liters=num(m.fuelLiters??m.liters),odo=reading(m.fuelOdometer);
   d.hasFill=Boolean(m.refueled||m.fuelType||m.fuel||m.fuelStation||m.station||liters>0||odo!==null);
-  if(d.hasFill)fuel.push({tab,day,m,liters,odo});
+  if(d.hasFill)fuel.push({tab,day,m,liters,odo,simulated:simulated.fuelLiters});
  }
  const tank=fuelSummary([{tab,days,fuel}]);
  return {tab,days,fuel,tank,sum,routes:[...routes.values()],types:[...types.values()]};
@@ -268,5 +286,5 @@ function parseWeightRows(data,aliases={}){
  for(const values of data){let found=false;for(let i=0;i<values.length;i++){const id=names.get(norm(values[i]));if(!id)continue;const candidates=values.slice(i+1).filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='');const weight=candidates.find(x=>Number.isFinite(num(x)));rows.push({id,weight:weight??NaN});found=true;break}if(!found&&values.some(x=>/^C\d+$/i.test(String(x).trim())))rows.push({id:String(values.find(x=>/^C\d+$/i.test(String(x).trim()))),weight:NaN});}
  return validateWeights(rows);
 }
-window.BAMCO_REPORT={build,journey,dailyInfo,dailyDistance,fuelSummary,pointSummary,pointDetails,qualityEntries,radarSubcriteria,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,grades,routeKind,validateWeights,parseWeightRows,num,mean,valid};
+window.BAMCO_REPORT={build,journey,dailyInfo,dailyDistance,simulatedReadings,simulationLabel,fuelSummary,pointSummary,pointDetails,qualityEntries,radarSubcriteria,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,grades,routeKind,validateWeights,parseWeightRows,num,mean,valid};
 })();

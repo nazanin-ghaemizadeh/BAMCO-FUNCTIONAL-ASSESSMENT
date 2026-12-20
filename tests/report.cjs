@@ -41,6 +41,25 @@ assert.equal(journeyOf({'drive:1':{startKm:0,endKm:50}}).rate,null);
 assert.equal(journeyOf({'drive:1':{startKm:0,endKm:50,fuelLiters:10},'drive:2':{startKm:50}}).rate,null);
 assert.equal(journeyOf({'drive:1':{endKm:100},'drive:2':{startKm:100,endKm:200,fuelLiters:10}}).rate,10);
 assert.equal(R.journey({missions:{'drive:2':{startKm:100,endKm:200,fuelLiters:10}}},'drive',mix).tank.rate,10);
+// Only mark values that still match their stored source. A partial replacement
+// can change the origin of the aggregate without changing another day's label.
+{
+ const marked={startKm:'۱٬۰۰۰',endKm:'۱۱۰۰',fuelLiters:'۲۵٫۵'};
+ const sample={missions:{'drive:1':{startKm:1000,endKm:1100,fuelLiters:25.5,simulatedReadings:marked},
+  'drive:2':{startKm:1100,endKm:1300,fuelLiters:10}}};
+ const before=JSON.stringify(sample),j=R.journey(sample,'drive');
+ assert(j.days[0].simulated.distanceKm&&j.fuel[0].simulated);
+ assert(!j.days[1].simulated.distanceKm&&!j.fuel[1].simulated);
+ assert(j.tank.simulatedDistance&&j.tank.simulatedLiters);
+ assert(j.tank.ranges[0].simulatedStart&&!j.tank.ranges[0].simulatedEnd);
+ assert.equal(j.tank.liters,35.5);assert.equal(j.tank.actual,300);
+ assert.equal(JSON.stringify(sample),before);
+ sample.missions['drive:1'].dailyFormDraft={startKm:1001,fuelLiters:24};
+ const changed=R.journey(sample,'drive');
+ assert(!changed.tank.simulatedDistance&&!changed.tank.simulatedLiters);
+ assert(changed.days[0].simulated.endKm&&changed.days[0].simulated.distanceKm);
+ assert(!R.simulatedReadings({startKm:'',simulatedReadings:{startKm:0}}).startKm);
+}
 const latePlan=Array.from({length:12},(_,i)=>({day:i+1,km:200}));
 for(const [tab,prefix] of [['drive','drive:'],['durability','durability:'],['comprehensive','comprehensive:day-']]){
  const late=R.journey({missions:{
@@ -580,6 +599,39 @@ click('[data-fr-clear]');assert.equal(submitted.missions['drive:2'].customTests[
 click('[data-fr-close]');startReview(submitted,true);
 assert(!d.querySelector('[data-fr-score],[data-fr-remove],[data-fr-undo],[data-fr-note]'));
 click('[data-fr-close]');api.home();
+{
+ const sample=structuredClone(source);
+ sample.missions['drive:'+day1].simulatedReadings={startKm:'1000',endKm:1100,fuelLiters:30};
+ w.BAMCO_I18N.setLanguage('fa');
+ api.open(sample,()=>{},false);click('[data-open="results"]');await tick();
+ click('[data-report-tab="fuel"]');
+ const markers=sel=>d.querySelectorAll(sel+' .simulated-reading').length;
+ assert.equal(markers('.rd-fuel-log'),1);assert.equal(markers('.rd-fuel-range'),1);
+ assert.equal(markers('.rd-fuel .report-metrics'),3);assert.equal(markers('.spec-fuel'),0);
+ assert.equal(d.querySelector('.rd-fuel-log .simulated-reading').textContent,'نمایشی');
+ assert.equal(d.querySelector('.rd-fuel-log .simulated-reading').closest('td').cellIndex,4);
+ const dashboard=w.BAMCO_DASHBOARD;
+ const forms=dashboard.analysisPayload().dailyForms;
+ const flagged=day=>forms.find(f=>f.day===day).fields.filter(f=>f.name.includes('نمایشی'));
+ assert(flagged(day1).some(f=>f.value==='30'));assert(!flagged(day2).length);
+ const pdf=dashboard.pdfData().blocks;
+ assert(pdf.find(b=>b.kind==='fuelRange').heads[0].includes('نمایشی'));
+ assert(pdf.find(b=>b.heads?.includes('حجم (لیتر)')).rows[0][4].includes('نمایشی'));
+ click('[data-report-tab="routes"]');
+ assert.equal(markers('.rd-grid-days'),1);
+ assert(d.querySelector('.rd-grid-days [data-trip="'+day1+'"]').closest('article').querySelector('.simulated-reading'));
+ assert(!d.querySelector('.rd-grid-days [data-trip="'+day2+'"]').closest('article').querySelector('.simulated-reading'));
+ const sheets=dashboard.reportSheets();
+ const bytes=await w.BAMCO_REPORT_EXPORT.build(Excel,JSON.parse(JSON.stringify(sheets)),[],{rtl:true});
+ const check=new Excel.Workbook();await check.xlsx.load(await bytes.arrayBuffer());
+ const sheet=check.getWorksheet('Test records');
+ const rowFor=day=>sheet.getRows(2,sheet.rowCount-1).find(r=>r.getCell(5).value===day&&r.getCell(9).value!=null);
+ const km=rowFor(day1).getCell(9);
+ assert.equal(km.value,100);assert(km.numFmt.includes('نمایشی'));
+ assert(!rowFor(day2).getCell(9).numFmt?.includes('نمایشی'));
+ assert(rowFor(day2).getCell(10).numFmt.includes('نمایشی'));
+ api.home();
+}
 w.BAMCO_I18N.setLanguage('en');
 const measured=structuredClone(source);
 Object.assign(measured.config,{body:'Off-road',bedMeasurementsMm:{cabLeft:14},bedReadingsMm:{before:{cabLeft:4.6,seatPanel:0,cabRight:452.5,cabLeftLower:0,axisLeft:30},after:{cabLeft:4.9,cabRight:451.3,cabLeftLower:0,axisLeft:60}}});

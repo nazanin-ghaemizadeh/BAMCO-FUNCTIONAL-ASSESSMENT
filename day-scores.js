@@ -185,15 +185,16 @@ async function build(Excel, data) {
   });
   return new Blob([await book.xlsx.writeBuffer()], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
-function addFormSheets(book, info, values) {
+function addFormSheets(book, info, values, simulated={}) {
+  const title=(label,key)=>simulated[key]?label+' ('+window.BAMCO_REPORT.simulationLabel('fa')+')':label;
   const rows = [];
   const add = (category,field,value) => rows.push([rows.length+1,category,field,value ?? '']);
   const fields = [
-    ['زمان و پیمایش',[['تاریخ شمسی',reportDate(values.date)],['ساعت شروع پیمایش',values.startTime],['ساعت پایان پیمایش',values.endTime],['کیلومتر شروع پیمایش',values.startKm],['کیلومتر پایان پیمایش',values.endKm],['کیلومتر طی‌شده',values.distanceKm]]],
+    ['زمان و پیمایش',[['تاریخ شمسی',reportDate(values.date)],['ساعت شروع پیمایش',values.startTime],['ساعت پایان پیمایش',values.endTime],[title('کیلومتر شروع پیمایش','startKm'),values.startKm],[title('کیلومتر پایان پیمایش','endKm'),values.endKm],[title('کیلومتر طی‌شده','distanceKm'),values.distanceKm]]],
     ...(Object.hasOwn(values,'origin')?[['مسیر پیمایش',[['مبدا',values.origin],['مقصد',values.destination],['نوع جاده',({urban:'شهری',rural:'برون‌شهری',hot:'گرمسیری',mountain:'کوهستانی',offroad:'خارج‌جاده / خاکی'})[values.roadType]||'']]]]:[]),
     ['افراد حاضر در خودرو',[['نام و نام خانوادگی راننده',values.driver],['سرنشینان',values.passengers.join('، ')]]],
     ['شرایط محیطی',[['دمای هوا (درجه سانتی‌گراد)',values.temperature],['نوع آب‌وهوا',values.weather]]],
-    ['سوخت‌گیری',[['سوخت‌گیری ثبت شده',values.refueled?'بله':'خیر'],['نوع بنزین',values.fuelType],['جایگاه سوخت',values.fuelStation],['لیتر بنزین زده‌شده',values.fuelLiters],['کیلومتر خودرو هنگام سوخت‌گیری',values.fuelOdometer]]],
+    ['سوخت‌گیری',[['سوخت‌گیری ثبت شده',values.refueled?'بله':'خیر'],['نوع بنزین',values.fuelType],['جایگاه سوخت',values.fuelStation],[title('لیتر بنزین زده‌شده','fuelLiters'),values.fuelLiters],['کیلومتر خودرو هنگام سوخت‌گیری',values.fuelOdometer]]],
     ['خرابی خودرو',[['خرابی ثبت شده',values.breakdown?'بله':'خیر'],['علت خرابی',values.breakdownCause],['اقدام اصلاحی صورت‌گرفته',values.correctiveAction],['ساعت رخداد',values.breakdownTime]]],
     ['توضیحات',[['سایر توضیحات',values.otherNotes]]]
   ];
@@ -219,7 +220,7 @@ async function downloadForm() {
     const info = reportTitle(data,data.values.date);
     book.creator = 'BAMCO';
     book.title = info;
-    addFormSheets(book,info,data.values);
+    addFormSheets(book,info,data.values,data.simulated);
     const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     const blob = new Blob([await book.xlsx.writeBuffer()], {type:mime});
     app.exportFile(blob, exportName(data,'daily-form'), mime);

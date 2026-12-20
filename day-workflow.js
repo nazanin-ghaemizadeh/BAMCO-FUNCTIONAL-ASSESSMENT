@@ -188,13 +188,13 @@ function formMarkup(c,meta){
     '<label>تاریخ شمسی<input name="date" type="text" inputmode="numeric" dir="ltr" required value="'+esc(meta.date)+'" placeholder="۱۴۰۵/۰۸/۱۹" aria-label="تاریخ شمسی"></label>'+
     '<label>ساعت شروع پیمایش<input name="startTime" type="text" inputmode="numeric" dir="ltr" required value="'+esc(meta.startTime)+'" placeholder="۰۸:۳۰"></label>'+
     '<label>ساعت پایان پیمایش<input name="endTime" type="text" inputmode="numeric" dir="ltr" required value="'+esc(meta.endTime)+'" placeholder="۱۷:۳۰"></label>'+
-    '<label>کیلومتر شروع پیمایش<input name="startKm" type="text" dir="ltr" data-numeric="mileage" inputmode="decimal" required value="'+esc(formatMileage(meta.startKm))+'"></label>'+
-    '<label>کیلومتر پایان پیمایش<input name="endKm" type="text" dir="ltr" data-numeric="mileage" inputmode="decimal" required value="'+esc(formatMileage(meta.endKm))+'"></label>'+
-    '<label class="bamco-distance-field">کیلومتر طی‌شده<input name="distanceKm" type="text" dir="ltr" data-numeric="mileage" readonly tabindex="-1" value="'+esc(formatMileage(meta.distanceKm))+'" placeholder="محاسبه خودکار"></label>'+
+    '<label><span>کیلومتر شروع پیمایش</span><input name="startKm" type="text" dir="ltr" data-numeric="mileage" inputmode="decimal" required value="'+esc(formatMileage(meta.startKm))+'"></label>'+
+    '<label><span>کیلومتر پایان پیمایش</span><input name="endKm" type="text" dir="ltr" data-numeric="mileage" inputmode="decimal" required value="'+esc(formatMileage(meta.endKm))+'"></label>'+
+    '<label class="bamco-distance-field"><span>کیلومتر طی‌شده</span><input name="distanceKm" type="text" dir="ltr" data-numeric="mileage" readonly tabindex="-1" value="'+esc(formatMileage(meta.distanceKm))+'" placeholder="محاسبه خودکار"></label>'+
     '</div></div>'+routeFields+allocation+
     '<div class="bamco-day-block"><div class="bamco-block-heading"><h3>افراد حاضر در خودرو</h3><div class="bamco-inline-actions"><button type="button" class="secondary" data-add-passenger="1">+ افزودن سرنشین</button><button type="button" class="secondary" data-remove-passenger="1">حذف آخرین سرنشین</button></div></div><div class="bamco-day-fields"><label>نام و نام خانوادگی راننده<input name="driver" required autocomplete="name" value="'+esc(meta.driver)+'"></label><div id="bamco-passenger-fields" class="bamco-passenger-grid">'+Array.from({length:passengerCount},(_,index)=>passengerField(index,meta.passengers[index])).join('')+'</div></div></div>'+
     '<div class="bamco-day-block"><h3>شرایط محیطی</h3><div class="bamco-day-fields"><label>دمای هوا (درجه سانتی‌گراد)<select name="temperature" required><option value="">انتخاب دما</option>'+temperatureOptions(meta.temperature)+'</select></label><label>نوع آب‌وهوا<select name="weather" required><option value="">انتخاب کنید</option>'+['آفتابی','نیمه‌ابری','ابری','بارانی','برفی','مه‌آلود','باد شدید','گرد و غبار'].map(item=>'<option '+(meta.weather===item?'selected':'')+'>'+item+'</option>').join('')+'</select></label></div></div>'+
-    '<details class="bamco-day-block bamco-optional-section"><summary>سوخت‌گیری</summary><div class="bamco-day-fields"><label>نوع بنزین<select name="fuelType"><option value="">انتخاب کنید</option>'+['معمولی','سوپر','یورو ۴','یورو ۵','سایر'].map(item=>'<option '+(meta.fuelType===item?'selected':'')+'>'+item+'</option>').join('')+'</select></label><label>جایگاه سوخت<input name="fuelStation" value="'+esc(meta.fuelStation)+'" placeholder="نام یا محل جایگاه"></label><label>لیتر بنزین زده‌شده<input name="fuelLiters" type="number" min="0" step="0.01" value="'+esc(meta.fuelLiters)+'"></label><label>کیلومتر خودرو هنگام سوخت‌گیری<input name="fuelOdometer" type="number" min="0" step="0.1" value="'+esc(meta.fuelOdometer)+'"></label></div></details>'+
+    '<details class="bamco-day-block bamco-optional-section"><summary>سوخت‌گیری</summary><div class="bamco-day-fields"><label>نوع بنزین<select name="fuelType"><option value="">انتخاب کنید</option>'+['معمولی','سوپر','یورو ۴','یورو ۵','سایر'].map(item=>'<option '+(meta.fuelType===item?'selected':'')+'>'+item+'</option>').join('')+'</select></label><label>جایگاه سوخت<input name="fuelStation" value="'+esc(meta.fuelStation)+'" placeholder="نام یا محل جایگاه"></label><label><span>لیتر بنزین زده‌شده</span><input name="fuelLiters" type="number" min="0" step="0.01" value="'+esc(meta.fuelLiters)+'"></label><label>کیلومتر خودرو هنگام سوخت‌گیری<input name="fuelOdometer" type="number" min="0" step="0.1" value="'+esc(meta.fuelOdometer)+'"></label></div></details>'+
     '<details class="bamco-day-block bamco-optional-section"><summary>خرابی خودرو</summary><label class="bamco-switch bamco-switch-alert"><input name="breakdown" type="checkbox" '+(meta.breakdown?'checked':'')+'><span>در این روز خرابی خودرو رخ داده است</span></label><div class="bamco-day-fields bamco-conditional" data-condition="breakdown" '+(meta.breakdown?'':'hidden')+'><label class="bamco-span-2">علت خرابی<textarea name="breakdownCause" rows="3" placeholder="شرح علت یا نشانه خرابی">'+esc(meta.breakdownCause)+'</textarea></label><label class="bamco-span-2">اقدام اصلاحی صورت‌گرفته<textarea name="correctiveAction" rows="3" placeholder="اقدام انجام‌شده یا تصمیم پیگیری">'+esc(meta.correctiveAction)+'</textarea></label><label>ساعت رخداد<input name="breakdownTime" type="text" inputmode="numeric" dir="ltr" value="'+esc(meta.breakdownTime)+'" placeholder="۱۴:۳۰"></label></div></details>'+
     '<div class="bamco-day-block"><label class="bamco-full-label">سایر توضیحات<textarea name="otherNotes" rows="4" placeholder="هر توضیح دیگری که باید در گزارش این روز ثبت شود...">'+esc(meta.otherNotes)+'</textarea></label></div>'+
     (comprehensive?'':checklistMarkup(meta.preDrive))+'</form>';
@@ -231,6 +231,23 @@ function updateDistance(form) {
   return {startKm:start, endKm:end, distanceKm:distance};
 }
 
+const simulationLabel=()=>window.BAMCO_REPORT.simulationLabel(window.BAMCO_I18N?.language || 'fa');
+const simulationBadge=()=>'<span class="simulated-reading" data-no-translate>'+esc(simulationLabel())+'</span>';
+function readingFlags(meta,values=meta){
+  return window.BAMCO_REPORT?.simulatedReadings?.({...values, simulatedReadings:meta.simulatedReadings}) || {};
+}
+
+function updateReadings(form,key){
+  const values={...updateDistance(form),fuelLiters:form.elements.fuelLiters.value};
+  const simulated=readingFlags(app.mission(key),values);
+  for(const name of Object.keys(values)){
+    const caption=form.elements[name].parentElement.firstElementChild;
+    const badge=caption.querySelector('.simulated-reading');
+    if(!simulated[name])badge?.remove();
+    else if(!badge)caption.insertAdjacentHTML('beforeend',simulationBadge());
+  }
+}
+
 function paint(){
   const c=context();
   if(!c)return;
@@ -252,7 +269,7 @@ function paint(){
   form.addEventListener('input',changed);
   form.addEventListener('change',changed);
   setConditional(form,'breakdown',meta.breakdown);
-  updateDistance(form);
+  updateReadings(form,c.key);
   $('bamco-live-state').textContent='';
   $('bamco-day-start').disabled=app.isReadOnly();
   form.addEventListener('submit',event=>{event.preventDefault();begin(c,form)});
@@ -261,8 +278,9 @@ function paint(){
     const status=$('bamco-live-state');
     if(status.textContent) status.textContent='';
   });
-  form.elements.startKm.addEventListener('input',()=>updateDistance(form));
-  form.elements.endKm.addEventListener('input',()=>updateDistance(form));
+  for(const name of ['startKm','endKm','fuelLiters']){
+    form.elements[name].addEventListener('input',()=>updateReadings(form,c.key));
+  }
   for(const name of ['date','startTime','endTime','breakdownTime'])form.elements[name]?.addEventListener('input',event=>{event.target.value=toFaDigits(event.target.value);event.target.setCustomValidity('')});
   wireTimePickers(form);
   wireScriptFonts(section);
@@ -317,6 +335,12 @@ async function begin(c,form){
   if (complete) {
     Object.assign(mission, values, {dailyInfoSavedAt:now, startedAt:previous.startedAt||now});
     delete mission.dailyFormDraft;
+    if (previous.simulatedReadings && window.BAMCO_REPORT?.simulatedReadings) {
+      const flags = readingFlags(previous,values);
+      const kept = Object.entries(previous.simulatedReadings).filter(([name])=>flags[name]);
+      if (kept.length) mission.simulatedReadings = Object.fromEntries(kept);
+      else delete mission.simulatedReadings;
+    }
   } else {
     mission.dailyFormDraft = values;
   }
@@ -334,7 +358,10 @@ async function begin(c,form){
     if (form.isConnected) status.textContent = 'ذخیره تأیید نشد. دوباره ذخیره را بزنید.';
   } finally {
     delete form.dataset.saving;
-    if (form.isConnected) button.disabled = false;
+    if (form.isConnected) {
+      button.disabled = false;
+      if (previous.simulatedReadings) updateReadings(form,c.key);
+    }
   }
 }
 
@@ -350,13 +377,14 @@ function taxonomy(){
 function customTests(meta){return Array.isArray(meta.customTests)?meta.customTests:[]}
 
 function summaryItems(meta){
+  const simulated=readingFlags(meta);
   const items=[
     ['تاریخ',meta.date],['ساعت پیمایش',(meta.startTime||'—')+' تا '+(meta.endTime||'—')],
-    ['کیلومتر شروع',meta.startKm],['کیلومتر پایان',meta.endKm],['مسافت طی‌شده',meta.distanceKm!==''?number(meta.distanceKm)+' کیلومتر':''],
+    ['کیلومتر شروع',meta.startKm,simulated.startKm],['کیلومتر پایان',meta.endKm,simulated.endKm],['مسافت طی‌شده',meta.distanceKm!==''?number(meta.distanceKm)+' کیلومتر':'',simulated.distanceKm],
     ['راننده',meta.driver],['سرنشینان',meta.passengers.length?meta.passengers.join('، '):'بدون سرنشین'],
     ['دمای هوا',meta.temperature!==''?number(meta.temperature)+' درجه سانتی‌گراد':''],['نوع آب‌وهوا',meta.weather]
   ];
-  if(meta.refueled)items.push(['سوخت‌گیری',[meta.fuelType,meta.fuelStation,meta.fuelLiters!==''?number(meta.fuelLiters)+' لیتر':'',meta.fuelOdometer!==''?'در کیلومتر '+number(meta.fuelOdometer):''].filter(Boolean).join(' · ')]);
+  if(meta.refueled)items.push(['سوخت‌گیری',[meta.fuelType,meta.fuelStation,meta.fuelLiters!==''?number(meta.fuelLiters)+' لیتر':'',meta.fuelOdometer!==''?'در کیلومتر '+number(meta.fuelOdometer):''].filter(Boolean).join(' · '),simulated.fuelLiters]);
   if(meta.breakdown)items.push(['خرابی',[meta.breakdownCause,meta.correctiveAction,meta.breakdownTime?'ساعت '+meta.breakdownTime:''].filter(Boolean).join(' · ')]);
   if(meta.otherNotes)items.push(['سایر توضیحات',meta.otherNotes]);
   return items.filter(item=>item[1]!==''&&item[1]!==undefined&&item[1]!==null);
@@ -453,7 +481,7 @@ function renderFinal(c){
   if(progress?.complete){
     const finalPanel=document.createElement('section');
     finalPanel.className='surface panel bamco-day-final';
-    finalPanel.innerHTML='<div class="bamco-final-heading"><div><span class="bamco-final-check">✓</span><div><h2>جمع‌بندی روز '+number(c.day)+'</h2><p>تمام '+number(progress.total)+' آزمون برنامه این روز پاسخ داده شده‌اند.</p></div></div><span class="chip">تکمیل آزمون‌ها</span></div><div class="bamco-summary-grid">'+summaryItems(meta).map(([label,value])=>'<div class="bamco-summary-item"><span>'+esc(label)+'</span><strong'+(['خرابی','سایر توضیحات'].includes(label)?' class="report-user-text" data-local-comment':'')+(['تاریخ','ساعت پیمایش','کیلومتر شروع','کیلومتر پایان','مسافت طی‌شده','دمای هوا','نوع آب‌وهوا'].includes(label)?' data-i18n-static="true"':'')+'>'+esc(value)+'</strong></div>').join('')+'</div>';
+    finalPanel.innerHTML='<div class="bamco-final-heading"><div><span class="bamco-final-check">✓</span><div><h2>جمع‌بندی روز '+number(c.day)+'</h2><p>تمام '+number(progress.total)+' آزمون برنامه این روز پاسخ داده شده‌اند.</p></div></div><span class="chip">تکمیل آزمون‌ها</span></div><div class="bamco-summary-grid">'+summaryItems(meta).map(([label,value,simulated])=>'<div class="bamco-summary-item"><span>'+esc(label)+(simulated?simulationBadge():'')+'</span><strong'+(['خرابی','سایر توضیحات'].includes(label)?' class="report-user-text" data-local-comment':'')+(['تاریخ','ساعت پیمایش','کیلومتر شروع','کیلومتر پایان','مسافت طی‌شده','دمای هوا','نوع آب‌وهوا'].includes(label)?' data-i18n-static="true"':'')+'>'+esc(value)+'</strong></div>').join('')+'</div>';
     questions.insertAdjacentElement('afterend',finalPanel);
     anchor=finalPanel;
   }
@@ -520,7 +548,10 @@ document.addEventListener('bamco:render', () => {
   const c = roadContext();
   if (!c?.day || c.section !== 'scores') renderRoad(c);
 });
-new MutationObserver(() => renderRoad(roadContext())).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
+new MutationObserver(() => {
+  renderRoad(roadContext());
+  for(const badge of document.querySelectorAll('#bamco-day-form .simulated-reading,.bamco-day-final .simulated-reading'))badge.textContent=simulationLabel();
+}).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
 document.addEventListener('bamco:assessment-close',()=>{lastStamp='';document.querySelectorAll('.bamco-day-final,.bamco-day-extra').forEach(node=>node.remove())});
 document.addEventListener('bamco:day-render',()=>{lastStamp='';paint()});
 document.addEventListener('click',event=>{
@@ -560,7 +591,8 @@ observer.observe($('schedulePanel'),{childList:true});
 app.currentDayForm = () => {
   const c = context(), form = $('bamco-day-form');
   if (c?.section !== 'form' || !form) return null;
-  return {context:{...c}, values:formData(form), title:window.BAMCO_CASES?.current()?.title || $('assessmentName')?.textContent || 'BAMCO'};
+  const values=formData(form);
+  return {context:{...c}, values, simulated:readingFlags(app.mission(c.key),values), title:window.BAMCO_CASES?.current()?.title || $('assessmentName')?.textContent || 'BAMCO'};
 };
 app.customQuestionCards=()=>{const c=context();return c?.section==='scores'?visibleCustom(normalize(app.mission(c.key)),c.key).map(t=>({id:t.id,html:customCard(t,true)})):[]};
 paint();

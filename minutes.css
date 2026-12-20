@@ -169,3 +169,61 @@ html[lang=fa] body :is(#minutesDialog,#minutesDialog *){
 @media(prefers-reduced-motion:reduce){
  #minutesDialog button.mn-tile:hover:not(:disabled){transition:none;transform:none}
 }
+
+/* Confirmation belongs to the current case and is removed with its minutes page. */
+#mnDeleteDialog{
+ position:fixed;inset:0;margin:auto;padding:22px 26px 24px;
+ width:min(418px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);
+ color:#213f40;font:inherit;font-size:17px;line-height:1.55;text-align:center;
+ background:radial-gradient(ellipse 75% 45% at 50% 0,#fff0ea,transparent),white;
+ border:1px solid #fff;border-radius:26px;box-shadow:0 24px 80px #102f3947;
+ overflow:auto;overscroll-behavior:contain;
+}
+#mnDeleteDialog::backdrop{background:rgb(18 43 48 / 38%);backdrop-filter:blur(4px)}
+body:has(#mnDeleteDialog[open]){overflow:hidden}
+#mnDeleteDialog .mn-warning-art{position:relative;width:108px;margin:0 auto 6px;--mn-folder:#ffce9c}
+#mnDeleteDialog .mn-folder{display:block;color:#b3714e;width:100%;height:auto}
+#mnDeleteDialog .mn-warning-art span{
+ position:absolute;right:4px;bottom:5px;width:32px;height:32px;
+ border:3px solid #fff;border-radius:50%;box-shadow:0 3px 6px #b15c4e22;
+ background:#cb4a59;color:white;font:700 20px/26px Arial,sans-serif;
+}
+#minutesDialog #mnDeleteTitle{font-size:23px;text-align:center!important;line-height:1.35;color:#2d4548}
+#mnDeleteScope{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin:10px auto 0;color:#655954;font-size:15px}
+#mnDeleteScope bdi{white-space:nowrap;line-height:1.55}
+#mnDeleteScope bdi:nth-child(2){font-weight:bold;background:#ffede4;color:#97472a;border-radius:8px;padding:1px 9px}
+#mnDeleteScope bdi:last-child{padding-inline-start:8px;border-inline-start:1px solid #e6d7ce}
+#minutesDialog #mnDeletePrompt{margin:14px auto 10px;text-align:center!important;font-size:18px}
+#mnDeleteDialog .mn-delete-list{
+ display:grid;gap:6px;list-style:none;padding:0 2px;margin:0;
+ max-height:min(160px,24dvh);overflow:auto;overscroll-behavior:contain;
+}
+#mnDeleteDialog li{
+ display:flex;align-items:center;gap:10px;padding:8px 12px;min-width:0;
+ color:#365768;background:#f4f8fa;border:1px solid #e1eaed;border-radius:11px;
+ font-size:16px;line-height:1.35;
+}
+#mnDeleteDialog li svg{color:#65879c;width:19px;height:19px}
+#mnDeleteDialog bdi{min-width:0;overflow-wrap:anywhere;text-align:start!important}
+#minutesDialog #mnDeleteNote{margin:8px 0 0;color:#746243;text-align:center!important;font-size:15px}
+#mnDeleteDialog .mn-delete-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:22px}
+#mnDeleteDialog .mn-delete-actions button{min-height:44px;font-size:17px;padding:7px 8px;border-radius:12px}
+#mnDeleteDialog button[data-mn-cancel]{color:#315951;border-color:#cdded9;background:#f6faf8}
+#mnDeleteDialog button[data-mn-cancel]:hover{background:#e8f4ef;border-color:#92bdae}
+#mnDeleteDialog button[data-mn-confirm]{background:#bd4052;color:white;border-color:#bd4052}
+#mnDeleteDialog button[data-mn-confirm]:hover{background:#a63043}
+#mnDeleteDialog button[data-mn-confirm]:focus-visible{outline-color:#de7785}
+@media(max-width:440px),(max-height:500px){
+ #mnDeleteDialog{padding:16px;border-radius:21px}
+ #mnDeleteDialog .mn-warning-art{width:88px;margin-bottom:2px}
+ #mnDeleteDialog .mn-delete-actions{margin-top:16px;gap:9px}
+ #mnDeleteDialog .mn-delete-actions button{font-size:16px}
+}
+@media(max-height:400px){
+ #mnDeleteDialog .mn-warning-art{display:none}
+ #mnDeleteDialog .mn-delete-list{max-height:19dvh}
+}
+@media(prefers-reduced-motion:no-preference){
+ #mnDeleteDialog[open]{animation:mn-dialog-appear .16s ease-out}
+ @keyframes mn-dialog-appear{from{opacity:0;transform:translateY(6px) scale(.98)}}
+}

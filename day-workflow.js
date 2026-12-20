@@ -273,6 +273,18 @@ function updateDistance(form) {
 
 const simulationLabel=()=>window.BAMCO_REPORT.simulationLabel(window.BAMCO_I18N?.language || 'fa');
 const simulationBadge=()=>'<span class="simulated-reading" data-no-translate>'+esc(simulationLabel())+'</span>';
+const readingHint=()=>({fa:'مقدار شبیه‌سازی‌شده',en:'Simulated reading',zh:'模拟读数'})[window.BAMCO_I18N?.language||'fa'];
+function setReadingHint(field,flag){
+  if(flag){
+    field.title=readingHint();
+    field.setAttribute('aria-description',field.title);
+    field.dataset.readingHint='';
+  }else if(field.hasAttribute('data-reading-hint')){
+    field.removeAttribute('title');
+    field.removeAttribute('aria-description');
+    delete field.dataset.readingHint;
+  }
+}
 function readingFlags(meta,values=meta){
   return window.BAMCO_REPORT?.simulatedReadings?.({...values, simulatedReadings:meta.simulatedReadings}) || {};
 }
@@ -281,7 +293,12 @@ function updateReadings(form,key){
   const values={...updateDistance(form),fuelLiters:readReading(form.elements.fuelLiters)};
   const simulated=readingFlags(app.mission(key),values);
   for(const name of Object.keys(values)){
-    const caption=form.elements[name].parentElement.firstElementChild;
+    const field=form.elements[name];
+    if(key.startsWith('drive:')){
+      setReadingHint(field,simulated[name]);
+      continue;
+    }
+    const caption=field.parentElement.firstElementChild;
     const badge=caption.querySelector('.simulated-reading');
     if(!simulated[name])badge?.remove();
     else if(!badge)caption.insertAdjacentHTML('beforeend',simulationBadge());
@@ -529,8 +546,9 @@ function renderRoad(c, scheduled) {
   meter.setAttribute('aria-valuetext', count);
 }
 
-function summaryMarkup(meta){
-  return summaryItems(meta).map(([label,value,simulated])=>'<div class="bamco-summary-item"><span>'+esc(label)+(simulated?simulationBadge():'')+'</span><strong'+(['خرابی','سایر توضیحات'].includes(label)?' class="report-user-text" data-local-comment':'')+(['تاریخ','ساعت پیمایش','کیلومتر شروع','کیلومتر پایان','مسافت طی‌شده','دمای هوا','نوع آب‌وهوا'].includes(label)?' data-i18n-static="true"':'')+'>'+esc(displayDigits(value))+'</strong></div>').join('');
+function summaryMarkup(meta,tab){
+  const hint=tab==='drive'?' title="'+esc(readingHint())+'" aria-description="'+esc(readingHint())+'"':'';
+  return summaryItems(meta).map(([label,value,simulated])=>'<div class="bamco-summary-item"><span>'+esc(label)+(simulated&&!hint?simulationBadge():'')+'</span><strong'+(simulated?hint:'')+(['خرابی','سایر توضیحات'].includes(label)?' class="report-user-text" data-local-comment':'')+(['تاریخ','ساعت پیمایش','کیلومتر شروع','کیلومتر پایان','مسافت طی‌شده','دمای هوا','نوع آب‌وهوا'].includes(label)?' data-i18n-static="true"':'')+'>'+esc(displayDigits(value))+'</strong></div>').join('');
 }
 
 function renderFinal(c){
@@ -547,7 +565,7 @@ function renderFinal(c){
   if(progress?.complete){
     const finalPanel=document.createElement('section');
     finalPanel.className='surface panel bamco-day-final';
-    finalPanel.innerHTML='<div class="bamco-final-heading"><div><span class="bamco-final-check">✓</span><div><h2>جمع‌بندی روز '+number(c.day)+'</h2><p>تمام '+number(progress.total)+' آزمون برنامه این روز پاسخ داده شده‌اند.</p></div></div><span class="chip">تکمیل آزمون‌ها</span></div><div class="bamco-summary-grid">'+summaryMarkup(meta)+'</div>';
+    finalPanel.innerHTML='<div class="bamco-final-heading"><div><span class="bamco-final-check">✓</span><div><h2>جمع‌بندی روز '+number(c.day)+'</h2><p>تمام '+number(progress.total)+' آزمون برنامه این روز پاسخ داده شده‌اند.</p></div></div><span class="chip">تکمیل آزمون‌ها</span></div><div class="bamco-summary-grid">'+summaryMarkup(meta,c.tab)+'</div>';
     questions.insertAdjacentElement('afterend',finalPanel);
     anchor=finalPanel;
   }
@@ -618,10 +636,11 @@ document.addEventListener('bamco:language',()=>{
   const form=$('bamco-day-form');
   if(form){
     form.querySelectorAll(proseFields).forEach(displayText);
+    form.querySelectorAll('[data-reading-hint]').forEach(field=>setReadingHint(field,true));
     wireScriptFonts(form);
   }
   const grid=document.querySelector('.bamco-day-final .bamco-summary-grid'),c=context();
-  if(grid&&c?.section==='scores')grid.innerHTML=summaryMarkup(normalize(app.mission(c.key)));
+  if(grid&&c?.section==='scores')grid.innerHTML=summaryMarkup(normalize(app.mission(c.key)),c.tab);
 });
 new MutationObserver(() => {
   renderRoad(roadContext());

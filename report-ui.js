@@ -4,8 +4,8 @@ const Art=window.BAMCO_REPORT_ART,art=Art.image;
 const Charts=window.BAMCO_REPORT_CHARTS,Contract=window.BAMCO_REVIEW_CONTRACT;
 const R=window.BAMCO_REPORT,api=window.BAMCO_ASSESSMENT,$=id=>document.getElementById(id);
 const lang=()=>window.BAMCO_I18N?.language||'fa',t=key=>window.BAMCO_DASHBOARD_TEXT?.[key]?.[lang()==='fa'?0:lang()==='zh'?2:1]||key;
-const markedText=(value,simulated)=>simulated?value+' ('+R.simulationLabel(lang())+')':value;
-const readingBadge=simulated=>simulated?'<span class="simulated-reading" data-no-translate>'+esc(R.simulationLabel(lang()))+'</span>':'';
+const markedText=(value,simulated,mode=view?.mode)=>simulated?value+' ('+R.simulationLabel(lang(),mode)+')':value;
+const readingBadge=simulated=>simulated?'<span class="simulated-reading" data-no-translate>'+esc(R.simulationLabel(lang(),view.mode))+'</span>':'';
 const dayLabel=day=>lang()==='zh'?'第'+n(day)+'天':t('day')+' '+n(day);
 const period=e=>e.phase?(lang()==='zh'?'第'+n(e.phase)+'阶段':(lang()==='fa'?'فاز ':'Phase ')+n(e.phase)):e.day?dayLabel(e.day):'';
 const displayDigits=value=>window.BAMCO_I18N?.displayDigits?.(value)??value;
@@ -960,7 +960,7 @@ function mileageCharts(j,interactive=false){
   const hasSimulated=days.some(day=>day.simulated.distanceKm);
   const legend=[['actual',teal],['plan',gold],['missingMileage','#c7d7d0']].map(([key,color],i)=>{
    const x=175+i*279;
-   return `<rect x="${x+(lang()==='fa'?114:-128)}" y="${i===1?20:15}" width="15" height="${i===1?4:14}" rx="2" fill="${color}"/><text x="${x}" y="28">${esc(t(key)+(i===0&&hasSimulated?'  (* '+R.simulationLabel(lang())+')':''))}</text>`;
+   return `<rect x="${x+(lang()==='fa'?114:-128)}" y="${i===1?20:15}" width="15" height="${i===1?4:14}" rx="2" fill="${color}"/><text x="${x}" y="28">${esc(t(key)+(i===0&&hasSimulated?'  (* '+R.simulationLabel(lang(),view.mode)+')':''))}</text>`;
   }).join('');
   const grid=Array.from({length:5},(_,i)=>`<path d="M56 ${base-46*i}H893" stroke="#dbe7e2" stroke-dasharray="4 5"/><text x="26" y="${base-46*i+5}">${n(i*step)}</text>`).join('');
   const columns=days.map((day,i)=>{
@@ -999,6 +999,8 @@ function roadView(fuel){
 function caseLegend(cases){return '<div class="reference-chart-legend">'+cases.map((c,i)=>'<span><i style="background:'+Charts.seriesColors[i%Charts.seriesColors.length]+'"></i><b class="report-user-text">'+esc(c.title)+'</b></span>').join('')+'</div>'}
 
 function analysisPayload(){
+ // Keep the original payload labels so display-only changes cannot invalidate saved analyses.
+ const fieldName=(name,simulated)=>markedText(name,simulated,'analysis');
  const grouped=new Map(),photos=[];
  const addPhoto=(src,caption)=>{if(!safeImage(src))return [];const id='photo-'+(photos.length+1);photos.push({id,caption,src});return [id]};
  for(const e of model.observations){
@@ -1016,9 +1018,9 @@ function analysisPayload(){
   for(const [key,name] of Object.entries(labels)){
    let value=form[key];if(value===null||value===undefined||value===''||Array.isArray(value)&&!value.length)continue;
    if(typeof value==='boolean')value=value?'بله':'خیر';if(Array.isArray(value))value=value.join(' / ');
-   fields.push({name:markedText(tx(name),day.simulated[key]),value:String(value)});
+   fields.push({name:fieldName(tx(name),day.simulated[key]),value:String(value)});
   }
-  if(day.actual!==null)fields.push({name:markedText(t('actual')+' ('+t('km')+')',day.simulated.distanceKm),value:String(day.actual)});
+  if(day.actual!==null)fields.push({name:fieldName(t('actual')+' ('+t('km')+')',day.simulated.distanceKm),value:String(day.actual)});
   if(day.km>0)fields.push({name:t('plan')+' ('+t('km')+')',value:String(day.km)});
   const checklist=[];
   for(const group of window.BAMCO_PRE_DRIVE||[]){
@@ -1030,7 +1032,7 @@ function analysisPayload(){
   for(const [i,leg] of (form.legMileage||[]).entries()){
    const route=day.legs.find(l=>(l.roadId||l.route||'')===leg.key);
    const label=route?.route||[route?.origin,route?.destination].filter(Boolean).join(' — ')||t('route')+' '+n(i+1);
-   if(leg.km!==''&&leg.km!==null&&leg.km!==undefined)fields.push({name:markedText(t('actual')+' · '+label+' ('+t('km')+')',day.simulated.distanceKm),value:String(leg.km)});
+   if(leg.km!==''&&leg.km!==null&&leg.km!==undefined)fields.push({name:fieldName(t('actual')+' · '+label+' ('+t('km')+')',day.simulated.distanceKm),value:String(leg.km)});
   }
   if(form.preDrive?.note)checklist.push({name:t('inspectionNotes'),value:form.preDrive.note});
   return {section:t(day.tab),day:day.day,status:day.m.dailyFormDraft?'draft':Object.keys(day.m).length||day.actual!==null?'recorded':'planned',route:form.roadType?Contract.roadName(form.roadType,lang()):roadNames(day),routeName:form.origin||form.destination?[form.origin,form.destination].filter(Boolean).join(' — '):day.label==='—'?'':day.label,fields,checklist};
@@ -1043,13 +1045,13 @@ function fingerprint(){const value=JSON.stringify(analysisPayload());let hash=21
 function download(sheets,name){api.exportFile(api.buildExcelReport(sheets),name,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
 function reportSheets(){const m=model;let sheets=[{name:'Dashboard',rows:[[t('criterion'),t('average'),t('weight'),t('contribution'),t('scored'),t('scheduled')],...m.rows.map(r=>[tx(r.name),r.avg??'',r.weight,r.contribution??'',r.answered,r.total]),[t('final'),m.final??'']],widths:[50,18,18,20,20,20],percentCols:[2]},{name:'Test records',rows:[[t('section'),t('criterion'),t('sub'),t('test'),t('day'),t('route'),t('checkpoint'),t('average'),t('distance'),t('cumulative'),t('note')],...m.entries.map(e=>[t(e.tab),tx(e.test.cat),tx(e.test.sub),testName(e.test),e.day??'',t(e.routeId),e.quarter?e.quarter*25+'%':'',e.score,e.distance??'',e.cumulative??'',e.note])],widths:[25,35,45,70,12,25,16,14,18,22,70]}];
  const scoreSheet=sheets[1];
- scoreSheet.readingLabels=m.entries.flatMap((e,i)=>[e.simulatedDistance,e.simulatedCumulative].flatMap((flag,k)=>flag?[[i+2,9+k,R.simulationLabel(lang())]]:[]));
+ scoreSheet.readingLabels=m.entries.flatMap((e,i)=>[e.simulatedDistance,e.simulatedCumulative].flatMap((flag,k)=>flag?[[i+2,9+k,R.simulationLabel(lang(),e.tab)]]:[]));
  for(const {id,name,items,heads} of noteGroups()){
   const headers=['section','day','date','driver','route',...heads].map(t);
   const rows=items.map(e=>[t(e.tab),period(e),dateDigits(e.date)||'',displayDigits(e.driver)||'',roadNames(e),...noteDetails(e)]);
   sheets.push({name,rows:[headers,...rows],font:lang()==='fa'?'B Nazanin':undefined,widths:[25,14,18,24,24,...(id==='testNotes'?[32]:[]),48,70]});
  }
- const ctx=api.reportContext();for(const [tab,plan] of [['drive',ctx.drivePlan],['durability',ctx.durabilityPlan]]){const groups=R.journey(ctx.snapshot,tab,plan).types;sheets.push({name:tab==='drive'?'Drive routes':'Durability routes',rows:[[t('route'),t('day'),t('scheduled')+' '+t('km'),t('scored')+' '+t('km')],...groups.map(g=>[t(g.kind),g.days.size,g.km,g.recorded?g.actual:''])],widths:[35,18,25,25],readingLabels:groups.flatMap((g,i)=>g.simulated?[[i+2,4,R.simulationLabel(lang())]]:[])})}
+ const ctx=api.reportContext();for(const [tab,plan] of [['drive',ctx.drivePlan],['durability',ctx.durabilityPlan]]){const groups=R.journey(ctx.snapshot,tab,plan).types;sheets.push({name:tab==='drive'?'Drive routes':'Durability routes',rows:[[t('route'),t('day'),t('scheduled')+' '+t('km'),t('scored')+' '+t('km')],...groups.map(g=>[t(g.kind),g.days.size,g.km,g.recorded?g.actual:''])],widths:[35,18,25,25],readingLabels:groups.flatMap((g,i)=>g.simulated?[[i+2,4,R.simulationLabel(lang(),tab)]]:[])})}
  if(view.comparisons.length){const cases=[{title:title(),snapshot:api.snapshot()},...view.comparisons],metrics=cases.map(c=>R.build(c.snapshot,{mode:view.mode,category:view.category}));sheets.push({name:'Comparison',rows:[[t('criterion'),...cases.map(c=>c.title)],...R.criteria.map(c=>[tx(c.name),...metrics.map(m=>m.rows.find(r=>r.id===c.id)?.avg??'')])],widths:[40,...cases.map(()=>28)]})}
 
  const pointRows=Object.entries(R.pointSummary(m)).flatMap(([key,rows])=>

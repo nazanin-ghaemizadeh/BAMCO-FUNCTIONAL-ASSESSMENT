@@ -196,7 +196,8 @@ function simulatedReadings(m={}){
  const distanceKm=(startKm||endKm)&&reading(m.startKm)!==null&&reading(m.endKm)!==null&&reading(m.endKm)>=reading(m.startKm);
  return {startKm,endKm,distanceKm,fuelLiters:matches('fuelLiters',m.fuelLiters??m.liters)};
 }
-const simulationLabel=language=>language==='en'?'Simulated':language==='zh'?'模拟':'نمایشی';
+const simulationLabel=(language,mode)=>language==='en'?'Simulated':language==='zh'?'模拟':
+ mode==='drive'||mode==='all'?'شبیه‌سازی':'نمایشی';
 // Saved drafts are the latest daily values, independent of form completion.
 // Never mutate stored missions or promote a draft to a completed form.
 function dailyInfo(raw={}){return {...raw.dailyInfo,...raw,...raw.dailyFormDraft}}

@@ -35,7 +35,7 @@
    comprehensive:t('ارزیابی جامع','Comprehensive assessment','综合评估')
   };
   const yes=t('بله','Yes','是'),no=t('خیر','No','否'),unknown=t('نامشخص','Unknown','未知');
-  const simulated=report().simulationLabel(language),draft=t('پیش‌نویس','Draft','草稿');
+  const draft=t('پیش‌نویس','Draft','草稿');
   const headers=[
    t('روز','Day','天'),t('مسیر','Route','路线'),t('مسافت مرجع','Reference distance','参考里程'),
    t('کیلومتر شروع پیمایش','Start odometer','起始里程'),t('کیلومتر پایان پیمایش','End odometer','结束里程'),
@@ -57,6 +57,7 @@
   const km='#,##0.0##',liters='#,##0.00';
   for(const group of eligible(groups)){
    const {rows,tank}=dailyRows(group,context);
+   const simulated=report().simulationLabel(language,group.tab);
    if(!rows.length)continue;
    const name=labels[group.tab],ws=book.addWorksheet(name,{
     properties:{tabColor:color('256E62')},

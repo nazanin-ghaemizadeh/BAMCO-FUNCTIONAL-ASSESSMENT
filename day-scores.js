@@ -185,8 +185,8 @@ async function build(Excel, data) {
   });
   return new Blob([await book.xlsx.writeBuffer()], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
-function addFormSheets(book, info, values, simulated={}) {
-  const title=(label,key)=>simulated[key]?label+' ('+window.BAMCO_REPORT.simulationLabel('fa')+')':label;
+function addFormSheets(book, info, values, simulated={}, tab) {
+  const title=(label,key)=>simulated[key]?label+' ('+window.BAMCO_REPORT.simulationLabel('fa',tab)+')':label;
   const rows = [];
   const add = (category,field,value) => rows.push([rows.length+1,category,field,value ?? '']);
   const fields = [
@@ -220,7 +220,7 @@ async function downloadForm() {
     const info = reportTitle(data,data.values.date);
     book.creator = 'BAMCO';
     book.title = info;
-    addFormSheets(book,info,data.values,data.simulated);
+    addFormSheets(book,info,data.values,data.simulated,data.context.tab);
     const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     const blob = new Blob([await book.xlsx.writeBuffer()], {type:mime});
     app.exportFile(blob, exportName(data,'daily-form'), mime);

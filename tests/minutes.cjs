@@ -54,7 +54,19 @@ function page() {
   const state = { id: caseA, kind: 'drive', status: 'active', allowed: true, day: null, confirm: false };
   const mission = structuredClone(draft);
   Object.assign(w, { File, Blob, TextDecoder, TextEncoder, structuredClone, confirm: () => state.confirm });
-  w.HTMLDialogElement.prototype.showModal = () => assert.fail('Minutes must use their own page');
+  // The minutes page stays inline. Only the destructive action may open a dialog.
+  const dialog = w.HTMLDialogElement.prototype;
+  dialog.showModal ??= function () {
+    assert.equal(this.id,'mnDeleteDialog');
+    this.open = true;
+    this.querySelector('[autofocus]')?.focus();
+  };
+  dialog.close ??= function (value) {
+    if (!this.open) return;
+    if (value !== undefined) this.returnValue = value;
+    this.open = false;
+    this.dispatchEvent(new w.Event('close'));
+  };
   const blobs = new Map();
   w.URL.createObjectURL = blob => {
     const url = 'blob:' + crypto.randomUUID();
@@ -139,7 +151,7 @@ function page() {
     await until(() => visible('#caseToolPage > section#minutesDialog'));
     assert.equal(d.body.dataset.view, 'caseMinutes');
     assert(!enabled('#caseMinutes') && enabled('#backModulesBtn'));
-    assert(!find('dialog,[role=dialog],[data-minutes-close]'));
+    assert(!find('dialog[open],[role=dialog],[data-minutes-close]'));
   }
   function choose(...names) {
     const input = find('[data-minutes-file]');
@@ -179,9 +191,8 @@ async function uploadFromCase() {
   const day = find('[data-minutes-day="27"]');
   assert(day.querySelector('svg') && day.textContent.includes(draft.dailyFormDraft.date));
   assert.equal(day.dataset.filled, 'false');
-  assert(!find('[data-minutes-refresh],#assessmentTabActions svg'));
-  assert.equal(find('#assessmentTabActions > [data-minutes-extra]').textContent,'افزودن روز');
-  assert.equal(find('#assessmentTabActions > [data-minutes-zip]').textContent,'دانلود همه در ZIP');
+  assert(!find('[data-minutes-refresh],[data-minutes-extra],[data-minutes-manual],#assessmentTabActions svg'));
+  assert.equal(find('#assessmentTabActions > [data-minutes-zip]').textContent,'دانلود همه');
   let picker = 0;
   find('[data-minutes-file]').onclick = () => ++picker;
   day.click();
@@ -209,7 +220,7 @@ async function uploadFromCase() {
   find('#assessmentTabActions').replaceChildren();
   emit('render');
   assert.equal(currentPage, find('#minutesDialog'));
-  assert.equal(all('#assessmentTabActions > button').length,2);
+  assert.equal(all('#assessmentTabActions > button').length,1);
   assert.equal(calls.length, before, 'Rendering twice should not remount or refetch the list');
   assert(!w.dispatchEvent(new w.Event('beforeunload', {cancelable:true})));
   find('[data-minutes-back]').click();
@@ -218,8 +229,8 @@ async function uploadFromCase() {
   assert.equal(currentPage, find('#minutesDialog'), 'Cancel leaving keeps selected files');
   w.BAMCO_I18N.setLanguage('en');
   assert.equal(find('[data-minutes-upload]').textContent,'Upload');
-  assert.equal(find('[data-minutes-zip]').textContent,'Download all as ZIP');
-  assert.equal(find('[data-minutes-extra]').textContent,'Add day');
+  assert.equal(find('[data-minutes-zip]').textContent,'Download all');
+  assert(!find('[data-minutes-extra]'));
   assert.match(find('.mn-detail-title').textContent,/Day 27/);
   assert.equal(find('[data-minutes-date]').value, '1405/08/27');
   w.BAMCO_I18N.setLanguage('fa');
@@ -271,7 +282,7 @@ async function verifyArchive() {
   render();
   await open();
   await until(() => enabled('[data-minutes-day="1"]'));
-  assert(!enabled('[data-minutes-extra]'));
+  assert(!find('[data-minutes-extra]'));
   assert(!enabled('[data-minutes-day="2"]'));
   assert(!enabled('[data-minutes-upload]') && !enabled('[data-minutes-pick]') && !find('[data-minutes-remove-day]'));
   assert(!find('#minutesDialog img[src="x"]'));
@@ -301,13 +312,29 @@ async function verifyIsolation() {
   const { w, state, find, all, emit, open, choose, render, close, enabled, calls } = page();
   await open();
   await until(() => enabled('[data-minutes-day="1"]'));
-  find('[data-minutes-remove-day="1"]').click();
-  await tick();
+  const remove='[data-minutes-remove-day="1"]';
+  const warning='dialog#mnDeleteDialog[open][role="alertdialog"]';
+  find(remove).click();
+  await until(() => find(warning));
+  assert.equal(w.document.activeElement,find('[data-mn-cancel]'));
+  assert.match(find(warning).textContent,/آزمون/);
+  assert.match(find(warning).textContent,/روز ۱/);
+  assert(!find(warning+' img[src="x"]'));
+  assert(!calls.some(c=>c.method==='DELETE'));
+  find('[data-mn-cancel]').click();
+  await until(() => !find(warning) && enabled(remove));
+  find(remove).click();
+  const dialog=find(warning);
+  // Escape requests cancellation. A browser closes it unless a handler prevents this.
+  if (dialog.dispatchEvent(new w.Event('cancel',{cancelable:true}))) dialog.close();
+  await until(() => !find(warning) && enabled(remove));
   assert.equal(storage.size, 3);
   assert(!calls.some(c=>c.method==='GET'), 'The separate remove control must never download');
-  state.confirm = true;
-  find('[data-minutes-remove-day="1"]').click();
+  assert(!calls.some(c=>c.method==='DELETE'));
+  find(remove).click();
+  find('[data-mn-confirm]').click();
   await until(() => storage.size === 2 && enabled('[data-minutes-day="1"][data-filled=false]'));
+  assert(!find(warning));
   assert.equal(calls.filter(c => c.method === 'DELETE').length, 1);
   find('#backModulesBtn').click();
   assert(!find('#minutesDialog') && enabled('#caseMinutes'));
@@ -338,22 +365,22 @@ async function verifyIsolation() {
   }
   mode.value = 'static';
   mode.dispatchEvent(new w.Event('change', { bubbles: true }));
-  assert(!find('[data-minutes-day]'));
-  find('[data-minutes-extra]').click();
-  assert.equal(find('[data-minutes-date]').value, '');
-  assert(enabled('[data-minutes-manual]'));
-  choose('بازدید.pdf');
-  find('[data-minutes-manual]').value = '۰';
-  find('[data-minutes-upload]').click();
-  assert(!calls.some(c => c.method === 'POST' && c.path.includes('/static/')));
-  find('[data-minutes-manual]').value = '۳';
-  find('[data-minutes-upload]').click();
-  await until(() => enabled('[data-minutes-day="3"][data-filled=true]'));
-  assert(calls.some(c => c.method === 'POST' && c.path.startsWith(caseB + '/static/3/0/')));
+  assert(!find('[data-minutes-extra],[data-minutes-manual]'));
   assert.equal(all('[data-minutes-day]').length,1);
-  assert.match(find('[data-minutes-day="3"]').title,/بازدید/);
+  find('[data-minutes-day="1"]').click();
+  choose('بازدید.pdf');
+  await until(() => enabled('[data-minutes-day="1"][data-filled=true]'));
+  assert(calls.some(c => c.method === 'POST' && c.path.startsWith(caseB + '/static/1/0/')));
+  assert.equal(all('[data-minutes-day]').length,1);
+  assert.match(find('[data-minutes-day="1"]').title,/بازدید/);
+  find(remove).click();
+  const staleConfirm=find('[data-mn-confirm]');
+  assert(find(warning) && staleConfirm);
   emit('session-expired');
-  assert(!find('#minutesDialog') && !enabled('#caseMinutes'));
+  assert(!find('#minutesDialog') && !find(warning) && !enabled('#caseMinutes'));
+  staleConfirm.click();
+  await tick();
+  assert.equal(calls.filter(c=>c.method==='DELETE').length,1,'A dismissed dialog cannot delete files after logout');
   state.allowed = false;
   render();
   assert(!enabled('#caseMinutes'));
@@ -379,11 +406,14 @@ async function verifySwitch() {
   find('[data-minutes-day="2"]').click();
   assert(!enabled('[data-minutes-upload]'));
   const previous = find('#minutesDialog');
-  // The target case in this test only allows static assessments.
-  for(const path of storage.keys())if(path.startsWith(caseB+'/drive/'))storage.delete(path);
+  // Files on previously added days remain accessible after removing manual day entry.
+  for(const path of storage.keys())if(path.startsWith(caseB+'/'))storage.delete(path);
+  const legacy=[caseB,'static','3','0',crypto.randomUUID(),Buffer.from('legacy.pdf').toString('base64url')+'.pdf'].join('/');
+  storage.set(legacy,file('legacy.pdf'));
   Object.assign(state,{id:caseB, kind:'static'});
   render(null,'caseMinutes');
-  await until(() => enabled('[data-minutes-day="3"]'));
+  await until(() => enabled('[data-minutes-day="3"][data-filled=true]'));
+  assert.match(find('[data-minutes-day="3"]').title,/legacy\.pdf/);
   assert(!previous.isConnected);
   assert.equal(all('#minutesDialog').length,1);
   assert.equal(calls.at(-1).id,caseB);
@@ -401,12 +431,14 @@ async function verifyDayRemoval() {
   const clear = '[data-minutes-remove-day="27"]';
   await until(() => enabled(clear));
   const others = [...storage.keys()].filter(k=>k.startsWith(caseB));
-  state.confirm = true;
   state.failDeleteAt = 2;
   find(clear).click();
+  for (const file of ['صورت‌جلسه روز ۲۷.pdf','پیوست.pdf']) assert(find('#mnDeleteDialog').textContent.includes(file));
+  find('[data-mn-confirm]').click();
   await until(() => enabled(clear) && find('.mn-status.mn-error'));
   assert.match(find('[data-minutes-day="27"] .mn-badge').textContent,/۱ فایل/);
   find(clear).click();
+  find('[data-mn-confirm]').click();
   await until(() => enabled('[data-minutes-day="27"][data-filled=false]'));
   assert(!find(clear) && !enabled('[data-minutes-zip]'));
   assert.deepEqual([...storage.keys()],others);
@@ -424,8 +456,10 @@ async function verifyMixedPermissions() {
   render(null,'caseMinutes');
   const clear = '[data-minutes-remove-day="1"]';
   await until(() => enabled(clear));
-  state.confirm = true;
   find(clear).click();
+  assert.match(find('#mnDeleteDialog').textContent,/mine\.pdf/);
+  assert.doesNotMatch(find('#mnDeleteDialog').textContent,/protected\.pdf/);
+  find('[data-mn-confirm]').click();
   await until(() => enabled('[data-minutes-day="1"][data-filled=true]') && !find(clear));
   assert(storage.has(state.protectedFile));
   assert.equal(calls.filter(c=>c.method==='DELETE').length,1);
@@ -439,5 +473,5 @@ async function verifyMixedPermissions() {
   await verifySwitch();
   await verifyDayRemoval();
   await verifyMixedPermissions();
-  console.log('PASS daily minutes page: day cards, per-day archives, navigation guards, uploads, drafts, templates, history, ZIP retry, deletion and case isolation');
+  console.log('PASS daily minutes page: day cards, per-day archives, navigation guards, uploads, drafts, templates, history, ZIP retry, deletion dialog and case isolation');
 })().catch(error => { console.error(error); process.exitCode = 1 });

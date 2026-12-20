@@ -198,8 +198,6 @@ function simulatedReadings(m={}){
 }
 const simulationLabel=(language,mode)=>language==='en'?'Simulated':language==='zh'?'模拟':
  mode==='drive'||mode==='all'?'شبیه‌سازی':'نمایشی';
-const simulationNote=language=>language==='en'?'This value uses simulated readings.':language==='zh'?'此值基于模拟读数。':
- 'این مقدار بر پایه داده‌های شبیه‌سازی‌شده است.';
 // Saved drafts are the latest daily values, independent of form completion.
 // Never mutate stored missions or promote a draft to a completed form.
 function dailyInfo(raw={}){return {...raw.dailyInfo,...raw,...raw.dailyFormDraft}}
@@ -289,5 +287,5 @@ function parseWeightRows(data,aliases={}){
  for(const values of data){let found=false;for(let i=0;i<values.length;i++){const id=names.get(norm(values[i]));if(!id)continue;const candidates=values.slice(i+1).filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='');const weight=candidates.find(x=>Number.isFinite(num(x)));rows.push({id,weight:weight??NaN});found=true;break}if(!found&&values.some(x=>/^C\d+$/i.test(String(x).trim())))rows.push({id:String(values.find(x=>/^C\d+$/i.test(String(x).trim()))),weight:NaN});}
  return validateWeights(rows);
 }
-window.BAMCO_REPORT={build,journey,dailyInfo,dailyDistance,simulatedReadings,simulationLabel,simulationNote,fuelSummary,pointSummary,pointDetails,qualityEntries,radarSubcriteria,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,grades,routeKind,validateWeights,parseWeightRows,num,mean,valid};
+window.BAMCO_REPORT={build,journey,dailyInfo,dailyDistance,simulatedReadings,simulationLabel,fuelSummary,pointSummary,pointDetails,qualityEntries,radarSubcriteria,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,grades,routeKind,validateWeights,parseWeightRows,num,mean,valid};
 })();

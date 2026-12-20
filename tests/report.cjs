@@ -613,12 +613,14 @@ click('#backModulesBtn');api.home();
  w.BAMCO_I18N.setLanguage('fa');
  api.open(sample,()=>{},false);click('[data-open="results"]');await tick();
  click('[data-report-tab="fuel"]');
- const markers=sel=>d.querySelectorAll(sel+' .simulated-reading').length;
- assert.equal(markers('.rd-fuel-log'),1);assert.equal(markers('.rd-fuel-range'),1);
- assert.equal(markers('.rd-fuel .report-metrics'),3);assert.equal(markers('.spec-fuel'),0);
- assert.equal(d.querySelector('.rd-fuel-log .simulated-reading').textContent,'شبیه‌سازی');
- assert.doesNotMatch(d.querySelector('.rd-fuel-log').textContent,/نمایشی/);
- assert.equal(d.querySelector('.rd-fuel-log .simulated-reading').closest('td').cellIndex,4);
+ const assertPlainReadings=sel=>{
+  const section=d.querySelector(sel);
+  assert(section,sel);
+  assert.doesNotMatch(section.outerHTML,/simulated-reading|شبیه‌سازی|نمایشی|Simulated reading|模拟读数/);
+ };
+ assertPlainReadings('.report-content');
+ assert.deepEqual([...d.querySelectorAll('.rd-fuel .report-metric strong')].map(e=>R.num(e.textContent)),displayedFuel);
+ assert.equal(R.num(d.querySelector('.rd-fuel-log tbody td:nth-child(5)').textContent),30);
  const dashboard=w.BAMCO_DASHBOARD;
  click('[data-report-tab="feedback"]');
  const checkPersian=()=>{
@@ -645,10 +647,14 @@ click('#backModulesBtn');api.home();
  assert(pdf.find(b=>b.kind==='fuelRange').heads[0].includes('شبیه‌سازی'));
  assert(pdf.find(b=>b.heads?.includes('حجم (لیتر)')).rows[0][4].includes('شبیه‌سازی'));
  click('[data-report-tab="routes"]');
- assert.equal(markers('.rd-grid-days'),1);
- assert(d.querySelector('.rd-grid-days [data-trip="'+day1+'"]').closest('article').querySelector('.simulated-reading'));
- assert(!d.querySelector('.rd-grid-days [data-trip="'+day2+'"]').closest('article').querySelector('.simulated-reading'));
+ assertPlainReadings('.report-content');
+ const point=d.querySelector('svg [data-trip="'+day1+'"]');
+ assert.doesNotMatch(point.textContent,/\*/);
+ d.querySelector('.rd-grid-days [data-trip="'+day1+'"]').click();
+ assertPlainReadings('.rd-dialog[open] dl');
+ d.querySelector('.rd-dialog[open]').remove();
  const sheets=dashboard.reportSheets();
+ assert(sheets.every(s=>!s.readingLabels));
  const bytes=await w.BAMCO_REPORT_EXPORT.build(Excel,JSON.parse(JSON.stringify(sheets)),[],{rtl:true});
  const check=new Excel.Workbook();await check.xlsx.load(await bytes.arrayBuffer());
  for(const name of ['Daily notes','Test notes'])assert.equal(check.getWorksheet(name).getCell('A2').font.name,'B Nazanin');
@@ -656,17 +662,15 @@ click('#backModulesBtn');api.home();
  const rowFor=day=>sheet.getRows(2,sheet.rowCount-1).find(r=>r.getCell(5).value===day&&r.getCell(9).value!=null);
  const km=rowFor(day1).getCell(9);
  assert.equal(km.value,100);
- assert.match(km.note,/شبیه‌سازی/);
- assert.equal(rowFor(day2).getCell(9).note,undefined);
- assert.match(rowFor(day2).getCell(10).note,/شبیه‌سازی/);
- for(const s of [sheet,check.getWorksheet('Drive routes')]){
-  let notes=0;
+ assert.equal(rowFor(day2).getCell(9).value,200);
+ assert.equal(rowFor(day2).getCell(10).value,300);
+ for(const s of check.worksheets){
   s.eachRow(r=>r.eachCell(cell=>{
    assert.doesNotMatch(cell.numFmt||'',/نمایشی|شبیه‌سازی/);
-   if(cell.note){assert.match(cell.note,/شبیه‌سازی/);notes++}
+   assert.equal(cell.note,undefined);
   }));
-  assert(notes>0,s.name);
  }
+ assert.deepEqual(structuredClone(api.snapshot().missions['drive:'+day1].simulatedReadings),sample.missions['drive:'+day1].simulatedReadings);
  api.home();
 }
 w.BAMCO_I18N.setLanguage('en');

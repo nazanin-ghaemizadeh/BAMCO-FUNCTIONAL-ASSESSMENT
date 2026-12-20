@@ -271,38 +271,13 @@ function updateDistance(form) {
   return {startKm:start, endKm:end, distanceKm:distance};
 }
 
-const simulationLabel=()=>window.BAMCO_REPORT.simulationLabel(window.BAMCO_I18N?.language || 'fa');
-const simulationBadge=()=>'<span class="simulated-reading" data-no-translate>'+esc(simulationLabel())+'</span>';
-const readingHint=()=>({fa:'مقدار شبیه‌سازی‌شده',en:'Simulated reading',zh:'模拟读数'})[window.BAMCO_I18N?.language||'fa'];
-function setReadingHint(field,flag){
-  if(flag){
-    field.title=readingHint();
-    field.setAttribute('aria-description',field.title);
-    field.dataset.readingHint='';
-  }else if(field.hasAttribute('data-reading-hint')){
-    field.removeAttribute('title');
-    field.removeAttribute('aria-description');
-    delete field.dataset.readingHint;
-  }
-}
 function readingFlags(meta,values=meta){
   return window.BAMCO_REPORT?.simulatedReadings?.({...values, simulatedReadings:meta.simulatedReadings}) || {};
 }
 
-function updateReadings(form,key){
-  const values={...updateDistance(form),fuelLiters:readReading(form.elements.fuelLiters)};
-  const simulated=readingFlags(app.mission(key),values);
-  for(const name of Object.keys(values)){
-    const field=form.elements[name];
-    if(key.startsWith('drive:')){
-      setReadingHint(field,simulated[name]);
-      continue;
-    }
-    const caption=field.parentElement.firstElementChild;
-    const badge=caption.querySelector('.simulated-reading');
-    if(!simulated[name])badge?.remove();
-    else if(!badge)caption.insertAdjacentHTML('beforeend',simulationBadge());
-  }
+function updateReadings(form){
+  updateDistance(form);
+  readReading(form.elements.fuelLiters);
 }
 
 function missingFields(form){
@@ -356,7 +331,7 @@ function paint(){
     form.insertAdjacentHTML('afterbegin','<p class="daily-remaining" data-no-translate hidden></p>');
     if(saved.dailyFormDraft||saved.dailyInfoSavedAt||[...form.querySelectorAll('[required]')].some(field=>field.value.trim()))showRemaining(form);
   }
-  updateReadings(form,c.key);
+  updateReadings(form);
   $('bamco-live-state').textContent='';
   $('bamco-day-start').disabled=app.isReadOnly();
   form.addEventListener('submit',event=>{event.preventDefault();begin(c,form)});
@@ -367,7 +342,7 @@ function paint(){
     if(field.matches(proseFields))displayText(field);
     if(field.dataset.numeric){
       setDisplay(field,field.name==='fuelLiters'?formatLiters(field.value):formatMileage(field.value));
-      if(['startKm','endKm','fuelLiters'].includes(field.name))updateReadings(form,c.key);
+      if(['startKm','endKm','fuelLiters'].includes(field.name))updateReadings(form);
       else readReading(field);
     }
     if(['date','startTime','endTime','breakdownTime'].includes(field.name)){
@@ -467,7 +442,7 @@ async function begin(c,form){
     delete form.dataset.saving;
     if (form.isConnected) {
       button.disabled = false;
-      if (previous.simulatedReadings) updateReadings(form,c.key);
+      if (previous.simulatedReadings) updateReadings(form);
     }
   }
 }
@@ -484,14 +459,13 @@ function taxonomy(){
 function customTests(meta){return Array.isArray(meta.customTests)?meta.customTests:[]}
 
 function summaryItems(meta){
-  const simulated=readingFlags(meta);
   const items=[
     ['تاریخ',meta.date],['ساعت پیمایش',(meta.startTime||'—')+' تا '+(meta.endTime||'—')],
-    ['کیلومتر شروع',meta.startKm,simulated.startKm],['کیلومتر پایان',meta.endKm,simulated.endKm],['مسافت طی‌شده',meta.distanceKm!==''?number(meta.distanceKm)+' کیلومتر':'',simulated.distanceKm],
+    ['کیلومتر شروع',meta.startKm],['کیلومتر پایان',meta.endKm],['مسافت طی‌شده',meta.distanceKm!==''?number(meta.distanceKm)+' کیلومتر':''],
     ['راننده',meta.driver],['سرنشینان',meta.passengers.length?meta.passengers.join('، '):'بدون سرنشین'],
     ['دمای هوا',meta.temperature!==''?number(meta.temperature)+' درجه سانتی‌گراد':''],['نوع آب‌وهوا',meta.weather]
   ];
-  if(meta.refueled)items.push(['سوخت‌گیری',[meta.fuelType,meta.fuelStation,meta.fuelLiters!==''?number(meta.fuelLiters)+' لیتر':'',meta.fuelOdometer!==''?'در کیلومتر '+number(meta.fuelOdometer):''].filter(Boolean).join(' · '),simulated.fuelLiters]);
+  if(meta.refueled)items.push(['سوخت‌گیری',[meta.fuelType,meta.fuelStation,meta.fuelLiters!==''?number(meta.fuelLiters)+' لیتر':'',meta.fuelOdometer!==''?'در کیلومتر '+number(meta.fuelOdometer):''].filter(Boolean).join(' · ')]);
   if(meta.breakdown)items.push(['خرابی',[meta.breakdownCause,meta.correctiveAction,meta.breakdownTime?'ساعت '+meta.breakdownTime:''].filter(Boolean).join(' · ')]);
   if(meta.otherNotes)items.push(['سایر توضیحات',meta.otherNotes]);
   return items.filter(item=>item[1]!==''&&item[1]!==undefined&&item[1]!==null);
@@ -574,9 +548,8 @@ function renderRoad(c, scheduled) {
   meter.setAttribute('aria-valuetext', count);
 }
 
-function summaryMarkup(meta,tab){
-  const hint=tab==='drive'?' title="'+esc(readingHint())+'" aria-description="'+esc(readingHint())+'"':'';
-  return summaryItems(meta).map(([label,value,simulated])=>'<div class="bamco-summary-item"><span>'+esc(label)+(simulated&&!hint?simulationBadge():'')+'</span><strong'+(simulated?hint:'')+(['خرابی','سایر توضیحات'].includes(label)?' class="report-user-text" data-local-comment':'')+(['تاریخ','ساعت پیمایش','کیلومتر شروع','کیلومتر پایان','مسافت طی‌شده','دمای هوا','نوع آب‌وهوا'].includes(label)?' data-i18n-static="true"':'')+'>'+esc(displayDigits(value))+'</strong></div>').join('');
+function summaryMarkup(meta){
+  return summaryItems(meta).map(([label,value])=>'<div class="bamco-summary-item"><span>'+esc(label)+'</span><strong'+(['خرابی','سایر توضیحات'].includes(label)?' class="report-user-text" data-local-comment':'')+(['تاریخ','ساعت پیمایش','کیلومتر شروع','کیلومتر پایان','مسافت طی‌شده','دمای هوا','نوع آب‌وهوا'].includes(label)?' data-i18n-static="true"':'')+'>'+esc(displayDigits(value))+'</strong></div>').join('');
 }
 
 function renderFinal(c){
@@ -593,7 +566,7 @@ function renderFinal(c){
   if(progress?.complete){
     const finalPanel=document.createElement('section');
     finalPanel.className='surface panel bamco-day-final';
-    finalPanel.innerHTML='<div class="bamco-final-heading"><div><span class="bamco-final-check">✓</span><div><h2>جمع‌بندی روز '+number(c.day)+'</h2><p>تمام '+number(progress.total)+' آزمون برنامه این روز پاسخ داده شده‌اند.</p></div></div><span class="chip">تکمیل آزمون‌ها</span></div><div class="bamco-summary-grid">'+summaryMarkup(meta,c.tab)+'</div>';
+    finalPanel.innerHTML='<div class="bamco-final-heading"><div><span class="bamco-final-check">✓</span><div><h2>جمع‌بندی روز '+number(c.day)+'</h2><p>تمام '+number(progress.total)+' آزمون برنامه این روز پاسخ داده شده‌اند.</p></div></div><span class="chip">تکمیل آزمون‌ها</span></div><div class="bamco-summary-grid">'+summaryMarkup(meta)+'</div>';
     questions.insertAdjacentElement('afterend',finalPanel);
     anchor=finalPanel;
   }
@@ -665,15 +638,13 @@ document.addEventListener('bamco:language',()=>{
   if(form){
     if(form.querySelector('.daily-remaining:not([hidden])'))queueMicrotask(()=>showRemaining(form));
     form.querySelectorAll(proseFields).forEach(displayText);
-    form.querySelectorAll('[data-reading-hint]').forEach(field=>setReadingHint(field,true));
     wireScriptFonts(form);
   }
   const grid=document.querySelector('.bamco-day-final .bamco-summary-grid'),c=context();
-  if(grid&&c?.section==='scores')grid.innerHTML=summaryMarkup(normalize(app.dailyFormValues(app.mission(c.key))),c.tab);
+  if(grid&&c?.section==='scores')grid.innerHTML=summaryMarkup(normalize(app.dailyFormValues(app.mission(c.key))));
 });
 new MutationObserver(() => {
   renderRoad(roadContext());
-  for(const badge of document.querySelectorAll('#bamco-day-form .simulated-reading,.bamco-day-final .simulated-reading'))badge.textContent=simulationLabel();
 }).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
 document.addEventListener('bamco:assessment-close',()=>{lastStamp='';document.querySelectorAll('.bamco-day-final,.bamco-day-extra').forEach(node=>node.remove())});
 document.addEventListener('bamco:day-render',()=>{lastStamp='';paint()});

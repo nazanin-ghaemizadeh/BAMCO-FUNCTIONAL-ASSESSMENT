@@ -33,8 +33,18 @@ const Excel = require('exceljs');
  const source=structuredClone(context);
  const doc=build(w.ExcelJS,groups,context,{title:'A5 PRO'});
  assert.deepEqual(context,source);
- const copy=new Excel.Workbook();
- await copy.xlsx.load(Buffer.from(await doc.xlsx.writeBuffer()));
+ async function reload(book){
+  const buffer=Buffer.from(await book.xlsx.writeBuffer());
+  assert(!buffer.includes(Buffer.from('xl/comments')));
+  const copy=new Excel.Workbook();
+  await copy.xlsx.load(buffer);
+  for(const sheet of copy.worksheets)sheet.eachRow(row=>row.eachCell(cell=>{
+   assert.equal(cell.note,undefined,sheet.name+' '+cell.address);
+   assert.doesNotMatch([cell.numFmt,cell.text].join(' '),/نمایشی|شبیه‌سازی|آزمایشی|simulated|模拟读数/i);
+  }));
+  return copy;
+ }
+ const copy=await reload(doc);
  assert.equal(copy.worksheets.length,3);
  const [drive,durability,comprehensive]=copy.worksheets;
  assert.equal(drive.views[0].rightToLeft,true);
@@ -46,16 +56,15 @@ const Excel = require('exceljs');
  assert.equal(drive.getCell('F4').result,100);
  assert.equal(drive.getCell('G4').value,'خیر');
  assert.equal(drive.getCell('G5').value,'بله');
+ assert.equal(drive.getCell('A5').value,2);
+ assert.equal(drive.getCell('D5').value,1400);
+ assert.equal(drive.getCell('E5').value,1600);
+ assert.equal(drive.getCell('F5').result,200);
+ assert.match(drive.getCell('F5').formula,/E5-D5/);
  assert.equal(drive.getCell('H5').value,54);
  drive.eachRow(row=>row.eachCell(cell=>{
-  assert.doesNotMatch(cell.numFmt||'',/نمایشی|شبیه‌سازی|پیش‌نویس/);
-  assert.doesNotMatch(cell.text,/نمایشی|شبیه‌سازی|پیش‌نویس/);
+  assert.doesNotMatch([cell.numFmt,cell.text].join(' '),/پیش‌نویس/);
  }));
- for(const addr of ['D5','F5','H5','F8','H8'])assert.match(drive.getCell(addr).note,/شبیه‌سازی/);
- for(const addr of ['D4','E5','C8','C9'])assert.equal(drive.getCell(addr).note,undefined);
- assert.match(drive.getCell('A5').note,/فرم روزانه ذخیره شده/);
- assert.equal(drive.getCell('A4').note,undefined);
- assert.equal(drive.getCell('A7').note,undefined);
  assert.equal(drive.getCell('G6').value,'نامشخص');
  assert.equal(drive.getCell('G7').value,'نامشخص');
  assert.equal(drive.getCell('F7').value,null);
@@ -67,7 +76,6 @@ const Excel = require('exceljs');
  assert.match(drive.getCell('C9').formula,/E5-D4/);
  assert.equal(drive.getCell('H9').result,9);
  assert.match(drive.getCell('H9').formula,/H8\/C9/);
- assert.match(drive.getCell('H9').note,/شبیه‌سازی/);
  assert.equal(durability.getCell('D4').value,0);
  assert.equal(durability.getCell('H6').result,6.5);
  assert.equal(comprehensive.getCell('B4').value,'تهران — قم');
@@ -76,11 +84,14 @@ const Excel = require('exceljs');
  assert.equal(comprehensive.getCell('H6').value,'—');
  assert.equal(build(w.ExcelJS,[groups[3]],context).worksheets.length,0);
  for(const language of ['en','zh']){
+  const localized=await reload(build(w.ExcelJS,[groups[0]],context,{language}));
+  assert.equal(localized.worksheets[0].getCell('H9').result,9);
   const only=build(w.ExcelJS,[groups[1]],context,{language});
   assert.equal(only.worksheets.length,1);
   assert.equal(only.worksheets[0].views[0].rightToLeft,false);
   assert.equal(only.worksheets[0].getCell('G4').value,language==='en'?'Yes':'是');
  }
+ assert.deepEqual(context,source);
  for(const bad of [{startKm:1100,endKm:''},{startKm:1450,endKm:950},{startKm:1000,endKm:1000}]){
   const one=build(w.ExcelJS,[groups[0]],{drivePlan,snapshot:{missions:{'drive:1':{...bad,refueled:true,fuelLiters:6}}}}).worksheets[0];
   assert.equal(one.getCell('H9').value,'—');
@@ -98,5 +109,5 @@ const Excel = require('exceljs');
  assert.match(legacy.getCell('A8').value,/مسافت روزانه/);
  assert.match(fs.readFileSync('case.html','utf8'),/progress-export\.js\?v=/);
  w.close();
- console.log('PASS daily progress Excel, drafts, simulation, multiple routes and separate odometer ranges.');
+ console.log('PASS progress Excel in all three languages, comment-free cells, source preservation, formulas and odometer ranges.');
 })().catch(err=>{console.error(err);process.exitCode=1});

@@ -161,13 +161,17 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   assert.equal(fields.fuelLiters.value,'۲۵');assert.equal(fields.startTime.value,'۰۸:۳۰');
   const fourWD=find('[data-inspection$="-4wd"]').closest('label');
   assert.match(fourWD.textContent,/۲H\/۴H\/۴L/);
-  const marked=name=>form().elements[name].getAttribute('aria-description')||undefined;
-  assert(!form().querySelector('.simulated-reading'));
-  assert.doesNotMatch(form().textContent,/نمایشی|شبیه‌سازی/);
-  assert.equal(fields.startKm.title,marked('startKm'));
-  for(const name of ['startKm','endKm','distanceKm','fuelLiters'])assert.equal(marked(name),'مقدار شبیه‌سازی‌شده');
-  assert.equal(marked('fuelOdometer'),undefined);
-  w.BAMCO_I18N.setLanguage('en');await tick();assert.equal(marked('fuelLiters'),'Simulated reading');
+  function checkReadingDisplay(){
+    assert(!form().querySelector('.simulated-reading,[data-reading-hint]'));
+    assert.doesNotMatch(form().textContent,/نمایشی|شبیه‌سازی|Simulated reading|模拟读数/);
+    for(const name of ['startKm','endKm','distanceKm','fuelLiters','fuelOdometer']){
+      const field=form().elements[name];
+      assert.equal(field.title,'');assert(!field.hasAttribute('aria-description'));
+    }
+  }
+  checkReadingDisplay();
+  assert.deepEqual({...app.currentDayForm().simulated},{startKm:true,endKm:true,distanceKm:true,fuelLiters:true});
+  w.BAMCO_I18N.setLanguage('en');await tick();checkReadingDisplay();
   assert.match(fourWD.textContent,/Check 2H\/4H\/4L/);
   assert.equal(fields.driver.value,demo.driver);assert.equal(fields.otherNotes.value,demo.otherNotes);
   assert.equal(fields.fuelOdometer.value,'1234.5');
@@ -175,18 +179,20 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   assert.equal(fields.driver.value,'Driver A۵');assert.equal(fields.otherNotes.value,'A۵، ۷٫۸ لیتر');
   await save();
   const savedDemo=stored.missions['drive:1'];
-  for(const name of ['date','startTime','driver','passengers','fuelType','fuelStation','fuelOdometer','fuelLiters','otherNotes','simulatedReadings'])assert.deepEqual(savedDemo[name],demo[name],name);
+  for(const name of ['date','startTime','startKm','endKm','distanceKm','driver','passengers','fuelType','fuelStation','fuelOdometer','fuelLiters','otherNotes','simulatedReadings'])assert.deepEqual(savedDemo[name],demo[name],name);
   assert.deepEqual(savedDemo.preDrive.comments,demo.preDrive.comments);
-  assert.equal(km('fuelLiters','٢٥٫٠٠'),'۲۵٫۰۰');assert.equal(marked('fuelLiters'),'مقدار شبیه‌سازی‌شده');
-  const demoSheet=(await exportBook()).book.worksheets[0];
+  assert.equal(km('fuelLiters','٢٥٫٠٠'),'۲۵٫۰۰');checkReadingDisplay();
+  const demoWorkbook=(await exportBook()).book;
+  for(const ws of demoWorkbook.worksheets)ws.eachRow(row=>row.eachCell(cell=>assert.equal(cell.note,undefined)));
+  const demoSheet=demoWorkbook.worksheets[0];
   const cells=Object.fromEntries(demoSheet.getRows(3,demoSheet.rowCount-2).map(r=>[r.getCell(3).value,r.getCell(4)]));
   assert.doesNotMatch(Object.keys(cells).join('\n'),/نمایشی|شبیه‌سازی/);
   for(const [name,value] of [['کیلومتر شروع پیمایش',100],['کیلومتر پایان پیمایش',130],['کیلومتر طی‌شده',30],['لیتر بنزین زده‌شده',25]]){
     assert.equal(cells[name].value,value);
     assert.doesNotMatch(cells[name].numFmt||'',/نمایشی|شبیه‌سازی/);
-    assert.match(cells[name].note,/شبیه‌سازی/);
   }
-  assert.equal(cells['کیلومتر خودرو هنگام سوخت‌گیری'].note,undefined);
+  assert.match(cells['سایر توضیحات'].value,/A5/);
+  assert.match(demoWorkbook.worksheets[1].getCell('E3').value,/X8/);
   const beforeInvalid=writes;
   for(const [name,value] of [['fuelLiters','7.891'],['fuelLiters','-1'],['fuelLiters','۱۲a'],['fuelOdometer','۱۳٫۲۵'],['fuelOdometer','-۵']]){
     km(name,value);await save();assert(fields[name].validity.customError);assert.equal(writes,beforeInvalid);
@@ -205,20 +211,19 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   assert.equal(partial.fuelLiters,7.29);assert.equal(partial.fuelOdometer,1234.5);assert.equal(partial.passengers[1],'Unit ٤2');
   assert.equal(stored.missions['drive:1'].fuelLiters,25);
   km('startKm','105');km('fuelLiters','');form().elements.driver.value='';
-  assert.equal(marked('startKm'),undefined);assert.equal(marked('fuelLiters'),undefined);
-  assert.equal(marked('distanceKm'),'مقدار شبیه‌سازی‌شده');assert.equal(marked('endKm'),'مقدار شبیه‌سازی‌شده');
+  checkReadingDisplay();
+  assert.deepEqual({...app.currentDayForm().simulated},{startKm:false,endKm:true,distanceKm:true,fuelLiters:false});
   await save();
   const draft=stored.missions['drive:1'];
   assert.equal(draft.dailyFormDraft.startKm,105);assert.equal(draft.dailyFormDraft.fuelLiters,'');
   assert.deepEqual(draft.simulatedReadings,source);assert.equal(draft.startKm,100);assert.equal(draft.fuelLiters,25);
   app.open(stored,()=>{},false);enter();
-  assert.equal(marked('startKm'),undefined);assert.equal(marked('fuelLiters'),undefined);
-  assert.equal(marked('endKm'),'مقدار شبیه‌سازی‌شده');assert.equal(marked('distanceKm'),'مقدار شبیه‌سازی‌شده');
+  checkReadingDisplay();
+  assert.deepEqual({...app.currentDayForm().simulated},{startKm:false,endKm:true,distanceKm:true,fuelLiters:false});
   form().elements.driver.value='Driver B';await save();
   assert.deepEqual(stored.missions['drive:1'].simulatedReadings,{endKm:130});
   km('startKm','100');km('fuelLiters','25');km('endKm','150');
-  assert(!form().querySelector('.simulated-reading,[data-reading-hint]'));
-  assert.equal(form().elements.startKm.title,'');
+  checkReadingDisplay();
   km('fuelLiters','0.29');
   await save();assert(!Object.hasOwn(stored.missions['drive:1'],'simulatedReadings'));
   assert.equal(stored.missions['drive:1'].fuelLiters,0.29);
@@ -227,8 +232,7 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   const records=Object.fromEntries(items.map(t=>['drive:1:'+t.id,{score:'۸'}]));
   app.open({setupComplete:true,records,missions:{'drive:1':demo}},()=>{},true);
   click('[data-open="drive"]');click('[data-day="1"]');click('[data-daysection="scores"]');await tick();
-  assert(!find('.bamco-day-final').querySelector('.simulated-reading'));
-  assert.equal(find('.bamco-day-final').querySelectorAll('strong[title="مقدار شبیه‌سازی‌شده"]').length,4);
+  assert(!find('.bamco-day-final').querySelector('.simulated-reading,strong[aria-description],strong[title]'));
   const summary=()=>find('.bamco-summary-grid').textContent;
   assert.match(summary(),/Driver A۵/);assert.match(summary(),/A۵، ۷٫۸ لیتر/);assert.doesNotMatch(summary(),/[0-9٠-٩]/);
   w.BAMCO_I18N.setLanguage('en');await tick();assert.match(summary(),/Driver A5/);

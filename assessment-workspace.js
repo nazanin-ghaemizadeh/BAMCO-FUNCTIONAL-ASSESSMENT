@@ -494,11 +494,16 @@ function render(keepPanel=null) {
     const open = async () => {
       const {data,error}=await settings;
       if(error)throw error;
-      if(host.isConnected) window.BAMCO_QUESTION_BANK.mount(host,{language,driveDays:data?.drive?.definition.days,home:()=>navigate('settings')});
+      if(host.isConnected) window.BAMCO_QUESTION_BANK.mount(host,{
+        language,driveDays:data?.drive?.definition?.days,
+        phaseCount:window.BAMCO_DURABILITY_PLANNER.phaseCount(data?.durability?.definition),
+        home:()=>navigate('settings')
+      });
     };
     host.textContent=tr('load');
     Promise.all([
-      loadStyles('questions'),localizePanel(host),loadExternal('./excel-loader.js'),loadExternal('./question-export.js'),
+      loadStyles('questions'),localizePanel(host),loadExternal('./durability-planner.js'),
+      loadExternal('./excel-loader.js'),loadExternal('./question-export.js'),
       (async()=>{
         if(!window.BAMCO_DATA) await loadExternal('./data.js?v=20261111-final-1');
         if(!window.BAMCO_WORKBOOK) await loadExternal('./workbook-metadata.js?v=20261111-dashboard-1');

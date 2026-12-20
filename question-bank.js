@@ -69,7 +69,7 @@
     moving: ['حین حرکت', 'In motion', '行驶中'],
     outdated: ['سؤال تغییر کرده است. نسخه تازه را بررسی کنید.', 'Question updated elsewhere. Review the latest version.', '问题已被修改，请查看最新版本。'],
     freq: ['تناوب اجرا در دوام', 'Durability frequency', '耐久性测试频率'],
-    durabilityHint: ['در دوام، هر سؤال یک‌بار در هر فاز و در مجموع چهار مرتبه ارزیابی می‌شود.', 'Each durability question is assessed once per phase, four times in total.', '每个耐久性问题在每个阶段评估一次，共四次。'],
+    notApplicable: ['نامرتبط', 'Not applicable', '不适用'],
     error: ['ذخیره انجام نشد. دوباره تلاش کنید.', 'Could not save. Please retry.', '保存失败，请重试。'],
     loadError: ['بانک سؤالات دریافت نشد.', 'Could not load the question bank.', '无法加载题库。'],
     retry: ['تلاش دوباره', 'Retry', '重试'], loading: ['در حال دریافت سؤالات…', 'Loading questions…', '正在加载问题…'],
@@ -115,6 +115,41 @@
   const canEdit = () => window.BAMCO_PORTAL.can('setup');
   const label = key => (words[key] || routeNames[key])[['fa','en','zh'].indexOf(window.BAMCO_I18N?.language || 'fa')];
 
+  // The legacy frequency text contains a mode and fixed checkpoints. Only the
+  // mode belongs to the question; derive checkpoints from the current settings.
+  function frequencyMode(test) {
+    if (!test.scope?.includes('durability')) return null;
+    if (/حین\s+توقف/.test(test.freq)) return 'stopped';
+    if (/حین\s+حرکت/.test(test.freq)) return 'moving';
+    const moving = !!test.routeIds?.length;
+    if (moving === !!test.stationary) return 'unspecified';
+    return moving ? 'moving' : 'stopped';
+  }
+  const schedules = new Map();
+  function frequencyLabel(mode, count = 4, language = 'fa') {
+    if (!mode) return '';
+    const key = language + '/' + count;
+    if (!schedules.has(key)) {
+      const percent = new Intl.NumberFormat(language, {style:'percent',maximumFractionDigits:2});
+      const points = Array.from({length:count}, (_,i)=>percent.format((i+1)/count));
+      const list = language === 'fa' && count > 1
+        ? points.slice(0,-1).join('، ') + ' و ' + points.at(-1)
+        : new Intl.ListFormat(language).format(points);
+      const schedule = language === 'en'
+        ? count + (count === 1 ? ' time' : ' times') + ' at ' + list + ' of planned route mileage'
+        : language === 'zh'
+          ? '共' + count + '次，在计划路线里程的' + list + '处'
+          : count.toLocaleString('fa-IR') + ' مرتبه در ' + list + ' پیمایش برنامه‌ریزی‌شده مسیر منتخب';
+      schedules.set(key,schedule);
+    }
+    const schedule = schedules.get(key);
+    if (mode === 'unspecified') return schedule;
+    if (language === 'en') return schedule + (mode === 'stopped' ? ' while stationary' : ' while moving');
+    if (language === 'zh') return schedule + words[mode][2] + '进行';
+    return schedule + '، ' + words[mode][0];
+  }
+  const frequency = (test,phaseCount,language) => frequencyLabel(frequencyMode(test),phaseCount,language);
+
   function applyRows(rows) {
     revisions = new Map(rows.map(row => [row.id, row]));
     const bank = originals.map(test => ({...structuredClone(test), ...revisions.get(test.id)?.definition}));
@@ -155,7 +190,7 @@
       days: test.days || [], routeIds: test.routeIds || [], stationary: Boolean(test.stationary)};
   }
 
-  function mount(host, {language = 'fa', home, driveDays = database.driveDays}) {
+  function mount(host, {language = 'fa', home, driveDays = database.driveDays, phaseCount = 4}) {
     const languageIndex = ['fa','en','zh'].indexOf(language);
     const text = key => (words[key] || routeNames[key] || [key])[languageIndex] || key;
     const number = value => Number(value).toLocaleString(language === 'fa' ? 'fa-IR' : language);
@@ -207,7 +242,7 @@
       if (exporting || !filteredTests.length) return;
       exporting = true; excel.disabled = true; status.textContent = text('exporting');
       try {
-        await window.BAMCO_QUESTION_EXPORT.download(filteredTests.map(complete), {language,driveDays});
+        await window.BAMCO_QUESTION_EXPORT.download(filteredTests.map(complete), {language,driveDays,phaseCount});
         status.textContent = '';
       } catch {
         status.textContent = text('exportError');
@@ -243,19 +278,15 @@
     }
     const normalize = value => String(value).toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک')
       .replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .replace(/٪/g,'%').replace(/٫/g,'.')
       .replace(/[\s\u200c]+/g,' ').trim();
     const local = value => window.BAMCO_I18N?.text(value) || value;
     function caption(key, value, compact = false) {
-      if (value === missing) return text('unspecified');
+      if (value === missing) return text(key === 'freq' ? 'notApplicable' : 'unspecified');
       if (englishVehicle(key)) return captions[value]?.[1] || value;
       if (key === 'roads') return text(value);
       if (key === 'days') return text('day') + ' ' + number(value);
-      if (key === 'freq' && /حین (توقف|حرکت)/.test(value)) {
-        const mode = value.includes('توقف') ? 'stopped' : 'moving';
-        if (compact) return text(mode);
-        if (language === 'en') return text(mode) + ' at 25%, 50%, 75% and 100% of planned route mileage';
-        if (language === 'zh') return '在计划路线里程的 25%、50%、75% 和 100% 处' + text(mode) + '进行';
-      }
+      if (key === 'freq') return compact ? text(value) : frequencyLabel(value,phaseCount,language);
       return captions[value]?.[languageIndex] || local(value);
     }
     const fieldValues = (test,key) => {
@@ -266,6 +297,10 @@
       if (key === 'loads') return test.loadConditions;
       if (key === 'roads') return roads(test);
       if (key === 'days') return test.days.map(String);
+      if (key === 'freq') {
+        const mode = frequencyMode(test);
+        return mode ? [mode] : [];
+      }
       if (vehicleFields.includes(key)) return test.vehicle[vehicleKey(key)];
       return test[key] == null || test[key] === '' ? [] : [String(test[key])];
     };
@@ -314,6 +349,10 @@
       if (!searchIndex.has(test)) {
         const values = [test.id,test.sourceId,test.name,test.profile,test.measure,test.route];
         for (const key of filterKeys) {
+          if (key === 'freq') {
+            values.push(text(frequencyMode(test) || 'notApplicable'),frequency(test,phaseCount,language));
+            continue;
+          }
           for (const value of fieldValues(test,key)) values.push(value,
             ['state','review','placement'].includes(key) ? text(value) : caption(key,value));
         }
@@ -548,7 +587,6 @@
         controls.cat.addEventListener('change',updatePlacement);updatePlacement();
       }
       choices('roads', 'roads', Object.keys(routeNames).map(key => [key,text(key)]), roads(test));
-      fields.append(element('p', text('durabilityHint'), 'qb-help'));
       const loadOptions = [...new Set([...originals.flatMap(loads), ...database.tests.flatMap(loads)])];
       choices('loads', 'loadConditions', loadOptions.map(value => [value,caption('loads',value)]), loads(test));
       const vehicles = element('details', '', 'qb-vehicle-details'); vehicles.open = true;
@@ -600,5 +638,5 @@
     }
     refresh();
   }
-  window.BAMCO_QUESTION_BANK = {load, mount, loads, roads, matches, routeNames, label, criterionTheme};
+  window.BAMCO_QUESTION_BANK = {load, mount, loads, roads, matches, routeNames, label, criterionTheme, frequency};
 })();

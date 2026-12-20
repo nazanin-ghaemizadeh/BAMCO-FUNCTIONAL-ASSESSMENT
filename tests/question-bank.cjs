@@ -32,10 +32,18 @@ async function until(condition) {
   }};
   for (const file of ['data.js','workbook-metadata.js','dropdowns.js','question-bank.js']) w.eval(fs.readFileSync(file,'utf8'));
   const bank = w.BAMCO_QUESTION_BANK, original = structuredClone(w.BAMCO_DATA.tests[0]);
+  assert.equal(bank.frequency(original,4),'۴ مرتبه در ۲۵٪، ۵۰٪، ۷۵٪ و ۱۰۰٪ پیمایش برنامه‌ریزی‌شده مسیر منتخب، حین توقف');
+  const moving = {...original, freq:'', stationary:false, routeIds:['urban']};
+  assert.match(bank.frequency(moving,3),/^۳ مرتبه در ۳۳٫۳۳٪، ۶۶٫۶۷٪ و ۱۰۰٪ .*حین حرکت$/);
+  assert.match(bank.frequency(moving,1,'en'),/^1 time at 100% .*while moving$/);
+  assert.match(bank.frequency({...original,freq:''},5,'zh'),/^共5次，.*20%、40%、60%、80%和100%处停车时进行$/);
+  assert.doesNotMatch(bank.frequency({...moving,stationary:true},2),/حین/);
+  assert.equal(bank.frequency({...original,scope:['supplementary']},5),'');
+  assert.equal(bank.frequency(original,100).match(/٪/g).length,100);
   let download;
   w.BAMCO_QUESTION_EXPORT = {download:async (tests, options)=>{ download = {tests, options}; }};
   const host = d.createElement('section'); d.body.append(host);
-  bank.mount(host, {home() {}});
+  bank.mount(host, {home() {},phaseCount:5});
   await until(() => host.querySelector('.qb-question'));
   assert.equal(host.querySelectorAll('.qb-question').length, 12);
   assert.equal(host.querySelectorAll('select').length, host.querySelectorAll('.vehicle-dropdown-trigger').length);
@@ -61,6 +69,8 @@ async function until(condition) {
   assert.equal(vehicles.querySelector('.qb-condition-body dt').textContent,'نوع بدنه');
   assert.equal(vehicles.querySelectorAll('.qb-condition-body bdi svg[aria-hidden="true"]').length,original.vehicle.body.length);
   assert.equal(conditions.querySelector('.qb-condition-days dd').textContent,'تعیین‌نشده');
+  assert.equal(conditions.querySelector('.qb-condition-freq dd').textContent,bank.frequency(original,5));
+  assert.match(conditions.querySelector('.qb-condition-freq dd').textContent,/^۵ مرتبه در ۲۰٪، ۴۰٪، ۶۰٪، ۸۰٪ و ۱۰۰٪ /);
   assert.equal(first.querySelector('.qb-profile p').textContent,original.profile);
   assert.equal(first.querySelector('.qb-measure p').textContent,original.measure);
   assert.match(first.querySelector('.qb-condition-body dd').textContent,/Pickup/);
@@ -79,12 +89,14 @@ async function until(condition) {
   await excel().onclick();
   assert.equal(download.tests.length,w.BAMCO_DATA.tests.length,'All pages are exported');
   assert.equal(download.options.language,'fa');
+  assert.equal(download.options.phaseCount,5);
+  assert.equal(download.tests[0].freq,original.freq,'Displayed milestones do not overwrite raw question data');
   assert.equal(download.options.driveDays.length,w.BAMCO_DATA.driveDays.length);
   assert.deepEqual([...download.tests[0].loadConditions],[...bank.loads(original)]);
   assert(download.tests.every(row=>row.approved===false));
   const filters = {
     category:original.cat,sub:original.sub,placement:'durability',review:'pending',state:'active',
-    days:'__unspecified__',roads:'stationary',loads:bank.loads(original)[0],freq:original.freq,
+    days:'__unspecified__',roads:'stationary',loads:bank.loads(original)[0],freq:'stopped',
     cls:'M1',body:'Pickup',power:'ICE',gear:'Manual',vehicleDrive:'FWD',query:original.sourceId
   };
   for (const [key,value] of Object.entries(filters)) {
@@ -100,6 +112,11 @@ async function until(condition) {
   assert(!host.querySelector('.qb-question')); assert(excel().disabled);
   reset();
   assert.equal(host.querySelectorAll('.qb-question').length,12);
+  change('[data-filter=query]','5 مرتبه در 20%');
+  assert.equal(host.querySelector('.qb-question').dataset.question,original.id);
+  change('[data-filter=query]','25%، 50%، 75% و 100%');
+  assert.equal(host.querySelectorAll('.qb-question').length,0,'No obsolete quarter marks in search');
+  reset();
   change('[data-filter=body]','Pickup');
   await excel().onclick();
   const pickup = w.BAMCO_DATA.tests.filter(test=>test.vehicle.body.includes('Pickup'));
@@ -115,6 +132,7 @@ async function until(condition) {
     Array.from(w.BAMCO_DATA.tests.filter(test=>!bank.loads(test).length),t=>t.id));
   reset();
   firstEdit();
+  assert.doesNotMatch(host.querySelector('.qb-dialog').textContent,/در مجموع چهار مرتبه/);
   change('[name=name]', 'Discarded draft');
   host.querySelector('.qb-dialog [data-qb-action=cancel]').click();
   assert.equal(writes, 0);
@@ -135,6 +153,7 @@ async function until(condition) {
   let edited = w.BAMCO_DATA.tests[0];
   assert.equal(edited.id, original.id); assert.equal(edited.sourceId, original.sourceId);
   assert.equal(edited.name, 'Updated fixture question');
+  assert.equal(edited.freq,original.freq);
   assert.deepEqual([...edited.days], [3,26]); assert.deepEqual([...bank.loads(edited)], ['بار کامل']);
   assert(bank.matches(edited, 'بار کامل', 'stationary'));
   assert(!bank.matches(edited, 'وزن خالص خودرو', 'stationary'));
@@ -180,6 +199,7 @@ async function until(condition) {
 
   bank.mount(host,{home(){},driveDays:w.BAMCO_DATA.driveDays.slice(0,5)});
   await until(()=>host.querySelector('.qb-question'));
+  assert.equal(host.querySelector('.qb-condition-freq dd').textContent, bank.frequency(original,4));
   firstEdit();
   assert.deepEqual([...host.querySelectorAll('.qb-days input')].map(input=>Number(input.value)),[1,2,3,4,5]);
   assert(host.querySelector('.qb-days input[value="3"]').checked);

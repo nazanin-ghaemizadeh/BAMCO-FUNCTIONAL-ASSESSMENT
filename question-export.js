@@ -1,157 +1,143 @@
 (() => {
   'use strict';
-  // Use the template order for fields that exist in the live bank.
   const headers = [
-    'شماره', 'شاخص', 'زیرشاخص', 'ردیف', 'آزمون', 'رده خودرو', 'نوع بدنه',
-    'قوای محرکه', 'گیربکس', 'سیستم محرک', 'پروفایل/شرایط آزمون', 'حالت بار', 'روش سنجش',
-    'وضعیت تأیید', 'وضعیت', 'محل نمایش', 'نوع جاده', 'روزهای قابلیت رانندگی', 'تناوب اجرا در دوام',
-    'شناسه سؤال', 'کد آزمون'
+    'شماره', 'شاخص', 'زیرشاخص', 'ردیف', 'آزمون', 'پروفایل یا شرایط آزمون', 'روش سنجش',
+    'رده خودرو', 'نوع بدنه', 'قوای محرکه', 'گیربکس', 'سیستم محرک', 'حالت بار', 'نوع جاده',
+    'محل نمایش', 'روزهای آزمون قابلیت رانندگی', 'تناوب اجرا در دوام'
   ];
-  const review = ['تأیید نهایی', 'در انتظار تأیید'];
-  const activity = ['فعال', 'غیرفعال'];
   const placements = {comprehensive:'ارزیابی جامع', drive:'قابلیت رانندگی', durability:'دوام عملکردی', supplementary:'استاتیک'};
   const join = values => [...new Set(values || [])].join(' / ');
   const fill = argb => ({type:'pattern', pattern:'solid', fgColor:{argb}});
+  const edge = (style, argb) => ({style, color:{argb}});
+  const grid = edge('thin','FFD2DFE8');
+  const formula = (formula, result) => ({formula, result});
 
   function sheet(book, name, titles, widths, xSplit = 0) {
     const ws = book.addWorksheet(name, {
-      views:[{rightToLeft:true, showGridLines:false, state:'frozen', xSplit, ySplit:1}],
+      views:[{rightToLeft:true, showGridLines:false, state:'frozen', xSplit, ySplit:1, zoomScale:85}],
       pageSetup:{orientation:'landscape', fitToPage:true, fitToWidth:name === 'Criteria' ? 3 : 1,
         fitToHeight:0, printTitlesRow:'1:1'}
     });
     ws.columns = widths.map(width => ({width}));
-    append(ws, titles, 'header');
+    append(ws, titles, {header:true});
     return ws;
   }
 
-  function append(ws, values, kind) {
+  function append(ws, values, {header, total, theme, startGroup, startSub, endGroup} = {}) {
     const row = ws.addRow(values);
-    const header = kind === 'header', total = kind === 'total';
-    const bg = header ? 'FF1F4E78' : total ? 'FFD9E9F7' : row.number % 2 ? 'FFF1F6FA' : 'FFFFFFFF';
+    const detail = ws.name === 'Criteria';
+    const ink = theme ? 'FF'+theme.ink : 'FF1F4E78';
+    const outline = edge('medium',ink);
+    const top = header || total || startGroup ? outline : startSub ? edge('thin',ink) : grid;
+    const bottom = total || endGroup ? outline : grid;
     let lines = 1;
-    row.eachCell({includeEmpty:true}, (cell, col) => {
-      const value = typeof cell.value === 'string' ? cell.value : '';
+    values.forEach((v, index) => {
+      const col = index + 1, cell = row.getCell(col);
+      const value = typeof v === 'string' ? v : '';
       const latin = /[a-z]/i.test(value) && !/[\u0600-\u06ff]/.test(value);
       const width = ws.getColumn(col).width;
-      const lineCount = value.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / (width * .84))), 0);
+      const lineCount = value.split('\n').reduce((n,s) => n + Math.max(1, Math.ceil(s.length / (width * .80))), 0);
       lines = Math.max(lines, lineCount);
-      cell.font = {name:latin ? 'Times New Roman' : 'B Nazanin', size:latin ? 11 : 12,
-        bold:header || total, color:{argb:header ? 'FFFFFFFF' : 'FF173A53'}};
-      cell.alignment = {vertical:'middle', horizontal:!header && width >= 40 && !latin ? 'right' : 'center',
+      const label = !header && !total && col <= (detail ? 3 : ws.name === 'Summary' ? 2 : 1);
+      const bg = header ? 'FF1F4E78' : total ? 'FFD9E9F7' : label ? 'FF'+theme.tint : row.number % 2 ? 'FFF5F8FB' : 'FFFFFFFF';
+      cell.font = {name:'B Nazanin', size:header ? 14 : 13, bold:!!(header || total || label),
+        color:{argb:header ? 'FFFFFFFF' : label ? ink : 'FF173A53'}};
+      cell.alignment = {vertical:'middle', horizontal:!header && !label && width >= 40 && !latin ? 'right' : 'center',
         readingOrder:latin ? 'ltr' : 'rtl', wrapText:true};
       cell.fill = fill(bg);
-      cell.border = {bottom:{style:'thin', color:{argb:'FFDAE5ED'}}};
+      cell.border = {top, bottom, right:col === 1 ? outline : grid, left:col === values.length ? outline : grid};
     });
-    row.height = header ? 36 : Math.min(409, Math.max(ws.name === 'Criteria' ? 40 : 25, lines * 19 + 6));
+    row.height = header ? 44 : Math.min(409, Math.max(detail ? 46 : 30, lines * 22 + 8));
     return row;
   }
 
-  function colorRow(row, cat) {
-    const theme = window.BAMCO_QUESTION_BANK?.criterionTheme(cat) || {ink:'315F9A',tint:'EAF1FB'};
-    row.eachCell({includeEmpty:true},cell=>{
-      cell.fill = fill('FF'+theme.tint);
-      cell.font = {...cell.font,color:{argb:'FF'+theme.ink}};
-      cell.border = {bottom:{style:'hair',color:{argb:'FFD7E0E5'}}};
-    });
-    row.getCell(1).border = {right:{style:'medium',color:{argb:'FF'+theme.ink}},bottom:{style:'hair',color:{argb:'FFD7E0E5'}}};
-  }
-
-  function finishTypography(book) {
-    // Rich-text runs preserve both fonts inside bilingual cells without changing their text.
-    for (const ws of book.worksheets) ws.eachRow(row=>row.eachCell(cell=>{
-      if (typeof cell.value !== 'string' || !/[\u0600-\u06ff]/.test(cell.value) || !/[a-z]/i.test(cell.value)) return;
-      const parts = cell.value.split(/([A-Za-z][A-Za-z0-9 _./()+%:−–-]*)/g).filter(Boolean);
-      cell.value = {richText:parts.map(text=>({text,font:{...cell.font,name:/[a-z]/i.test(text)?'Times New Roman':'B Nazanin'}}))};
-    }));
-  }
-
-  function dropdowns(list, criteria, tests, driveDays) {
-    // Include each saved combination alongside the individual options.
-    const cols = ['F','G','H','I','J','L','N','O'];
-    const vehicles = key => tests.flatMap(test => test.vehicle?.[key] || []);
-    const options = [vehicles('cls'),vehicles('body'),vehicles('power'),vehicles('gear'),vehicles('drive'),
-      tests.flatMap(test => test.loadConditions || []),review,activity];
-    const columns = cols.map((key, index) => {
-      const source = criteria.getColumn(key);
-      const choices = [...new Set([...options[index], ...source.values.slice(2)])]
-        .filter(value => value != null && value !== '');
-      if (!choices.length) return choices;
-      const letter = list.getColumn(index + 1).letter;
-      const range = '$' + letter + '$2:$' + letter + '$' + (choices.length + 1);
-      const validation = {type:'list', allowBlank:true, formulae:[`INDIRECT("'DropDown List'!${range}")`]};
-      criteria.dataValidations.add(key + '2:' + key + criteria.rowCount, validation);
-      return choices;
-    });
-    if (driveDays.length) columns.push(driveDays.map((_, i) => i + 1), driveDays.map(day => day.type || ''));
-    const rows = Math.max(...columns.map(column => column.length));
-    for (let i = 0; i < rows; i++) append(list, columns.map(column => column[i] ?? null));
-  }
-
-  function summaries(groups, numbers, summary, count) {
-    // Comparisons use cell references so that long names and literal * and ? in
-    // user-defined subcriteria are counted without COUNTIF wildcard expansion.
-    const last = count + 1;
-    for (const [cat, group] of groups) {
-      const firstRow = summary.rowCount + 1;
-      for (const [sub, quantity] of group.subs) {
-        const r = summary.rowCount + 1;
-        const formula = `SUMPRODUCT(EXACT(Criteria!$B$2:$B$${last},B${r})*EXACT(Criteria!$C$2:$C$${last},C${r}))`;
-        colorRow(append(summary, [group.number, cat, sub, {formula, result:quantity}]), cat);
-      }
-      if (summary.rowCount > firstRow) summary.mergeCells(firstRow,1,summary.rowCount,1);
+  // Group by both keys before merging so edits and additions at the end of the
+  // bank stay with their siblings. Keep the original order within each group.
+  function groupTests(tests) {
+    const ids = new Map((window.BAMCO_WORKBOOK?.criteria || []).map((item, i) => [item.name, i + 1]));
+    const groups = new Map();
+    for (const test of tests) {
+      const {cat, sub} = test;
+      if (!ids.has(cat)) ids.set(cat, ids.size + 1);
+      if (!groups.has(cat)) groups.set(cat, {number:ids.get(cat), subs:new Map()});
+      const {subs} = groups.get(cat);
+      if (!subs.has(sub)) subs.set(sub, []);
+      subs.get(sub).push(test);
     }
-    const end = summary.rowCount;
-    for (const [cat, group] of groups) {
-      const r = numbers.rowCount + 1;
-      colorRow(append(numbers, [cat,
-        {formula:`SUMPRODUCT(--EXACT(Summary!$B$2:$B$${end},A${r}))`, result:group.subs.size},
-        {formula:`SUMPRODUCT(--EXACT(Criteria!$B$2:$B$${last},A${r}))`, result:group.count}]), cat);
-    }
-    append(numbers, ['جمع', {formula:`SUM(B2:B${numbers.rowCount})`, result:end - 1},
-      {formula:`SUM(C2:C${numbers.rowCount})`, result:count}], 'total');
-    append(summary, [null,'جمع',null,{formula:`SUM(D2:D${end})`, result:count}], 'total');
+    return groups;
   }
 
-  function build(Excel, tests, {driveDays = []} = {}) {
+  function mergeLabel(ws, first, last, col) {
+    if (last <= first) return;
+    const cell = ws.getCell(first,col);
+    const {top, left, right} = cell.border;
+    const bottom = ws.getCell(last,col).border.bottom;
+    ws.mergeCells(first,col,last,col);
+    // Merged children share a style in ExcelJS. Give only the outer edges a rule.
+    for (let r = first; r <= last; r++) {
+      const part = ws.getCell(r,col);
+      const border = {left,right};
+      if (r === first) { border.top = top; border.bottom = bottom; }
+      if (r === last) border.bottom = bottom;
+      part.style = {...part.style,border};
+    }
+  }
+
+  function questionRow(test, number, index, phaseCount) {
+    const {cat, sub, vehicle = {}, scope = []} = test;
+    const roads = [...(test.routeIds || []), ...(test.stationary ? ['stationary'] : [])];
+    const bank = window.BAMCO_QUESTION_BANK;
+    return [
+      number, cat, sub, index, test.name, test.profile, test.measure,
+      join(vehicle.cls), join(vehicle.body), join(vehicle.power), join(vehicle.gear), join(vehicle.drive),
+      join(test.loadConditions), join(roads.map(key => bank.routeNames[key]?.[0] || key)) || test.route || '',
+      join(['comprehensive', ...scope].map(key => placements[key] || key)), (test.days || []).join('، '),
+      bank.frequency(test, phaseCount, 'fa')
+    ];
+  }
+
+  function build(Excel, tests, {phaseCount} = {}) {
     if (!tests.length) throw new Error('Empty question bank selection');
     const book = new Excel.Workbook();
     book.creator = 'BAMCO';
     book.title = 'بانک سؤالات ارزیابی عملکرد خودرو';
     book.calcProperties.fullCalcOnLoad = true;
     const criteria = sheet(book, 'Criteria', headers,
-      [10,27,42,10,66,15,32,28,23,24,80,32,78,22,15,34,32,32,45,38,19], 2);
-    const list = sheet(book, 'DropDown List',
-      ['رده خودرو','نوع بدنه','قوای محرکه','گیربکس','سیستم محرک مجاز','حالت بار','وضعیت تأیید','وضعیت',
-        ...(driveDays.length ? ['روز','نوع جاده روز'] : [])],
-      [16,34,30,24,26,43,22,15,...(driveDays.length ? [12,24] : [])]);
-    const numbers = sheet(book, 'Test Numbers', ['شاخص','تعداد زیرشاخص','تعداد آزمون'], [38,20,18]);
-    const summary = sheet(book, 'Summary', ['ردیف','شاخص','زیرشاخص','تعداد آزمون'], [11,33,58,18]);
-    const ids = new Map((window.BAMCO_WORKBOOK?.criteria || []).map((item, i) => [item.name, i + 1]));
-    const groups = new Map();
-    for (const test of tests) {
-      const {cat, sub, vehicle = {}, scope = []} = test;
-      if (!ids.has(cat)) ids.set(cat, ids.size + 1);
-      if (!groups.has(cat)) groups.set(cat, {number:ids.get(cat), subs:new Map(), count:0});
-      const group = groups.get(cat);
-      const index = (group.subs.get(sub) || 0) + 1;
-      group.subs.set(sub, index);
-      group.count++;
-      const roads = [...(test.routeIds || []), ...(test.stationary ? ['stationary'] : [])];
-      const routes = roads.map(key => window.BAMCO_QUESTION_BANK?.routeNames?.[key]?.[0] || key);
-      const row = append(criteria, [
-        group.number, cat, sub, index, test.name, join(vehicle.cls), join(vehicle.body), join(vehicle.power),
-        join(vehicle.gear), join(vehicle.drive), test.profile, join(test.loadConditions), test.measure,
-        review[test.approved === true ? 0 : 1], activity[test.active === false ? 1 : 0],
-        join(['comprehensive', ...scope].map(key => placements[key] || key)), join(routes) || test.route,
-        (test.days || []).join('، '), test.freq, test.id, test.sourceId ?? null
-      ]);
-      colorRow(row, cat);
-      row.getCell('N').font = {...row.getCell('N').font,bold:true,color:{argb:test.approved === true ? 'FF116246' : 'FF875A13'}};
+      [10,28,40,9,62,78,78,15,34,29,25,26,32,32,36,36,phaseCount > 40 ? 78 : 56], 4);
+    const numbers = sheet(book, 'Test Numbers', ['شاخص','تعداد زیرشاخص','تعداد آزمون'], [43,22,20]);
+    const summary = sheet(book, 'Summary', ['ردیف','شاخص','زیرشاخص','تعداد آزمون'], [11,35,58,18]);
+    for (const [cat, {number,subs}] of groupTests(tests)) {
+      const theme = window.BAMCO_QUESTION_BANK.criterionTheme(cat);
+      const first = criteria.rowCount + 1, firstSub = summary.rowCount + 1;
+      let subIndex = 0;
+      for (const [sub, items] of subs) {
+        const start = criteria.rowCount + 1;
+        const lastSub = ++subIndex === subs.size;
+        items.forEach((test, i) => {
+          append(criteria, questionRow(test,number,i+1,phaseCount), {
+            theme, startGroup:start === first && i === 0, startSub:i === 0, endGroup:lastSub && i === items.length - 1
+          });
+        });
+        const end = criteria.rowCount;
+        mergeLabel(criteria,start,end,3);
+        // Excel retains only the anchor of a merge. Count unmerged sequence
+        // numbers in this exact subgroup instead of comparing merged labels.
+        append(summary, [number,cat,sub,formula(`COUNT(Criteria!D${start}:D${end})`,items.length)],
+          {theme,startGroup:start === first,endGroup:lastSub});
+      }
+      const last = criteria.rowCount, lastSub = summary.rowCount;
+      for (const col of [1,2]) {
+        mergeLabel(criteria,first,last,col);
+        mergeLabel(summary,firstSub,lastSub,col);
+      }
+      append(numbers, [cat,formula(`COUNT(Summary!D${firstSub}:D${lastSub})`,subs.size),
+        formula(`SUM(Summary!D${firstSub}:D${lastSub})`,last-first+1)], {theme});
     }
-    criteria.autoFilter = 'A1:U' + criteria.rowCount;
-    dropdowns(list, criteria, tests, driveDays);
-    summaries(groups, numbers, summary, tests.length);
-    finishTypography(book);
+    const end = summary.rowCount;
+    append(numbers, ['جمع',formula(`SUM(B2:B${numbers.rowCount})`,end-1),
+      formula(`SUM(C2:C${numbers.rowCount})`,tests.length)], {total:true});
+    append(summary, ['جمع',null,null,formula(`SUM(D2:D${end})`,tests.length)], {total:true});
+    summary.mergeCells(end+1,1,end+1,3);
     return book;
   }
 

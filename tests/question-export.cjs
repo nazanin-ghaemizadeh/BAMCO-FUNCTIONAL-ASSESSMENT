@@ -21,42 +21,61 @@ const {JSDOM} = require('jsdom');
   const selected = Array.from({length:14}, (_, i) => ({...test, id:'QB-' + i, sourceId:'T' + i}));
   Object.assign(selected[0], {approved:true, active:false, name:'=1+1'});
   Object.assign(selected[1], {cat:'سایر', scope:['supplementary'], days:[], sourceId:null});
-  Object.assign(selected[2], {sub:'ترمز ABS', loadConditions:[]});
-  const options = {language:'fa', driveDays:[{type:'شهری'}, {type:'کوهستانی'}]};
+  Object.assign(selected[2], {sub:'ترمز ABS', loadConditions:[], freq:'حین حرکت'});
+  const options = {language:'fa', phaseCount:5};
   const original = structuredClone(selected);
 
   const file = await api.build(w.ExcelJS, selected, options).xlsx.writeBuffer();
   const book = new Excel.Workbook();
   await book.xlsx.load(Buffer.from(file));
   assert.deepEqual(selected, original);
-  assert.deepEqual(book.worksheets.map(ws => ws.name), ['Criteria','DropDown List','Test Numbers','Summary']);
-  const [criteria, list, numbers, summary] = book.worksheets;
-  assert.ok(book.worksheets.every(ws => ws.views[0].rightToLeft && ws.views[0].ySplit === 1));
+  assert.deepEqual(book.worksheets.map(ws => ws.name), ['Criteria','Test Numbers','Summary']);
+  const [criteria, numbers, summary] = book.worksheets;
+  for (const ws of book.worksheets) {
+    assert(ws.views[0].rightToLeft && ws.views[0].ySplit === 1);
+    assert(!ws.autoFilter);
+    assert.deepEqual(ws.dataValidations.model,{});
+    ws.eachRow(row => row.eachCell(cell => {
+      assert.equal(cell.font.name,'B Nazanin',ws.name+' '+cell.address);
+      assert(!cell.value?.richText);
+    }));
+  }
   assert.equal(criteria.rowCount, 15);
-  assert.equal(criteria.autoFilter, 'A1:U15');
-  assert.equal(criteria.getCell('A1').font.name, 'B Nazanin');
-  assert.equal(criteria.getCell('G2').font.name, 'Times New Roman');
-  assert.deepEqual(criteria.getRow(2).values.slice(1), [
-    2,'ایمنی','ترمز * ؟',1,'=1+1','N1','Pickup / SUV','ICE','Manual','4WD','روش اجرا','بار کامل / بدون بار',
-    'روش اندازه‌گیری','تأیید نهایی','غیرفعال','ارزیابی جامع / قابلیت رانندگی / دوام عملکردی',
-    'شهری / ایستا / کارگاهی','1، 2','حین توقف','QB-0','T0'
+  assert.equal(criteria.columnCount, 17);
+  assert.deepEqual(criteria.getRow(1).values.slice(1), [
+    'شماره','شاخص','زیرشاخص','ردیف','آزمون','پروفایل یا شرایط آزمون','روش سنجش','رده خودرو','نوع بدنه',
+    'قوای محرکه','گیربکس','سیستم محرک','حالت بار','نوع جاده','محل نمایش','روزهای آزمون قابلیت رانندگی','تناوب اجرا در دوام'
   ]);
-  assert.equal(criteria.getCell('N3').value, 'در انتظار تأیید');
-  assert.equal(criteria.getCell('O3').value, 'فعال');
-  assert.ok(!criteria.getCell('R3').value);
-  assert.ok(!criteria.getCell('L4').value);
-  assert.equal(criteria.getCell('T15').value, 'QB-13');
-  assert.equal(criteria.getCell('D15').value, 12);
-  assert.deepEqual(list.getColumn('B').values.slice(2), ['Pickup','SUV','Pickup / SUV']);
-  assert.equal(list.getCell('J3').value, 'کوهستانی');
-  assert.deepEqual(criteria.getCell('G15').dataValidation.formulae, [`INDIRECT("'DropDown List'!$B$2:$B$4")`]);
-  assert.equal(numbers.getCell('B2').result, 2);
-  assert.equal(numbers.getCell('C2').result, 13);
-  assert.equal(numbers.lastRow.getCell(3).result, 14);
-  assert.equal(summary.getCell('D2').result, 12);
-  assert.equal(summary.getCell('D4').result, 1);
-  assert.match(summary.getCell('D2').formula, /EXACT\(Criteria!\$C\$2:\$C\$15,C2\)/);
-  assert.equal(summary.lastRow.getCell(4).result, 14);
+  assert.deepEqual(criteria.getRow(2).values.slice(1), [
+    2,'ایمنی','ترمز * ؟',1,'=1+1','روش اجرا','روش اندازه‌گیری','N1','Pickup / SUV','ICE','Manual','4WD',
+    'بار کامل / بدون بار','شهری / ایستا / کارگاهی','ارزیابی جامع / قابلیت رانندگی / دوام عملکردی','1، 2',
+    '۵ مرتبه در ۲۰٪، ۴۰٪، ۶۰٪، ۸۰٪ و ۱۰۰٪ پیمایش برنامه‌ریزی‌شده مسیر منتخب، حین توقف'
+  ]);
+  assert.deepEqual(criteria.model.merges.sort(),['A2:A14','B2:B14','C2:C13']);
+  assert.deepEqual(summary.model.merges.sort(),['A2:A3','A5:C5','B2:B3']);
+  assert.equal(criteria.getCell('C14').value,'ترمز ABS');
+  assert.equal(criteria.getCell('D13').value,12);
+  assert.equal(criteria.getCell('D14').value,1);
+  assert.equal(criteria.getCell('D15').value,1);
+  assert(!criteria.getCell('M14').value);
+  assert.match(criteria.getCell('Q14').value,/حین حرکت$/);
+  assert(!criteria.getCell('P15').value);
+  assert(!criteria.getCell('Q15').value);
+  assert.equal(numbers.getCell('B2').result,2);
+  assert.equal(numbers.getCell('C2').result,13);
+  assert.equal(numbers.getCell('C2').formula,'SUM(Summary!D2:D3)');
+  assert.equal(numbers.lastRow.getCell(3).result,14);
+  assert.equal(summary.getCell('D2').result,12);
+  assert.equal(summary.getCell('D4').result,1);
+  assert.equal(summary.getCell('D2').formula,'COUNT(Criteria!D2:D13)');
+  assert.equal(summary.getCell('D4').formula,'COUNT(Criteria!D15:D15)');
+  assert.equal(summary.lastRow.getCell(4).result,14);
+
+  const single = api.build(w.ExcelJS,[selected[0]],{phaseCount:4});
+  assert.equal(single.worksheets[0].model.merges.length,0);
+  assert.match(single.worksheets[0].getCell('Q2').value,/۴ مرتبه در ۲۵٪، ۵۰٪، ۷۵٪ و ۱۰۰٪/);
+  assert.equal(single.worksheets[2].lastRow.getCell(4).result,1);
+  assert.throws(()=>api.build(w.ExcelJS,[]),/Empty/);
 
   w.BAMCO_EXCEL = {load:async () => { throw new Error('offline'); }};
   await assert.rejects(api.download(selected, options), /offline/);
@@ -69,5 +88,5 @@ const {JSDOM} = require('jsdom');
   assert.ok(blob.size > 0);
   assert.equal(w.document.querySelector('a'), null);
   dom.window.close();
-  console.log('Question bank workbook, summaries, validations and download passed');
+  console.log('PASS question export: 17 columns, grouped merges, uniform typography, phase settings, counts and download');
 })().catch(error => { console.error(error); process.exitCode = 1; });

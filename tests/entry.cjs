@@ -104,11 +104,17 @@ function caseActions(doc,visible){
   }
   driver.close();
   const bank=visit('index.html','https://example.test/?view=questions',()=>[],{
-    beforeStart(w){w.localStorage.setItem('bamco-assessment-language','zh')}
+    beforeStart(w){
+      w.localStorage.setItem('bamco-assessment-language','zh');
+      const rpc=w.BAMCO_PORTAL.rpc;
+      w.BAMCO_PORTAL.rpc=async(name,args)=>name==='bamco_functional_settings'
+        ? {data:{durability:{definition:{phaseCount:5}}}} : rpc(name,args);
+    }
   });
   await until(()=>bank.d.querySelector('.qb-question h2'));await tick();
   const firstQuestion=bank.d.querySelector('.qb-question'),title=firstQuestion.querySelector('h2').textContent;
   assert.match(title,/[\u4e00-\u9fff]/);
+  assert.match(firstQuestion.querySelector('.qb-condition-freq dd').textContent,/共5次，.*20%、40%、60%、80%和100%/);
   const search=bank.d.querySelector('[data-filter="query"]');
   search.value=title;search.dispatchEvent(new bank.w.Event('input'));await tick();
   assert.equal(bank.d.querySelector('.qb-question')?.dataset.question,firstQuestion.dataset.question);

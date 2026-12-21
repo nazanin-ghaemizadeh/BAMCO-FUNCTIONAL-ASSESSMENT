@@ -26,6 +26,8 @@
   failedCheck:['هیچ گزاره‌ای از پاسخ جدید قابل تأیید نبود. این پاسخ ذخیره نشد.','No claim in the new response could be verified. It was not saved.','新回复中没有可核实的陈述，未保存此回复。'],
   failedQuote:['نقل‌قول‌های پاسخ در متن نظر ارزیاب پیدا نشدند. پاسخ جدید ذخیره نشد.','Quotes could not be matched to the opinion. The new response was not saved.','无法在原始意见中找到引文，未保存本次回复。'],
   failedEvidence:['ارجاع‌های پاسخ با نمرات ثبت‌شده قابل تطبیق نبودند. پاسخ جدید ذخیره نشد.','Citations could not be matched to valid scores. The new response was not saved.','引用与记录的有效评分不匹配，未保存本次回复。'],
+  failedCoverage:['برای همه بندهای دارای شواهد ناکافی، سؤال معتبر پیشنهاد نشد. نتیجه جدید ذخیره نشد.','Some claims with insufficient evidence lacked a valid question. The new result was not saved.','部分证据不足的陈述没有对应的有效问题，未保存本次结果。'],
+  suggested:['سؤال پیشنهادی','Suggested question','建议问题'],
   loading:['در حال دریافت نظرها…','Loading opinions…','正在加载意见…'],
   busy:['در حال بررسی بندهای نظر و نمرات مرتبط…','Checking each claim against the scores…','正在逐条核对意见与评分…'],
   info:['با شروع بررسی، نظر انتخابی، نمرات، مشخصات آزمون‌ها، بانک سؤالات مرتبط و برنامه روزها به OpenAI ارسال می‌شود. تحلیل ذخیره می‌شود؛ پیشنهادها فقط با تأیید شما وارد پرونده می‌شوند.','Starting the review sends the selected opinion, scores, test details and notes to OpenAI. Results are saved in the active case.','开始后，会将所选意见、评分、测试信息及备注发送至 OpenAI。核对结果保存在活动档案中。'],
@@ -121,6 +123,29 @@
      const x=refs.get(id).obs.score;return Number.isFinite(x)&&x<4;
     }));
  }
+ // Only explicit claim positions satisfy the new contract. Older saved reports
+ // can still be navigated by their verbatim quotes, without fuzzy associations.
+ function proposalClaims(item,claims){
+  if(Array.isArray(item.claimIndexes))return [...new Set(item.claimIndexes.filter(i=>Number.isInteger(i)&&i>=0&&i<claims.length))];
+  const normalize=s=>s.normalize('NFC').replace(/[\s\u200c]+/gu,'').replace(/ي/g,'ی').replace(/ك/g,'ک');
+  const quotes=new Set([item.quote,...(Array.isArray(item.quotes)?item.quotes:[])].filter(q=>typeof q==='string').map(normalize));
+  return claims.flatMap((c,i)=>quotes.has(normalize(c.quote))?[i]:[]);
+ }
+ function completeCoverage(report){
+  const covered=new Set();
+  const filled=value=>typeof value==='string'&&value.trim();
+  for(const p of Array.isArray(report.proposals)?report.proposals:[]){
+   if(!Array.isArray(p?.claimIndexes))continue;
+   const d=p.newQuestion;
+   if(d){
+    if(![d.name,d.cat,d.sub,d.profile,d.measure].every(filled)||
+     !Array.isArray(d.routeIds)||(!d.routeIds.length&&!d.stationary)||!Array.isArray(d.loadConditions)||!d.loadConditions.length||
+     !['cls','body','power','gear','drive'].every(k=>Array.isArray(d.vehicle?.[k])&&d.vehicle[k].length))continue;
+   }else if(!filled(p.questionId)||!filled(p.title))continue;
+   for(const i of proposalClaims(p,report.claims))covered.add(i);
+  }
+  return report.claims.every((c,i)=>c.verdict!=='insufficient'||covered.has(i));
+ }
  // Only the cited observations belong to the claim. In particular, do not
  // substitute a full-case test mean for the score on one day or one phase.
  function evidenceGroups(refs,sides){
@@ -213,6 +238,7 @@
   for(const v of verdicts)for(const {claim,index} of claims.filter(row=>row.claim.verdict===v)){
    const card=el('details',null,'ea-claim ea-'+v);
    card.dataset.verdict=v;
+   card.dataset.claimIndex=String(index-1);
    const header=el('summary',null,'ea-heading');
    const badge=el('span',null,'ea-verdict');badge.append(mark(v),el('b',w(v)));
    header.append(el('span',n(index),'ea-index'),el('bdi','«'+display(claim.quote)+'»','report-user-text'),badge);
@@ -229,7 +255,21 @@
     for(const [test,rows] of groups)proof.append(testEvidence(test,rows,ctx));
     card.append(proof);
    }
-   if(claim.question){
+   const matches=ctx.suggestions.byClaim.get(index-1);
+   if(matches?.length){
+    const links=el('div',null,'ea-claim-links');
+    for(const {item,position} of matches){
+     const link=action('',()=>ctx.openProposal(position),'ea-claim-link');
+     link.dataset.proposalLink=String(position);
+     link.setAttribute('aria-controls','ea-proposal-'+position);
+     const title=el('bdi',display(item.newQuestion?.name||item.title));
+     link.append(el('span',w('suggested')),title);
+     item.labels.push(title);
+     links.append(link);
+    }
+    card.append(links);
+   }
+   if(claim.question&&!(matches?.length&&v==='insufficient')){
     const q=el('div',null,'ea-question');
     q.append(el('b',w('follow')),el('span',display(claim.question)));card.append(q);
    }
@@ -261,9 +301,17 @@
   const assignments=ctx.model.snapshot?.missions?.['alignment:general']?.assignments||[];
   const accepted=new Map(assignments.filter(a=>a.proposalSource).map(a=>[a.proposalSource,a.id]));
   const proposalMap=new Map();
-  for(const [position,item] of (entry.report.proposals||[]).entries()){
+  function collect(key,item){
+   const current=proposalMap.get(key);
+   const indices=proposalClaims(item,entry.report.claims);
+   if(current){
+    current.claimIndexes=[...new Set([...current.claimIndexes,...indices])];
+   }else proposalMap.set(key,{...item,claimIndexes:indices,labels:[]});
+  }
+  const saved=Array.isArray(entry.report.proposals)?entry.report.proposals:[];
+  for(const [position,item] of saved.entries()){
    if(!item)continue;
-   if(typeof item.questionId==='string'){proposalMap.set(item.questionId,item);continue}
+   if(typeof item.questionId==='string'){collect(item.questionId,item);continue}
    const d=item.newQuestion;
    if(!d?.name||!d.vehicle||!Array.isArray(d.routeIds)||!Array.isArray(d.loadConditions))continue;
    const proposalSource=op.id+':'+Date.parse(entry.at)+':'+position;
@@ -274,10 +322,28 @@
     const id=linked||(known.meaningVersion?known.id+'~'+known.meaningVersion:known.id);
     const details=known?{title:known.name,criterion:known.cat,subcriterion:known.sub,roadIds:known.routeIds,stationary:known.stationary,
      ...(linked?{options:assignments.filter(a=>a.id===id).map(a=>({day:a.day,existing:true}))}:{})}:{};
-    proposalMap.set(id,{...item,...details,newQuestion:null,questionId:id});
-   }else proposalMap.set('draft:'+d.name,{...item,proposalSource});
+    collect(id,{...item,...details,newQuestion:null,questionId:id});
+   }else collect('draft:'+d.name,{...item,proposalSource});
   }
   const proposals=[...proposalMap.values()].sort((a,b)=>Number(!!b.newQuestion)-Number(!!a.newQuestion));
+  const byClaim=new Map();
+  for(const [position,item] of proposals.entries()){
+   for(const i of item.claimIndexes.sort((a,b)=>a-b)){
+    if(!byClaim.has(i))byClaim.set(i,[]);
+    byClaim.get(i).push({item,position});
+   }
+  }
+  function claimTags(item){
+   const tags=el('div',null,'ea-claim-tags');
+   for(const i of item.claimIndexes){
+    const tag=el('div',null,'ea-claim-tag');
+    tag.dataset.proposalClaim=String(i);
+    tag.append(el('span',l('بند ','Claim ','第 ')+n(i+1)+(zh?' 条':'')),
+     el('bdi',display(entry.report.claims[i].quote),'report-user-text'));
+    tags.append(tag);
+   }
+   return tags;
+  }
   state.proposalDrafts??=new Map();
   const roadLabels={urban:l('شهری','Urban','城市'),rural:l('برون‌شهری','Interurban','城际'),hot:l('گرمسیری','Hot climate','高温'),mountain:l('کوهستانی','Mountain','山区'),offroad:l('خاکی / آفرود','Off-road','越野')};
   const roadIcons={
@@ -325,6 +391,21 @@
   }
   const status=el('p',l('دریافت روزها…','Loading days…','正在加载日期…'),'ea-status');status.setAttribute('role','status');root.append(status);
   const live=()=>root.isConnected&&ctx.sameSession();
+  // The reviewer can follow a link while the road programme is loading.
+  // Carry that single navigation across a remount of this same review.
+  function reveal(position){
+   if(!live()||root.hidden)return;
+   const card=root.querySelector('[data-proposal="'+position+'"]');
+   if(!card){
+    state.jump={opinion:op.id,at:entry.at,position};
+    status.tabIndex=-1;status.focus();
+    return;
+   }
+   state.jump=null;
+   if(card.matches('details'))card.open=true;
+   card.focus({preventScroll:true});
+   card.scrollIntoView({block:'start'});
+  }
   async function load(){
    if(!proposals.length){paint([]);return}
    if(ctx.readOnly){paint(proposals.map(p=>({id:p.questionId,...p})));return}
@@ -333,17 +414,17 @@
     const {data,error}=await window.BAMCO_PORTAL.rpc(ids.length>30?'bamco_alignment_context':'bamco_alignment_proposals',
      ids.length>30?{case_id:ctx.caseId}:{case_id:ctx.caseId,question_ids:ids});
     if(error||!Array.isArray(data?.bank))throw Error('load');
-    if(live())paint(data.bank,data.days||[],data.canApprove===true&&data.active===true,data.section,data.vehicle);
+    if(live())paint(data.bank,data.days||[],data.canApprove===true&&data.active===true,data.section,data.vehicle,false,data.phaseCount);
    }catch{if(live()){
     // A programme lookup failure must not discard the saved proposal cards.
     paint(proposals.map(p=>({id:p.questionId,...p})),[],false,null,null,true);
     root.prepend(status);
     status.textContent=l('روزها دریافت نشد.','Could not load days.','无法加载日期。');root.append(action(l('تلاش دوباره','Retry','重试'),()=>{root.replaceChildren(status);load()}))}}
   }
-  function paint(bank,days=[],canApprove=false,section,vehicle,offline=false){
+  function paint(bank,days=[],canApprove=false,section,vehicle,offline=false,phaseCount=entry.report.phaseCount){
    root.replaceChildren();
-   if(!Array.isArray(entry.report.proposals)){root.append(el('p',l('تحلیل مجدد','Run again','重新分析'),'ea-empty'));return}
    for(const [index,p] of proposals.entries())root.append(renderCard(index,p));
+   if(state.jump?.opinion===op.id&&state.jump.at===entry.at)reveal(state.jump.position);
    function renderCard(index,p){
     const key=p.proposalSource||op.id+':'+entry.at+':'+p.questionId;
     if(!state.proposalDrafts.has(key))state.proposalDrafts.set(key,{days:new Set(),requestId:crypto.randomUUID()});
@@ -354,16 +435,25 @@
      ctx.readOnly||offline?p:bank.find(q=>q.id===p.questionId);
     const card=el(d?'section':'details',null,'ea-proposal');
     card.dataset.proposal=String(index);
+    card.id='ea-proposal-'+index;card.tabIndex=-1;
+    for(const label of p.labels)label.textContent=display(d?.name||q?.title||p.title);
     const types=roadTags(d?.routeIds||q?.roadIds||p.roadIds,d?.stationary??q?.stationary??p.stationary);
     let preview,edit;
     if(d){
      card.classList.add('ea-new-proposal');
-     preview=window.BAMCO_QUESTION_BANK.preview({...d,days:[...draft.days]},{language:ctx.language});
+     preview=window.BAMCO_QUESTION_BANK.preview({...d,days:[...draft.days]},{language:ctx.language,phaseCount});
      preview.querySelector('.qb-condition-roads dd').replaceChildren(types);
+     if(p.claimIndexes.length)preview.querySelector('.qb-card-intro h2').after(claimTags(p));
+     // Only driving assessments have a day-assignment workflow for new tests.
+     if((section||ctx.model.filter?.mode||'drive')!=='drive'){
+      preview.querySelectorAll('.qb-placement,.qb-condition-days,.qb-review').forEach(node=>node.remove());
+      card.append(preview);
+      return card;
+     }
      if(canApprove&&section==='drive'&&vehicle){
       edit=action(l('ویرایش سؤال','Edit question','编辑问题'),()=>{
        if(!live()||!card.isConnected||draft.pending||draft.done)return;
-       window.BAMCO_QUESTION_BANK.editProposal(card,d,{language:ctx.language,vehicle,onApply(next){
+       window.BAMCO_QUESTION_BANK.editProposal(card,d,{language:ctx.language,vehicle,phaseCount,onApply(next){
         if(!live()||!card.isConnected||draft.pending||draft.done)return;
         // Keep corrections separate from the model output and the shared bank.
         // Remount this card only, intersecting its selection with the new roads.
@@ -383,7 +473,9 @@
      card.addEventListener('toggle',()=>{if(card.isConnected)draft.expanded=card.open});
      const head=el('summary',null,'ea-proposal-head'),names=el('div');
      names.append(el('small',[q?.criterion||p.criterion,q?.subcriterion||p.subcriterion].filter(Boolean).map(display).join(' / ')),
-      el('h4',display(q?.title||p.title)),types);
+      el('h4',display(q?.title||p.title)));
+     if(p.claimIndexes.length)names.append(claimTags(p));
+     names.append(types);
      head.append(el('span',n(index+1),'ea-proposal-number'),names);card.append(head);
     }
     const options=(q?.options||[]).filter(o=>Number.isInteger(o.day));
@@ -439,11 +531,9 @@
      }
     }
    }
-   if(entry.report.missingQuestions?.length){const missing=el('details',null,'ea-unmatched');missing.append(el('summary',l('نیاز به تحلیل مجدد','Run analysis again','请重新分析')+' · '+n(entry.report.missingQuestions.length)));
-    for(const item of entry.report.missingQuestions)missing.append(el('p',display(item.quote)));root.append(missing)}
-   if(!proposals.length&&!entry.report.missingQuestions?.length)root.append(el('p',l('پیشنهادی وجود ندارد.','No suggestions.','暂无建议。'),'ea-empty'));
+   if(!proposals.length)root.append(el('p',l('پیشنهادی وجود ندارد.','No suggestions.','暂无建议。'),'ea-empty'));
   }
-  queueMicrotask(load);return root;
+  queueMicrotask(load);return {root,byClaim,reveal,count:proposals.length};
  }
  async function mount(host,ctx){
   const {view,caseId,language,active,sameSession,readOnly,t}=ctx;
@@ -563,12 +653,18 @@
     const display=window.BAMCO_ALIGNMENT_EVIDENCE.displayText(language,entry.tests,ctx.tx);
     const tabs=el('div',null,'ea-view-tabs');tabs.setAttribute('role','tablist');
     const panes=el('div',null,'ea-view-panes');
-    const findings=results(entry.report,savedRefs,{...ctx,w,display,tx:value=>display(ctx.tx(value)),provisional:entry.provisional});
-    const proposed=proposalCards(entry,op,previous.edited?{...ctx,readOnly:true}:ctx,state);
+    const suggestions=proposalCards(entry,op,previous.edited?{...ctx,readOnly:true}:ctx,state);
+    const findings=results(entry.report,savedRefs,{...ctx,w,display,tx:value=>display(ctx.tx(value)),provisional:entry.provisional,
+     suggestions,openProposal(position){switchPane('questions');suggestions.reveal(position)}});
     const names=language==='fa'?['تطبیق نظر','سؤال‌های پیشنهادی']:language==='zh'?['意见核对','建议问题']:['Opinion review','Suggested questions'];
-    const list=[['findings',findings,names[0],entry.report.claims.length],['questions',proposed,names[1],entry.report.proposals?.length||0]];
+    const list=[['findings',findings,names[0],entry.report.claims.length],['questions',suggestions.root,names[1],suggestions.count]];
     const controls=[];
-    function switchPane(key){state.pane=key;for(const [id,panel] of list)panel.hidden=id!==key;for(const b of controls){b.setAttribute('aria-selected',String(b.dataset.alignmentPane===key));b.tabIndex=b.dataset.alignmentPane===key?0:-1}}
+    function switchPane(key){
+     state.pane=key;
+     if(key!=='questions'||state.jump?.opinion!==op.id||state.jump?.at!==entry.at)state.jump=null;
+     for(const [id,panel] of list)panel.hidden=id!==key;
+     for(const b of controls){b.setAttribute('aria-selected',String(b.dataset.alignmentPane===key));b.tabIndex=b.dataset.alignmentPane===key?0:-1}
+    }
     for(const [key,panel,label,count] of list){const b=action('',()=>switchPane(key),'ea-view-tab');b.dataset.alignmentPane=key;b.id='ea-tab-'+key;b.setAttribute('role','tab');b.setAttribute('aria-controls','ea-pane-'+key);b.append(el('span',label),el('b',ctx.n(count)));controls.push(b);tabs.append(b);panel.id='ea-pane-'+key;panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',b.id);panes.append(panel)}
     tabs.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const index=e.key==='Home'?0:e.key==='End'?1:state.pane==='findings'?1:0;switchPane(list[index][0]);controls[index].focus()};
     switchPane(state.pane);output.append(tabs,panes);
@@ -588,11 +684,13 @@
      body:payload,signal:AbortSignal.timeout(155000)});
     const data=await response.json();
     if(data.error==='invalid_model_response'){
+     if(data.reason==='coverage')throw Error('coverage');
      if(data.reason==='quote')throw Error('quote_mismatch');
      if(data.reason==='citation'||data.reason==='unscored')throw Error('citation_mismatch');
     }
     if(!response.ok||!data.ok)throw Error(data.openaiCode||data.error||'analysisFailed');
     if(!valid(data.report,refs))throw Error('invalid_model_response');
+    if(data.report.coverageVersion===2&&!completeCoverage(data.report))throw Error('coverage');
     if(!sameSession()||states.get(view)!==state)return;
     const updated=await get();
     if(!updated.some(op=>opinionKey(op)===selected))throw Error('opinion_changed');
@@ -606,7 +704,7 @@
     const code=error.name==='TimeoutError'?'openai_timeout':error.message;
     state.message=({payload_too_large:'analysisLarge',insufficient_quota:'apiQuota',openai_key_missing:'apiMissing',
      openai_timeout:'apiTimeout',opinion_changed:'changed',incomplete_response:'incomplete',
-     quote_mismatch:'failedQuote',citation_mismatch:'failedEvidence',invalid_model_response:'failedCheck'})[code]||'analysisFailed';
+     coverage:'failedCoverage',quote_mismatch:'failedQuote',citation_mismatch:'failedEvidence',invalid_model_response:'failedCheck'})[code]||'analysisFailed';
     if(['prompt_changed','no_active_prompt','prompt_bank_unavailable'].includes(code)&&live()){state.message='promptChanged';await ctx.onPromptChanged?.();return}
     if(code==='opinion_changed'&&live()){state.entries=null;return mount(host,{...ctx,verifiedEntries:null})}
    }finally{

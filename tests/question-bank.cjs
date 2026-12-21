@@ -44,7 +44,7 @@ async function until(condition) {
   const proposal = {...original, id:undefined, approved:true, name:'آزمون جدید <iframe>', routeIds:['urban','mountain'],
     stationary:false, days:[], loadConditions:['بار کامل'], profile:'مسیر آزمون', measure:'سنجش <script>'};
   const before = structuredClone(proposal), beforeCount = w.BAMCO_DATA.tests.length;
-  const preview=bank.preview(proposal);
+  const preview=bank.preview(proposal,{phaseCount:3});
   assert(preview.matches('.qb-bank.qb-preview'));
   assert.equal(preview.dir,'rtl');
   assert(!preview.querySelector('button,input,textarea,details,script,iframe,[hidden],[data-question]'));
@@ -60,7 +60,12 @@ async function until(condition) {
   const road = preview.querySelector('.qb-condition-roads dd');
   assert.equal(road.textContent,'شهریکوهستانی');
   assert.equal(preview.querySelector('.qb-condition-loads dd').textContent,'بار کامل');
-  assert.equal(preview.querySelector('.qb-condition-freq dd').textContent,'نامرتبط');
+  assert.equal(preview.querySelector('.qb-condition-freq dd').textContent,bank.frequency(moving,3));
+  const parked = {...proposal, alignmentOnly:true, scope:['drive'], stationary:true, freq:'حین حرکت'};
+  assert.equal(bank.frequency(parked,5),bank.frequency(original,5),'Use the current setting and edited mode, not a stale frequency');
+  const stationaryPreview = bank.preview(parked,{language:'en',phaseCount:2});
+  assert.match(stationaryPreview.querySelector('.qb-condition-freq dd').textContent,/^2 times at 50% and 100% .*while stationary$/);
+  assert(!stationaryPreview.querySelector('.qb-chip-durability'),'Frequency does not schedule another assessment');
   const previewDays = () => preview.querySelector('.qb-condition-days dd');
   assert.equal(previewDays().textContent,'انتخاب نشده');
   preview.updateDays(new Set([15,4]));

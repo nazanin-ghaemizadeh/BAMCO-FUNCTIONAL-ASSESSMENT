@@ -48,7 +48,7 @@ function fixture() {
       serve(fn){handle=fn},
       env:{get:k=>({SUPABASE_URL:'https://mock.invalid',SUPABASE_ANON_KEY:'test-public',OPENAI_API_KEY:state.key})[k]}
     },
-    Request,Response,AbortSignal,TextEncoder,
+    Request,Response,AbortSignal,TextEncoder,Date:{now:()=>Date.now()+(state.elapsed||0)},
     fetch:async (url,options)=>{
       if (url.startsWith('https://mock.invalid/rest/v1/rpc/')) {
         const rpc=url.split('/').pop();
@@ -61,7 +61,11 @@ function fixture() {
         return Response.json(state.rows);
       }
       assert.equal(url,'https://api.openai.com/v1/responses');
-      calls.models.push(JSON.parse(options.body));
+      const model=JSON.parse(options.body);
+      calls.models.push(model);
+      if (state.fill&&model.text.format.name!=='expert_alignment')return Response.json({
+        status:'completed',output_text:JSON.stringify(state.fill(model.text.format.name,JSON.parse(model.input)))
+      });
       if (state.repaired && calls.models.length===2) return Response.json({status:'completed',output_text:JSON.stringify(state.repaired)});
       if (state.error) return Response.json({error:state.error},{status:429});
       return Response.json(state.output || {
@@ -325,31 +329,153 @@ test('an opinion without scores can find bank questions without manufacturing ev
  assert.equal(result.report.missingQuestions.length,1);
 });
 
-test('drive gaps produce complete bank drafts with canonical vehicle filters and matching roads only',async()=>{
- const {state,post,calls}=fixture();
- const vehicle={cls:'M1',body:'Sedan',gear:'Automatic',power:'ICE',drive:'FWD'};
- state.completion={active:true,section:'drive',vehicle,days:[{day:1,roads:['hot']},{day:2,roads:['mountain','urban']},{day:3,roads:['urban']}],
-  bank:[{id:'secret-question',title:'آزمون فن',criterion:'خنک کاری',subcriterion:'فن',roadIds:['urban'],options:[{day:3,existing:true,answered:false}]}]};
- const draft={quote:'پره فن بررسی شود',classificationRef:'B1',name:'صدای پره فن در ترافیک',profile:'کنترل در حالت درجا',measure:'بررسی تکرار صدای غیرعادی',stationary:true,routeIds:['urban'],loadConditions:['فقط راننده']};
- state.report.proposals=[];state.report.newQuestions=[draft];
- const response=await post({...input,completion:true});assert.equal(response.status,200);
+const currentVehicle={cls:'M1',body:'Sedan',gear:'Automatic',power:'ICE',drive:'FWD'};
+const fullVehicle={
+  cls:['M1','N1'],body:['Sedan','SUV','Crossover','Pickup','Station','Hatchback'],
+  gear:['Manual','Automatic'],power:['ICE','HEV','PHEV','BEV','EREV'],drive:['FWD','RWD','AWD','4WD']
+};
+const draft={
+  classificationRef:'B1',name:'صدای پره فن در ترافیک',profile:'کنترل در حالت درجا',measure:'بررسی گیر کردن',
+  stationary:true,routeIds:['urban'],loadConditions:['فقط راننده'],vehicle:{body:[],power:[],cls:[],drive:[],gear:[]}
+};
+function driveFixture(){
+  const fx=fixture();
+  fx.state.completion={active:true,section:'drive',vehicle:currentVehicle,phaseCount:5,
+    days:[{day:1,roads:['hot']},{day:2,roads:['mountain','urban']},{day:3,roads:['urban']}],
+    bank:[{id:'secret-question',title:'آزمون فن',criterion:'خنک کاری',subcriterion:'فن',roadIds:['urban'],options:[{day:3,existing:true,answered:false}]}]};
+  fx.state.fill=(stage,request)=>Object.fromEntries(Object.keys(request.claims).map(k=>
+    [k,stage==='alignment_bank'?{bankRef:'',anchor:''}:draft]));
+  return {...fx,run:async(body=input)=>fx.post({...body,completion:true})};
+}
+test('drivability coverage checks bank before making a full generalized draft and never includes scores or private IDs',async()=>{
+ const {state,run,calls}=driveFixture();
+ const response=await run();assert.equal(response.status,200);
  const result=(await response.json()).report;
  assert.equal(result.claims[1].verdict,'insufficient');
+ assert.equal(result.coverageVersion,2);
+ assert.equal(result.phaseCount,5);
+ assert.equal(result.missingQuestions,undefined);
  const item=result.proposals[0];
  assert.equal(item.newQuestion.sub,'فن');assert.equal(item.newQuestion.cat,'خنک کاری');
- assert.deepEqual(item.newQuestion.vehicle,Object.fromEntries(Object.entries(vehicle).map(([k,v])=>[k,[v]])));
+ assert.deepEqual(item.newQuestion.vehicle,fullVehicle);
  assert.deepEqual(item.options.map(o=>o.day),[2,3]);assert.equal(item.newQuestion.measure,draft.measure);
+ assert.deepEqual(item.claimIndexes,[1]);assert.deepEqual(item.quotes,[state.report.claims[1].quote]);
+ assert.equal(item.quote,item.quotes[0]);
  assert(!item.questionId);assert(!item.score);assert(!item.comment);
- assert(!JSON.stringify(calls.models[0]).includes('secret-question'));
- for(const change of [{classificationRef:'B99'},{score:10},{routeIds:['offroad']},{measure:''},{loadConditions:[]},{quote:'invented'}]){
-  state.report.newQuestions=[{...draft,...change}];assert.equal((await post({...input,completion:true})).status,502);
+ assert(!JSON.stringify(calls.models).includes('secret-question'));
+ assert.deepEqual(calls.models.map(c=>c.text.format.name),['expert_alignment','alignment_bank','alignment_drafts']);
+ assert(calls.models.every(m=>m.store===false&&m.text.format.strict===true));
+ const [audit,bank,design]=calls.models.map(r=>JSON.parse(r.input));
+ assert(!audit.bank);assert(!bank.evidence);assert(!bank.example);
+ assert.equal(bank.bank[0].title,'آزمون فن');
+ assert.equal(design.classifications[0].criterion,'خنک کاری');
+ assert.deepEqual(Object.keys(design.claims),['C2']);
+ assert.deepEqual(design.example,currentVehicle);
+ for(const change of [{classificationRef:'B99'},{score:10},{routeIds:['offroad']},{measure:''},{quote:'invented'},
+    {vehicle:Object.fromEntries(Object.entries(currentVehicle).map(([k,v])=>[k,[v]]))},
+    {vehicle:{...draft.vehicle,cls:['N1']}},{vehicle:{...draft.vehicle,body:['bad']}},{vehicle:{...draft.vehicle,power:['ICE','ICE']}}]){
+  state.fill=(s)=>({C2:s==='alignment_bank'?{bankRef:'',anchor:''}:{...draft,...change}});
+  const r=await run();
+  assert.equal(r.status,502);assert.deepEqual(await r.json(),{error:'invalid_model_response',reason:'coverage'});
  }
- state.report.newQuestions=[{...draft,name:'آزمون فن'}];
- const duplicate=await (await post({...input,completion:true})).json();
+ state.fill=s=>({C2:s==='alignment_bank'?{bankRef:'',anchor:''}:{...draft,name:'آزمون فن!'}});
+ const duplicate=await (await run()).json();
  assert.equal(duplicate.report.proposals[0].questionId,'secret-question');
  assert(!duplicate.report.proposals[0].newQuestion);
- state.report.newQuestions=[];
- const retry=await (await post({...input,completion:true})).json();
- assert.equal(retry.report.missingQuestions[0].quote,draft.quote);
- assert.match(calls.models.at(-1).instructions,/Cover every insufficient claim/);
+});
+
+test('one direct bank question covers separate claim indexes without manufacturing more slots or a new draft',async()=>{
+ const {state,run,calls}=driveFixture();
+ const quotes=['عملکرد مناسب گرمکن صندلی‌ها','حرارت گرمکن صندلی راننده','حرارت گرمکن صندلی راننده'];
+ const body={...input,opinion:quotes.map(q=>'• '+q).join('\n')};state.rows=[{body:body.opinion}];
+ state.report.claims=quotes.map(quote=>({...state.report.claims[1],quote}));
+ const bank=state.completion.bank[0];
+ Object.assign(bank,{title:'عملکرد صحیح گرمکن صندلی‌ها در صورت تجهیز',options:[{day:2,existing:true,answered:true}]});
+ state.fill=()=>({C2:{bankRef:'B1',anchor:'گرمکن صندلی‌ها'}});
+ const {report}=await (await run(body)).json();
+ assert.equal(report.proposals.length,1);
+ const p=report.proposals[0];
+ assert.equal(p.questionId,bank.id);assert.deepEqual(p.options,bank.options);
+ assert.deepEqual(p.claimIndexes,[0,1,2]);assert.deepEqual(p.quotes,quotes.slice(0,2));
+ assert.deepEqual(calls.models.map(x=>x.text.format.name),['expert_alignment','alignment_bank']);
+ assert.deepEqual(Object.keys(JSON.parse(calls.models.at(-1).input).claims),['C2']);
+});
+
+test('an unrelated test cannot be chosen on classification alone, and filters may restrict only relevant axes',async()=>{
+ const {state,run}=driveFixture();
+ const q=state.completion.bank[0];
+ q.title='بست‌بندی دسته‌سیم موتور';q.criterion='فن';
+ state.fill=s=>({C2:s==='alignment_bank'?{bankRef:'B1',anchor:q.title}:
+   {...draft,vehicle:{...draft.vehicle,power:['ICE','HEV','PHEV','EREV'],gear:['Automatic']}}});
+ const {report}=await (await run()).json();
+ assert.deepEqual(report.proposals[0].newQuestion.vehicle,
+  {...fullVehicle,power:['ICE','HEV','PHEV','EREV'],gear:['Automatic']});
+ state.completion.vehicle={...currentVehicle,drive:'4WD'};
+ state.fill=s=>({C2:s==='alignment_bank'?{bankRef:'',anchor:''}:{...draft,routeIds:['offroad']}});
+ const proposal=(await (await run()).json()).report.proposals[0];
+ assert.deepEqual(proposal.newQuestion.vehicle.drive,['AWD','4WD']);
+ assert.deepEqual(proposal.options,[]);
+});
+
+test('unanswered explicit bullets survive validation; repair only incomplete slots and never accept a missing proposal',async()=>{
+ const {state,run,calls}=driveFixture();
+ const body={...input,opinion:opinion+'\n• فن صدا می‌دهد'};
+ state.rows=[{body:body.opinion}];
+ const seen=[];
+ state.fill=(stage,data)=>{
+   if(stage==='alignment_bank')return {C2:{bankRef:'',anchor:''},C3:{bankRef:'',anchor:''}};
+   seen.push(Object.keys(data.claims));
+   return seen.length===1?{C2:draft}:{C3:{...draft,name:'بازدید صدای فن'}};
+ };
+ const {report}=await (await run(body)).json();
+ assert.deepEqual(seen,[['C2','C3'],['C3']]);
+ assert.equal(report.claims[2].verdict,'insufficient');
+ assert.deepEqual(report.proposals.map(p=>p.claimIndexes),[[1],[2]]);
+ state.rows=[{body:opinion}];
+ state.fill=s=>s==='alignment_bank'?{C2:{bankRef:'',anchor:''}}:{};
+ const response=await run();
+ assert.equal(response.status,502);
+ assert.deepEqual(await response.json(),{error:'invalid_model_response',reason:'coverage'});
+ assert.equal(calls.models.at(-1).text.format.name,'alignment_drafts');
+});
+
+test('bank scan handles a complete catalog and more than 30 gaps without truncation or duplicate draft calls',async()=>{
+ const {state,run,calls}=driveFixture();
+ const {tests}=vm.runInNewContext(fs.readFileSync('data.js','utf8')+';window.BAMCO_DATA',{window:{}});
+ state.completion.bank=tests.map(t=>({id:t.id,title:t.name,criterion:t.cat,subcriterion:t.sub,profile:t.profile,method:t.measure,roadIds:t.routeIds,options:[]}));
+ const quotes=Array.from({length:41},(_,i)=>'ارزیابی مقدار صدای پره فن شماره '+(i+1));
+ const body={...input,opinion:quotes.map(q=>'• '+q).join('\n')};
+ state.rows=[{body:body.opinion}];
+ state.report.claims=quotes.map(quote=>({...state.report.claims[1],quote}));
+ state.fill=(stage,data)=>Object.fromEntries(Object.keys(data.claims).map(k=>
+  [k,stage==='alignment_bank'?{bankRef:'',anchor:''}:{...draft,name:'بررسی صدای فن '+k.slice(1)}]));
+ const response=await run(body);assert.equal(response.status,200);
+ const {report}=await response.json();assert.equal(report.proposals.length,41);
+ assert.deepEqual(report.proposals.map(p=>p.claimIndexes[0]),quotes.map((q,i)=>i));
+ assert.equal(calls.models.filter(c=>c.text.format.name==='alignment_drafts').length,6);
+ const bank=calls.models.find(c=>c.text.format.name==='alignment_bank');
+ assert.equal(JSON.parse(bank.input).bank.length,tests.length);
+ assert(Buffer.byteLength(bank.input)<1_500_000);
+ assert(!JSON.stringify(bank).includes('CR-0002'));
+});
+
+test('one timing budget for all stages, no replacement of the prior result after a timeout',async()=>{
+ const {state,run,calls}=driveFixture();
+ state.fill=(s)=>{state.elapsed=121000;return {C2:{bankRef:'',anchor:''}}};
+ const response=await run();
+ assert.equal(response.status,504);assert.deepEqual(await response.json(),{error:'openai_timeout'});
+ assert.equal(calls.models.length,2);
+});
+
+test('non-drive active cases get read-only draft data; results without gaps never invoke matching',async()=>{
+ const {state,run,calls}=driveFixture();
+ state.completion.section='durability';
+ const {report}=await (await run()).json();
+ assert.equal(report.coverageVersion,2);
+ assert.equal(report.proposals[0].newQuestion.name,draft.name);
+ const previous=calls.models.length;
+ state.report.claims[1]={...claim,quote:state.report.claims[1].quote};
+ const complete=await (await run()).json();
+ assert.equal(calls.models.length,previous+1);
+ assert.deepEqual(complete.report.proposals,[]);
 });

@@ -35,6 +35,9 @@ begin
  select snapshot,revision into baseline,rev from public.bamco_assessments where id=case_uuid;
  select count(*) into rows_before from private.bamco_question_bank;
  ctx:=public.bamco_alignment_context(case_uuid);
+ if ctx->>'phaseCount' is distinct from '4' then raise exception 'Missing default phase count';end if;
+ insert into private.bamco_functional_settings(kind,definition,revision) values ('durability','{"phaseCount":7}',1);
+ if public.bamco_alignment_context(case_uuid)->>'phaseCount' is distinct from '7' then raise exception 'Ignored durability settings';end if;
  if ctx->'vehicle' is distinct from '{"cls":"M1","body":"Sedan","gear":"Automatic","power":"ICE","drive":"FWD"}'::jsonb then raise exception 'Missing vehicle data';end if;
  select jsonb_agg(day order by day) into selected from (
    select (d->>'day')::int as day from jsonb_array_elements(ctx->'days') d where d->'roads' ? 'urban' order by 1 limit 2
@@ -75,6 +78,8 @@ begin
  delete from private.bamco_alignment_catalog where id='CR-9998';
  result:=public.bamco_alignment_approve(jsonb_set(request,'{newQuestion,routeIds}','["offroad"]'));
  if result->>'error' is distinct from 'invalid_question' then raise exception 'Off-road only FWD accepted';end if;
+ result:=public.bamco_alignment_approve(jsonb_set(request,'{newQuestion,routeIds}','["urban","offroad"]'));
+ if result->>'error' is distinct from 'invalid_question' then raise exception 'Mixed off-road FWD accepted';end if;
  result:=public.bamco_alignment_approve(jsonb_set(request,'{newQuestion,vehicle,body}','["Pickup"]'));
  if result->>'error' is distinct from 'vehicle_mismatch' then raise exception 'Wrong vehicle accepted';end if;
  result:=public.bamco_alignment_approve(request||jsonb_build_object('days',selected||jsonb_build_array(wrong_day)));

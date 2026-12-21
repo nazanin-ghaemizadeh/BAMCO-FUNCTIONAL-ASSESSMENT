@@ -112,7 +112,8 @@
    l('دلیل نتیجه','Reason','理由'),l('تعداد شواهد موافق','Supporting citations','支持证据数'),
    l('تعداد شواهد مخالف','Contrary citations','相反证据数'),l('پرسش از ارزیاب','Ask the evaluator','向评估员提问')
   ],[9,42,22,58,16,16,41],counts.join('      ·      '));
-  claims.forEach((c,i)=>add([i+1,c.quote,verdict[c.verdict],c.reason,c.supports.length,c.opposes.length,c.question],{tonesByColumn:{3:c.verdict}}));
+  claims.forEach((c,i)=>add([i+1,c.quote,verdict[c.verdict],c.reason,c.supports.length,c.opposes.length,
+   report.coverageVersion===2&&c.verdict==='insufficient'?'':c.question],{tonesByColumn:{3:c.verdict}}));
 
   const byId=new Map();
   for(const test of data.tests)for(const [id,obs] of test.citations)byId.set(id,{test,obs});
@@ -152,10 +153,29 @@
   }
   if(report.proposals?.length){
    const write=sheet(l('سؤال‌های پیشنهادی','Suggested questions','建议问题'),'527D6B',[
-    number,l('شاخص','Criterion','指标'),l('زیرشاخص','Subcriterion','子指标'),l('سؤال بانک','Bank question','题库问题'),
-    l('روزهای سازگار','Matching days','匹配日期'),l('روش آزمون','Test procedure','测试方法')
-   ],[9,25,30,50,45,65]);
-   report.proposals.forEach((p,i)=>write([i+1,tx(p.criterion),tx(p.subcriterion),tx(p.title),(p.options||[]).map(o=>o.day).filter(d=>Number.isInteger(d)).join('، '),p.profile||'']));
+    number,l('شماره گزاره','Claim no.','陈述编号'),l('گزاره ارزیاب','Evaluator statement','评估员陈述'),
+    l('نوع پیشنهاد','Source','来源'),l('شاخص','Criterion','指标'),l('زیرشاخص','Subcriterion','子指标'),l('سؤال پیشنهادی','Suggested question','建议问题'),
+    l('روزهای سازگار','Matching days','匹配日期'),l('روش آزمون','Test procedure','测试方法'),l('روش سنجش','Measurement','测量方法'),
+    l('نوع جاده','Road type','道路类型'),l('حالت بار','Load','载荷'),l('رده','Class','车辆类别'),l('نوع بدنه','Body','车身'),
+    l('قوای محرکه','Powertrain','动力系统'),l('گیربکس','Transmission','变速箱'),l('سیستم محرک','Drive system','驱动系统'),
+    l('تناوب اجرا در دوام','Durability frequency','耐久性测试频率')
+   ],[9,14,42,18,25,30,44,35,55,48,25,25,15,32,28,21,21,50]);
+   const bank=window.BAMCO_QUESTION_BANK;
+   const join=items=>(items||[]).join(fa?'، ':', ');
+   report.proposals.forEach((p,i)=>{
+    const indices=p.claimIndexes||[];
+    const quotes=indices.length?indices.map(n=>claims[n]?.quote).filter(Boolean):p.quotes||[p.quote];
+    const draft=p.newQuestion;
+    const vehicle=draft?.vehicle;
+    const roads=[...(draft?.routeIds||p.roadIds||[])];
+    if(draft?.stationary||p.stationary)roads.push('stationary');
+    write([i+1,join(indices.map(i=>i+1)),quotes.join('\n'),draft?l('سؤال جدید','New question','新问题'):l('بانک سؤالات','Question bank','题库'),
+     tx(p.criterion||draft?.cat),tx(p.subcriterion||draft?.sub),tx(p.title||draft?.name),join((p.options||[]).map(o=>o.day).filter(Number.isInteger)),
+     draft?.profile||p.profile||'',draft?.measure||p.method||'',
+     join(roads.map(r=>bank?.routeNames?.[r]?.[fa?0:language==='zh'?2:1]||r)),join(draft?.loadConditions),
+     ...['cls','body','power','gear','drive'].map(k=>join(vehicle?.[k])),
+     draft?bank?.frequency({...draft,alignmentOnly:true},report.phaseCount,language)||'':'']);
+   });
   }
   return window.BAMCO_EXCEL_FONTS.apply(book,language);
  }

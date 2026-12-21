@@ -56,7 +56,10 @@ begin
  select coalesce(jsonb_agg(jsonb_build_object('id',e.id,'bankId',e.bank_id,'title',e.d->>'name','criterion',e.d->>'cat','subcriterion',e.d->>'sub',
    'alignmentOnly',coalesce(e.d->'alignmentOnly','false'),'profile',e.d->>'profile','method',e.d->>'measure','roadIds',coalesce(e.d->'routeIds','[]'),'stationary',coalesce(e.d->'stationary','false'),'version',encode(sha256(convert_to(e.d::text,'UTF8')),'hex'),
    'options',coalesce(o.items,'[]')) order by e.id),'[]') into bank from eligible e left join grouped_options o on o.id=e.id;
+ -- Follow the same phase count and four-phase default as the question bank.
  return jsonb_build_object('active',true,'canApprove',actor->>'admin'='true','section',section,
+  'phaseCount',coalesce((select (definition->>'phaseCount')::int from private.bamco_functional_settings
+    where kind='durability' and definition->>'phaseCount' ~ '^([1-9][0-9]?|100)$'),4),
   'vehicle',jsonb_build_object('cls',coalesce(cfg->>'vclass','M1'),'body',body,'power',coalesce(cfg->>'power','ICE'),'gear',gear,'drive',drive),
   'revision',a.revision,'bank',bank,'days',days);
 end;
@@ -118,7 +121,7 @@ begin
      or exists(select 1 from jsonb_array_elements(choices) v where jsonb_typeof(v)<>'string')
      or jsonb_array_length(choices)<>(select count(distinct value) from jsonb_array_elements(choices)) then return null;end if;
  end loop;
- if d->'routeIds'='["offroad"]'::jsonb and not ((d#>'{vehicle,drive}') <@ '["4WD","AWD"]'::jsonb) then return null;end if;
+ if d->'routeIds' ? 'offroad' and not ((d#>'{vehicle,drive}') <@ '["4WD","AWD"]'::jsonb) then return null;end if;
  select string_agg(case road
   when 'urban' then 'شهری' when 'rural' then 'برون‌شهری' when 'mountain' then 'کوهستانی'
   when 'hot' then 'گرمسیری' when 'offroad' then 'خارج‌جاده / خاکی' end,' / ' order by pos)

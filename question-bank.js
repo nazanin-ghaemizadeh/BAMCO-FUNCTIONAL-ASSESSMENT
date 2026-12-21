@@ -40,7 +40,7 @@
     category: ['شاخص', 'Criterion', '指标'], sub: ['زیرشاخص', 'Subcriterion', '子指标'],
     newSub: ['زیرشاخص جدید…', 'New subcriterion…', '新增子指标…'],
     subName: ['نام زیرشاخص جدید', 'New subcriterion name', '新子指标名称'],
-    all: ['همه', 'All', '全部'], state: ['وضعیت', 'Status', '状态'],
+    all: ['همه', 'All', '全部'], selectAll: ['انتخاب همه', 'Select all', '全选'], state: ['وضعیت', 'Status', '状态'],
     active: ['فعال', 'Active', '启用'], inactive: ['غیرفعال', 'Inactive', '停用'],
     review: ['وضعیت تأیید', 'Review status', '审核状态'],
     approved: ['تأیید نهایی', 'Approved', '已确认'],
@@ -137,7 +137,10 @@
   // The legacy frequency text contains a mode and fixed checkpoints. Only the
   // mode belongs to the question; derive checkpoints from the current settings.
   function frequencyMode(test) {
-    if (test.alignmentOnly || !test.scope?.includes('durability')) return null;
+    // Bank metadata does not grant placement in another assessment. A stationary
+    // check can still require a matching road before the vehicle comes to rest.
+    if (test.alignmentOnly) return test.stationary ? 'stopped' : test.routeIds?.length ? 'moving' : null;
+    if (!test.scope?.includes('durability')) return null;
     if (/حین\s+توقف/.test(test.freq)) return 'stopped';
     if (/حین\s+حرکت/.test(test.freq)) return 'moving';
     const moving = !!test.routeIds?.length;
@@ -147,6 +150,8 @@
   const schedules = new Map();
   function frequencyLabel(mode, count = 4, language = 'fa') {
     if (!mode) return '';
+    count = Number(count);
+    if (!Number.isInteger(count) || count < 1 || count > 100) count = 4;
     const key = language + '/' + count;
     if (!schedules.has(key)) {
       const percent = new Intl.NumberFormat(language, {style:'percent',maximumFractionDigits:2});
@@ -352,8 +357,8 @@
     return {element, text, number, icon, local, caption, fieldValues, condition, questionCard};
   }
 
-  function preview(test, {language='fa'}={}) {
-    const {element, condition, questionCard} = cardRenderer(language);
+  function preview(test, {language='fa',phaseCount}={}) {
+    const {element, condition, questionCard} = cardRenderer(language,phaseCount);
     const draft = complete({...test, approved:false, alignmentOnly:true, scope:['drive']});
     const wrapper = element('div','','qb-bank qb-preview');
     wrapper.dir = language === 'fa' ? 'rtl' : 'ltr';
@@ -565,7 +570,7 @@
     }
 
     function edit(existing, revision = 0) {
-      openEditor(host,existing,{language,driveDays,
+      openEditor(host,existing,{language,driveDays,phaseCount,
         saveBank: next => save(next, revision),
         onSaved() { status.textContent = text('saved'); renderFilters(); renderResults(); },
         onConflict: renderResults
@@ -595,13 +600,13 @@
       .replace(/[\s\p{P}\p{S}\u0640\u064b-\u065f\u200b-\u200f\ufeff]+/gu,'');
   }
 
-  function editProposal(host, draft, {language='fa',vehicle,onApply}) {
+  function editProposal(host, draft, {language='fa',phaseCount,vehicle,onApply}) {
     if (!window.BAMCO_PORTAL?.user?.admin || !host.isConnected || !vehicle || typeof onApply !== 'function') return;
-    return openEditor(host,draft,{language,caseVehicle:vehicle,onApply});
+    return openEditor(host,draft,{language,phaseCount,caseVehicle:vehicle,onApply});
   }
 
-  function openEditor(host, existing, {language,driveDays,saveBank,onSaved,onConflict,caseVehicle,onApply}) {
-    const {element,text,caption,number} = cardRenderer(language);
+  function openEditor(host, existing, {language,driveDays,phaseCount,saveBank,onSaved,onConflict,caseVehicle,onApply}) {
+    const {element,text,caption,number,icon} = cardRenderer(language,phaseCount);
     const proposal = !!onApply;
     const permitted = () => proposal ? window.BAMCO_PORTAL?.user?.admin : canEdit();
     const classification = proposal ? [...database.tests, existing] : database.tests;
@@ -723,14 +728,42 @@
       }
     }
     const roadGroup = choices('roads', 'roads', Object.keys(routeNames).map(key => [key,text(key)]), roads(test));
+    const schedule = element('output');
+    if (proposal || test.alignmentOnly) {
+      const box = element('div','','qb-frequency-preview');
+      const title = element('strong',text('freq'));
+      title.prepend(icon('conditions'));
+      schedule.setAttribute('aria-label',text('freq'));
+      box.append(title,schedule); fields.append(box);
+    }
     const loadOptions = proposal
       ? ['وزن خالص خودرو','فقط راننده','سرنشینان کامل','بار کامل','بار کامل صندوق','بدون بار صندوق','نیمه بار','بار یدک']
       : [...new Set([...originals.flatMap(loads), ...database.tests.flatMap(loads)])];
     choices('loads', 'loadConditions', loadOptions.map(value => [value,caption('loads',value)]), loads(test));
     const vehicles = element('details', '', 'qb-vehicle-details'); vehicles.open = true;
     vehicles.append(element('summary', text('vehicles')));
+    let updateDriveSelection;
     for (const [key, values] of Object.entries(vehicleValues)) {
-      choices(key === 'drive' ? 'vehicleDrive' : key, 'vehicle-' + key, values.map(value => [value,caption(key,value)]), test.vehicle[key], vehicles);
+      const label = key === 'drive' ? 'vehicleDrive' : key;
+      const group = choices(label, 'vehicle-' + key, values.map(value => [value,caption(key,value)]), test.vehicle[key], vehicles);
+      if (!proposal) continue;
+      const all = element('input'), wrapper = element('label','','qb-select-all');
+      all.type = 'checkbox'; all.dataset.selectVehicle = key;
+      all.setAttribute('aria-label',text('selectAll')+' · '+text(label));
+      const controls = [...group.querySelectorAll('input')];
+      const sync = () => {
+        const enabled = controls.filter(input=>!input.disabled);
+        const checked = enabled.filter(input=>input.checked).length;
+        all.disabled = !enabled.length;
+        all.checked = checked > 0 && checked === enabled.length;
+        all.indeterminate = checked > 0 && checked < enabled.length;
+      };
+      all.onchange = () => { for (const input of controls) if (!input.disabled) input.checked = all.checked; };
+      group.addEventListener('change',sync);
+      wrapper.append(all,element('span',text('selectAll')));
+      group.querySelector('legend').after(wrapper);
+      if (key === 'drive') updateDriveSelection = sync;
+      sync();
     }
     const selected = key => [...form.querySelectorAll('input[name="' + key + '"]:checked')].map(control => control.value);
     const routeSelection = () => {
@@ -743,10 +776,12 @@
     roadGroup.append(driveHint);
     // The suggestion generator limits all off-road proposals to AWD / 4WD.
     // Restore suspended choices if the editor changes the route again.
-    const needsOffroadDrive = routing => proposal ? routing.routeIds.includes('offroad') : offroadOnly(routing);
+    const needsOffroadDrive = routing => proposal || test.alignmentOnly ? routing.routeIds.includes('offroad') : offroadOnly(routing);
     const suspended = new Map();
     const updateDrives = () => {
-      const restricted = needsOffroadDrive(routeSelection());
+      const routing = routeSelection();
+      const restricted = needsOffroadDrive(routing);
+      if (schedule.parentNode) schedule.textContent = frequency({...routing,alignmentOnly:true},phaseCount,language) || text('proposalRoad');
       driveHint.hidden = !restricted;
       driveHint.textContent = restricted ? text('offroadDrive') : '';
       for (const input of vehicles.querySelectorAll('input[name="vehicle-drive"]')) {
@@ -760,6 +795,7 @@
         }
         input.disabled = restricted;
       }
+      updateDriveSelection?.();
     };
     roadGroup.addEventListener('change',updateDrives);
     updateDrives();
@@ -781,6 +817,7 @@
       const scopes = selected('scope'), chosenDays = selected('days').map(Number), routing = routeSelection();
       const vehicle = Object.fromEntries(Object.keys(vehicleValues).map(key => [key, selected('vehicle-' + key)]));
       if (scopes.includes('drive') && !chosenDays.length) { errorMessage.textContent = text('selectDays'); return; }
+      if (test.alignmentOnly && !routing.routeIds.length && !routing.stationary) { errorMessage.textContent = text('proposalRoad'); return; }
       if (needsOffroadDrive(routing) && (!vehicle.drive.length || !vehicle.drive.every(offroadDrive))) {
         errorMessage.textContent = text('offroadDrive');
         vehicles.open = true;
@@ -825,6 +862,7 @@
         active: selected('active').length > 0, approved: false, scope: scopes, days: chosenDays, vehicle,
         ...routing, loadConditions};
       if (test.alignmentOnly !== undefined) next.alignmentOnly = selected('alignmentOnly').length > 0;
+      if (test.alignmentOnly) next.freq = words[frequencyMode({...routing,alignmentOnly:true})][0];
       if (existing && selected('changeMeaning').length) {
         next.meaningVersion = crypto.randomUUID();
         next.meaningHistory = [...(test.meaningHistory || []), {token:test.meaningVersion || '', name:test.name}];

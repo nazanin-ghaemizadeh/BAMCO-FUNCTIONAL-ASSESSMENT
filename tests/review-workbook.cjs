@@ -83,5 +83,11 @@ async function exportAndRead(data){
  const proposed=structuredClone(data);proposed.report.proposals=[{title:'سؤال بانک',criterion:'ایمنی',subcriterion:'ترمز',options:[{day:5},{day:7}],profile:'روش آزمون',score:3,comment:'HIDDEN_COMMENT',reason:'HIDDEN_REASON'}];
  const proposedSheets=await exportAndRead(proposed);const proposedSheet=proposedSheets.find(s=>s.name==='سؤال‌های پیشنهادی');assert(proposedSheet);
  const content=values(proposedSheet).join(' ');assert(content.includes('۵، ۷'));assert.doesNotMatch(content,/HIDDEN_|نمره پیشنهادی|کامنت/);
+ window.BAMCO_QUESTION_BANK={frequency:(d,count)=>d.alignmentOnly&&count===5?'تناوب پنج فاز':''};
+ proposed.report.phaseCount=5;
+ proposed.report.proposals[0].claimIndexes=[0,1];
+ proposed.report.proposals.push({claimIndexes:[1],newQuestion:{name:'سؤال تازه',measure:'اندازه‌گیری',vehicle:{gear:['Manual','Automatic']}}});
+ const covered=values((await exportAndRead(proposed)).find(ws=>ws.name==='سؤال‌های پیشنهادی')).join(' ');
+ for(const field of ['سؤال تازه','اندازه‌گیری','تناوب پنج فاز','Manual','Automatic','پاسخ مناسب بود','بهبود یابد'])assert(covered.includes(field));
  console.log('PASS AI workbook exports: technical, alignment, omissions, snapshot scores, multilingual labels and literal text.');
 })().catch(err=>{console.error(err);process.exitCode=1});

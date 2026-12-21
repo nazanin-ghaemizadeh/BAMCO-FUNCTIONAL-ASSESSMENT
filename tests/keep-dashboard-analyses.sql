@@ -10,6 +10,8 @@ declare
  incoming jsonb;
  loaded jsonb;
  newer jsonb;
+ gap jsonb;
+ completed jsonb;
 begin
  if current_setting('bamco.local_mock',true) is distinct from 'on' then raise exception 'Local test harness required';end if;
  aligned:=aligned||jsonb_build_object('caseId',cid);
@@ -40,6 +42,22 @@ begin
     or loaded#>>'{missions,other}' is distinct from 'new' or loaded#>>'{records,x,score}' is distinct from '9' then raise exception 'New results or unrelated edits lost';end if;
  update public.bamco_assessments set snapshot=loaded where id=other_id returning snapshot into loaded;
  if loaded#>'{missions,results:general,technicalReview}' is not null or loaded#>'{missions,results:general,alignmentReviews}' is not null then raise exception 'Imported case data';end if;
+ gap:=jsonb_set(aligned||jsonb_build_object('caseId',other_id),'{report,claims,0,verdict}','"insufficient"');
+ completed:=jsonb_set(gap,'{report}',gap->'report'||'{"coverageVersion":2,"proposals":[{"claimIndexes":[0],"questionId":"CR-0001"}]}'::jsonb);
+ if private.bamco_analysis_instant(completed,other_id,true) is null
+    or private.bamco_analysis_instant(jsonb_set(completed,'{report,proposals}','[]'),other_id,true) is not null
+    or private.bamco_analysis_instant(jsonb_set(completed,'{report,proposals,0,claimIndexes}','[1]'),other_id,true) is not null
+    then raise exception 'Coverage validation failed';end if;
+ update public.bamco_assessments set snapshot=jsonb_build_object('missions',jsonb_build_object('results:general',
+   jsonb_build_object('alignmentReviews',jsonb_build_object('old',gap)))) where id=other_id;
+ update public.bamco_assessments set snapshot=jsonb_set(snapshot,'{missions,results:general,alignmentReviews,old}',completed) where id=other_id returning snapshot into loaded;
+ if loaded#>'{missions,results:general,alignmentReviews,old}' is distinct from gap then raise exception 'Ordinary write overwrote proposal';end if;
+ perform set_config('bamco.upgrade_proposals','v2',true);
+ update public.bamco_assessments set snapshot=jsonb_set(snapshot,'{missions,results:general,alignmentReviews,old}',jsonb_set(completed,'{report,claims,0,quote}','"wrong"')) where id=other_id returning snapshot into loaded;
+ if loaded#>'{missions,results:general,alignmentReviews,old}' is distinct from gap then raise exception 'Changed finding accepted';end if;
+ update public.bamco_assessments set snapshot=jsonb_set(snapshot,'{missions,results:general,alignmentReviews,old}',completed) where id=other_id returning snapshot into loaded;
+ if loaded#>'{missions,results:general,alignmentReviews,old}' is distinct from completed then raise exception 'Compatible upgrade rejected';end if;
+ perform set_config('bamco.upgrade_proposals','',true);
  update public.bamco_assessments set snapshot='{}',status='completed' where id=cid returning snapshot into loaded;
  if loaded#>'{missions,results:general}' is not null then raise exception 'Touched case on closure';end if;
 end;

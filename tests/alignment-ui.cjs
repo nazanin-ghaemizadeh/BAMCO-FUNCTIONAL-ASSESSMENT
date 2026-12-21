@@ -22,7 +22,7 @@ async function until(test) {
   assert.fail('Timed out waiting for '+test);
 }
 
-async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,history=false,failSave=false,proposals,bankRows=[],admin=false,approvalError}={}) {
+async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,history=false,failSave=false,proposals,bankRows=[],admin=false,approvalError,phaseCount=4,proposalReady}={}) {
   const w = new JSDOM(read('case.html'), {
     url:'https://example.test/case.html?id='+caseId+(history?'&from=history':''),runScripts:'outside-only',
     pretendToBeVisual:true,virtualConsole:new VirtualConsole()
@@ -57,6 +57,7 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     }
     calls.push(request);
     const status=await new Promise(resolve=>{respond=resolve});
+    if(typeof status==='object')return Response.json(status,{status:status.ok?200:502});
     if(status===502)return Response.json({error:'invalid_model_response',reason:'citation'},{status});
     if(status!==200)return Response.json({ok:false,error:'analysis_failed'},{status});
     if(multi){
@@ -94,12 +95,13 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
       return {data:{revision:++row.revision,updated_at:new Date().toISOString()}};
     }
     if(name==='bamco_alignment_proposals'){
+      if(proposalReady)await proposalReady;
       const bank=(proposals||[]).filter(p=>p.questionId).map(p=>({id:p.questionId,version:p.questionVersion,...p}));
       for(const {id,definition:d} of bankRows)if(payload.question_ids.includes(id)){
         bank.push({id,title:d.name,criterion:d.cat,subcriterion:d.sub,roadIds:d.routeIds,version:'current',
           options:d.days.map(day=>({day,existing:true}))});
       }
-      return {data:{active:!history,canApprove:admin&&!history,section:'drive',vehicle:{cls:'M1',body:'Sedan',power:'ICE',gear:'Automatic',drive:'FWD'},days:proposals?.[0]?.days||[],bank}};
+      return {data:{active:!history,canApprove:admin&&!history,section:'drive',phaseCount,vehicle:{cls:'M1',body:'Sedan',power:'ICE',gear:'Automatic',drive:'FWD'},days:proposals?.[0]?.days||[],bank}};
     }
     if(name==='bamco_alignment_approve'){
       approvals.push(structuredClone(payload.args));
@@ -329,6 +331,8 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
   original.reason='میانگین T1 برابر 7.9444 است.';
   original.question='دمای T۱٫۱ در روز ٧ زیر 30 بود؟';
   old.report.omissions=[{reason:'آزمون T1 با نمره 3',refs:['T1.1']}];
+  old.report.proposals=[];
+  old.report.missingQuestions=[{quote:'بند قدیمی'}];
   const restored=await open({snapshot:legacy});
   try{
     await until(()=>restored.find(finding)&&!restored.find(run).disabled);
@@ -337,6 +341,8 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     assert.match(find('.ea-question').textContent,/روز ۷ زیر ۳۰/);
     assert.match(find('.ea-notes').textContent,/سرعت ۵۰/);
     assert.match(find('.ea-omission').textContent,/نمره ۳/);
+    assert(!find('.ea-unmatched'));
+    assert.doesNotMatch(find('.ea-proposals').textContent,/نیاز به تحلیل مجدد|بند قدیمی/);
     assert.match(find('.ea-heading').textContent,/۲ مسیر/);
     assert.doesNotMatch(find('[data-alignment-output]').textContent,/[0-9٠-٩]|CR-|T[۰-۹]/u);
     assert(!find('.ea-stale'));
@@ -476,6 +482,77 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
   const draft={cat:'ایمنی',sub:'سلامت مدار هیدرولیک ترمز',name:'کنترل برگشت پدال در ترافیک',profile:'حرکت در پیست',measure:'بررسی گیر کردن',vehicle:{cls:['M1'],gear:['Automatic'],power:['ICE'],body:['Sedan'],drive:['FWD']},routeIds:['urban'],stationary:false,loadConditions:['فقط راننده']};
   const newProposals=[{newQuestion:draft,title:draft.name,criterion:draft.cat,subcriterion:draft.sub,roadIds:draft.routeIds,
     days:[{day:1,route:'تهران',roads:['urban']},{day:2,route:'تهران - دیزین',roads:['urban','mountain']},{day:3,route:'کرمان',roads:['hot']}]}];
+
+  // Two findings can legitimately share one bank question. The new proposal sorts
+  // first on screen, even though its position in the stored review is second.
+  const quotes=['سطح مایع ترمز پایین است.','بازگشت پدال کند است.','مایع ترمز به حداقل نزدیک است.'];
+  const claims=quotes.map(quote=>({quote,verdict:'insufficient',reason:'شاهد کافی نیست.',question:'کدام روز؟',supports:[],opposes:[]}));
+  const linked=[
+    {...proposals[0],claimIndexes:[0,2],quotes:[quotes[0],quotes[2]],days:newProposals[0].days},
+    {...newProposals[0],quote:quotes[1],quotes:[quotes[1]],claimIndexes:[1]}
+  ];
+  const completeReport={coverageVersion:2,claims,omissions:[],proposals:linked,phaseCount:3};
+  let releaseDays;
+  const proposalReady=new Promise(resolve=>{releaseDays=resolve});
+  const linkedOpinions=[{...entry,body:quotes.join('\n')}];
+  const covered=await open({admin:true,proposals:linked,opinions:linkedOpinions,phaseCount:5,proposalReady});
+  try{
+    const {w,find:q,calls,saves,approvals,row}=covered;
+    const link=i=>q('[data-claim-index="'+i+'"] [data-proposal-link]');
+    const jump=i=>{const target=link(i);target.closest('details').open=true;target.click()};
+    const bankCard=()=>q('details[data-proposal="1"]');
+    const draftCard=()=>q('.ea-new-proposal[data-proposal="0"]');
+    await until(()=>q(run)&&!q(run).disabled);
+    q(run).click();await until(()=>calls.length===1);
+    covered.respond({ok:true,report:completeReport});
+    await until(()=>saves.length===1&&!q(run).disabled&&link(0));
+    for (const i of [0,1,2]) {
+      assert.equal(link(i).dataset.proposalLink,i===1?'0':'1');
+      assert(link(i).textContent.includes(linked[i===1?1:0].title));
+      assert(!link(i).closest('details').querySelector('.ea-question'),'No redundant follow-up on linked claims');
+    }
+    assert(!q('[data-proposal]'),'The bank and day schedule are still loading');
+    jump(0);
+    releaseDays();
+    await until(()=>bankCard()?.open&&w.document.activeElement===bankCard());
+    assert(!q('.ea-proposals').hidden&&q('.ea-results').hidden);
+    assert.equal(q('.ea-proposals').querySelectorAll('[data-proposal]').length,2);
+    assert.equal(bankCard().querySelectorAll('[data-proposal-claim]').length,2);
+    for(const i of [0,2])assert(bankCard().querySelector('[data-proposal-claim="'+i+'"]').textContent.includes(quotes[i]));
+    assert(draftCard().querySelector('[data-proposal-claim="1"]').textContent.includes(quotes[1]));
+    assert.match(draftCard().querySelector('.qb-condition-freq dd').textContent,/۵ مرتبه در ۲۰٪، ۴۰٪، ۶۰٪، ۸۰٪ و ۱۰۰٪ .*حین حرکت/);
+    bankCard().open=false;
+    q('[data-alignment-pane="findings"]').click();jump(2);
+    await until(()=>bankCard().open&&w.document.activeElement===bankCard());
+    q('[data-alignment-pane="findings"]').click();jump(1);
+    await until(()=>w.document.activeElement===draftCard());
+    assert(!q('.ea-unmatched'));assert.equal(approvals.length,0);
+    const saved=structuredClone(settings(row.snapshot).alignmentReviews);
+    // Neither an incomplete success payload nor a server-rejected repair may
+    // replace the last complete report, even though the citations are valid.
+    const invalidDraft={...linked[1],newQuestion:{...draft,vehicle:{...draft.vehicle,gear:[]}}};
+    for(const result of [{ok:true,report:{...completeReport,proposals:[linked[0]]}},
+                         {ok:true,report:{...completeReport,proposals:[linked[0],invalidDraft]}},
+                         {error:'invalid_model_response',reason:'coverage'}]){
+      const before=calls.length;
+      q(run).click();await until(()=>calls.length===before+1);
+      covered.respond(result);
+      await until(()=>!q(run).disabled&&link(1));
+      assert.match(q('.ea-status').textContent,/سؤال/);
+      assert.deepEqual(settings(row.snapshot).alignmentReviews,saved);
+      assert.equal(saves.length,1);assert.equal(approvals.length,0);
+    }
+  }finally{releaseDays();covered.close()}
+
+  const frozen=await open({history:true,opinions:linkedOpinions,snapshot:covered.row.snapshot});
+  try{
+    await until(()=>frozen.find('.ea-new-proposal .qb-condition-freq dd'));
+    assert.match(frozen.find('.ea-new-proposal .qb-condition-freq dd').textContent,/^۳ مرتبه/);
+    assert.equal(frozen.w.document.querySelectorAll('[data-proposal-link]').length,3);
+    assert(!frozen.find('[data-proposal-edit],[data-proposal-approve]'));
+    assert.equal(frozen.calls.length+frozen.saves.length,0);
+  }finally{frozen.close()}
+
   const proposed=await open({admin:true,proposals:newProposals});
   let savedProposal;
   try{

@@ -78,6 +78,11 @@ const {JSDOM} = require('jsdom');
   assert.equal(single.worksheets[0].model.merges.length,0);
   assert.match(single.worksheets[0].getCell('Q2').value,/۴ مرتبه در ۲۵٪، ۵۰٪، ۷۵٪ و ۱۰۰٪/);
   assert.equal(single.worksheets[2].lastRow.getCell(4).result,1);
+  const approval = {...test, scope:['drive'], alignmentOnly:true, stationary:false};
+  const scoped = api.build(w.ExcelJS,[approval],{phaseCount:2}).worksheets[0];
+  assert.match(scoped.getCell('Q2').value,/^۲ مرتبه در ۵۰٪ و ۱۰۰٪ .*حین حرکت$/);
+  assert.equal(scoped.getCell('O2').value,'قابلیت رانندگی · فقط با تخصیص به پرونده');
+  assert.deepEqual(approval.scope,['drive']);
   assert.throws(()=>api.build(w.ExcelJS,[]),/Empty/);
 
   w.BAMCO_EXCEL = {load:async () => { throw new Error('offline'); }};

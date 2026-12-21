@@ -2,9 +2,10 @@
 // destinations provide a clickable contents page and native chapter bookmarks.
 (()=>{
 'use strict';
+const display=value=>(window.BAMCO_PLAIN_HEH||window.BAMCO_I18N?.plainHeh||String)(value);
 function pdfBlob(pages,width,height,chapters,title){
  const objects=[];const reserve=()=>objects.push(null),set=(id,dict,stream)=>objects[id-1]={dict,stream};
- const hex=value=>'<FEFF'+Array.from(String(value),ch=>{const out=[];for(let i=0;i<ch.length;i++)out.push(ch.charCodeAt(i).toString(16).padStart(4,'0'));return out.join('')}).join('')+'>';
+ const hex=value=>'<FEFF'+Array.from(display(value),ch=>{const out=[];for(let i=0;i<ch.length;i++)out.push(ch.charCodeAt(i).toString(16).padStart(4,'0'));return out.join('')}).join('')+'>';
  const catalog=reserve(),root=reserve(),outline=reserve(),info=reserve();
  const refs=pages.map(p=>({page:reserve(),image:reserve(),content:reserve(),links:(p.links||[]).map(reserve)}));
  const items=chapters.map(reserve),pw=595.28,ph=841.89;
@@ -92,11 +93,11 @@ async function create(d,valid=()=>true){
  function rect(x,y,w,h,color,r=0){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
  function font(size,bold){ctx.font=(bold?'bold ':'')+size+'px '+d.font}
  function text(value,x,y,size,color=ink,align='center',bold=false,max=A){
-  font(size,bold);ctx.fillStyle=color;ctx.textAlign=align;ctx.direction=rtl?'rtl':'ltr';ctx.textBaseline='middle';ctx.fillText(String(value??'—'),x,y,max);
+  font(size,bold);ctx.fillStyle=color;ctx.textAlign=align;ctx.direction=rtl?'rtl':'ltr';ctx.textBaseline='middle';ctx.fillText(display(value??'—'),x,y,max);
  }
  function wrap(value,width,size,bold=false){
   font(size,bold);const out=[];
-  for(const para of String(value??'—').split('\n')){
+  for(const para of display(value??'—').split('\n')){
    let line='';for(const word of para.split(/\s+/)){
     const next=line?line+' '+word:word;if(ctx.measureText(next).width<=width){line=next;continue}
     if(line)out.push(line);line='';for(const ch of word){if(line&&ctx.measureText(line+ch).width>width){out.push(line);line=''}line+=ch}

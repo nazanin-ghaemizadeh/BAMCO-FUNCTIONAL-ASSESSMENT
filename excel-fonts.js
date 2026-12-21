@@ -3,6 +3,7 @@
  'use strict';
  const fa='B Nazanin', en='Times New Roman', zh='Microsoft YaHei';
  const faces={fa,en,zh};
+ const plainHeh=root.BAMCO_PLAIN_HEH||(typeof module==='object'&&module.exports?require('./persian-text.js'):value=>root.BAMCO_I18N?.plainHeh?.(value)??value);
  const arabic=/[\p{Script=Arabic}\u0660-\u0669\u06f0-\u06f9]/u;
  const latin=/[\p{Script=Latin}0-9]/u;
  const han=/\p{Script=Han}/u;
@@ -14,6 +15,7 @@
   return arabic.test(value)?fa:han.test(value)?zh:latin.test(value)?en:fallback;
  }
  function segments(text,fallback=fa) {
+  text=plainHeh(text);
   const runs=[];
   let start=0,offset=0,current=null;
   for(const ch of text){
@@ -53,6 +55,7 @@
    if(plain){
     const runs=segments(text,fallback);
     if(runs.length>1)cell.value={richText:runs.map(run=>({text:run.text,font:font(base,run.name)}))};
+    else if(runs[0].text!==text)cell.value=runs[0].text;
    }else if(value?.richText){
     cell.value={...value,richText:styled(value.richText,base,fallback)};
    }

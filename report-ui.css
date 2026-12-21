@@ -928,17 +928,44 @@ dialog.rd-report-options{width:min(720px,94vw);max-width:96vw;color:#224c41}
 .ea-proposal-head{display:flex;gap:14px;align-items:center;padding:21px 23px;list-style:none;cursor:pointer;background:linear-gradient(110deg,#fff,#f8fbf9)}
 .ea-proposal-head>div{flex:1;min-width:0}.ea-proposal-head small{color:#62796b;font-size:15px}.ea-proposal-head h4{font-size:21px;line-height:1.6;color:#365b49;margin:3px 0 0}
 .ea-proposal-number{display:grid;place-items:center;width:39px;height:42px;border-radius:13px;background:#ece7f4;color:#8a72a3;font-size:22px;flex:none}
-.ea-road-tags{display:flex;gap:7px;flex-wrap:wrap;padding:0 23px 15px}
-.ea-road-tags span{padding:3px 12px;background:#eef5f1;color:#4f7661;border-radius:9px;font-size:15px}
-.ea-road-tags [data-road=mountain]{background:#f1ecf8;color:#75608e}.ea-road-tags [data-road=hot]{background:#fff4e5;color:#89662d}.ea-road-tags [data-road=offroad]{background:#f5f0e8;color:#806845}.ea-road-tags [data-road=rural]{background:#ebf3f9;color:#52758e}
-.ea-question-info{margin:0 23px 18px;color:#5a7363;font-size:16px;line-height:1.8}.ea-question-info summary{cursor:pointer;width:fit-content}.ea-question-info p{margin:10px 0;color:#5e7568}
-#assessmentDashboard .ea-day-picker{border:0;border-top:1px solid #edf1ed;border-radius:0;margin:0 23px;padding:15px 0 20px;min-width:0}.ea-day-picker legend{padding-inline:0 13px;color:#6b8575;font-size:17px}
-.ea-day-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}
-.ea-day-choice{display:flex;align-items:center;gap:9px;min-width:0;padding:10px 12px;border:1px solid #e4eae6;border-radius:13px;background:#fcfdfc;cursor:pointer;transition:background .15s,border-color .15s}
-.ea-day-choice input{width:17px;height:17px;flex:none;accent-color:#69947a;margin:0;padding:0}
-.ea-day-choice>span{display:grid;min-width:0}.ea-day-choice b{font-size:18px;color:#526f5d}.ea-day-choice small{font-size:15px;color:#6b8073;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.ea-day-choice:hover:not(.is-existing){background:#f3f8f4;border-color:#b9d1c2}.ea-day-choice:has(:checked){background:#e8f4ec;border-color:#7eac90;box-shadow:0 0 0 1px #7eac90}.ea-day-choice:has(:focus-visible){outline:2px solid #8cae99;outline-offset:2px}
-.ea-day-choice.is-existing{background:#f7f8f7;cursor:default;opacity:.7}.ea-day-choice em{font-size:12px;font-style:normal;color:#8c9a90;margin-inline-start:auto}
+/* Use the same road symbol and color on the proposal and its matching days. */
+.ea-new-label{display:inline-flex;align-items:center;color:#6b508d;background:#f4edff;border:1px dashed #cbb8e2;border-radius:12px;padding:4px 13px;font-size:17px}
+.ea-bank-preview{margin:0 22px 14px;padding:9px 15px;border-radius:14px;border:1px solid #e8e4f2;background:#fcfbff;min-width:0}
+.ea-bank-preview summary{cursor:pointer;color:#665089;font-size:17px;font-weight:bold}
+.ea-bank-preview dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px 20px;margin:12px 0 2px}
+.ea-bank-preview dt{color:#786990;font-size:15px}
+.ea-bank-preview dd{color:#344d44;font-size:17px;line-height:1.75;overflow-wrap:anywhere;margin:2px 0 0;text-align:start;unicode-bidi:isolate}
+.ea-bank-preview .ea-wide{grid-column:1/-1;border-top:1px solid #ece8f5;padding-top:8px}
+@media(max-width:520px){.ea-bank-preview{margin-inline:12px}.ea-bank-preview dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.ea-road-tags{display:flex;flex-wrap:wrap;gap:7px;min-width:0}
+.ea-proposal-head .ea-road-tags{margin-top:10px}
+.ea-road-tags [data-road]{display:inline-flex;align-items:center;justify-content:center;gap:8px;max-width:100%;padding:5px 13px;border-radius:12px;background:#eff2f5;color:#516174;font-size:17px;font-weight:bold;line-height:1.45}
+.ea-road-tags bdi{min-width:0;overflow-wrap:anywhere}
+.ea-road-tags svg{display:block;width:21px;height:21px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ea-road-tags [data-road=urban]{background:#e3f6ed;color:#216b52}
+.ea-road-tags [data-road=rural]{background:#e6f1fd;color:#285d8a}
+.ea-road-tags [data-road=mountain]{background:#f0eafa;color:#704d99}
+.ea-road-tags [data-road=hot]{background:#fff1d9;color:#91510f}
+.ea-road-tags [data-road=offroad]{background:#f6e8df;color:#88472d}
+.ea-road-tags [data-road=stationary]{background:#f9e9f1;color:#924767}
+.ea-road-tags [data-road=all]{background:#e4f4f6;color:#276470}
+#assessmentDashboard .ea-day-picker{border:0;border-top:1px solid #e6eee9;border-radius:0;margin:0 23px;padding:13px 0 20px;min-width:0}
+.ea-day-picker legend{padding-inline:0 13px;color:#516f62;font-size:18px;font-weight:bold}
+.ea-day-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(134px,calc((100% - 60px)/7))),1fr));gap:10px}
+.ea-day-choice{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;padding:11px 12px 12px;border:1px solid #dde7e2;border-radius:15px;background:#fdfefd;cursor:pointer;line-height:1.4;transition:background .15s,border-color .15s,box-shadow .15s}
+.ea-day-heading{display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px;min-width:0}
+#assessmentDashboard .ea-day-heading input[type=checkbox]{width:17px;height:17px;flex:none;accent-color:#287c66;margin:0;padding:0;cursor:inherit}
+.ea-day-heading b{font-size:18px;color:#365b49}
+.ea-day-heading em{font-size:14px;font-style:normal;color:#5d7169;margin-inline-start:auto}
+.ea-day-choice small{font-size:15px;color:#536d61;overflow-wrap:anywhere;text-align:start}
+.ea-day-choice .ea-road-tags{gap:4px;margin-top:auto;padding-top:2px}
+.ea-day-choice [data-road]{font-size:15px;gap:5px;padding:3px 8px;border-radius:9px}
+.ea-day-choice svg{width:17px;height:17px}
+.ea-day-choice:has(:disabled){cursor:default}
+.ea-day-choice:hover:has(:enabled){background:#f7fbf9;border-color:#95b9a7;box-shadow:0 3px 8px #2c604b0b}
+.ea-day-choice:has(input:checked){background:#eef9f4;border-color:#508d75;box-shadow:inset 0 0 0 1px #508d75}
+.ea-day-choice:has(:focus-visible){outline:2px solid #428568;outline-offset:2px}
+.ea-day-choice.is-existing{background:#f7f9f8;border-style:dashed}
 .ea-proposal-footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0 23px 18px}.ea-selected-days{color:#819387;font-size:16px;margin-inline-end:auto}
 #assessmentDashboard .ea-select-days{border:0;box-shadow:none;padding:6px 8px;background:transparent;font-size:16px;color:#53735f;min-width:0}
 #assessmentDashboard .ea-proposal-footer .primary{font-size:18px;min-width:138px;border:1px solid #c9ded0;background:#e5f1e9;color:#537b62;box-shadow:none;border-radius:12px;padding:9px 18px}
@@ -946,5 +973,5 @@ dialog.rd-report-options{width:min(720px,94vw);max-width:96vw;color:#224c41}
 .ea-proposal-status{margin:0;padding:0 23px 16px;color:#72947d;font-size:16px}.ea-proposal-status:empty{padding:0}
 .ea-empty{text-align:center;padding:38px 15px;color:#99a79e;font-size:20px}
 @media(max-width:850px){.rd-alignment .ea-counts{grid-template-columns:repeat(2,minmax(0,1fr))}.rd-alignment .ea-test-label{grid-template-columns:1fr}.rd-alignment .ea-stats{grid-column:1;grid-row:auto;justify-content:flex-start}.rd-alignment .ea-line{flex-direction:column;gap:4px}.rd-alignment .ea-line>strong{padding:0}}
-@media(max-width:520px){.ea-view-tabs{width:100%;gap:3px;padding:4px}#assessmentDashboard .ea-view-tab{flex:1;justify-content:center;gap:9px;padding:8px 9px;font-size:17px}.rd-alignment .ea-heading{display:grid;grid-template-columns:32px 1fr auto;gap:8px;padding:13px}.rd-alignment .ea-heading bdi{grid-column:1/-1;grid-row:2;font-size:19px}.rd-alignment .ea-verdict{justify-self:end}.rd-alignment .ea-heading::after{grid-column:3;grid-row:1}.rd-alignment .ea-proof{margin-inline:12px}.rd-alignment .ea-reason{padding:13px 15px}.rd-alignment .ea-question{display:grid;gap:4px;padding:12px 15px}.ea-proposal-head{padding:16px 14px;gap:10px}.ea-proposal-head h4{font-size:20px}.ea-road-tags{padding-inline:15px}.ea-question-info,#assessmentDashboard .ea-day-picker{margin-inline:15px}.ea-day-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.ea-day-choice{padding:8px;gap:6px}.ea-day-choice b{font-size:17px}.ea-day-choice small{font-size:14px}.ea-proposal-footer{padding-inline:15px;gap:7px}.ea-selected-days{width:100%;margin:0}.rd-alignment .ea-counts{gap:8px}#assessmentDashboard .ea-counts button{padding:12px;font-size:17px}}
+@media(max-width:520px){.ea-view-tabs{width:100%;gap:3px;padding:4px}#assessmentDashboard .ea-view-tab{flex:1;justify-content:center;gap:9px;padding:8px 9px;font-size:17px}.rd-alignment .ea-heading{display:grid;grid-template-columns:32px 1fr auto;gap:8px;padding:13px}.rd-alignment .ea-heading bdi{grid-column:1/-1;grid-row:2;font-size:19px}.rd-alignment .ea-verdict{justify-self:end}.rd-alignment .ea-heading::after{grid-column:3;grid-row:1}.rd-alignment .ea-proof{margin-inline:12px}.rd-alignment .ea-reason{padding:13px 15px}.rd-alignment .ea-question{display:grid;gap:4px;padding:12px 15px}.ea-proposal-head{padding:16px 14px;gap:10px}.ea-proposal-head h4{font-size:20px}.ea-proposal-head .ea-road-tags{gap:5px}.ea-proposal-head [data-road],.ea-proposal-head .ea-new-label{font-size:15px;padding:4px 8px}#assessmentDashboard .ea-day-picker{margin-inline:14px}.ea-day-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.ea-day-choice{padding:8px;gap:5px}.ea-day-choice [data-road]{font-size:14px;padding:3px 6px;gap:4px}.ea-day-choice b{font-size:17px}.ea-day-choice small{font-size:14px}.ea-proposal-footer{padding-inline:15px;gap:7px}.ea-selected-days{width:100%;margin:0}.rd-alignment .ea-counts{gap:8px}#assessmentDashboard .ea-counts button{padding:12px;font-size:17px}}
 @media(prefers-reduced-motion:reduce){.rd-review-download,.rd-review-download[aria-busy=true]{transition:none!important;animation:none!important}}

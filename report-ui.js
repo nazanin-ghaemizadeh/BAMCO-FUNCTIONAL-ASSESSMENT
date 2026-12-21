@@ -1174,7 +1174,7 @@ function promptField(purpose,id){
  const text=getPrompt(purpose),error=view.promptErrors[purpose];
  const note=error?t('promptUnavailable'):!text?t('promptLoading'):'';
  const status=note?`<p class="rd-prompt-hint" role="status">${esc(note)} ${error?button(t('retry'),'data-prompt-reload="'+purpose+'"'):''}</p>`:'';
- return `<label class="field">${t('prompt')}<textarea id="${id}" dir="auto" rows="8" readonly>${esc(text)}</textarea></label>${status}`;
+ return `<label class="field">${t('prompt')}<textarea id="${id}" dir="auto" rows="8" readonly>${esc(plainHeh(text))}</textarea></label>${status}`;
 }
 function suggestions(){
  const list=review()?.report?.suggestions||[];

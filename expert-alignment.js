@@ -36,10 +36,10 @@
   partial:['تا حدی منطبق','Partly aligned','部分一致'],
   insufficient:['شواهد ناکافی','Insufficient evidence','证据不足'],
   aligned:['منطبق','Aligned','一致'],
-  agrees:['همهٔ موارد با نمرات منطبق‌اند.','All claims align with the scores.','所有陈述均与评分一致。'],
+  agrees:['همه موارد با نمرات منطبق‌اند.','All claims align with the scores.','所有陈述均与评分一致。'],
   conflicts:['بین نظر و نمرات مغایرت وجود دارد.','Some statements contradict the scores.','意见与评分存在冲突。'],
   mixed:['نظر تا حدی با نمرات منطبق است.','The opinion partly aligns with the scores.','意见与评分部分一致。'],
-  unconfirmed:['برای تأیید همهٔ موارد شواهد کافی نیست.','Some claims cannot be verified.','部分陈述缺乏足够的核实依据。'],
+  unconfirmed:['برای تأیید همه موارد شواهد کافی نیست.','Some claims cannot be verified.','部分陈述缺乏足够的核实依据。'],
   none:['شواهد برای قضاوت کافی نیست.','There is not enough evidence to decide.','没有足够证据作出判断。'],
   yes:['شواهد موافق','Supporting evidence','支持证据'],
   no:['شواهد مخالف','Contrary evidence','相反证据'],
@@ -252,54 +252,136 @@
   const fa=ctx.language==='fa',zh=ctx.language==='zh',l=(f,e,z)=>fa?f:zh?z:e,n=ctx.n;
   const display=window.BAMCO_ALIGNMENT_EVIDENCE.displayText(ctx.language,entry.tests,ctx.tx);
   const root=el('section',null,'ea-proposals');
-  const proposals=[...new Map((entry.report.proposals||[]).filter(p=>p&&typeof p.questionId==='string').map(p=>[p.questionId,p])).values()];
+  const {tests:catalog=[]}=window.BAMCO_DATA||{};
+  // On reopening a saved analysis, a previously confirmed draft is now a bank item.
+  const proposalMap=new Map();
+  for(const item of entry.report.proposals||[]){
+   if(!item)continue;
+   if(typeof item.questionId==='string'){proposalMap.set(item.questionId,item);continue}
+   const d=item.newQuestion;
+   if(!d?.name||!d.vehicle||!Array.isArray(d.routeIds)||!Array.isArray(d.loadConditions))continue;
+   const known=!ctx.readOnly&&catalog.find(t=>t.active!==false&&t.name===d.name&&t.cat===d.cat&&t.sub===d.sub);
+   if(known){
+    const id=known.meaningVersion?known.id+'~'+known.meaningVersion:known.id;
+    proposalMap.set(id,{...item,newQuestion:null,questionId:id});
+   }else proposalMap.set('draft:'+d.name,item);
+  }
+  const proposals=[...proposalMap.values()];
   state.proposalDrafts??=new Map();
   const roadLabels={urban:l('شهری','Urban','城市'),rural:l('برون‌شهری','Interurban','城际'),hot:l('گرمسیری','Hot climate','高温'),mountain:l('کوهستانی','Mountain','山区'),offroad:l('خاکی / آفرود','Off-road','越野')};
+  const roadIcons={
+   urban:'M2 21h20M4 21V8h7v13M11 21V3h8v18M7 12h1m-1 4h1m6-9h2m-2 4h2m-2 4h2m-2 6v-2h2v2',
+   rural:'M9 3 3 21M15 3l6 18M12 4v2m0 4v3m0 5v3M5 8h14',
+   mountain:'M2 20 11 4l9 16H2ZM8 10l2 2 2-2 3 2M15 11l2-4 5 10',
+   hot:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19',
+   offroad:'M2 17l4-7h4l3-6 4 7h3l2 5M3 21c3-4 6-1 8-5s5-2 6-5M10 21c3-3 6-1 7-4l2-2M5 14h.1M8 16h.1M20 20h.1',
+   stationary:'M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4ZM10 17V7h3a3 3 0 1 1 0 6h-3',
+   all:'M9 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM21 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM9 6h8a3 3 0 1 1 0 6H7a3 3 0 1 0 0 6h8',
+   unknown:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9.5 9.5a2.5 2.5 0 1 1 4 2Q12 12 12 14M12 17h.01'
+  };
+  function roadTags(ids,stationary=false,day=false,fallback=''){
+   const tags=el('div',null,'ea-road-tags'),ns='http://www.w3.org/2000/svg';
+   const labels={...roadLabels,stationary:l('ایستا','Stationary','静态'),all:l('همه مسیرها','All routes','所有路线'),unknown:l('نامشخص','Unknown','未指定')};
+   const roads=new Set((Array.isArray(ids)?ids:[]).filter(id=>Object.hasOwn(labels,id)));
+   if(stationary)roads.add('stationary');
+   if(!roads.size&&day&&fallback){
+    const type=String(fallback).trim();
+    const aliases={'شهری':'urban','برون‌شهری':'rural','برون شهری':'rural','گرمسیری':'hot','کوهستانی':'mountain','خاکی':'offroad','آفرود':'offroad','خاکی / آفرود':'offroad','ایستا':'stationary'};
+    if(Object.hasOwn(labels,type))roads.add(type);
+    else if(Object.hasOwn(aliases,type))roads.add(aliases[type]);
+    else labels.unknown=display(type)||labels.unknown;
+   }
+   if(!roads.size)roads.add(day?'unknown':'all');
+   for(const id of roads){
+    const tag=el('span'),icon=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+    tag.dataset.road=id;
+    icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
+    path.setAttribute('d',roadIcons[id]);icon.append(path);
+    tag.append(icon,el('bdi',labels[id]));tags.append(tag);
+   }
+   return tags;
+  }
+  function dayChoice(planned,option,checked){
+   const label=el('label',null,'ea-day-choice'),input=el('input');
+   input.type='checkbox';input.value=String(option.day);input.dataset.proposalDay=String(option.day);input.checked=checked;
+   const occupied=!!(option.existing||option.answered),heading=el('span',null,'ea-day-heading');
+   heading.append(input,el('b',l('روز ','Day ','第 ')+n(option.day)+(zh?' 天':'')));
+   if(occupied){label.classList.add('is-existing');heading.append(el('em',l('موجود','Existing','已有')))}
+   label.append(heading);
+   if(planned.route)label.append(el('small',display(planned.route)));
+   label.append(roadTags(planned.roads||[planned.routeId],false,true,planned.road||planned.type));
+   return {label,input,occupied};
+  }
+  function bankPreview(d){
+   const details=el('details',null,'ea-bank-preview'),fields=el('dl');
+   details.append(el('summary',l('پیش‌نمایش ثبت در بانک','Preview bank entry','预览题库记录')),fields);
+   const titles={Automatic:l('اتوماتیک','Automatic','自动'),Manual:l('دستی','Manual','手动'),
+    Sedan:l('سدان','Sedan','轿车'),Pickup:l('پیکاپ','Pickup','皮卡'),Crossover:l('کراس‌اوور','Crossover','跨界车'),
+    Hatchback:l('هاچ‌بک','Hatchback','掀背车'),Station:l('استیشن','Station','旅行车')};
+   const add=(name,value,wide=false)=>{
+    const line=el('div',null,wide?'ea-wide':'');
+    line.append(el('dt',name),el('dd',value));fields.append(line);
+   };
+   const rows={cls:l('رده','Class','车辆类别'),body:l('بدنه','Body','车身'),power:l('قوای محرکه','Powertrain','动力总成'),
+    gear:l('گیربکس','Transmission','变速箱'),drive:l('سیستم محرک','Drivetrain','驱动形式')};
+   for(const [k,label] of Object.entries(rows))add(label,(d.vehicle[k]||[]).map(v=>titles[v]||v).join(' / '));
+   add(l('حالت بار','Load','载荷'),d.loadConditions.map(v=>ctx.tx(v)).join(' / '));
+   add(l('محل نمایش','Placement','显示位置'),l('قابلیت رانندگی · روزهای انتخابی','Driveability · selected days','驾驶性 · 所选日期'));
+   add(l('وضعیت','Status','状态'),l('فعال · فقط با تخصیص به پرونده','Active · by assignment','启用 · 仅限已分配档案'));
+   add(l('تناوب دوام','Durability frequency','耐久频次'),l('خارج از برنامه دوام','Outside durability','不纳入耐久试验'));
+   add(l('شرح آزمون','Test procedure','试验说明'),display(d.profile),true);
+   add(l('روش سنجش','Measurement','测量方法'),display(d.measure),true);
+   return details;
+  }
   const status=el('p',l('دریافت روزها…','Loading days…','正在加载日期…'),'ea-status');status.setAttribute('role','status');root.append(status);
   const live=()=>root.isConnected&&ctx.sameSession();
   async function load(){
    if(!proposals.length){paint([]);return}
    if(ctx.readOnly){paint(proposals.map(p=>({id:p.questionId,...p})));return}
    try{
-    const {data,error}=await window.BAMCO_PORTAL.rpc('bamco_alignment_proposals',{case_id:ctx.caseId,question_ids:proposals.map(p=>p.questionId)});
+    const ids=proposals.map(p=>p.questionId).filter(Boolean);
+    const {data,error}=await window.BAMCO_PORTAL.rpc(ids.length>30?'bamco_alignment_context':'bamco_alignment_proposals',
+     ids.length>30?{case_id:ctx.caseId}:{case_id:ctx.caseId,question_ids:ids});
     if(error||!Array.isArray(data?.bank))throw Error('load');
-    if(live())paint(data.bank,data.days||[],data.canApprove===true&&data.active===true);
+    if(live())paint(data.bank,data.days||[],data.canApprove===true&&data.active===true,data.section,data.vehicle);
    }catch{if(live()){status.textContent=l('روزها دریافت نشد.','Could not load days.','无法加载日期。');root.append(action(l('تلاش دوباره','Retry','重试'),()=>{root.replaceChildren(status);load()}))}}
   }
-  function paint(bank,days=[],canApprove=false){
+  function paint(bank,days=[],canApprove=false,section,vehicle){
    root.replaceChildren();
    if(!Array.isArray(entry.report.proposals)){root.append(el('p',l('تحلیل مجدد','Run again','重新分析'),'ea-empty'));return}
    for(const [index,p] of proposals.entries()){
-    const q=bank.find(q=>q.id===p.questionId),key=op.id+':'+entry.at+':'+p.questionId;
+    const d=p.newQuestion;
+    const validDraft=!!d&&section==='drive'&&vehicle&&['cls','body','power','gear','drive'].every(k=>d.vehicle[k]?.includes(vehicle[k]));
+    const q=d&&!ctx.readOnly?(validDraft?{...p,options:days.filter(day=>Number.isInteger(day.day)&&
+     (!d.routeIds.length?d.stationary:day.roads?.some(r=>d.routeIds.includes(r)))).map(({day})=>({day}))}:null):
+     ctx.readOnly?p:bank.find(q=>q.id===p.questionId);
+    const key=op.id+':'+entry.at+':'+(p.questionId||'draft:'+d.name);
     if(!state.proposalDrafts.has(key))state.proposalDrafts.set(key,{days:new Set(),requestId:crypto.randomUUID()});
     const draft=state.proposalDrafts.get(key),card=el('details',null,'ea-proposal');card.open=index===0;card.dataset.proposal=String(index);
     const head=el('summary',null,'ea-proposal-head'),names=el('div');
-    names.append(el('small',[q?.criterion||p.criterion,q?.subcriterion||p.subcriterion].filter(Boolean).map(display).join(' / ')),el('h4',display(q?.title||p.title)));
+    names.append(el('small',[q?.criterion||p.criterion,q?.subcriterion||p.subcriterion].filter(Boolean).map(display).join(' / ')),el('h4',display(d?.name||q?.title||p.title)));
     head.append(el('span',n(index+1),'ea-proposal-number'),names);card.append(head);
-    const tags=el('div',null,'ea-road-tags');
-    for(const road of q?.roadIds||p.roadIds||[]){const tag=el('span',roadLabels[road]||road);tag.dataset.road=road;tags.append(tag)}
-    if(!tags.childElementCount)tags.append(el('span',l('ایستا / همه مسیرها','Stationary / all routes','静态 / 所有路线')));
-    card.append(tags);
-    if(q?.profile||q?.method){const info=el('details',null,'ea-question-info');info.append(el('summary',l('اطلاعات سؤال','Question details','问题详情')));
-     if(q.profile)info.append(el('p',display(q.profile)));if(q.method)info.append(el('p',display(q.method)));card.append(info)}
+    const types=roadTags(d?.routeIds||q?.roadIds||p.roadIds,d?.stationary??q?.stationary??p.stationary);
+    if(d){
+     types.prepend(el('strong',l('سؤال جدید','New question','新问题'),'ea-new-label'));
+     card.append(bankPreview(d));
+    }
+    names.append(types);
     const options=(q?.options||[]).filter(o=>Number.isInteger(o.day));
     const available=options.filter(o=>!o.existing&&!o.answered),allowed=new Set(available.map(o=>o.day));
     for(const day of draft.days)if(!allowed.has(day))draft.days.delete(day);
     const fields=el('fieldset',null,'ea-day-picker');fields.append(el('legend',l('روزهای نمایش سؤال','Question days','显示日期')));
     const grid=el('div',null,'ea-day-grid'),inputs=[];
     for(const option of options){
-     const planned=days.find(d=>d.day===option.day)||p.days?.find(d=>d.day===option.day)||{},label=el('label',null,'ea-day-choice'),input=el('input');
-     input.type='checkbox';input.value=String(option.day);input.dataset.proposalDay=String(option.day);input.checked=draft.days.has(option.day);
-     const occupied=option.existing||option.answered;
-     const text=el('span');text.append(el('b',l('روز ','Day ','第 ')+n(option.day)),el('small',display(planned.route||planned.road||'')));
-     label.append(input,text);if(occupied){label.classList.add('is-existing');label.append(el('em',l('موجود','Existing','已有')))}
+     const planned=days.find(d=>d.day===option.day)||p.days?.find(d=>d.day===option.day)||{};
+     const {label,input,occupied}=dayChoice(planned,option,draft.days.has(option.day));
      input.onchange=()=>{if(input.checked)draft.days.add(option.day);else draft.days.delete(option.day);draft.requestId=crypto.randomUUID();draft.error='';update()};
      grid.append(label);inputs.push({input,occupied});
     }
     fields.append(grid);card.append(fields);
     const footer=el('div',null,'ea-proposal-footer'),count=el('span',null,'ea-selected-days');
     const selectAll=action(l('انتخاب همه','Select all','全选'),()=>{available.forEach(o=>draft.days.add(o.day));draft.requestId=crypto.randomUUID();update()},'ea-select-days');
-    const button=action(l('تأیید و افزودن','Confirm and add','确认添加'),submit,'primary');button.dataset.proposalApprove='';
+    const button=action(d?l('تأیید و ثبت در بانک و روزها','Add to bank and days','添加至题库及日期'):l('تأیید و افزودن','Confirm and add','确认添加'),submit,'primary');button.dataset.proposalApprove='';
     const message=el('p',null,'ea-proposal-status');message.setAttribute('role','status');
     footer.append(count);if(canApprove&&available.length)footer.append(selectAll,button);
     card.append(footer,message);root.append(card);update();
@@ -307,20 +389,25 @@
      for(const {input,occupied} of inputs){input.disabled=!canApprove||occupied||draft.pending||draft.done;input.checked=draft.days.has(Number(input.value))}
      count.textContent=draft.days.size?n(draft.days.size)+' '+l('روز انتخاب‌شده','days selected','个已选日期'):'';
      button.disabled=!canApprove||draft.pending||draft.done||!draft.days.size;selectAll.disabled=!!(draft.pending||draft.done);
-     message.textContent=draft.done?l('به فهرست سؤالات اضافه شد.','Added to the question list.','已添加至问题列表。'):draft.pending?l('در حال ثبت…','Saving…','正在保存…'):draft.error||(!q?l('سؤال تغییر کرده؛ تحلیل مجدد.','Question changed; run again.','问题已更改，请重新分析。'):!options.length?l('روز سازگار وجود ندارد.','No matching day.','无匹配日期。'):'');
+     message.textContent=draft.done&&d?l('در بانک و روزهای انتخابی ثبت شد.','Added to the bank and selected days.','已添加至题库及所选日期。'):draft.done?l('به فهرست سؤالات اضافه شد.','Added to the question list.','已添加至问题列表。'):draft.pending?l('در حال ثبت…','Saving…','正在保存…'):draft.error||(!q?l('سؤال تغییر کرده؛ تحلیل مجدد.','Question changed; run again.','问题已更改，请重新分析。'):!options.length?l('روز سازگار وجود ندارد.','No matching day.','无匹配日期。'):'');
     }
     async function submit(){
      if(button.disabled||!ctx.sameSession())return;
      draft.pending=true;draft.error='';update();
      try{
       await window.BAMCO_CASES.approveSuggestion({caseId:ctx.caseId,requestId:draft.requestId,opinionId:op.id,opinionRevision:op.revision,
-       questionId:q.id,questionVersion:q.version||q.questionVersion,days:[...draft.days].sort((a,b)=>a-b),confirmed:true});
+       ...(d?{newQuestion:d}:{questionId:q.id,questionVersion:q.version||q.questionVersion}),days:[...draft.days].sort((a,b)=>a-b),confirmed:true});
       draft.done=true;
-     }catch(error){draft.error=l('ثبت نشد؛ روزها را تازه‌سازی کنید.','Not saved; refresh the days.','未保存，请刷新日期。')}
+     }catch(error){draft.error=({
+       duplicate_question:l('این سؤال در بانک موجود است. تحلیل را به‌روز کنید.','Already in the bank. Run again.','题库中已有此题，请重新分析。'),
+       invalid_question:l('مشخصات سؤال کامل نیست.','Incomplete question.','问题信息不完整。'),
+       vehicle_mismatch:l('مشخصات خودرو تغییر کرده است.','Vehicle details changed.','车辆信息已更改。'),
+       slot_unavailable:l('برنامه روزها تغییر کرده است.','Day schedule changed.','日期安排已更改。')
+      })[error.message]||l('ثبت نشد. روزها را تازه‌سازی کنید.','Not saved; refresh the days.','未保存，请刷新日期。')}
      finally{draft.pending=false;update()}
     }
    }
-   if(entry.report.missingQuestions?.length){const missing=el('details',null,'ea-unmatched');missing.append(el('summary',l('بدون سؤال مرتبط','No matching question','无匹配问题')+' · '+n(entry.report.missingQuestions.length)));
+   if(entry.report.missingQuestions?.length){const missing=el('details',null,'ea-unmatched');missing.append(el('summary',l('نیاز به تحلیل مجدد','Run analysis again','请重新分析')+' · '+n(entry.report.missingQuestions.length)));
     for(const item of entry.report.missingQuestions)missing.append(el('p',display(item.quote)));root.append(missing)}
    if(!proposals.length&&!entry.report.missingQuestions?.length)root.append(el('p',l('پیشنهادی وجود ندارد.','No suggestions.','暂无建议。'),'ea-empty'));
   }
@@ -347,7 +434,7 @@
   const evidence=window.BAMCO_ALIGNMENT_EVIDENCE.build(ctx.model);
   // The formatting footer is applied on read, including to older results.
   // Only edits to the review rules or evidence should mark a review stale.
-  const rules=host.querySelector('#rdAlignmentPrompt').value.split('\n\nشیوهٔ نمایش نتیجه\n')[0];
+  const rules=host.querySelector('#rdAlignmentPrompt').value.split(/\n\nشیوه[\u0654]? نمایش نتیجه\n/)[0];
   // The evaluator label changed, but the rules used by saved reviews did not.
   // Keep the original role name only in the fingerprint, never in the prompt or user data.
   const stampRules=rules.replace(/ ارزیاب(?=»| درباره یک ضعف| بنویس)/g,' خبره');
@@ -397,7 +484,7 @@
    run.textContent=previous?w('repeat'):t('send');
    run.disabled=!!state.pending||!ctx.bankPrompt;
    run.setAttribute('aria-busy',String(!!state.pending));
-   status.textContent=state.pending?w('busy'):!scores.length?w('noScore'):state.message?(words[state.message]?w(state.message):t(state.message)):'';
+   status.textContent=state.pending?w('busy'):state.message?(words[state.message]?w(state.message):t(state.message)):!scores.length?w('noScore'):'';
    output.replaceChildren();
    if(previous){
     const {entry,refs:savedRefs}=previous;

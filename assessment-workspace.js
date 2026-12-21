@@ -773,6 +773,7 @@ async function openAssessment(id) {
     if(can('equipment')||!can('equipment-custom'))await window.BAMCO_EQUIPMENT_STORE.load();
     if(!optionsOnly&&(!data.assessment_type||['drive','durability'].includes(data.assessment_type)))await window.BAMCO_BANKS.loadRoutes();
     if(!data.snapshot || typeof data.snapshot!=='object' || Array.isArray(data.snapshot))throw new Error('Invalid case snapshot');
+    if(data.status==='active')await window.BAMCO_QUESTION_BANK.refreshAssigned?.(data.snapshot);
     let requested;
     do {requested=language;await loadDictionary(requested)} while(requested!==language);
     current={...data,snapshot:structuredClone(data.snapshot)};
@@ -1218,6 +1219,8 @@ function checkBoard(live){
     }
     // Reuse the current edit session: keep the dashboard tab, filters and chart selection.
     const snapshot=structuredClone(data.snapshot);
+    await window.BAMCO_QUESTION_BANK.refreshAssigned?.(snapshot);
+    if(!fresh())return;
     Object.assign(row,data);
     $('assessmentName').textContent=row.title;
     $('assessmentName').classList.toggle('assessment-name-latin',!/[\u0600-\u06ff]/.test(row.title));
@@ -1284,6 +1287,7 @@ window.BAMCO_CASES={
   const revision=row.revision;
   const {data,error}=await requestRpc('bamco_alignment_approve',{args:{...args,revision}});
   if(error||!data?.ok)throw Error(data?.error||'approval_failed');
+  if(data.bankRow)window.BAMCO_QUESTION_BANK.mergeRow(data.bankRow);
   if(current===row&&row.revision===revision&&!pending&&!saving){
    Object.assign(row,data.case);syncState='saved';announceRevision(row);
    app.applyReconciledSnapshot(structuredClone(row.snapshot),submitted);

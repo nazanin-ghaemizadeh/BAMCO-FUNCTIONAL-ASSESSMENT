@@ -78,7 +78,8 @@ const until = async check=>{
   api.exportFile=(blob,name,mime)=>files.push({blob,name,mime});
   const baseline=JSON.stringify(api.snapshot());
   click('[data-module-dashboard]');
-  await until(()=>get('[data-expert-entry] li'));
+  await until(()=>get('[data-report-tab=opinions]'));
+  assert(!get('[data-expert-entry] li'),'Opinions appear only on the dedicated tab');
   click('[data-report-tab=opinions]');
   await until(()=>get('[data-expert-entry] li'));
   assert.equal(all('[data-expert-entry] li').length,2);

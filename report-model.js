@@ -62,7 +62,7 @@ function radarSubcriteria(model,criterionId){
 function build(snapshot={},filter={}){
  const rules=window.BAMCO_ASSESSMENT_RULES,context=rules?.context?.(snapshot);
  const frozen=Boolean(context?.frozen),legacyArchive=filter.archived&&!frozen;
- const tests=legacyArchive?DB.tests:context?.tests??DB.tests;
+ const tests=legacyArchive?DB.tests.filter(t=>t.alignmentOnly===undefined):context?.tests??DB.tests.filter(t=>!t.alignmentOnly);
  const policy=frozen?context.policy??null:context?.policy??window.BAMCO_WEIGHTING_POLICY?.active??null;
  const excluded=snapshot.missions?.['excluded:general']||{};
  // Legacy mileage checkpoints are planned by route and quarter, but recorded against a day.
@@ -91,7 +91,7 @@ function build(snapshot={},filter={}){
   if(!legacyArchive&&test.active===false)return [];
   const allowed=!legacyArchive&&rules?.applicable?rules.applicable(test,config,snapshot):applicable(test,config);
   if(!allowed)return [];
-  if(comprehensive)return ['comprehensive'];
+  if(comprehensive)return test.alignmentOnly?[]:['comprehensive'];
   if(staticTests.includes(test))return ['supplementary'];
   return (!frozen&&rules?.scopeFor?.(test))||test.scope||[];
  }

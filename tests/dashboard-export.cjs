@@ -7,8 +7,15 @@ const ExcelJS = require('exceljs');
   const w = new JSDOM('<main/>',{runScripts:'outside-only',url:'https://example.test/'}).window;
   Object.assign(w,{structuredClone,TextEncoder,TextDecoder});
   w.eval(fs.readFileSync('vendor/exceljs.min.js','utf8'));
-  for(const name of ['excel-fonts','weighting-policy','weighting-catalog','durability-planner','data','workbook-metadata',
+  for(const name of ['persian-text','excel-fonts','weighting-policy','weighting-catalog','durability-planner','data','workbook-metadata',
     'review-contract','report-model','dashboard-export']) w.eval(fs.readFileSync(name+'.js','utf8'));
+  const draftBook=new ExcelJS.Workbook(),testSheet=draftBook.addWorksheet('Test');
+  testSheet.addRow(['نمونه\u0654 فارسی','برگه\u0654 ABS','اعاده\u0654 نظر']);
+  testSheet.getCell('C1').note='نمره\u0654 آزمون';
+  w.BAMCO_EXCEL_FONTS.apply(draftBook,'fa');
+  assert.equal(testSheet.getCell('A1').value,'نمونه فارسی');
+  assert.equal(testSheet.getCell('B1').text,'برگه ABS');
+  assert.equal(testSheet.getCell('C1').note.texts[0].text,'نمره آزمون');
   const R=w.BAMCO_REPORT,policy=w.BAMCO_WEIGHTING_POLICY,catalog=w.BAMCO_WEIGHTING_CATALOG;
   const bank=w.BAMCO_DATA.tests;
   const question=(id,c=11,s=0,scope=['supplementary'],days=[])=>({

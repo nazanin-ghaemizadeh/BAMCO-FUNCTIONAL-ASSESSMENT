@@ -87,11 +87,18 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
       saves.push(row.snapshot);
       return {data:{revision:++row.revision,updated_at:new Date().toISOString()}};
     }
-    if(name==='bamco_alignment_proposals')return {data:{active:!history,canApprove:admin&&!history,days:proposals?.[0]?.days||[],bank:(proposals||[]).map(p=>({id:p.questionId,version:p.questionVersion,...p}))}};
+    if(name==='bamco_alignment_proposals')return {data:{active:!history,canApprove:admin&&!history,section:'drive',vehicle:{cls:'M1',body:'Sedan',power:'ICE',gear:'Automatic',drive:'FWD'},days:proposals?.[0]?.days||[],bank:(proposals||[]).map(p=>({id:p.questionId,version:p.questionVersion,...p}))}};
     if(name==='bamco_alignment_approve'){
       approvals.push(structuredClone(payload.args));
       if(approvalError)return {data:{error:approvalError}};
       const a=payload.args;assert.equal(a.revision,row.revision);assert.equal(a.confirmed,true);
+      if(a.newQuestion){
+        assert(!a.questionId);assert(!a.questionVersion);
+        const id='QB-22222222-2222-4222-8222-222222222222';
+        const bankRow={id,revision:1,definition:{...a.newQuestion,scope:['drive','durability'],freq:'حین حرکت',route:'شهری',days:a.days,active:true,approved:false,alignmentOnly:true}};
+        row.snapshot.missions['alignment:general']={assignments:a.days.map(day=>({id,day,section:'drive'}))};row.revision++;
+        return {data:{ok:true,case:structuredClone(row),bankRow}};
+      }
       assert.equal(a.questionId,'CR-0002');assert.deepEqual(Array.from(a.days),[1,2]);
       for(const field of ['day','score','comment','performed'])assert(!Object.hasOwn(a,field));
       row.snapshot.missions['alignment:general']={assignments:a.days.map(day=>({id:a.questionId,day,section:'drive'}))};row.revision++;
@@ -424,12 +431,31 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
    // Legacy AI fields must not be shown, submitted or exported.
    score:3,comment:'LEGACY AI COMMENT',reason:'LEGACY AI REASON',dayReason:'LEGACY DAY REASON',
    options:[{day:1,existing:false},{day:2,existing:false},{day:3,existing:true}],days:[{day:1,route:'داخل تهران'},{day:2,route:'داخل تهران'},{day:3,route:'داخل تهران'}]}];
+  const draft={cat:'ایمنی',sub:'ترمز',name:'کنترل برگشت پدال در ترافیک',profile:'حرکت در پیست',measure:'بررسی گیر کردن',vehicle:{cls:['M1'],gear:['Automatic'],power:['ICE'],body:['Sedan'],drive:['FWD']},routeIds:['urban'],stationary:false,loadConditions:['فقط راننده']};
+  const proposed=await open({admin:true,proposals:[{newQuestion:draft,title:draft.name,criterion:draft.cat,subcriterion:draft.sub,roadIds:draft.routeIds,
+    days:[{day:1,route:'تهران',roads:['urban']},{day:2,route:'تهران - دیزین',roads:['urban','mountain']},{day:3,route:'کرمان',roads:['hot']}]}]});
+  try{
+   const q=s=>proposed.find(s);
+   q(run).click();await until(()=>proposed.calls.length);proposed.respond();await until(()=>q('[data-proposal-approve]'));
+   q('[data-alignment-pane="questions"]').click();
+   assert(q('.ea-proposal-head .ea-road-tags [data-road=urban] svg'));assert(q('.ea-day-choice [data-road=mountain] svg'));
+   assert(!q('[data-proposal-day="3"]'));assert(!q('.ea-question-info'));assert(q('.ea-bank-preview').textContent.includes(draft.measure));
+   assert(!q('[data-proposal-day="2"]').checked);assert(q('[data-proposal-approve]').disabled);
+   assert.equal(proposed.approvals.length,0);
+   if(process.env.BAMCO_DRAFT_PREVIEW)fs.writeFileSync(process.env.BAMCO_DRAFT_PREVIEW,q('.ea-proposals').outerHTML);
+   q('[data-proposal-day="2"]').click();q('[data-proposal-approve]').click();
+   await until(()=>proposed.approvals.length===1);
+   const request=proposed.approvals[0];assert.deepEqual(request.days,[2]);assert.deepEqual(request.newQuestion,draft);
+   assert(!request.comment&&!request.score);assert.equal(request.confirmed,true);
+   await until(()=>proposed.w.BAMCO_DATA.tests.some(test=>test.name===draft.name));
+   assert.deepEqual([...proposed.w.BAMCO_ASSESSMENT.eligibleTests('drive').find(t=>t.name===draft.name).days],[2]);
+  }finally{proposed.close()}
   const completion=await open({proposals,admin:true});
   try{
    completion.find(run).click();await until(()=>completion.calls.length);completion.respond();
    await until(()=>completion.find('[data-proposal-approve]'));
    const q=s=>completion.find(s);
-   assert.equal(completion.approvals.length,0);assert(q('[data-proposal-approve]').disabled);
+   assert.equal(completion.approvals.length,0);assert(q('[data-proposal-approve]').disabled);assert(!q('.ea-question-info'));assert(!q('.ea-proposals').textContent.includes(proposals[0].profile));
    assert.equal(completion.row.snapshot.records['drive:1:CR-0002'],undefined);
    assert.equal(q('[data-proposal-score]'),null);assert.equal(q('[data-proposal-comment]'),null);assert.doesNotMatch(q('.ea-proposals').textContent,/LEGACY|نمره پیشنهادی|کامنت/);
    assert.equal(q('[data-proposal-day="3"]').disabled,true);assert(!q('[data-proposal-day="1"]').checked);

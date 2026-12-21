@@ -41,7 +41,8 @@ let activeBank=DB.tests,assessmentFreeze=null,blockedEquipment=null;
 function selectBank(data){
  assessmentFreeze=readOnly?data.assessmentFreeze:null;
  blockedEquipment=data.blockedEquipment;
- activeBank=readOnly&&!assessmentFreeze?DB.tests:window.BAMCO_ASSESSMENT_RULES?.context?.({...data,assessmentFreeze})?.tests||DB.tests;
+ activeBank=readOnly&&!assessmentFreeze?DB.tests.filter(t=>t.alignmentOnly===undefined):
+  window.BAMCO_ASSESSMENT_RULES?.context?.({...data,assessmentFreeze})?.tests||DB.tests.filter(t=>!t.alignmentOnly);
  testById.clear();
  for(const test of activeBank)testById.set(test.id,test);
  categories.splice(0,categories.length,...new Set(activeBank.map(x=>x.cat)));
@@ -130,7 +131,7 @@ function staticCustomTests(){return (mission('supplementary:general').customTest
 function candidates(tab){
  const all=tab==='comprehensive';
  const bank=all||tab==='supplementary'?[...activeBank,...staticCustomTests()]:activeBank;
- return bank.filter(t=>((readOnly&&!assessmentFreeze)||t.active!==false)&&(all||((!assessmentFreeze&&window.BAMCO_ASSESSMENT_RULES?.scopeFor(t))||t.scope).includes(tab))&&applicable(t));
+ return bank.filter(t=>((readOnly&&!assessmentFreeze)||t.active!==false)&&(all?!t.alignmentOnly:((!assessmentFreeze&&window.BAMCO_ASSESSMENT_RULES?.scopeFor(t))||t.scope).includes(tab))&&applicable(t));
 }
 function setupProfileConfig(twoDiff=conf().twoDiff){
  if(caseType!=='durability')return {...conf(),twoDiff};
@@ -1620,7 +1621,7 @@ function buildExcelReport(sheets){
   }
   const heading=r===0, runs=window.BAMCO_EXCEL_FONTS.segments(String(value??''),reportFont);
   const style=1+2*faces.indexOf(runs[0]?.name||reportFont)+Number(heading);
-  const text=runs.length<2?literal(value):runs.map(run=>'<r><rPr>'+properties(run.name,heading,true)+'</rPr>'+literal(run.text)+'</r>').join('');
+  const text=runs.length<2?literal(runs[0].text):runs.map(run=>'<r><rPr>'+properties(run.name,heading,true)+'</rPr>'+literal(run.text)+'</r>').join('');
   return start+style+'" t="inlineStr"><is>'+text+'</is></c>';
  }
  sheets.forEach((s,i)=>{

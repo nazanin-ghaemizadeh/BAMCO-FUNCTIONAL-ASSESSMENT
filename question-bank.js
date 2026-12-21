@@ -51,6 +51,9 @@
     profile: ['شرایط و روش اجرای آزمون', 'Test conditions and procedure', '测试条件和方法'],
     measure: ['روش سنجش', 'Measurement method', '测量方法'],
     placement: ['محل نمایش', 'Placement', '显示位置'],
+    distribution: ['دامنه نمایش', 'Availability', '显示范围'],
+    alignmentOnly: ['فقط با تخصیص به پرونده', 'Only when assigned to a case', '仅限已指定的评估'],
+    releaseHint: ['با برداشتن تیک، سؤال طبق شرایط بانک در همه پرونده‌های فعال مرتبط نمایش داده می‌شود.', 'Uncheck to include the question in all matching active cases under the bank rules.', '取消勾选后，将按题库条件在所有适用的进行中评估中显示此题。'],
     comprehensive: ['ارزیابی جامع', 'Comprehensive assessment', '综合评估'],
     drive: ['قابلیت رانندگی', 'Drivability', '驾驶性能'],
     durability: ['دوام عملکردی', 'Durability', '耐久性'], supplementary: ['استاتیک', 'Static', '静态'],
@@ -125,7 +128,7 @@
   // The legacy frequency text contains a mode and fixed checkpoints. Only the
   // mode belongs to the question; derive checkpoints from the current settings.
   function frequencyMode(test) {
-    if (!test.scope?.includes('durability')) return null;
+    if (test.alignmentOnly || !test.scope?.includes('durability')) return null;
     if (/حین\s+توقف/.test(test.freq)) return 'stopped';
     if (/حین\s+حرکت/.test(test.freq)) return 'moving';
     const moving = !!test.routeIds?.length;
@@ -167,12 +170,31 @@
 
   function load() {
     if (!pendingLoad) {
+      const before = revisions;
       pendingLoad = window.BAMCO_PORTAL.rpc('bamco_question_bank', {operation: 'list'}).then(({data, error}) => {
         if (error || !Array.isArray(data)) throw error || new Error('Invalid question bank response');
-        applyRows(data);
+        const rows = new Map(data.map(row=>[row.id,row]));
+        // A new question can be approved while this request is in flight.
+        if (revisions !== before) for (const [id,row] of revisions) {
+          if (before.get(id)!==row && row.revision>(rows.get(id)?.revision||0)) rows.set(id,row);
+        }
+        applyRows([...rows.values()]);
       }).finally(() => { pendingLoad = null; });
     }
     return pendingLoad;
+  }
+
+  function mergeRow(row) {
+    if (!row?.id || !row.definition || !Number.isInteger(row.revision)) throw new Error('Invalid bank row');
+    if ((revisions.get(row.id)?.revision||0) >= row.revision) return;
+    const rows = new Map(revisions);
+    rows.set(row.id, row);
+    applyRows([...rows.values()]);
+  }
+
+  function refreshAssigned(snapshot) {
+    const items = snapshot.missions?.['alignment:general']?.assignments || [];
+    if (items.some(a=>a.id?.startsWith('QB-') && !revisions.has(a.id.split('~')[0]))) return load();
   }
 
   async function save(test, revision) {
@@ -186,9 +208,7 @@
     if (data.id !== id || !data.definition || !Number.isInteger(data.revision)) throw new Error('Invalid save response');
     if ((data.definition.approved === true) !== (definition.approved === true)) throw new Error('Review status was not saved');
     if (data.definition.meaningVersion !== definition.meaningVersion) throw new Error('Question version was not saved');
-    const rows = new Map(revisions);
-    rows.set(id, data);
-    applyRows([...rows.values()]);
+    mergeRow(data);
   }
 
   function complete(test) {
@@ -301,7 +321,7 @@
       if (key === 'category') return [test.cat];
       if (key === 'state') return [test.active ? 'active' : 'inactive'];
       if (key === 'review') return [test.approved ? 'approved' : 'pending'];
-      if (key === 'placement') return ['comprehensive',...test.scope];
+      if (key === 'placement') return test.alignmentOnly ? ['drive'] : ['comprehensive',...test.scope];
       if (key === 'loads') return test.loadConditions;
       if (key === 'roads') return roads(test);
       if (key === 'days') return test.days.map(String);
@@ -466,6 +486,7 @@
         heading.append(category,enabled,review);
         intro.append(heading,element('h2',test.name));
         const placements = element('div','','qb-placement');
+        if (test.alignmentOnly) placements.append(element('span',text('alignmentOnly'),'qb-chip qb-chip-alignment'));
         for (const key of fieldValues(test,'placement')) placements.append(element('span',text(key),'qb-chip qb-chip-'+key));
         intro.append(placements);
         if (canEdit()) intro.append(actions);
@@ -571,7 +592,10 @@
         effect.append(explanation);
       }
       const active = choices('state', 'active', [['yes', text('active')]], test.active ? ['yes'] : []);
-      fields.append(element('p', text('comprehensiveHint'), 'qb-help'));
+      if (test.alignmentOnly !== undefined) {
+        const visibility = choices('distribution','alignmentOnly',[['yes',text('alignmentOnly')]],test.alignmentOnly?['yes']:[]);
+        visibility.append(element('p',text('releaseHint'),'qb-help'));
+      } else fields.append(element('p', text('comprehensiveHint'), 'qb-help'));
       const placements = choices('placement', 'scope', ['drive','durability','supplementary'].map(key => [key,text(key)]), test.scope);
       // Only days in the current saved driving plan are available for assignment.
       const dayOptions=driveDays.map((row,index)=>{
@@ -596,10 +620,16 @@
       placements.onchange = updateDays; updateDays();
       if (window.BAMCO_ASSESSMENT_RULES) {
         const updatePlacement = () => {
-          const scopes=window.BAMCO_ASSESSMENT_RULES.scopeFor({cat:controls.cat.value,scope:[]});
+          const scoped=!!fields.querySelector('input[name="alignmentOnly"]:checked');
+          const scopes=scoped?[]:window.BAMCO_ASSESSMENT_RULES.scopeFor({cat:controls.cat.value,scope:[]});
+          const drive=placements.querySelector('[value="drive"]');
+          drive.disabled=scoped;
+          if(scoped){drive.checked=true;updateDays()}
           for(const key of ['durability','supplementary']) {const control=placements.querySelector('[value="'+key+'"]');control.checked=scopes.includes(key);control.disabled=true;}
         };
-        controls.cat.addEventListener('change',updatePlacement);updatePlacement();
+        controls.cat.addEventListener('change',updatePlacement);
+        fields.querySelector('input[name="alignmentOnly"]')?.addEventListener('change',updatePlacement);
+        updatePlacement();
       }
       const roadGroup = choices('roads', 'roads', Object.keys(routeNames).map(key => [key,text(key)]), roads(test));
       const loadOptions = [...new Set([...originals.flatMap(loads), ...database.tests.flatMap(loads)])];
@@ -662,6 +692,7 @@
           sub: sub.value === '__new__' ? customSub.value.trim() : sub.value,
           active: active.querySelector('input').checked, approved: false, scope: scopes, days: chosenDays, vehicle,
           ...routing, loadConditions: selected('loadConditions')};
+        if (test.alignmentOnly !== undefined) next.alignmentOnly = selected('alignmentOnly').length > 0;
         if (existing && selected('changeMeaning').length) {
           next.meaningVersion = crypto.randomUUID();
           next.meaningHistory = [...(test.meaningHistory || []), {token:test.meaningVersion || '', name:test.name}];
@@ -689,5 +720,5 @@
     }
     refresh();
   }
-  window.BAMCO_QUESTION_BANK = {load, mount, loads, roads, matches, routeNames, label, criterionTheme, frequency};
+  window.BAMCO_QUESTION_BANK = {load, mergeRow, refreshAssigned, mount, loads, roads, matches, routeNames, label, criterionTheme, frequency};
 })();

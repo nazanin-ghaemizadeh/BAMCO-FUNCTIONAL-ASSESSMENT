@@ -1,6 +1,6 @@
 const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('fs'),assert=require('assert');
 (async()=>{const vc=new VirtualConsole(),errors=[];vc.on('jsdomError',e=>errors.push(e.message));const w=new JSDOM(fs.readFileSync('./case.html','utf8'),{url:'https://example.test',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc}).window,d=w.document;w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};w.confirm=()=>true;w.fetch=async()=>{throw Error('دریافت مسیر ممکن نشد.')};
-for(const f of ['translations-en.js','translations-zh.js','planning-translations.js','dashboard-translations.js','pre-drive-checklist.js','i18n.js','data.js','durability-planner.js','legacy-planner.js','route-bank-tools.js','route-map.js','review-contract.js','report-charts.js','workbook-metadata.js','report-model.js','app.js','dropdowns.js','polish.js','day-workflow.js','report-art.js','equipment-catalog.js','equipment.js','report-ui.js'])w.eval(fs.readFileSync('./'+f,'utf8'));
+for(const f of ['translations-en.js','translations-zh.js','planning-translations.js','dashboard-translations.js','pre-drive-checklist.js','persian-text.js','i18n.js','data.js','durability-planner.js','legacy-planner.js','route-bank-tools.js','route-map.js','review-contract.js','report-charts.js','workbook-metadata.js','report-model.js','app.js','dropdowns.js','polish.js','day-workflow.js','report-art.js','equipment-catalog.js','equipment.js','report-ui.js'])w.eval(fs.readFileSync('./'+f,'utf8'));
 d.getElementById('portalGate').hidden=true;d.getElementById('workspaceMain').hidden=false;d.getElementById('caseEntry').hidden=true;d.getElementById('caseView').hidden=false;const api=w.BAMCO_ASSESSMENT,tick=()=>new Promise(r=>setTimeout(r,10)),click=s=>{require('./navigation.cjs')(d,s);if(s==='[data-open="results"]'&&d.getElementById('assessmentDashboard'))return;assert(d.querySelector(s),s);d.querySelector(s).click()},residuals=[];
 function check(screen){w.BAMCO_I18N.apply();const walker=d.createTreeWalker(d.body,4);let n;while(n=walker.nextNode())if(n.parentElement&&!n.parentElement.closest('.hidden,script,style,textarea,input,[hidden]')&&/[\u0621-\u064a\u067e\u0686\u0698\u06a9\u06af\u06cc]/.test(n.nodeValue))residuals.push({screen,text:n.nodeValue});}
 const expected={
@@ -23,6 +23,9 @@ const persian=/[آ-غف-يهپچژکگ\u06c0ی]/;
 const legacy='پرونده\u0654 خودرو',plain='پرونده خودرو';
 assert.equal(w.BAMCO_I18N.plainHeh('\u06c0 \u0629 \u06be \u06c1 ه\u0654 تأیید سؤال'), 'ه ه ه ه ه تأیید سؤال');
 assert.equal(w.BAMCO_I18N.text(legacy,'fa'),plain);
+const raw=d.createElement('span');raw.dataset.noTranslate='';raw.title=raw.textContent=legacy;
+d.body.append(raw);w.BAMCO_I18N.apply(raw);
+assert.equal(raw.title,plain);assert.equal(raw.textContent,plain);raw.remove();
 const exact=d.createElement('span'),custom=d.createElement('span'),draft=d.createElement('textarea');
 exact.dataset.translateExact=custom.dataset.translateExact='';
 exact.textContent=draft.value=legacy;

@@ -91,7 +91,7 @@
       number, cat, sub, index, test.name, test.profile, test.measure,
       join(vehicle.cls), join(vehicle.body), join(vehicle.power), join(vehicle.gear), join(vehicle.drive),
       join(test.loadConditions), join(roads.map(key => bank.routeNames[key]?.[0] || key)) || test.route || '',
-      join(['comprehensive', ...scope].map(key => placements[key] || key)), (test.days || []).join('، '),
+      test.alignmentOnly ? placements.drive + ' · فقط با تخصیص به پرونده' : join(['comprehensive', ...scope].map(key => placements[key] || key)), (test.days || []).join('، '),
       bank.frequency(test, phaseCount, 'fa')
     ];
   }

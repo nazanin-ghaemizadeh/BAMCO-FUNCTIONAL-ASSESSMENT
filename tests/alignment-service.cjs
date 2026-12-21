@@ -324,3 +324,32 @@ test('an opinion without scores can find bank questions without manufacturing ev
  assert.equal(response.status,200);const result=await response.json();assert(result.report.claims.every(c=>c.verdict==='insufficient'));
  assert.equal(result.report.missingQuestions.length,1);
 });
+
+test('drive gaps produce complete bank drafts with canonical vehicle filters and matching roads only',async()=>{
+ const {state,post,calls}=fixture();
+ const vehicle={cls:'M1',body:'Sedan',gear:'Automatic',power:'ICE',drive:'FWD'};
+ state.completion={active:true,section:'drive',vehicle,days:[{day:1,roads:['hot']},{day:2,roads:['mountain','urban']},{day:3,roads:['urban']}],
+  bank:[{id:'secret-question',title:'آزمون فن',criterion:'خنک کاری',subcriterion:'فن',roadIds:['urban'],options:[{day:3,existing:true,answered:false}]}]};
+ const draft={quote:'پره فن بررسی شود',classificationRef:'B1',name:'صدای پره فن در ترافیک',profile:'کنترل در حالت درجا',measure:'بررسی تکرار صدای غیرعادی',stationary:true,routeIds:['urban'],loadConditions:['فقط راننده']};
+ state.report.proposals=[];state.report.newQuestions=[draft];
+ const response=await post({...input,completion:true});assert.equal(response.status,200);
+ const result=(await response.json()).report;
+ assert.equal(result.claims[1].verdict,'insufficient');
+ const item=result.proposals[0];
+ assert.equal(item.newQuestion.sub,'فن');assert.equal(item.newQuestion.cat,'خنک کاری');
+ assert.deepEqual(item.newQuestion.vehicle,Object.fromEntries(Object.entries(vehicle).map(([k,v])=>[k,[v]])));
+ assert.deepEqual(item.options.map(o=>o.day),[2,3]);assert.equal(item.newQuestion.measure,draft.measure);
+ assert(!item.questionId);assert(!item.score);assert(!item.comment);
+ assert(!JSON.stringify(calls.models[0]).includes('secret-question'));
+ for(const change of [{classificationRef:'B99'},{score:10},{routeIds:['offroad']},{measure:''},{loadConditions:[]},{quote:'invented'}]){
+  state.report.newQuestions=[{...draft,...change}];assert.equal((await post({...input,completion:true})).status,502);
+ }
+ state.report.newQuestions=[{...draft,name:'آزمون فن'}];
+ const duplicate=await (await post({...input,completion:true})).json();
+ assert.equal(duplicate.report.proposals[0].questionId,'secret-question');
+ assert(!duplicate.report.proposals[0].newQuestion);
+ state.report.newQuestions=[];
+ const retry=await (await post({...input,completion:true})).json();
+ assert.equal(retry.report.missingQuestions[0].quote,draft.quote);
+ assert.match(calls.models.at(-1).instructions,/Cover every insufficient claim/);
+});

@@ -77,7 +77,7 @@
  function build(Excel,model,{title='',language='fa'}={}){
   const fa=language==='fa',zh=language==='zh',li=fa?0:zh?2:1;
   const t=(...values)=>values[li],label=key=>window.BAMCO_DASHBOARD_TEXT?.[key]?.[li]||key;
-  const tx=value=>fa?canonical(value).replace(/[ةۀ]/g,'ه'):window.BAMCO_I18N?.text(value)||value;
+  const tx=value=>fa?canonical(value):window.BAMCO_I18N?.text(value)||value;
   const {criteria,subs,questions,final,repeats}=prepare(model);
   const book=new Excel.Workbook();
   book.creator='BAMCO';book.calcProperties.fullCalcOnLoad=true;

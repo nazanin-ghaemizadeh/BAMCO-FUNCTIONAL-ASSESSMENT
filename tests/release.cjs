@@ -10,7 +10,7 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 (async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bamco-release-'));
   try {
-    for (const file of ['release.js', 'release.css', 'text-buttons.js', 'text-buttons.css', 'excel-fonts.js']) fs.copyFileSync(file, path.join(root, file));
+    for (const file of ['release.js', 'release.css', 'text-buttons.js', 'text-buttons.css', 'persian-text.js', 'excel-fonts.js']) fs.copyFileSync(file, path.join(root, file));
     fs.writeFileSync(path.join(root, 'sample.css'), 'body{color:green}');
     fs.writeFileSync(path.join(root, 'sample.js'), 'window.fixture=1;');
     const html = '<!doctype html><meta charset="utf-8">\n<link href="./sample.css?v=old"><script src="./sample.js"></script>';
@@ -22,6 +22,40 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 0));
     assert.notEqual(changed.pages['index.html'].match(/sample.css\?v=([a-f0-9]+)/)[1], first.pages['index.html'].match(/sample.css\?v=([a-f0-9]+)/)[1]);
     assert.equal(changed.pages['index.html'].match(/sample.js\?v=([a-f0-9]+)/)[1], first.pages['index.html'].match(/sample.js\?v=([a-f0-9]+)/)[1], 'Unchanged files keep their cache');
   } finally { fs.rmSync(root, { recursive: true }); }
+
+  // The shared display path handles legacy records. Reject new variants in authored labels.
+  const plainHeh=require('../persian-text.js');
+  const sourceFiles=fs.readdirSync('.').filter(file=>/\.(js|css|html)$/.test(file));
+  for(const directory of ['manager-reference','supabase/functions','assets','docs']){
+    for(const file of fs.readdirSync(directory,{recursive:true}))
+      if(/\.(js|ts|css|html|md|svg)$/.test(file))sourceFiles.push(path.join(directory,file));
+  }
+  for(const file of sourceFiles){
+    const source=fs.readFileSync(file,'utf8');
+    assert(plainHeh(source)===source,'Use plain Persian heh in '+file);
+  }
+
+  // The settings hub and invitation pages can run without the case translation engine.
+  const legacy='جاده\u0654 نمونه\u0654', expected='جاده نمونه';
+  const hub = new JSDOM('<body><main></main></body>',{runScripts:'outside-only'});
+  const view=hub.window, host=view.document.querySelector('main');
+  view.eval(fs.readFileSync('persian-text.js','utf8'));
+  await tick();
+  host.innerHTML='<span data-no-translate title="'+legacy+'">'+legacy+'</span><select><option>'+legacy+'</option></select><textarea>'+legacy+'</textarea><div contenteditable>'+legacy+'</div>';
+  await tick();
+  const badge=host.querySelector('span');
+  assert.equal(badge.textContent,expected);
+  assert.equal(badge.title,expected);
+  assert.equal(host.querySelector('option').textContent,expected);
+  assert.equal(host.querySelector('select').value,legacy);
+  assert.equal(host.querySelector('textarea').value,legacy);
+  assert.equal(host.querySelector('[contenteditable]').textContent,legacy);
+  badge.firstChild.data='\u06c0 \u0629 \u06be \u06c1 ه\u0654 تأیید سؤال';
+  badge.title='گزینه\u0654 دیگر';
+  await tick();
+  assert.equal(badge.textContent,'ه ه ه ه ه تأیید سؤال');
+  assert.equal(badge.title,'گزینه دیگر');
+  hub.window.close();
 
   const config = { version: '1111111111111111', assets: {'sample.js': 'abc123', 'sample.css': 'def456', 'assets/drive-routes.json': '789abc'} };
   const dom = new JSDOM('<html lang="fa"><body><header class="app-header"></header><input id="answer"><p id="draft">draft data</p></body></html>', {

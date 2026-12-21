@@ -425,7 +425,13 @@ function caseActions(doc,visible){
   assert(marker);assert.equal(first.nextElementSibling.tagName,'FIGCAPTION');
   assert(maps[0].scrollWheelZoom.enabled());
   assert(maps[0].dragging.enabled());
+  // Leaflet may finish the zoom on a later animation frame.
+  const zoomed=new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error('Map zoom did not finish')),2000);
+    maps[0].once('zoomend',()=>{clearTimeout(timer);resolve()});
+  });
   first.querySelector('.leaflet-control-zoom-in').click();
+  await zoomed;
   assert.equal(maps[0].getZoom(),16);
   assert.equal(maps[1].getZoom(),15);
   points=[point('c','Case C',33),point('a','Case A renamed',34)];

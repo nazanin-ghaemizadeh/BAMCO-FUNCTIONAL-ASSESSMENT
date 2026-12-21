@@ -7,7 +7,7 @@ let language='fa';try{const saved=localStorage.getItem('bamco-assessment-languag
 const digits=s=>String(s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 // Match older route descriptions before looking up their translations.
 // Only remove combining hamza attached to heh, never other Persian letters.
-const plainHeh=value=>String(value??'').replace(/ه[\u0654\u0655]+|[\u0629\u06be\u06c0-\u06c3\u06d5\u06ff\ufba4-\ufbad\ufe93\ufe94\ufee9-\ufeec][\u0654\u0655]*/g,'ه');
+const plainHeh=window.BAMCO_PLAIN_HEH||(value=>String(value??'').replace(/ه[\u0654\u0655]+|[\u0629\u06be\u06c0-\u06c3\u06d5\u06ff\ufba4-\ufbad\ufe93\ufe94\ufee9-\ufeec][\u0654\u0655]*/g,'ه'));
 const canonical=s=>reverse.get(s.trim())||s;
 const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function indexFor(lang){
@@ -127,7 +127,14 @@ function apply(rootNode=document.body){
  localizeNumericInputs();
  select('iframe.map-frame').forEach(frame=>{const url=new URL(frame.src);const target=language==='zh'?'zh-CN':language;if(url.searchParams.get('hl')!==target){url.searchParams.set('hl',target);frame.src=url.href}});
  select(attributeSelector).forEach(el=>{
-  if(el.closest('script,style,#assessmentName,.assessment-row-title,[data-no-translate],.report-user-text'))return;
+  if(el.closest('script,style'))return;
+  if(el.closest('#assessmentName,.assessment-row-title,[data-no-translate],.report-user-text')){
+   for(const name of attributes)if(el.hasAttribute(name)){
+    const value=el.getAttribute(name),display=plainHeh(value);
+    if(value!==display)el.setAttribute(name,display);
+   }
+   return;
+  }
   let states=attributeSources.get(el)||{};
   for(const name of attributes)if(el.hasAttribute(name)){
    const value=el.getAttribute(name);let state=states[name];if(!state||value!==state.last)state={source:canonical(value)};

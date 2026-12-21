@@ -40,7 +40,9 @@ function loadExternal(url){
 function weightingScripts(){
   return Promise.all([loadExternal('./weighting-catalog.js'),loadExternal('./weighting-policy.js'),
     loadExternal('./weighting-content.js?v=subcriteria-1'),loadExternal('./weighting-results.js'),
-    loadExternal('./weighting.js'),loadExternal('./weighting-consistency.js'),loadStyles('weighting')]);
+    loadExternal('./weighting.js'),loadExternal('./weighting-consistency.js'),loadExternal('./weighting-review.js'),
+    loadExternal('./weighting-board.js'),loadExternal('./weighting-agreement-engine.js'),
+    loadExternal('./weighting-agreement.js'),loadStyles('weighting')]);
 }
 function settingsScripts(drive){
  return Promise.all([
@@ -531,7 +533,9 @@ function render(keepPanel=null) {
         loadExport:()=>loadExternal('./weighting-export.js')
       });
     };
-    if (window.BAMCO_WEIGHTING && window.BAMCO_BAYES_RESULTS && window.BAMCO_WEIGHTING_CATALOG && window.BAMCO_WEIGHTING_COPY && window.BAMCO_WEIGHTING_POLICY) open();
+    if (window.BAMCO_WEIGHTING && window.BAMCO_BAYES_RESULTS && window.BAMCO_WEIGHTING_CATALOG && window.BAMCO_WEIGHTING_COPY && window.BAMCO_WEIGHTING_POLICY &&
+        window.BAMCO_WEIGHTING_CONSISTENCY && window.BAMCO_WEIGHTING_REVIEW && window.BAMCO_WEIGHTING_BOARD &&
+        window.BAMCO_AGREEMENT_ENGINE && window.BAMCO_WEIGHTING_AGREEMENT) open();
     else {
       host.textContent=tr('load');
       weightingScripts().then(open).catch(()=>{

@@ -7,7 +7,7 @@ require('../bayes-bwm.js');
   const w = new JSDOM('<main></main>', {url:'https://example.test/?view=weighting',runScripts:'outside-only'}).window;
   const d = w.document;
   w.scrollTo = () => {};
-  for (const file of ['weighting-policy.js','weighting-catalog.js','weighting-content.js','weighting-results.js','weighting-consistency.js','weighting.js']) w.eval(fs.readFileSync(file,'utf8'));
+  for (const file of ['weighting-policy.js','weighting-catalog.js','weighting-content.js','weighting-results.js','weighting-consistency.js','weighting-board.js','weighting-review.js','weighting-agreement-engine.js','weighting-agreement.js','weighting.js']) w.eval(fs.readFileSync(file,'utf8'));
   // Use the real solver on the synthetic forms, with short chains for UI coverage.
   let latest;
   w.Worker=class {
@@ -63,8 +63,7 @@ require('../bayes-bwm.js');
   const sprite = new w.DOMParser().parseFromString(fs.readFileSync('assets/weighting-sections.svg','utf8'),'image/svg+xml');
   assert(!sprite.querySelector('parsererror'));
   const artwork = selector=>[...d.querySelectorAll(selector)].map(card=>{
-    const image=card.querySelector('.gate-illustration img');
-    if(image){const url=new URL(image.src);assert.equal(url.pathname,'/assets/consistency-mascot.webp');assert.equal(url.searchParams.get('v'),'qa');assert.equal(image.alt,'');return 'consistency'}
+    assert(!card.querySelector('.gate-illustration img'));
     const ref=card.querySelector('.gate-illustration svg use').getAttribute('href');
     const url=new URL(ref,w.location.href),symbol=sprite.getElementById(url.hash.slice(1));
     assert.equal(url.pathname,'/assets/weighting-sections.svg');
@@ -73,8 +72,8 @@ require('../bayes-bwm.js');
     return symbol.id;
   });
   w.BAMCO_RELEASE={asset:file=>file+'?v=qa'};
-  mount();assert.equal(d.querySelectorAll('.bw-tile').length,3);
-  assert.deepEqual(artwork('.bw-tile'),['forms','results','consistency']);
+  mount();assert.equal(d.querySelectorAll('.bw-tile').length,4);
+  assert.deepEqual(artwork('.bw-tile'),['forms','results','consistency','agreement']);
   d.querySelectorAll('.bw-tile')[2].click();await wait();assert(d.querySelector('.bw-consistency .bw-status'));
   d.querySelector('.assessment-back-action').click();await wait();
   d.querySelector('.bw-tile').click();await wait();d.querySelector('.assessment-page-toolbar .bw-new-form').click();

@@ -4,7 +4,8 @@ const words = {
   hub:['وزن‌دهی','Weighting','权重设置'], forms:['پرسش‌نامه','Questionnaires','问卷'],
   results:['نتایج وزن‌دهی','Weighting results','权重结果'], back:['بازگشت','Back','返回'],
   consistency:['سازگاری نظرات خبرگان','Expert consistency','专家判断一致性'],
-  consistencyTile:['سازگاری خبرگان','Expert consistency','专家一致性'],
+  agreement:['توافق بین خبرگان','Expert agreement','专家共识'],
+  agreementAction:['مقایسه رتبه‌ها و وزن‌ها','Compare ranks and weights','比较排名与权重'],
   consistencyAction:['مدال‌ها و بررسی پاسخ‌ها','Medals and answer review','奖牌与答卷检查'],
   create:['ایجاد پرسش‌نامه','Create questionnaire','创建问卷'], save:['ذخیره','Save','保存'],
   saved:['ذخیره شد.','Saved.','已保存。'], retry:['تلاش مجدد','Retry','重试'],
@@ -154,18 +155,14 @@ function table(head,rows) {
 function overview() {
   header(tr('hub'),service.home);
   const grid=el('div',null,'gate-grid bw-tiles');
-  for(const page of ['forms','results','consistency']){
+  for(const page of ['forms','results','consistency','agreement']){
     const card=action('',()=>go(page),'gate-card bw-tile');
 
     const illustration=el('span',null,'gate-illustration');
     illustration.setAttribute('aria-hidden','true');
-    if(page==='consistency'){
-      const mascot=el('img',null,'bw-cute-icon');mascot.alt='';
-      mascot.src=window.BAMCO_RELEASE?.asset('./assets/consistency-mascot.webp')||'./assets/consistency-mascot.webp';
-      illustration.append(mascot);card.classList.add('bw-consistency-tile');
-    }else illustration.append(icon(page,'0 0 160 128'));
+    illustration.append(icon(page,'0 0 160 128'));
     card.setAttribute('aria-label',tr(page));
-    card.append(illustration,el('strong',tr(page==='consistency'?'consistencyTile':page)),el('span',tr(page+'Action'),'gate-cta'));
+    card.append(illustration,el('strong',tr(page)),el('span',tr(page+'Action'),'gate-cta'));
     grid.append(card);
   }
   host.append(grid);
@@ -557,6 +554,10 @@ function dossier(rec) {
       : text('پیش‌نویس بخش «'+title+'» ذخیره شد. برای محاسبه‌ی وزن‌ها، پاسخ‌های این بخش را کامل کنید.','Draft saved for “'+title+'”. Complete this section to calculate its weights.','已保存“'+title+'”的草稿。请完成此部分以计算权重。'));
   }
   savedSection=null;
+  const summary=el('div');
+  host.append(summary);
+  window.BAMCO_WEIGHTING_REVIEW?.summary({host:summary,rec,li,items,groupTitle,
+    open:(g,focusItems)=>go('e/'+id+'/g/'+g,false,{focusItems})});
   const mainState=mark(0,rec);
   const subCount=window.BAMCO_WEIGHTING_CATALOG.filter((_,i)=>mark(i+1,rec)==='done').length;
   const main=el('section',null,'assessment-list-section'),mainHeading=el('div',null,'assessment-list-heading');
@@ -579,10 +580,13 @@ function dossier(rec) {
 }
 function newForm(n){return {best:null,worst:null,bo:Array(n).fill(null),ow:Array(n).fill(null)}}
 function groupForm(rec,g) {
-  const parent='e/'+rec.id;
+  const context=history.state;
+  const fromReport=!service.guest&&['consistency','agreement'].includes(context?.report);
+  const parent=fromReport?context.report:'e/'+rec.id;
+  const returnToParent=(saved=false)=>go(parent,saved,fromReport?{scope:context.scope,reviewed:saved?g:null}:null);
   const names=items(g), base=rec.forms[g]||null;
   if(base&&!validDraft(base,names.length)){
-    header(groupTitle(g),()=>go(parent));
+    header(groupTitle(g),()=>returnToParent());
     reportStatus(host,text('پاسخ‌های ذخیره‌شده با فهرست فعلی شاخص‌ها هم‌خوانی ندارند. برای بررسی با مدیر سامانه تماس بگیرید.','Saved responses do not match the current criteria. Please contact the administrator.','已保存的答卷与当前指标列表不符，请联系管理员。'));
     return;
   }
@@ -594,12 +598,12 @@ function groupForm(rec,g) {
     status.replaceChildren();
     try{
       await rpc(g===0?'save':'save_subcriteria',{...auth(rec.id),group:g,form:data,previous:editingBase});
-      if(v===version&&host.isConnected){savedSection={id:rec.id,group:g};go(parent,true)}
+      if(v===version&&host.isConnected){if(!fromReport)savedSection={id:rec.id,group:g};returnToParent(true)}
     }
     catch(e){if(v===version&&host.isConnected){errorBox(status,e,e.code==='40001'?()=>{editing=null;draw()}:null);status.scrollIntoView?.({block:'center'})}}
     finally{save.disabled=false;form.inert=false}
   },'assessment-action assessment-create-action');
-  header(groupTitle(g),()=>go(parent),rec.readOnly?[]:[save]);
+  header(groupTitle(g),()=>returnToParent(),rec.readOnly?[]:[save]);
   const status=el('div');host.append(status,guide());
   if(rec.readOnly)reportStatus(status,text('پاسخ‌ها فقط برای مشاهده در دسترس هستند.','These responses are read-only.','此答卷仅供查看。'));
   const form=el('div');host.append(form);
@@ -626,7 +630,7 @@ function groupForm(rec,g) {
   form.append(head);
   const stage=el('section',null,'surface bw-card');const stageTitle=el('h2',tr(87));stageTitle.prepend(stamp('balance'));stage.append(stageTitle);form.append(stage);
   const choices=el('div',null,'bw-choices');stage.append(choices);
-  const comparisons=el('div');form.append(comparisons);
+  const reviewPanel=el('div'),comparisons=el('div');form.append(reviewPanel,comparisons);
   const selectors=[];
   function updateComparisons(){
     comparisons.replaceChildren();
@@ -677,6 +681,8 @@ function groupForm(rec,g) {
       selectors.push([key,i,r]);l.append(r,document.createTextNode(name));set.append(l);
     });choices.append(set);
   }syncAnchors();
+  window.BAMCO_WEIGHTING_REVIEW?.attach({host:reviewPanel,form,comparisons,data,names,li,
+    focusItems:Array.isArray(context?.focusItems)?context.focusItems:null,readOnly:rec.readOnly});
   if(!rec.readOnly){
     const endSave=action(tr('save'),()=>save.click(),'assessment-action assessment-create-action');
     const foot=el('div',null,'assessment-page-toolbar');foot.append(endSave);form.append(foot);
@@ -775,15 +781,41 @@ async function results(v){
   window.BAMCO_BAYES_RESULTS.mount(content,{rows,...chartOptions(),
     initial:model?.selection?.(policy),onCalculated:selection=>model?.remember?.(selection,policy?.revision)});
 }
-async function consistency(v){
-  header(tr('consistency'),()=>go(''),[action(text('به‌روزرسانی فهرست','Refresh respondents','刷新答卷列表'),()=>draw())]);
+let disposeAnalysis;
+async function analysis(v,report){
+  const toolbar=header(tr(report),()=>go(''),[action(text('به‌روزرسانی فهرست','Refresh respondents','刷新答卷列表'),()=>draw())]);
   const wait=reportStatus(host,tr('load'));
+  toolbar.classList.add('wb-toolbar');
   const [inputs,listed]=await Promise.all([rpc('bayes_inputs',credentials()),visibleForms()]);
   if(v!==version||!host.isConnected)return;
-  const rows=new Map(listed.map(row=>[row.id,{...row,forms:{}}]));
+  // Only entries in the questionnaire list may link back to its editor.
+  // The open RPC validates access again. Aggregated inputs confer no permissions.
+  const editable=new Set(listed.filter(row=>!row.readOnly&&!row.is_example).map(row=>row.id));
+  const rows=new Map(listed.map(row=>[row.id,{id:row.id,name:row.name,is_example:row.is_example,forms:{}}]));
   for(const row of inputs)rows.set(row.id,{...rows.get(row.id),...row});
-  wait.remove();const content=el('div');host.append(content);
-  window.BAMCO_WEIGHTING_CONSISTENCY.mount(content,{rows:[...rows.values()],...chartOptions()});
+  wait.remove();
+  const scope=history.state?.scope,reviewed=history.state?.reviewed;
+  if(Number.isInteger(reviewed)&&reviewed>=0&&reviewed<=groupCount()){
+    reportStatus(host,text('پاسخ‌های «'+groupTitle(reviewed)+'» ذخیره شد.','Saved · '+groupTitle(reviewed),'已保存 · '+groupTitle(reviewed)));
+    history.replaceState({scope},'',location.href);
+  }
+  const content=el('div');host.append(content);
+  const controller=report==='agreement'?window.BAMCO_WEIGHTING_AGREEMENT:window.BAMCO_WEIGHTING_CONSISTENCY;
+  const cleanup=controller.mount(content,{rows:[...rows.values()],...chartOptions(),initialScope:scope,
+    groupArt:key=>icon(typeof key==='number'?groupIcons[key]:key,'0 0 160 128'),
+    onScopeChange:key=>{if(v===version&&host.isConnected)history.replaceState({...history.state,scope:key},'',location.href)},
+    canReview:id=>editable.has(id),
+    review:(id,g,focusItems=[])=>{
+      if(v===version&&host.isConnected&&editable.has(id))go('e/'+id+'/g/'+g,false,{report,scope:history.state?.scope,focusItems});
+    }
+  });
+  if(typeof cleanup==='function'){
+    // Also stop workers if the outer portal replaces the whole workspace.
+    const watch=new MutationObserver(()=>{if(!content.isConnected)stop()});
+    const stop=()=>{watch.disconnect();cleanup();if(disposeAnalysis===stop)disposeAnalysis=null};
+    watch.observe(document.body,{childList:true,subtree:true});
+    disposeAnalysis=stop;
+  }
 }
 function consume(route) {
   const [kind,id,key,manager]=route.split('/');
@@ -795,6 +827,7 @@ function consume(route) {
   activeRoute=null;history.replaceState(null,'',link(next));return next;
 }
 async function draw(){
+  disposeAnalysis?.();
   const v=++version;
   try{
     let route,access;
@@ -815,7 +848,7 @@ async function draw(){
     if(route==='forms')return service.guest?guestHome(access.id):await listForms(v);
     if(route==='new')return profileUI(null);
     if(route==='results')return await results(v);
-    if(route==='consistency')return await consistency(v);
+    if(route==='consistency'||route==='agreement')return await analysis(v,route);
     if(route==='classic'||route==='sample')return go('results',true);
     const [kind,id,section,index]=route.split('/');
     if(kind!=='e'||!uuid.test(id))return go('',true);
@@ -833,9 +866,10 @@ async function draw(){
     else if(section==='g'&&/^(?:0|[1-9]\d*)$/.test(index)&&+index<=groupCount())groupForm(rec,+index);
     else if(section==='sub'||section==='g')return go('e/'+id,true);
     else dossier(rec);
-  }catch(e){if(v===version&&host.isConnected){header(tr(activeRoute==='results'?'results':'forms'),()=>go(service.guest?'forms':''));errorBox(host,e,()=>{editing=null;draw()})}}
+  }catch(e){if(v===version&&host.isConnected){header(tr(['results','agreement','consistency'].includes(activeRoute)?activeRoute:'forms'),()=>go(service.guest?'forms':''));errorBox(host,e,()=>{editing=null;draw()})}}
 }
 window.BAMCO_WEIGHTING={mount(container,options){
+  disposeAnalysis?.();
   host=container;service=options;language=options.language;li=['fa','en','zh'].indexOf(language);
   try{
     const account=window.BAMCO_PORTAL?.user;

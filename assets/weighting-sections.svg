@@ -24,14 +24,38 @@
       <path d="M-5 2q5 7 10 0" fill="none" stroke="#2c455d" stroke-width="2.8" stroke-linecap="round"/>
     </g>
   </defs>
-  <!-- Questionnaires: a ring-bound survey with a two-tone pencil. -->
-  <symbol id="consistency" viewBox="0 0 160 128" fill="none">
-    <rect x="26" y="17" width="108" height="94" rx="24" fill="#E7F2ED"/>
-    <path d="M80 31v58M48 45h64M51 45 37 74h28L51 45ZM109 45 95 74h28l-14-29Z" stroke="#28745B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M62 93h36" stroke="#28745B" stroke-width="5" stroke-linecap="round"/>
-    <circle cx="117" cy="96" r="18" fill="#F5CD83"/>
-    <path d="m109 96 5 5 10-12" stroke="#664C24" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Matching symbols for the two diagnostic views. -->
+  <symbol id="consistency" viewBox="0 0 160 128" fill="none" stroke="none">
+    <use xlink:href="#glow" color="#e79c36"/>
+    <g stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M56 31H24q1 32 35 33M104 31h32q-1 32-35 33" stroke="#be7b29" stroke-width="11"/>
+      <path d="M56 31H24q1 32 35 33M104 31h32q-1 32-35 33" stroke="#ffd774" stroke-width="5.6"/>
+      <path d="M72 71q4 21-11 24v4h38v-4Q84 92 88 71" fill="#ffcc5e" stroke="#bd7828"/>
+      <path d="M42 25h76l-4 23q-6 33-34 33T46 48Z" fill="#ffcf60" stroke="#bd7828"/>
+      <path d="M48 29h61q-3 40-30 47-28-3-31-47" fill="#ffdf81" stroke="none"/>
+      <rect x="38" y="16" width="84" height="13" rx="6.5" fill="#ffe49d" stroke="#bd7828"/>
+      <path d="M48 21h41m-36 15 2 9" stroke="#fff9de" stroke-width="4"/>
+      <use xlink:href="#smile" transform="translate(80 52) scale(1.02 1.06)"/>
+      <rect x="53" y="95" width="54" height="15" rx="5" fill="#9e8dd5" stroke="#65558a"/>
+      <rect x="45" y="106" width="70" height="8" rx="4" fill="#dccdfc" stroke="#75629e"/>
+      <rect x="67" y="96" width="26" height="9.5" rx="2.5" fill="#ffe087" stroke="#c58b3d" stroke-width="2.3"/>
+      <path d="m125 73 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#a8e1cf" stroke="#49a493" stroke-width="2.2"/>
+    </g>
   </symbol>
+  <symbol id="agreement" viewBox="0 0 160 128" fill="none" stroke="none">
+    <use xlink:href="#glow" color="#5bbba6"/>
+    <g stroke-width="3.1" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M78 20h40q18 0 18 18v17q0 12-10 15l4 14-22-12H78q-17 0-17-17V37q0-17 17-17Z" fill="#c6b8f1" stroke="#8a73b5"/>
+      <path d="M84 26h31q12 0 13 9" stroke="#ede7ff" stroke-width="4"/>
+      <use xlink:href="#smile" transform="translate(106 47) scale(.8)"/>
+      <path d="M42 39h38q20 0 20 20v16q0 18-19 18H53l-22 13 5-15Q22 88 22 75V59q0-20 20-20Z" fill="#9be3d3" stroke="#409c8a"/>
+      <path d="M30 59q1-12 15-12h15" stroke="#eafff8" stroke-width="4"/>
+      <use xlink:href="#smile" transform="translate(61 66)"/>
+      <circle cx="103" cy="90" r="22.5" fill="#ffe299" stroke="#c68e3e"/>
+      <path d="m92 90 8 8 14-17" stroke="#9e6d2c" stroke-width="5.4"/>
+    </g>
+  </symbol>
+  <!-- Questionnaires: a ring-bound survey with a two-tone pencil. -->
   <symbol id="forms" viewBox="0 0 160 128" fill="none" stroke="none">
     <use xlink:href="#glow" color="#699ed7"/>
     <g stroke-linejoin="round" stroke-linecap="round" stroke-width="3.3">

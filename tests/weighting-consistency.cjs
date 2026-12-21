@@ -3,7 +3,7 @@ const w=new JSDOM('<main></main>',{url:'https://example.test',runScripts:'outsid
 w.HTMLElement.prototype.scrollIntoView=()=>{};
 w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
 w.HTMLDialogElement.prototype.close=function(){this.open=false};
-for(const name of ['weighting-results','weighting-consistency'])w.eval(fs.readFileSync(name+'.js','utf8'));
+for(const name of ['weighting-results','weighting-board','weighting-consistency'])w.eval(fs.readFileSync(name+'.js','utf8'));
 const {analyze,rankExperts,mount}=w.BAMCO_WEIGHTING_CONSISTENCY;
 const form=(bo,ow)=>({best:0,worst:bo.length-1,bo,ow});
 const paper=analyze(form([1,2,4,3,8],[8,4,4,2,1]),5);
@@ -35,13 +35,13 @@ assert.equal(normalized.orderRate,(large.order.length/10+outside.order.length/3)
 const rows=[{id:'one',name:'<img src=x onerror=alert(1)>',forms:{0:perfect,1:form([1,9,4],[4,2,1])}},{id:'empty',name:'Empty',forms:{}}],before=JSON.stringify(rows);
 for(const li of [0,1,2]){
  mount(d.querySelector('main'),{rows,li,groupTitle:g=>'Group '+g,items:g=>['One','Two','Three']});
- assert(!d.querySelector('img[src="x"],[onerror]'));assert(d.querySelector('.cc-hero-mascot'));assert.equal(d.querySelectorAll('select').length,3);assert.equal(d.querySelector('[data-consistency-group]').options.length,4);
+ assert(!d.querySelector('img[src="x"],[onerror]'));assert.equal(d.querySelectorAll('.wb-rail .wb-link').length,6);assert.equal(d.querySelectorAll('.wb-figure').length,3);assert.equal(d.querySelectorAll('select').length,2);assert.equal(d.querySelector('[data-consistency-group]').options.length,4);
  assert(!d.querySelector('.cc-dialog').open);assert(!d.querySelector('.bw-ranking .bw-table'),'overview uses readable people rows instead of a technical table');
  assert.equal(d.querySelectorAll('.bw-medal-card').length,3);assert(d.querySelector('.bw-ranking .bw-status'),'no overall medals for incomplete questionnaires');
  d.querySelector('[data-rank-scope="main"]').click();assert(d.querySelector('[data-medal="gold"] .bw-medal-name').textContent.includes('<img'));
  assert.equal(d.querySelector('[data-rank-scope="main"]').getAttribute('aria-pressed'),'true');
- d.querySelector('[data-rank-scope="sub"]').click();assert(!d.querySelector('.bw-ranking-group').hidden);
- const rankGroup=d.querySelector('[data-rank-group]');rankGroup.value='1';rankGroup.dispatchEvent(new w.Event('change'));assert(!d.querySelector('.bw-ranking .bw-status'));
+ d.querySelector('[data-rank-scope="sub"]').click();assert.equal(d.querySelector('[data-rank-scope=sub]').getAttribute('aria-pressed'),'true');
+ d.querySelector('[data-rank-scope=\"1\"]').click();assert(!d.querySelector('.bw-ranking .bw-status'));
  assert(d.querySelector('.cc-state[data-tone="peach"]'),'a relative winner with errors is still marked for review');
  d.querySelector('[data-medal="gold"] .cc-why').click();assert(d.querySelector('.cc-dialog').open);assert.equal(d.querySelector('[data-consistency-group]').value,'1');
  assert(!d.querySelector('.cc-numbers').open,'comparison numbers are available on demand');

@@ -237,6 +237,31 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     assert.equal(saves.length,0);
   }finally{reopened.close()}
 
+  // Retrieving saved work must not depend on the current interface language.
+  const languageCopy=structuredClone(first);
+  const known=settings(languageCopy).alignmentReviews;
+  const key=Object.keys(known)[0];
+  known[key.replace(':fa:',':en:')]=known[key];delete known[key];
+  const localized=await open({snapshot:languageCopy});
+  try{
+    await until(()=>localized.find(finding));
+    assert(localized.find(exportReview));
+    localized.tab('technical');localized.tab('alignment');
+    assert(localized.find(finding),'Render the verified result before the prompt reload finishes');
+    assert.equal(localized.calls.length,0);
+  }finally{localized.close()}
+
+  const background=await open();
+  try{
+    await until(()=>background.find(run)&&!background.find(run).disabled);
+    background.find(run).click();await until(()=>background.calls.length===1);
+    background.tab('technical');
+    background.respond();await until(()=>background.saves.length===1);
+    assert(settings(background.saves[0]).alignmentReviews);
+    background.tab('alignment');await until(()=>background.find(finding));
+    assert.equal(background.calls.length,1);
+  }finally{background.close()}
+
   // Claims stay compact until opened; each evidence heading remains linked and readable.
   const longer=structuredClone(first);
   const report=Object.values(settings(longer).alignmentReviews)[0].report;
@@ -270,7 +295,10 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
   const edited=await open({snapshot:first,opinions:[{...entry,body:'نظر ویرایش شده'}]});
   try{
     await until(()=>edited.find(run)&&!edited.find(run).disabled);
-    assert(!edited.find('.ea-results'),'Edited opinion must not inherit the previous result');
+    assert(edited.find('.ea-results'),'Keep the last verified result after an edit');
+    assert(edited.find('.ea-stale').textContent.includes('متن قبلی'));
+    assert(edited.find(finding).textContent.includes(opinion));
+    assert(!edited.find('[data-proposal-approve]'));
     assert.equal(edited.calls.length,0);
     assert.equal(edited.saves.length,0);
   }finally{edited.close()}
@@ -438,12 +466,16 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
    const q=s=>proposed.find(s);
    q(run).click();await until(()=>proposed.calls.length);proposed.respond();await until(()=>q('[data-proposal-approve]'));
    q('[data-alignment-pane="questions"]').click();
-   assert(q('.ea-proposal-head .ea-road-tags [data-road=urban] svg'));assert(q('.ea-day-choice [data-road=mountain] svg'));
-   assert(!q('[data-proposal-day="3"]'));assert(!q('.ea-question-info'));assert(q('.ea-bank-preview').textContent.includes(draft.measure));
+   assert(q('.ea-new-proposal .qb-condition-roads [data-road=urban] svg'));assert(q('.ea-day-choice [data-road=mountain] svg'));
+   assert(!q('[data-proposal-day="3"]'));assert(!q('.ea-question-info'));assert(q('.ea-new-proposal .qb-question').textContent.includes(draft.measure));
+   assert(q('.qb-preview .qb-profile').textContent.includes(draft.profile));assert(q('.qb-preview .qb-proposed'));
+   assert(!q('.qb-preview button'));assert(!q('.ea-new-proposal').closest('details'));
+   assert(!q('.qb-preview .qb-condition-days dd').textContent.includes('۲'));
    assert(!q('[data-proposal-day="2"]').checked);assert(q('[data-proposal-approve]').disabled);
    assert.equal(proposed.approvals.length,0);
    if(process.env.BAMCO_DRAFT_PREVIEW)fs.writeFileSync(process.env.BAMCO_DRAFT_PREVIEW,q('.ea-proposals').outerHTML);
-   q('[data-proposal-day="2"]').click();q('[data-proposal-approve]').click();
+   q('[data-proposal-day="2"]').click();
+   assert(q('.qb-preview .qb-condition-days dd').textContent.includes('۲'));q('[data-proposal-approve]').click();
    await until(()=>proposed.approvals.length===1);
    const request=proposed.approvals[0];assert.deepEqual(request.days,[2]);assert.deepEqual(request.newQuestion,draft);
    assert(!request.comment&&!request.score);assert.equal(request.confirmed,true);

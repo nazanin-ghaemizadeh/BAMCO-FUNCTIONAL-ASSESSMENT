@@ -40,6 +40,40 @@ async function until(condition) {
   assert.doesNotMatch(bank.frequency({...moving,stationary:true},2),/حین/);
   assert.equal(bank.frequency({...original,scope:['supplementary']},5),'');
   assert.equal(bank.frequency(original,100).match(/٪/g).length,100);
+  // The pending question is a real bank card, even before the bank is mounted.
+  const proposal = {...original, id:undefined, approved:true, name:'آزمون جدید <iframe>', routeIds:['urban','mountain'],
+    stationary:false, days:[], loadConditions:['بار کامل'], profile:'مسیر آزمون', measure:'سنجش <script>'};
+  const before = structuredClone(proposal), beforeCount = w.BAMCO_DATA.tests.length;
+  const preview=bank.preview(proposal);
+  assert(preview.matches('.qb-bank.qb-preview'));
+  assert.equal(preview.dir,'rtl');
+  assert(!preview.querySelector('button,input,textarea,details,script,iframe,[hidden],[data-question]'));
+  assert.equal(preview.querySelector('h2').textContent,proposal.name);
+  assert.equal(preview.querySelector('.qb-proposed').textContent,'سؤال جدید');
+  assert.equal(preview.querySelector('.qb-review').dataset.review,'pending');
+  assert.equal(preview.querySelector('.qb-chip-alignment').textContent,'فقط با تخصیص به پرونده');
+  assert.equal(preview.querySelector('.qb-chip-drive').textContent,'قابلیت رانندگی');
+  assert.equal(preview.querySelectorAll('.qb-chip').length,2);
+  assert.deepEqual([...preview.querySelectorAll('.qb-taxonomy span')].map(e=>e.textContent),[proposal.cat,proposal.sub]);
+  assert.equal(preview.querySelector('.qb-profile p').textContent,proposal.profile);
+  assert.equal(preview.querySelector('.qb-measure p').textContent,proposal.measure);
+  const road = preview.querySelector('.qb-condition-roads dd');
+  assert.equal(road.textContent,'شهریکوهستانی');
+  assert.equal(preview.querySelector('.qb-condition-loads dd').textContent,'بار کامل');
+  assert.equal(preview.querySelector('.qb-condition-freq dd').textContent,'نامرتبط');
+  const previewDays = () => preview.querySelector('.qb-condition-days dd');
+  assert.equal(previewDays().textContent,'انتخاب نشده');
+  preview.updateDays(new Set([15,4]));
+  assert.deepEqual([...previewDays().querySelectorAll('bdi')].map(n=>n.textContent),['۴','۱۵']);
+  assert.equal(preview.querySelector('.qb-condition-roads dd'),road);
+  preview.updateDays([]); assert.equal(previewDays().textContent,'انتخاب نشده');
+  assert.deepEqual(proposal,before);
+  assert.equal(w.BAMCO_DATA.tests.length,beforeCount);
+  assert.equal(writes,0);
+  const english=bank.preview({...proposal,days:[4]},{language:'en'});
+  assert.equal(english.dir,'ltr');
+  assert.equal(english.querySelector('.qb-proposed').textContent,'New question');
+  assert.equal(english.querySelector('.qb-condition-days dd').textContent,'4');
   let download;
   w.BAMCO_QUESTION_EXPORT = {download:async (tests, options)=>{ download = {tests, options}; }};
   const host = d.createElement('section'); d.body.append(host);
@@ -79,6 +113,11 @@ async function until(condition) {
   const reset = () => host.querySelector('[data-qb-action=clearFilters]').click();
   const first = host.querySelector('.qb-question');
   assert(!first.querySelector('details'));
+  for(const name of ['body','gear','cls','power','vehicleDrive']){
+    const selector='.qb-condition-'+name;
+    assert.equal(preview.querySelector(selector).outerHTML,first.querySelector(selector).outerHTML);
+  }
+  assert.equal(preview.querySelector('.qb-question').style.getPropertyValue('--qb-accent'),first.style.getPropertyValue('--qb-accent'));
   for (const card of host.querySelectorAll('.qb-question')) {
     const {id,sourceId} = w.BAMCO_DATA.tests.find(test=>test.id===card.dataset.question);
     assert(!card.textContent.includes(id) && !card.textContent.includes(sourceId),'Keep internal codes off the card');

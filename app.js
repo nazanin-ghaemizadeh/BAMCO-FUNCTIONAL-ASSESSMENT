@@ -92,6 +92,22 @@ function edit(group,key,value){
   save();
  }
 }
+// A completed analysis belongs to the case, not to the current form's draft.
+// Only submit the review and the committed snapshot. Never submit edits on a
+// different form if an analysis finishes in the background.
+async function saveAnalysis(generation,key,entry){
+ if(generation!==caseGeneration||readOnly||!cloudSave||!hasPermission('results'))return false;
+ const id='results:general';
+ const withReview=(old={})=>({...old,...(key?
+  {alignmentReviews:{...old.alignmentReviews,[key]:entry}}:{technicalReview:entry}),
+  history:[...(old.history||[]),{at:entry.at,action:'reportChange'}].slice(-300)});
+ state.missions={...state.missions,[id]:withReview(state.missions[id])};
+ if(draft?.missions[id])draft.missions[id]=withReview(draft.missions[id]);
+ const submitted=snapshot();
+ // The ordinary workspace queue retains a failed save for retry. Keep the
+ // result visible in this case until the write succeeds or the case closes.
+ return window.BAMCO_CASES?.saveNow?window.BAMCO_CASES.saveNow(submitted):save(submitted);
+}
 async function saveDraft(){
  const page=draft;
  if(!page||readOnly)return false;
@@ -1832,7 +1848,7 @@ window.BAMCO_ASSESSMENT={
     if(draft&&submitted){
       const staged={...submitted};
       for(const group of ['records','missions'])staged[group]={...submitted[group],...draft[group]};
-      const rebased=window.BAMCO_RECONCILE(submitted,staged,data).snapshot;
+      const rebased=window.BAMCO_RECONCILE(submitted,staged,data,false,window.BAMCO_CASES?.current?.()?.id).snapshot;
       for(const group of ['records','missions']){
         for(const key of Object.keys(draft[group])){
           const next=rebased[group]?.[key];
@@ -1861,7 +1877,7 @@ window.BAMCO_ASSESSMENT={
       if(replacement){replacement.focus({preventScroll:true});replacement.setSelectionRange(...cursor)}
     }
   },
-  saveNow:save,saveDraft,saveLiveScore,editSession(){return draft},hasPendingImages(){return currentPictures().size>0},trackPicture,async waitForImages(){const pictures=currentPictures();while(pictures.size)await Promise.all([...pictures])},
+  saveNow:save,saveDraft,saveLiveScore,saveAnalysis,caseSession(){return caseGeneration},editSession(){return draft},hasPendingImages(){return currentPictures().size>0},trackPicture,async waitForImages(){const pictures=currentPictures();while(pictures.size)await Promise.all([...pictures])},
   openDashboard(mode){if(Object.hasOwn(modes,mode))changeTab(mode+'Dashboard');else if(hasPermission('results')){dashboardModule=null;state.tab='results';dayScreen='days';render()}},
   navigateModule(mode){if(Object.hasOwn(modes,mode))changeTab(mode+'Menu')},reportMode(){return dashboardModule},
   dayContext,scoreContext,progressAppearance,

@@ -885,7 +885,7 @@ async function flush(decision) {
         syncState='unavailable';return;
       }
       const submitted=pending;
-      const merged=window.BAMCO_RECONCILE(row.snapshot||{},submitted,server.snapshot,decision?.choice==='theirs');
+      const merged=window.BAMCO_RECONCILE(row.snapshot||{},submitted,server.snapshot,decision?.choice==='theirs',row.id);
       if(merged.conflicts.length){
         const approved=decision?.choice && decision.row===row && decision.revision===server.revision &&
           JSON.stringify(decision.conflicts)===JSON.stringify(merged.conflicts);

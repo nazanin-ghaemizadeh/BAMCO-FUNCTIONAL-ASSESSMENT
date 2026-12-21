@@ -25,6 +25,8 @@
   }
   const words = {
     title: ['بانک سؤالات', 'Question bank', '题库'], back: ['بازگشت', 'Back', '返回'],
+    proposed: ['سؤال جدید', 'New question', '新问题'],
+    unselected: ['انتخاب نشده', 'None selected', '未选择'],
     create: ['تعریف سؤال / آزمون', 'Add question / test', '新增问题 / 测试'],
     edit: ['ویرایش', 'Edit', '编辑'], save: ['ذخیره تغییرات', 'Save changes', '保存更改'],
     cancel: ['انصراف', 'Cancel', '取消'], close: ['بستن', 'Close', '关闭'], search: ['جست‌وجو در همه مشخصات', 'Search all fields', '搜索全部字段'],
@@ -218,17 +220,13 @@
       days: test.days || [], routeIds: test.routeIds || [], stationary: Boolean(test.stationary)};
   }
 
-  function mount(host, {language = 'fa', home, driveDays = database.driveDays, phaseCount = 4}) {
+  // The bank and the assessment review share the same question layout and labels.
+  // Only the bank view wires editing and review actions.
+  const missing = '__unspecified__';
+  function cardRenderer(language, phaseCount) {
     const languageIndex = ['fa','en','zh'].indexOf(language);
     const text = key => (words[key] || routeNames[key] || [key])[languageIndex] || key;
     const number = value => Number(value).toLocaleString(language === 'fa' ? 'fa-IR' : language);
-    const filterKeys = ['category','sub','state','review','placement','days','roads','loads','freq',...vehicleFields];
-    const filters = Object.fromEntries(['query',...filterKeys].map(key => [key, '']));
-    const missing = '__unspecified__';
-    const searchIndex = new WeakMap();
-    let filteredTests = [], exporting = false;
-    let page = 0;
-    host.classList.add('question-bank','qb-bank');
     const element = (tag, value, className) => {
       const node = document.createElement(tag);
       if (value) node.textContent = value;
@@ -255,6 +253,121 @@
       for (const d of strokes) { const path = document.createElementNS(svg.namespaceURI, 'path'); path.setAttribute('d', d); svg.append(path); }
       return svg;
     };
+    const local = value => window.BAMCO_I18N?.text(value) || value;
+    function caption(key, value, compact = false) {
+      if (value === missing) return text(key === 'freq' ? 'notApplicable' : 'unspecified');
+      if (englishVehicle(key)) return captions[value]?.[1] || value;
+      if (key === 'roads') return text(value);
+      if (key === 'days') return text('day') + ' ' + number(value);
+      if (key === 'freq') return compact ? text(value) : frequencyLabel(value,phaseCount,language);
+      return captions[value]?.[languageIndex] || local(value);
+    }
+    const fieldValues = (test,key) => {
+      if (key === 'category') return [test.cat];
+      if (key === 'state') return [test.active ? 'active' : 'inactive'];
+      if (key === 'review') return [test.approved ? 'approved' : 'pending'];
+      if (key === 'placement') return test.alignmentOnly ? ['drive'] : ['comprehensive',...test.scope];
+      if (key === 'loads') return test.loadConditions;
+      if (key === 'roads') return roads(test);
+      if (key === 'days') return test.days.map(String);
+      if (key === 'freq') {
+        const mode = frequencyMode(test);
+        return mode ? [mode] : [];
+      }
+      if (vehicleFields.includes(key)) return test.vehicle[vehicleKey(key)];
+      return test[key] == null || test[key] === '' ? [] : [String(test[key])];
+    };
+    function condition(test,key,draft=false) {
+      const fact = element('div','','qb-condition qb-condition-'+key);
+      const values = fieldValues(test,key);
+      const value = element('dd');
+      if (englishVehicle(key) && values.length) { value.dataset.noTranslate='';value.classList.add('qb-english-values'); }
+      if (!values.length) value.classList.add('qb-missing');
+      if (key === 'days' && values.length) value.classList.add('qb-day-list');
+      for (const item of values.length ? values : [missing]) {
+        const label = draft && key === 'days' && item === missing ? text('unselected') : caption(key,item);
+        const chip = element('bdi',key==='days' && item!==missing ? number(item) : label);
+        if (key === 'body' && Object.hasOwn(bodyProfiles,item)) chip.prepend(icon('body',item));
+        if (key === 'days' && item!==missing) chip.setAttribute('aria-label',label);
+        value.append(chip);
+      }
+      fact.append(element('dt',text(key==='days'?'driveDay':key)),value);
+      return fact;
+    }
+
+    function questionCard(test,{editable=false,draft=false}={}) {
+      const card = element('article', '', 'qb-question'); if (!draft) card.dataset.question = test.id;
+      const theme = criterionTheme(test.cat);
+      card.style.setProperty('--qb-accent','#'+theme.ink);
+      card.style.setProperty('--qb-tint','#'+theme.tint);
+      const intro = element('div', '', 'qb-card-intro');
+      const heading = element('div', '', 'qb-question-heading');
+      const category = element('div', '', 'qb-taxonomy');
+      category.append(element('span',test.cat),element('span',test.sub));
+      const enabled = draft
+        ? element('span',text('proposed'),'qb-badge qb-proposed')
+        : element('span',text(test.active ? 'active' : 'inactive'),'qb-badge'+(test.active ? '' : ' inactive'));
+      const review = element(editable?'button':'span',text(test.approved?'approved':'pending'),'qb-review');
+      review.dataset.review = test.approved?'approved':'pending';
+      review.prepend(icon(review.dataset.review));
+      heading.append(category,enabled,review);
+      intro.append(heading,element('h2',test.name));
+      const placements = element('div','','qb-placement');
+      if (test.alignmentOnly) placements.append(element('span',text('alignmentOnly'),'qb-chip qb-chip-alignment'));
+      for (const key of fieldValues(test,'placement')) placements.append(element('span',text(key),'qb-chip qb-chip-'+key));
+      intro.append(placements);
+      card.append(intro);
+      const details = element('div','','qb-test-details');
+      const content = element('div','','qb-detail-content');
+      for (const [field,symbol] of [['profile','procedure'],['measure','measure']]) {
+        const group = element('section','','qb-'+field);
+        const title = element('h3');
+        title.append(icon(symbol),element('span',text(field)));
+        group.append(title,element('p',test[field]||text('unspecified')));
+        content.append(group);
+      }
+      const facts = element('div','','qb-conditions');
+      for (const [section, keys] of [
+        ['vehicles',['body','gear','cls','power','vehicleDrive']],
+        ['conditions',['loads','roads','freq','days']]
+      ]) {
+        const group = element('section','','qb-specs');
+        const title = element('h3');
+        title.append(icon(section), element('span',text(section)));
+        const list = element('dl');
+        for (const key of keys) list.append(condition(test,key,draft));
+        group.append(title,list);
+        facts.append(group);
+      }
+      details.append(content,facts); card.append(details);
+      return {card, review, intro};
+    }
+    return {element, text, number, icon, local, caption, fieldValues, condition, questionCard};
+  }
+
+  function preview(test, {language='fa'}={}) {
+    const {element, condition, questionCard} = cardRenderer(language);
+    const draft = complete({...test, approved:false, alignmentOnly:true, scope:['drive']});
+    const wrapper = element('div','','qb-bank qb-preview');
+    wrapper.dir = language === 'fa' ? 'rtl' : 'ltr';
+    const {card} = questionCard(draft,{draft:true});
+    wrapper.append(card);
+    // Refresh only the calendar chips to preserve the rest of the proposal and its scroll position.
+    wrapper.updateDays = days => {
+      const selected = [...new Set(days)].sort((a,b)=>a-b);
+      card.querySelector('.qb-condition-days').replaceWith(condition({...draft,days:selected},'days',true));
+    };
+    return wrapper;
+  }
+
+  function mount(host, {language = 'fa', home, driveDays = database.driveDays, phaseCount = 4}) {
+    const {element, text, number, icon, local, caption, fieldValues, questionCard} = cardRenderer(language,phaseCount);
+    const filterKeys = ['category','sub','state','review','placement','days','roads','loads','freq',...vehicleFields];
+    const filters = Object.fromEntries(['query',...filterKeys].map(key => [key, '']));
+    const searchIndex = new WeakMap();
+    let filteredTests = [], exporting = false;
+    let page = 0;
+    host.classList.add('question-bank','qb-bank');
     const button = (label, action, primary = false) => {
       const node = element('button', text(label), 'assessment-action' + (primary ? ' qb-primary' : ''));
       node.type = 'button'; node.onclick = action; node.dataset.qbAction = label;
@@ -308,30 +421,6 @@
       .replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
       .replace(/٪/g,'%').replace(/٫/g,'.')
       .replace(/[\s\u200c]+/g,' ').trim();
-    const local = value => window.BAMCO_I18N?.text(value) || value;
-    function caption(key, value, compact = false) {
-      if (value === missing) return text(key === 'freq' ? 'notApplicable' : 'unspecified');
-      if (englishVehicle(key)) return captions[value]?.[1] || value;
-      if (key === 'roads') return text(value);
-      if (key === 'days') return text('day') + ' ' + number(value);
-      if (key === 'freq') return compact ? text(value) : frequencyLabel(value,phaseCount,language);
-      return captions[value]?.[languageIndex] || local(value);
-    }
-    const fieldValues = (test,key) => {
-      if (key === 'category') return [test.cat];
-      if (key === 'state') return [test.active ? 'active' : 'inactive'];
-      if (key === 'review') return [test.approved ? 'approved' : 'pending'];
-      if (key === 'placement') return test.alignmentOnly ? ['drive'] : ['comprehensive',...test.scope];
-      if (key === 'loads') return test.loadConditions;
-      if (key === 'roads') return roads(test);
-      if (key === 'days') return test.days.map(String);
-      if (key === 'freq') {
-        const mode = frequencyMode(test);
-        return mode ? [mode] : [];
-      }
-      if (vehicleFields.includes(key)) return test.vehicle[vehicleKey(key)];
-      return test[key] == null || test[key] === '' ? [] : [String(test[key])];
-    };
     const catalog = new WeakMap();
     function currentTests() {
       return database.tests.map(test=>{
@@ -389,24 +478,6 @@
       }
       return searchIndex.get(test);
     }
-    function condition(test,key) {
-      const fact = element('div','','qb-condition qb-condition-'+key);
-      const values = fieldValues(test,key);
-      const value = element('dd');
-      if (englishVehicle(key) && values.length) { value.dataset.noTranslate='';value.classList.add('qb-english-values'); }
-      if (!values.length) value.classList.add('qb-missing');
-      if (key === 'days' && values.length) value.classList.add('qb-day-list');
-      for (const item of values.length ? values : [missing]) {
-        const label = caption(key,item);
-        const chip = element('bdi',key==='days' && item!==missing ? number(item) : label);
-        if (key === 'body' && Object.hasOwn(bodyProfiles,item)) chip.prepend(icon('body',item));
-        if (key === 'days' && item!==missing) chip.setAttribute('aria-label',label);
-        value.append(chip);
-      }
-      fact.append(element('dt',text(key==='days'?'driveDay':key)),value);
-      return fact;
-    }
-
     function renderResults() {
       const query = normalize(filters.query);
       const activeFilters = filterKeys.filter(key=>filters[key]);
@@ -433,19 +504,9 @@
       const cards = element('div', '', 'qb-card-grid'); results.append(cards);
       if (!filteredTests.length) results.append(element('p', text('empty')));
       for (const test of filteredTests.slice(page * 12, (page + 1) * 12)) {
-        const card = element('article', '', 'qb-question'); card.dataset.question = test.id;
-        const theme = criterionTheme(test.cat);
-        card.style.setProperty('--qb-accent','#'+theme.ink);
-        card.style.setProperty('--qb-tint','#'+theme.tint);
         const revision = revisions.get(test.id)?.revision || 0;
-        const intro = element('div', '', 'qb-card-intro');
-        const heading = element('div', '', 'qb-question-heading');
-        const category = element('div', '', 'qb-taxonomy');
-        category.append(element('span',test.cat),element('span',test.sub));
-        const enabled = element('span',text(test.active ? 'active' : 'inactive'),'qb-badge'+(test.active ? '' : ' inactive'));
-        const review = element(canEdit()?'button':'span',text(test.approved?'approved':'pending'),'qb-review');
-        review.dataset.review = test.approved?'approved':'pending';
-        review.prepend(icon(review.dataset.review));
+        const editable = canEdit();
+        const {card, review, intro} = questionCard(test,{editable});
         const actions = element('div','','qb-actions');
         const errorMessage = element('p','','qb-inline-error');
         errorMessage.setAttribute('role','alert');
@@ -473,7 +534,7 @@
             }
           }
         };
-        if (canEdit()) {
+        if (editable) {
           review.type = 'button'; review.dataset.qbAction = 'review';
           review.title = text(test.approved?'revoke':'approve');
           review.setAttribute('aria-label',review.title+' · '+local(test.name));
@@ -483,37 +544,8 @@
           const toggle = button(test.active?'disable':'enable',()=>update(toggle,{active:!test.active}));
           toggle.prepend(icon(test.active?'disable':'enable')); actions.append(editButton,toggle);
         }
-        heading.append(category,enabled,review);
-        intro.append(heading,element('h2',test.name));
-        const placements = element('div','','qb-placement');
-        if (test.alignmentOnly) placements.append(element('span',text('alignmentOnly'),'qb-chip qb-chip-alignment'));
-        for (const key of fieldValues(test,'placement')) placements.append(element('span',text(key),'qb-chip qb-chip-'+key));
-        intro.append(placements);
-        if (canEdit()) intro.append(actions);
-        card.append(intro,errorMessage);
-        const details = element('div','','qb-test-details');
-        const content = element('div','','qb-detail-content');
-        for (const [field,symbol] of [['profile','procedure'],['measure','measure']]) {
-          const group = element('section','','qb-'+field);
-          const title = element('h3');
-          title.append(icon(symbol),element('span',text(field)));
-          group.append(title,element('p',test[field]||text('unspecified')));
-          content.append(group);
-        }
-        const facts = element('div','','qb-conditions');
-        for (const [section, keys] of [
-          ['vehicles',['body','gear','cls','power','vehicleDrive']],
-          ['conditions',['loads','roads','freq','days']]
-        ]) {
-          const group = element('section','','qb-specs');
-          const title = element('h3');
-          title.append(icon(section), element('span',text(section)));
-          const list = element('dl');
-          for (const key of keys) list.append(condition(test,key));
-          group.append(title,list);
-          facts.append(group);
-        }
-        details.append(content,facts); card.append(details);
+        if (editable) intro.append(actions);
+        intro.after(errorMessage);
         cards.append(card);
       }
 
@@ -720,5 +752,5 @@
     }
     refresh();
   }
-  window.BAMCO_QUESTION_BANK = {load, mergeRow, refreshAssigned, mount, loads, roads, matches, routeNames, label, criterionTheme, frequency};
+  window.BAMCO_QUESTION_BANK = {load, mergeRow, refreshAssigned, mount, preview, loads, roads, matches, routeNames, label, criterionTheme, frequency};
 })();

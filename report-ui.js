@@ -191,7 +191,7 @@ function details(){
  return card(t('details'),picker+body);
 }
 
-let view,model,caseKey,journeys,notes,sequence=0,lastLanguage=lang();
+let view,analysisSession,model,caseKey,journeys,notes,sequence=0,lastLanguage=lang();
 const tabs=['overview','opinions','alignment','equipment','bed','summaryNav','details','trends','pointSummary','feedback','technical','compare','fuel','routes'];
 const icons={
  alignment:'M9 3h6v4H9zM9 5H5v16h14V5h-4M8 11l2 2 5-4M8 17h8',
@@ -334,9 +334,28 @@ function roadTags(keys){
 const resetFilters=()=>({category:'',day:'',road:'',test:'',search:'',page:0});
 function reset(){
  sequence++;caseKey=stateKey();
- view={session:api.editSession(),mode:api.reportMode()||'all',tab:'overview',detail:'',filters:resetFilters(),selected:[],caseList:null,comparisons:[],compareStatus:'',radarMode:'overlap',aiStatus:'',saveStatus:'',prompts:{},promptErrors:{}};
+ const generation=api.caseSession(),mode=api.reportMode()||'all';
+ if(analysisSession?.generation!==generation||analysisSession.caseId!==caseKey)
+  analysisSession={generation,caseId:caseKey,alignment:new Map()};
+ if(!analysisSession.alignment.has(mode))analysisSession.alignment.set(mode,{});
+ view={analysis:analysisSession,session:api.editSession(),mode,tab:'overview',detail:'',filters:resetFilters(),selected:[],caseList:null,comparisons:[],compareStatus:'',radarMode:'overlap',aiStatus:'',saveStatus:'',prompts:{},promptErrors:{}};
 }
-const current=v=>v===view&&stateKey()===caseKey&&api.editSession()===v.session;
+const current=v=>!!v&&v===view&&stateKey()===caseKey&&api.editSession()===v.session&&sameCase(v.analysis);
+function sameCase(session){
+ return session===analysisSession&&api.caseSession()===session.generation&&stateKey()===session.caseId;
+}
+async function commitAnalysis(session,key,entry){
+ if(!sameCase(session)||api.isReadOnly())return;
+ const write=session.write={};
+ let ok=false;
+ try{ok=await api.saveAnalysis(session.generation,key,entry)}catch{}
+ if(!sameCase(session)||session.write!==write)return;
+ session.unsaved=!ok;
+ if(current(view)){
+  view.retry=!ok;view.saveStatus=ok?'':saveMessage(false);
+  render();
+ }
+}
 async function refreshWeights(v){
  const policy=window.BAMCO_WEIGHTING_POLICY;
  if(!current(v)||api.isReadOnly()||!policy?.request||!window.BAMCO_PORTAL?.user?.id)return;
@@ -379,7 +398,11 @@ function render(){
  const sameView=view&&current(view)&&view.mode===(api.reportMode()||'all');
  const columns=()=>host.querySelector('[data-chart-container="weighted-columns"]');
  const columnScroll=sameView?columns()?.scrollLeft:0;
- if(!sameView){reset();refreshWeights(view)}
+ if(!sameView){
+  reset();
+  if(view.analysis.unsaved){view.retry=true;view.saveStatus=saveMessage(false)}
+  refreshWeights(view);
+ }
  data();
  const pdf=document.querySelector('[data-dashboard-pdf]');
  if(pdf){pdf.setAttribute('aria-haspopup','dialog');pdf.innerHTML=icon('pdf')+t(view.pdf?'pdfWait':'pdf');pdf.disabled=!!view.pdf}
@@ -402,17 +425,15 @@ function render(){
   stale:technicalResult.dataset.technicalResult==='stale'?t('analysisStale'):''
  }));
  const alignment=host.querySelector('[data-alignment-panel]');
- if(alignment&&(view.prompts.expert_opinion||view.promptErrors.expert_opinion)){
+ if(alignment){
   const active=view;
-  const sameSession=()=>current(active)&&document.body.dataset.view==='results'&&
-   hasExpertOpinions()&&window.BAMCO_PORTAL?.can('results');
-  window.BAMCO_ALIGNMENT.mount(alignment,{view:active,caseId:caseKey,model,language:lang(),t,n,tx,reviewCaption,bankPrompt:view.prompts.expert_opinion,onPromptChanged:()=>loadPrompt('expert_opinion'),
-   active:()=>sameSession()&&active.tab==='alignment',sameSession,readOnly:api.isReadOnly(),
+  const sameSession=()=>sameCase(active.analysis)&&hasExpertOpinions()&&window.BAMCO_PORTAL?.can('results');
+  window.BAMCO_ALIGNMENT.mount(alignment,{view:active.analysis.alignment.get(active.mode),caseId:caseKey,model,language:lang(),t,n,tx,reviewCaption,bankPrompt:view.prompts.expert_opinion,onPromptChanged:()=>loadPrompt('expert_opinion'),
+   active:()=>sameSession()&&current(active)&&active.tab==='alignment'&&document.body.dataset.view==='results',sameSession,readOnly:api.isReadOnly(),
    reviews:()=>settings().alignmentReviews||{},
    async saveReview(key,entry){
     if(!sameSession()||api.isReadOnly())return;
-    saveSettings({alignmentReviews:{...settings().alignmentReviews,[key]:entry}});
-    await persist();
+    await commitAnalysis(active.analysis,key,entry);
    }});
 
  }
@@ -1104,6 +1125,7 @@ async function persist(){
   do{v.again=false;v.retry=!await api.saveDraft()}while(current(v)&&v.again);
  }catch{v.retry=true}
  finally{
+  if(!v.retry)v.analysis.unsaved=false;
   v.busy=false;v.saveStatus=v.retry?saveMessage(false):'';
   if(current(v))render();
  }
@@ -1168,7 +1190,10 @@ function comparison(){
  return card(t('compare'),body)+card(t('comparisonRadar'),toggles+charts,'radar')+card(t('difference')+' · '+t('out10'),differences,'C11')+card(t('criterionComparison'),legend+chartFrame(Charts.grouped(items,series,chartOptions(t('criterionComparison'))),'comparison-criterion-columns'),'performance');
 }
 const endpoint='https://cwpfzvcwuiawjtvsnpkq.supabase.co/functions/v1/vehicle-technical-review';
-const review=()=>view.transientTechnical||settings().technicalReview;
+function review(){
+ const entry=view.analysis.transientTechnical||settings().technicalReview;
+ return entry&&(!entry.caseId||entry.caseId===caseKey)?entry:null;
+}
 const getPrompt=(purpose='improvement')=>view.prompts[purpose]?.definition?.content||'';
 function promptField(purpose,id){
  const text=getPrompt(purpose),error=view.promptErrors[purpose];
@@ -1232,12 +1257,12 @@ function alignmentPanel(){
 function technical(){
  const saved=review(),{heads,rows}=suggestions();
  const field=promptField('improvement','rdPrompt');
- const controls=`<div class="report-actions">${button(t('send'),'data-ai-run','primary',view.running||!hasEvidence()||!getPrompt().trim())}</div>`;
+ const controls=`<div class="report-actions">${button(rows.length?t('rerunAnalysis'):t('send'),'data-ai-run','primary',view.analysis.running||!hasEvidence()||!getPrompt().trim())}</div>`;
  const cells=rows.map((r,i)=>r.map((v,col)=>col===5?comment(saved.report.suggestions[i].relatedStandards||t('standardUnverified'))+(saved.report.suggestions[i].standardSources||[]).filter(a=>/^https:\/\//.test(a.url)).map(a=>'<a class="rd-standard-source" target="_blank" rel="noopener noreferrer" href="'+esc(a.url)+'">'+(a.title?comment(a.title):esc(t('source')))+'</a>').join(''):comment(v)));
  const stale=rows.length&&saved.fingerprint!==fingerprint();
  const results=rows.length?`<div data-technical-result="${stale?'stale':''}"></div>`+(stale?'<p>'+t('analysisStale')+'</p>':'')+(saved.prompt&&saved.prompt!==getPrompt()?'<details><summary>'+t('analysisSaved')+'</summary>'+comment(saved.prompt)+'</details>':'')+table(heads,cells,'rd-analysis-table',true):'';
  const panel=reviewStudio('technical',field,controls);
- return card(t('technical'),panel+'<p role="status">'+esc(view.aiStatus||(!hasEvidence()?t('empty'):''))+'</p>'+results,'technical','rd-analysis');
+ return card(t('technical'),panel+'<p role="status">'+esc(view.analysis.running?t('analyzing'):view.aiStatus||(!rows.length&&!hasEvidence()?t('empty'):''))+'</p>'+results,'technical','rd-analysis');
 }
 async function loadPrompt(purpose='improvement'){
  const v=view,tab=purpose==='improvement'?'technical':'alignment';
@@ -1255,22 +1280,22 @@ async function loadPrompt(purpose='improvement'){
  if(current(v)&&v.tab===tab)render();
 }
 async function runAI(){
- const v=view,prompt=getPrompt();
- if(v.running||!hasEvidence()||!prompt.trim())return;
+ const v=view,session=v.analysis,prompt=getPrompt();
+ if(session.running||!hasEvidence()||!prompt.trim())return;
  const payload={...analysisPayload(),bankPromptId:v.prompts.improvement.id},stamp=fingerprint(),language=lang();
  if(new TextEncoder().encode(JSON.stringify(payload)).length>10000000||payload.photos.length>300){v.aiStatus=t('analysisLarge');render();return}
- v.running=true;v.aiStatus=t('analyzing');render();
+ session.running=true;v.aiStatus='';render();
  try{
   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await window.BAMCO_PORTAL.token()},body:JSON.stringify(payload),signal:AbortSignal.timeout(145000)});
   const result=await response.json();
   if(!response.ok||!result.ok||!validReport(result.report))throw Error(result.openaiCode||result.error||'review');
-  if(!current(v))return;
-  const entry={report:result.report,prompt,fingerprint:stamp,at:new Date().toISOString(),language,model:result.model,promptId:result.promptId||'custom'};
+  if(!sameCase(session))return;
+  const entry={caseId:session.caseId,report:result.report,prompt,fingerprint:stamp,at:new Date().toISOString(),language,model:result.model,promptId:result.promptId||'custom'};
   v.aiStatus='';
-  if(api.isReadOnly())v.transientTechnical=entry;
-  else{saveSettings({technicalReview:entry});await persist()}
+  if(api.isReadOnly())session.transientTechnical=entry;
+  else await commitAnalysis(session,null,entry);
  }catch(error){if(current(v)&&['prompt_changed','no_active_prompt','prompt_bank_unavailable'].includes(error.message)){await loadPrompt('improvement');v.aiStatus=t('promptChanged')}else v.aiStatus=t(error.message==='payload_too_large'?'analysisLarge':error.message==='insufficient_quota'?'apiQuota':error.message==='openai_key_missing'?'apiMissing':(error.name==='TimeoutError'||error.message==='openai_timeout')?'apiTimeout':'analysisFailed')}
- finally{v.running=false;if(current(v))render()}
+ finally{session.running=false;if(sameCase(session)&&current(view))render()}
 }
 
 function saveMessage(ok){
@@ -1620,7 +1645,7 @@ document.addEventListener('keydown',event=>{
  const target=event.target.closest('#assessmentDashboard svg [role=button]');
  if(target){event.preventDefault();target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}
 });
-document.addEventListener('bamco:assessment-close',()=>{view=null;model=null;journeys=notes=null;sequence++;document.querySelector('.rd-dialog')?.remove()});
+document.addEventListener('bamco:assessment-close',()=>{view=null;analysisSession=null;model=null;journeys=notes=null;sequence++;document.querySelector('.rd-dialog')?.remove()});
 document.addEventListener('bamco:render',()=>{if(document.body.dataset.view!=='results')document.querySelector('.rd-dialog')?.remove()});
 new MutationObserver(()=>{if(lang()!==lastLanguage){lastLanguage=lang();render()}}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 window.BAMCO_DASHBOARD={render,exportCharts,pointBands:()=>model.pointBands,model:()=>model,reportSheets,analysisPayload,validReport,pdfData};

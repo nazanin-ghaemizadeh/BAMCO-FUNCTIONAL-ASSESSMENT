@@ -246,3 +246,20 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
  .equipment-bank .qb-card-symbol .rd-art {width:34px;height:34px}
  .equipment-bank .eb-dialog .portal-actions button {flex:1 1 auto}
 }
+
+/* The read-only proposal card uses the same content and palette as a bank entry. */
+.qb-bank.qb-preview {min-width:0;text-align:start;color:#254c3e;container-type:inline-size}
+.qb-preview .qb-proposed {background:#fff;border-color:var(--qb-accent);color:var(--qb-accent);font-weight:bold}
+.qb-preview .qb-chip-alignment {background:#fff}
+.qb-preview .qb-condition-days .qb-missing {font-weight:normal}
+@container(max-width:740px) {
+  .qb-preview .qb-detail-content,.qb-preview .qb-conditions {grid-template-columns:minmax(0,1fr);gap:14px}
+  .qb-preview .qb-card-intro {padding:16px;grid-template-columns:minmax(0,1fr);gap:10px}
+  .qb-preview .qb-test-details {padding:14px;gap:14px}
+}
+@container(max-width:465px) {
+  .qb-preview .qb-condition {grid-template-columns:minmax(0,1fr);gap:5px}
+  .qb-preview .qb-taxonomy {flex:1 1 100%;align-items:flex-start;flex-direction:column;gap:6px}
+  .qb-preview .qb-specs dl {padding-inline:12px}
+  .qb-preview .qb-condition-body dd:has(bdi:nth-child(3)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

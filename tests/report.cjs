@@ -431,6 +431,17 @@ assert(!JSON.stringify(w.BAMCO_DASHBOARD.pdfData()).includes('Analyse recorded a
 assert.equal(d.querySelectorAll('.report-content button').length,2);
 assert.equal(d.querySelector(reviewExcel).textContent,'');assert.equal(d.querySelector(reviewExcel).getAttribute('aria-label'),'خروجی اکسل');assert(d.querySelector(reviewExcel+' svg'));
 
+// A rerun leaves the previous result visible until a complete replacement is saved.
+const successfulFetch=w.fetch;
+let rejectReview;
+w.fetch=()=>new Promise(resolve=>{rejectReview=()=>resolve({ok:false,json:async()=>({ok:false,error:'offline'})})});
+click('[data-ai-run]');await tick();
+assert(d.querySelector(reviewExcel));assert(d.querySelector('.rd-analysis-table').textContent.includes('Opportunity 0'));
+rejectReview();await tick();
+assert(d.querySelector('.rd-analysis-table').textContent.includes('Opportunity 0'));
+click('[data-report-tab="feedback"]');click('[data-report-tab="technical"]');await tick();
+assert(d.querySelector(reviewExcel));assert.equal(d.querySelectorAll('.rd-analysis-table tbody tr').length,5);
+w.fetch=successfulFetch;
 // A failed local Excel load should keep the result and allow a fresh download.
 const oldExcel=w.BAMCO_EXCEL;
 w.BAMCO_EXCEL={load:async()=>{throw Error('offline')}};

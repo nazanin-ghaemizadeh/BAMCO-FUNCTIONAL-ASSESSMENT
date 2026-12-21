@@ -95,7 +95,7 @@ Object.assign(text,{
  yes:['بله','Yes','是'],no:['خیر','No','否'],equal:['وزن برابر','Equal weights','等权重'],aggregate:['وزن تجمیعی','Group weights','群组权重'],expertMode:['وزن به ازای خبره','Expert weights','专家权重'],
  comprehensive:['ارزیابی جامع','Comprehensive assessment','综合评估'],close:['بستن','Close','关闭'],allDays:['همه روزها','All days','全部日期'],allTests:['همه پرسش‌ها','All questions','所有问题'],daily:['فرم روزانه','Daily form','每日表单'],
  fault:['علت خرابی','Failure cause','故障原因'],remedy:['اقدام اصلاحی','Corrective action','纠正措施'],score:['نمره','Score','评分'],noData:['بدون داده','No data','暂无数据'],noNotes:['بدون نظر','No notes','暂无意见'],
- prompt:['پرامپت','Prompt','提示词'],send:['تحلیل','Analyze','分析'],bank:['پرامپت فعال','Active prompt','当前提示词'],noCases:['پرونده مختومه دیگری موجود نیست','No other completed cases','暂无其他已完成档案'],
+ rerunAnalysis:['تحلیل مجدد','Run again','重新分析'],prompt:['پرامپت','Prompt','提示词'],send:['تحلیل','Analyze','分析'],bank:['پرامپت فعال','Active prompt','当前提示词'],noCases:['پرونده مختومه دیگری موجود نیست','No other completed cases','暂无其他已完成档案'],
  closed:['پرونده‌های مختومه','Completed cases','已完成档案'],difference:['اختلاف نمره خودروی فعلی با هر خودرو','Current score minus comparison score','当前车辆分数减去对比车辆分数'],plus:['بهتر','Higher','更高'],minus:['ضعیف‌تر','Lower','更低'],
  fuelTotal:['سوخت‌گیری (لیتر)','Fuel added (L)','加油量（升）'],station:['جایگاه','Station','加油站'],fuelType:['نوع سوخت','Fuel type','燃料类型'],odo:['کیلومتر سوخت‌گیری','Odometer (km)','加油里程（公里）'],
  totalDistance:['پیمایش کل (کیلومتر)','Total distance (km)','总行驶里程（公里）'],

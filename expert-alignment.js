@@ -30,6 +30,7 @@
   busy:['در حال بررسی بندهای نظر و نمرات مرتبط…','Checking each claim against the scores…','正在逐条核对意见与评分…'],
   info:['با شروع بررسی، نظر انتخابی، نمرات، مشخصات آزمون‌ها، بانک سؤالات مرتبط و برنامه روزها به OpenAI ارسال می‌شود. تحلیل ذخیره می‌شود؛ پیشنهادها فقط با تأیید شما وارد پرونده می‌شوند.','Starting the review sends the selected opinion, scores, test details and notes to OpenAI. Results are saved in the active case.','开始后，会将所选意见、评分、测试信息及备注发送至 OpenAI。核对结果保存在活动档案中。'],
   stale:['داده‌ها یا پرامپت از زمان این تحلیل تغییر کرده‌اند. نمرات زیر مربوط به زمان تحلیل هستند.','The data or prompt have changed. The scores below are from the time of this review.','数据或提示词已更新。下方评分为核对时的记录。'],
+  edited:['این نتیجه برای متن قبلی همین نظر است. برای تأیید سؤال، تحلیل را دوباره اجرا کنید.','This result is for the prior wording of this opinion. Run again before approving questions.','此结果基于该意见的旧文本，请重新分析后再确认问题。'],
   temporary:['پرونده فقط خواندنی است. نتیجه جدید ذخیره نمی‌شود.','This case is read-only. New results will not be saved.','此档案为只读，新结果不会保存。'],
   repeat:['تحلیل مجدد','Run again','重新分析'],
   conflict:['مغایر','Contradicted','不一致'],
@@ -266,7 +267,7 @@
     proposalMap.set(id,{...item,newQuestion:null,questionId:id});
    }else proposalMap.set('draft:'+d.name,item);
   }
-  const proposals=[...proposalMap.values()];
+  const proposals=[...proposalMap.values()].sort((a,b)=>Number(!!b.newQuestion)-Number(!!a.newQuestion));
   state.proposalDrafts??=new Map();
   const roadLabels={urban:l('شهری','Urban','城市'),rural:l('برون‌شهری','Interurban','城际'),hot:l('گرمسیری','Hot climate','高温'),mountain:l('کوهستانی','Mountain','山区'),offroad:l('خاکی / آفرود','Off-road','越野')};
   const roadIcons={
@@ -312,27 +313,6 @@
    label.append(roadTags(planned.roads||[planned.routeId],false,true,planned.road||planned.type));
    return {label,input,occupied};
   }
-  function bankPreview(d){
-   const details=el('details',null,'ea-bank-preview'),fields=el('dl');
-   details.append(el('summary',l('پیش‌نمایش ثبت در بانک','Preview bank entry','预览题库记录')),fields);
-   const titles={Automatic:l('اتوماتیک','Automatic','自动'),Manual:l('دستی','Manual','手动'),
-    Sedan:l('سدان','Sedan','轿车'),Pickup:l('پیکاپ','Pickup','皮卡'),Crossover:l('کراس‌اوور','Crossover','跨界车'),
-    Hatchback:l('هاچ‌بک','Hatchback','掀背车'),Station:l('استیشن','Station','旅行车')};
-   const add=(name,value,wide=false)=>{
-    const line=el('div',null,wide?'ea-wide':'');
-    line.append(el('dt',name),el('dd',value));fields.append(line);
-   };
-   const rows={cls:l('رده','Class','车辆类别'),body:l('بدنه','Body','车身'),power:l('قوای محرکه','Powertrain','动力总成'),
-    gear:l('گیربکس','Transmission','变速箱'),drive:l('سیستم محرک','Drivetrain','驱动形式')};
-   for(const [k,label] of Object.entries(rows))add(label,(d.vehicle[k]||[]).map(v=>titles[v]||v).join(' / '));
-   add(l('حالت بار','Load','载荷'),d.loadConditions.map(v=>ctx.tx(v)).join(' / '));
-   add(l('محل نمایش','Placement','显示位置'),l('قابلیت رانندگی · روزهای انتخابی','Driveability · selected days','驾驶性 · 所选日期'));
-   add(l('وضعیت','Status','状态'),l('فعال · فقط با تخصیص به پرونده','Active · by assignment','启用 · 仅限已分配档案'));
-   add(l('تناوب دوام','Durability frequency','耐久频次'),l('خارج از برنامه دوام','Outside durability','不纳入耐久试验'));
-   add(l('شرح آزمون','Test procedure','试验说明'),display(d.profile),true);
-   add(l('روش سنجش','Measurement','测量方法'),display(d.measure),true);
-   return details;
-  }
   const status=el('p',l('دریافت روزها…','Loading days…','正在加载日期…'),'ea-status');status.setAttribute('role','status');root.append(status);
   const live=()=>root.isConnected&&ctx.sameSession();
   async function load(){
@@ -344,29 +324,40 @@
      ids.length>30?{case_id:ctx.caseId}:{case_id:ctx.caseId,question_ids:ids});
     if(error||!Array.isArray(data?.bank))throw Error('load');
     if(live())paint(data.bank,data.days||[],data.canApprove===true&&data.active===true,data.section,data.vehicle);
-   }catch{if(live()){status.textContent=l('روزها دریافت نشد.','Could not load days.','无法加载日期。');root.append(action(l('تلاش دوباره','Retry','重试'),()=>{root.replaceChildren(status);load()}))}}
+   }catch{if(live()){
+    // A programme lookup failure must not discard the saved proposal cards.
+    paint(proposals.map(p=>({id:p.questionId,...p})),[],false,null,null,true);
+    root.prepend(status);
+    status.textContent=l('روزها دریافت نشد.','Could not load days.','无法加载日期。');root.append(action(l('تلاش دوباره','Retry','重试'),()=>{root.replaceChildren(status);load()}))}}
   }
-  function paint(bank,days=[],canApprove=false,section,vehicle){
+  function paint(bank,days=[],canApprove=false,section,vehicle,offline=false){
    root.replaceChildren();
    if(!Array.isArray(entry.report.proposals)){root.append(el('p',l('تحلیل مجدد','Run again','重新分析'),'ea-empty'));return}
    for(const [index,p] of proposals.entries()){
     const d=p.newQuestion;
     const validDraft=!!d&&section==='drive'&&vehicle&&['cls','body','power','gear','drive'].every(k=>d.vehicle[k]?.includes(vehicle[k]));
-    const q=d&&!ctx.readOnly?(validDraft?{...p,options:days.filter(day=>Number.isInteger(day.day)&&
+    const q=d&&!ctx.readOnly&&!offline?(validDraft?{...p,options:days.filter(day=>Number.isInteger(day.day)&&
      (!d.routeIds.length?d.stationary:day.roads?.some(r=>d.routeIds.includes(r)))).map(({day})=>({day}))}:null):
-     ctx.readOnly?p:bank.find(q=>q.id===p.questionId);
+     ctx.readOnly||offline?p:bank.find(q=>q.id===p.questionId);
     const key=op.id+':'+entry.at+':'+(p.questionId||'draft:'+d.name);
     if(!state.proposalDrafts.has(key))state.proposalDrafts.set(key,{days:new Set(),requestId:crypto.randomUUID()});
-    const draft=state.proposalDrafts.get(key),card=el('details',null,'ea-proposal');card.open=index===0;card.dataset.proposal=String(index);
-    const head=el('summary',null,'ea-proposal-head'),names=el('div');
-    names.append(el('small',[q?.criterion||p.criterion,q?.subcriterion||p.subcriterion].filter(Boolean).map(display).join(' / ')),el('h4',display(d?.name||q?.title||p.title)));
-    head.append(el('span',n(index+1),'ea-proposal-number'),names);card.append(head);
+    const draft=state.proposalDrafts.get(key),card=el(d?'section':'details',null,'ea-proposal');
+    card.dataset.proposal=String(index);
     const types=roadTags(d?.routeIds||q?.roadIds||p.roadIds,d?.stationary??q?.stationary??p.stationary);
+    let preview;
     if(d){
-     types.prepend(el('strong',l('سؤال جدید','New question','新问题'),'ea-new-label'));
-     card.append(bankPreview(d));
+     card.classList.add('ea-new-proposal');
+     preview=window.BAMCO_QUESTION_BANK.preview({...d,days:[...draft.days]},{language:ctx.language});
+     preview.querySelector('.qb-condition-roads dd').replaceChildren(types);
+     card.append(preview);
+    }else{
+     card.open=draft.expanded??(index===0);
+     card.addEventListener('toggle',()=>{if(card.isConnected)draft.expanded=card.open});
+     const head=el('summary',null,'ea-proposal-head'),names=el('div');
+     names.append(el('small',[q?.criterion||p.criterion,q?.subcriterion||p.subcriterion].filter(Boolean).map(display).join(' / ')),
+      el('h4',display(q?.title||p.title)),types);
+     head.append(el('span',n(index+1),'ea-proposal-number'),names);card.append(head);
     }
-    names.append(types);
     const options=(q?.options||[]).filter(o=>Number.isInteger(o.day));
     const available=options.filter(o=>!o.existing&&!o.answered),allowed=new Set(available.map(o=>o.day));
     for(const day of draft.days)if(!allowed.has(day))draft.days.delete(day);
@@ -387,6 +378,7 @@
     card.append(footer,message);root.append(card);update();
     function update(){
      for(const {input,occupied} of inputs){input.disabled=!canApprove||occupied||draft.pending||draft.done;input.checked=draft.days.has(Number(input.value))}
+     preview?.updateDays(draft.days);
      count.textContent=draft.days.size?n(draft.days.size)+' '+l('روز انتخاب‌شده','days selected','个已选日期'):'';
      button.disabled=!canApprove||draft.pending||draft.done||!draft.days.size;selectAll.disabled=!!(draft.pending||draft.done);
      message.textContent=draft.done&&d?l('در بانک و روزهای انتخابی ثبت شد.','Added to the bank and selected days.','已添加至题库及所选日期。'):draft.done?l('به فهرست سؤالات اضافه شد.','Added to the question list.','已添加至问题列表。'):draft.pending?l('در حال ثبت…','Saving…','正在保存…'):draft.error||(!q?l('سؤال تغییر کرده؛ تحلیل مجدد.','Question changed; run again.','问题已更改，请重新分析。'):!options.length?l('روز سازگار وجود ندارد.','No matching day.','无匹配日期。'):'');
@@ -424,13 +416,36 @@
   commands.replaceChildren(run);run.disabled=true;
   footer.replaceChildren(status);
   const get=()=>window.BAMCO_EXPERT_OPINIONS.forReport(caseId,{withRevision:true});
-  let entries;
-  try{entries=await get()}catch{
-   if(live()){status.textContent=w('failure');status.after(action(w('retry'),()=>mount(host,ctx)))}
-   return;
+  let state=states.get(view);
+  if(!state){
+   state={temporary:new Map(),pane:'findings',message:''};
+   states.set(view,state);
+  }
+  // Prompt loading, switching dashboard tabs and live updates can remount this
+  // panel. Reuse an in-flight list read and paint the last verified list now.
+  let entries=ctx.verifiedEntries||state.entries;
+  if(!ctx.verifiedEntries){
+   const loading=state.loading??=get().finally(()=>{state.loading=null});
+   if(!entries){
+    try{entries=await loading}catch{
+     if(live()){status.textContent=w('failure');status.after(action(w('retry'),()=>mount(host,ctx)))}
+     return;
+    }
+   }else{
+    loading.then(fresh=>{
+     if(live()&&JSON.stringify(fresh)!==JSON.stringify(entries))mount(host,{...ctx,verifiedEntries:fresh});
+    },()=>{
+     if(live()){
+      run.disabled=true;
+      status.textContent=w('failure');
+      status.after(action(w('retry'),()=>mount(host,ctx)));
+     }
+    });
+   }
   }
   if(!live())return;
   if(!entries.length){states.delete(view);status.textContent=w('empty');return}
+  state.entries=entries;
   const evidence=window.BAMCO_ALIGNMENT_EVIDENCE.build(ctx.model);
   // The formatting footer is applied on read, including to older results.
   // Only edits to the review rules or evidence should mark a review stale.
@@ -438,19 +453,26 @@
   // The evaluator label changed, but the rules used by saved reviews did not.
   // Keep the original role name only in the fingerprint, never in the prompt or user data.
   const stampRules=rules.replace(/ ارزیاب(?=»| درباره یک ضعف| بنویس)/g,' خبره');
-  const stamp=ctx.bankPrompt?fingerprint([language,stampRules,evidence]):states.get(view)?.stamp||'';
-  let state=states.get(view);
-  if(!state||state.stamp!==stamp){
-   state={stamp,temporary:new Map(),selected:state?.selected,proposalDrafts:state?.proposalDrafts,pane:state?.pane||'findings',message:''};
-   states.set(view,state);
-  }
+  const stamp=ctx.bankPrompt?fingerprint([language,stampRules,evidence]):state.stamp||'';
+  if(ctx.bankPrompt)state.stamp=stamp;
   const keys=entries.map(opinionKey);
   const storageKey=op=>[evidence.mode,language,op.id].join(':');
   function reviewFor(op){
-   const key=storageKey(op);
-   const item=state.temporary.get(key)||ctx.reviews()[key];
-   return item?.caseId===caseId&&item.opinionVersion===opinionVersion(op)?restore(item):null;
+   // Language is presentation. Keep the latest full result for exactly this
+   // case, assessment mode and opinion, even if its wording has since changed.
+   const saved=ctx.reviews();
+   const candidates=['fa','en','zh'].flatMap(locale=>{
+    const key=[evidence.mode,locale,op.id].join(':');
+    return [state.temporary.get(key),saved[key]];
+   }).filter(item=>item&&item.caseId===caseId);
+   candidates.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
+   for(const item of candidates){
+    const value=restore(item);
+    if(value)return {...value,edited:item.opinionVersion!==opinionVersion(op),temporary:[...state.temporary.values()].includes(item)};
+   }
+   return null;
   }
+  if(state.selectedId&&entries.some(o=>o.id===state.selectedId))state.selected=keys[entries.findIndex(o=>o.id===state.selectedId)];
   if(!keys.includes(state.selected)){
    // On a fresh visit prefer the most recently reviewed opinion, even when
    // another expert has since added an unreviewed opinion to the top.
@@ -461,6 +483,7 @@
    });
    state.selected=keys[selected];
   }
+  state.selectedId=entries[keys.indexOf(state.selected)].id;
   const refs=references(evidence),scores=[...refs.values()].filter(r=>r.obs.score!=null);
 
   const select=el('select'); select.setAttribute('aria-label',w('choose'));
@@ -474,7 +497,7 @@
   const info=el('span',run.title);info.id='ea-info';info.hidden=true;
   const output=el('div');
   footer.replaceChildren(info,status,output);
-  select.onchange=()=>{state.selected=keys[select.selectedIndex];state.message='';paint()};
+  select.onchange=()=>{state.selected=keys[select.selectedIndex];state.selectedId=entries[select.selectedIndex].id;state.message='';paint()};
   function paint(){
    if(!live()||states.get(view)!==state)return;
    const index=keys.indexOf(state.selected);
@@ -488,7 +511,7 @@
    output.replaceChildren();
    if(previous){
     const {entry,refs:savedRefs}=previous;
-    const op=entries[index],stale=ctx.bankPrompt&&entry.stamp!==stamp?w('stale'):'';
+    const op=entries[index],stale=previous.edited?w('edited'):ctx.bankPrompt&&entry.stamp!==stamp?w('stale'):'';
     const issues=entry.report.issues;
     const notice=[issues?.claims&&w('verification'),issues?.omissions&&w('skippedWeakness')].filter(Boolean).join(' ');
     output.append(ctx.reviewCaption('alignment',entry,{
@@ -496,12 +519,12 @@
     }));
     if(stale)output.append(el('p',stale,'ea-stale'));
     if(notice)output.append(el('p',notice,'ea-stale ea-verification'));
-    if(readOnly&&state.temporary.has(storageKey(entries[index])))output.append(el('p',w('temporary'),'ea-stale'));
+    if(readOnly&&previous.temporary)output.append(el('p',w('temporary'),'ea-stale'));
     const display=window.BAMCO_ALIGNMENT_EVIDENCE.displayText(language,entry.tests,ctx.tx);
     const tabs=el('div',null,'ea-view-tabs');tabs.setAttribute('role','tablist');
     const panes=el('div',null,'ea-view-panes');
     const findings=results(entry.report,savedRefs,{...ctx,w,display,tx:value=>display(ctx.tx(value)),provisional:entry.provisional});
-    const proposed=proposalCards(entry,op,ctx,state);
+    const proposed=proposalCards(entry,op,previous.edited?{...ctx,readOnly:true}:ctx,state);
     const names=language==='fa'?['تطبیق نظر','سؤال‌های پیشنهادی']:language==='zh'?['意见核对','建议问题']:['Opinion review','Suggested questions'];
     const list=[['findings',findings,names[0],entry.report.claims.length],['questions',proposed,names[1],entry.report.proposals?.length||0]];
     const controls=[];
@@ -513,7 +536,7 @@
   }
   state.repaint=paint;
   async function start(){
-   if(!live()||state.pending||!ctx.bankPrompt||states.get(view)!==state)return;
+   if(!live()||state.pending||!ctx.bankPrompt||states.get(view)!==state||run.disabled)return;
    const selected=state.selected,op=entries[keys.indexOf(selected)],opinion=op.body;
    const payload=JSON.stringify({caseId,opinion,language,evidence,completion:true,bankPromptId:ctx.bankPrompt?.id});
    if(new Blob([payload]).size>1500000){state.message='analysisLarge';paint();return}
@@ -535,7 +558,7 @@
     if(!updated.some(op=>opinionKey(op)===selected))throw Error('opinion_changed');
     if(!sameSession()||states.get(view)!==state)return;
     const key=storageKey(op);
-    const entry={caseId,opinionVersion:opinionVersion(op),stamp,at:new Date().toISOString(),
+    const entry={caseId,language,opinionVersion:opinionVersion(op),stamp,at:new Date().toISOString(),
      provisional:evidence.provisional,report:data.report,tests:citedTests(data.report,refs)};
     if(readOnly)state.temporary.set(key,entry);
     else await ctx.saveReview(key,entry);
@@ -545,7 +568,7 @@
      openai_timeout:'apiTimeout',opinion_changed:'changed',incomplete_response:'incomplete',
      quote_mismatch:'failedQuote',citation_mismatch:'failedEvidence',invalid_model_response:'failedCheck'})[code]||'analysisFailed';
     if(['prompt_changed','no_active_prompt','prompt_bank_unavailable'].includes(code)&&live()){state.message='promptChanged';await ctx.onPromptChanged?.();return}
-    if(code==='opinion_changed'&&live())return mount(host,ctx);
+    if(code==='opinion_changed'&&live()){state.entries=null;return mount(host,{...ctx,verifiedEntries:null})}
    }finally{
     state.pending=false;state.repaint();
    }

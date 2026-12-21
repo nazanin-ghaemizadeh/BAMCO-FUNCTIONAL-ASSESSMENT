@@ -931,6 +931,11 @@ dialog.rd-report-options{width:min(720px,94vw);max-width:96vw;color:#224c41}
 /* Use the same road symbol and color on the proposal and its matching days. */
 .ea-new-proposal .qb-preview{margin:0 0 16px}
 .ea-new-proposal .qb-question{height:auto;min-width:0;border-bottom-left-radius:0;border-bottom-right-radius:0;box-shadow:none}
+#assessmentDashboard .ea-new-proposal .ea-edit-question{justify-self:end;min-width:116px;min-height:42px;padding:5px 22px;color:var(--qb-accent);background:#fff;border:1px solid currentColor;border-radius:12px;box-shadow:none;font:inherit;font-weight:bold;font-size:18px;line-height:1.55}
+#assessmentDashboard .ea-new-proposal .ea-edit-question:hover:not(:disabled){background:var(--qb-tint)}
+#assessmentDashboard .ea-new-proposal .ea-edit-question:focus-visible{outline:2px solid var(--qb-accent);outline-offset:3px}
+.ea-new-proposal .qb-card-intro [hidden]{display:none!important}
+@container(max-width:740px){#assessmentDashboard .ea-new-proposal .ea-edit-question{justify-self:stretch;width:100%}}
 .ea-new-proposal .qb-condition-roads dd .ea-road-tags{display:flex;flex-wrap:wrap}
 .ea-new-proposal .qb-condition-roads [data-road]{padding:4px 10px;font-size:16px;gap:6px}
 .ea-new-proposal .qb-condition-roads [data-road] bdi{padding:0;background:transparent;color:inherit;font:inherit}

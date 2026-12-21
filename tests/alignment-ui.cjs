@@ -5,7 +5,7 @@ const read = file => fs.readFileSync(file, 'utf8');
 const caseId = '11111111-1111-4111-a111-111111111111';
 const opinion = 'تعویض دنده بسیار نرم بود <em>آزمایشی</em>';
 const reason = 'ناسازگاری با نمره ثبت شده <strong id="unsafe">نمونه</strong>';
-const entry = {id:'seed',revision:1,author:'PRIVATE-AUTHOR',body:opinion,created_at:'2026-09-10T12:00:00Z'};
+const entry = {id:'33333333-3333-4333-a333-333333333333',revision:1,author:'PRIVATE-AUTHOR',body:opinion,created_at:'2026-09-10T12:00:00Z'};
 const other = {...entry,id:'other',body:'نظر دیگر',author:'PRIVATE-OTHER'};
 const technicalReview = {at:entry.created_at,language:'fa',prompt:'Saved prompt',report:{suggestions:[]}};
 const settings = snapshot => snapshot.missions['results:general'];
@@ -22,7 +22,7 @@ async function until(test) {
   assert.fail('Timed out waiting for '+test);
 }
 
-async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,history=false,failSave=false,proposals,admin=false,approvalError}={}) {
+async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,history=false,failSave=false,proposals,bankRows=[],admin=false,approvalError}={}) {
   const w = new JSDOM(read('case.html'), {
     url:'https://example.test/case.html?id='+caseId+(history?'&from=history':''),runScripts:'outside-only',
     pretendToBeVisual:true,virtualConsole:new VirtualConsole()
@@ -37,6 +37,8 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
   });
   Object.assign(w,{structuredClone,TextEncoder,AbortSignal,scrollTo(){}});
   w.HTMLElement.prototype.scrollIntoView=()=>{};
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+  w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
   const append=d.head.append.bind(d.head);
   d.head.append=(...nodes)=>{
     append(...nodes);
@@ -78,6 +80,10 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
   w.BAMCO_PORTAL.token=async()=>'synthetic-jwt';
   let reads=0;
   w.BAMCO_PORTAL.rpc=async(name,payload)=>{
+    if(name==='bamco_question_bank'){
+      if(payload.operation!=='list')unexpected.push('A proposal cannot write directly to the bank');
+      return {data:structuredClone(bankRows)};
+    }
     if(name==='bamco_assessment'&&payload.operation==='open')return {data:structuredClone(row)};
     if(name==='bamco_assessment'&&payload.operation==='save'){
       const {id,revision,snapshot}=payload.args;
@@ -87,7 +93,14 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
       saves.push(row.snapshot);
       return {data:{revision:++row.revision,updated_at:new Date().toISOString()}};
     }
-    if(name==='bamco_alignment_proposals')return {data:{active:!history,canApprove:admin&&!history,section:'drive',vehicle:{cls:'M1',body:'Sedan',power:'ICE',gear:'Automatic',drive:'FWD'},days:proposals?.[0]?.days||[],bank:(proposals||[]).map(p=>({id:p.questionId,version:p.questionVersion,...p}))}};
+    if(name==='bamco_alignment_proposals'){
+      const bank=(proposals||[]).filter(p=>p.questionId).map(p=>({id:p.questionId,version:p.questionVersion,...p}));
+      for(const {id,definition:d} of bankRows)if(payload.question_ids.includes(id)){
+        bank.push({id,title:d.name,criterion:d.cat,subcriterion:d.sub,roadIds:d.routeIds,version:'current',
+          options:d.days.map(day=>({day,existing:true}))});
+      }
+      return {data:{active:!history,canApprove:admin&&!history,section:'drive',vehicle:{cls:'M1',body:'Sedan',power:'ICE',gear:'Automatic',drive:'FWD'},days:proposals?.[0]?.days||[],bank}};
+    }
     if(name==='bamco_alignment_approve'){
       approvals.push(structuredClone(payload.args));
       if(approvalError)return {data:{error:approvalError}};
@@ -95,8 +108,9 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
       if(a.newQuestion){
         assert(!a.questionId);assert(!a.questionVersion);
         const id='QB-22222222-2222-4222-8222-222222222222';
-        const bankRow={id,revision:1,definition:{...a.newQuestion,scope:['drive','durability'],freq:'حین حرکت',route:'شهری',days:a.days,active:true,approved:false,alignmentOnly:true}};
-        row.snapshot.missions['alignment:general']={assignments:a.days.map(day=>({id,day,section:'drive'}))};row.revision++;
+        const bankRow={id,revision:1,definition:{...a.newQuestion,scope:['drive'],freq:'حین حرکت',days:a.days,active:true,approved:false,alignmentOnly:true}};
+        bankRows.push(structuredClone(bankRow));
+        row.snapshot.missions['alignment:general']={assignments:a.days.map(day=>({id,day,section:'drive',proposalSource:a.proposalSource}))};row.revision++;
         return {data:{ok:true,case:structuredClone(row),bankRow}};
       }
       assert.equal(a.questionId,'CR-0002');assert.deepEqual(Array.from(a.days),[1,2]);
@@ -459,9 +473,11 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
    // Legacy AI fields must not be shown, submitted or exported.
    score:3,comment:'LEGACY AI COMMENT',reason:'LEGACY AI REASON',dayReason:'LEGACY DAY REASON',
    options:[{day:1,existing:false},{day:2,existing:false},{day:3,existing:true}],days:[{day:1,route:'داخل تهران'},{day:2,route:'داخل تهران'},{day:3,route:'داخل تهران'}]}];
-  const draft={cat:'ایمنی',sub:'ترمز',name:'کنترل برگشت پدال در ترافیک',profile:'حرکت در پیست',measure:'بررسی گیر کردن',vehicle:{cls:['M1'],gear:['Automatic'],power:['ICE'],body:['Sedan'],drive:['FWD']},routeIds:['urban'],stationary:false,loadConditions:['فقط راننده']};
-  const proposed=await open({admin:true,proposals:[{newQuestion:draft,title:draft.name,criterion:draft.cat,subcriterion:draft.sub,roadIds:draft.routeIds,
-    days:[{day:1,route:'تهران',roads:['urban']},{day:2,route:'تهران - دیزین',roads:['urban','mountain']},{day:3,route:'کرمان',roads:['hot']}]}]});
+  const draft={cat:'ایمنی',sub:'سلامت مدار هیدرولیک ترمز',name:'کنترل برگشت پدال در ترافیک',profile:'حرکت در پیست',measure:'بررسی گیر کردن',vehicle:{cls:['M1'],gear:['Automatic'],power:['ICE'],body:['Sedan'],drive:['FWD']},routeIds:['urban'],stationary:false,loadConditions:['فقط راننده']};
+  const newProposals=[{newQuestion:draft,title:draft.name,criterion:draft.cat,subcriterion:draft.sub,roadIds:draft.routeIds,
+    days:[{day:1,route:'تهران',roads:['urban']},{day:2,route:'تهران - دیزین',roads:['urban','mountain']},{day:3,route:'کرمان',roads:['hot']}]}];
+  const proposed=await open({admin:true,proposals:newProposals});
+  let savedProposal;
   try{
    const q=s=>proposed.find(s);
    q(run).click();await until(()=>proposed.calls.length);proposed.respond();await until(()=>q('[data-proposal-approve]'));
@@ -469,10 +485,11 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
    assert(q('.ea-new-proposal .qb-condition-roads [data-road=urban] svg'));assert(q('.ea-day-choice [data-road=mountain] svg'));
    assert(!q('[data-proposal-day="3"]'));assert(!q('.ea-question-info'));assert(q('.ea-new-proposal .qb-question').textContent.includes(draft.measure));
    assert(q('.qb-preview .qb-profile').textContent.includes(draft.profile));assert(q('.qb-preview .qb-proposed'));
-   assert(!q('.qb-preview button'));assert(!q('.ea-new-proposal').closest('details'));
+   assert(!q('.qb-preview button:not([data-proposal-edit])'));assert(!q('.ea-new-proposal').closest('details'));
    assert(!q('.qb-preview .qb-condition-days dd').textContent.includes('۲'));
    assert(!q('[data-proposal-day="2"]').checked);assert(q('[data-proposal-approve]').disabled);
    assert.equal(proposed.approvals.length,0);
+   savedProposal=structuredClone(proposed.saves[0]);
    if(process.env.BAMCO_DRAFT_PREVIEW)fs.writeFileSync(process.env.BAMCO_DRAFT_PREVIEW,q('.ea-proposals').outerHTML);
    q('[data-proposal-day="2"]').click();
    assert(q('.qb-preview .qb-condition-days dd').textContent.includes('۲'));q('[data-proposal-approve]').click();
@@ -482,11 +499,86 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
    await until(()=>proposed.w.BAMCO_DATA.tests.some(test=>test.name===draft.name));
    assert.deepEqual([...proposed.w.BAMCO_ASSESSMENT.eligibleTests('drive').find(t=>t.name===draft.name).days],[2]);
   }finally{proposed.close()}
+
+  // Edit a proposal from the last saved analysis, without a new model call or a bank write.
+  const bankRows=[];
+  const editing=await open({admin:true,proposals:newProposals,snapshot:savedProposal,bankRows});
+  try{
+   const {find:q,w,approvals,row}=editing;
+   const edit='button[data-proposal-edit]',approve='button[data-proposal-approve]';
+   const field=(name,value)=>q('dialog [name="'+name+'"]'+(value?'[value="'+value+'"]':''));
+   const day=n=>q('[data-proposal-day="'+n+'"]');
+   const revised={...draft,cat:'دینامیک خودرو',sub:'عملکرد ترمزگیری ملایم و متوسط',
+    name:'بررسی برگشت پدال ترمز در شیب',profile:'حرکت در شیب با سرعت ثابت',measure:'زمان برگشت کامل پدال',
+    routeIds:['hot','mountain'],loadConditions:['بار کامل'],vehicle:{...draft.vehicle,gear:['Manual','Automatic']}};
+   await until(()=>q(edit));
+   q('[data-alignment-pane="questions"]').click();
+   day(1).click();day(2).click();q(edit).click();
+   for(const name of ['cat','sub','name','profile','measure'])assert.equal(field(name).value,draft[name]);
+   assert(field('roads','urban').checked&&field('loadConditions','فقط راننده').checked);
+   for(const name of ['scope','days','alignmentOnly','changeMeaning','active'])assert(!field(name));
+   field('name').value='انصراف از تغییر';
+   q('dialog [data-qb-action="cancel"]').click();
+   assert(!q('dialog[open]'));assert(q('.qb-preview').textContent.includes(draft.name));
+   assert(day(1).checked&&day(2).checked);
+   assert.equal(approvals.length+editing.saves.length,0);
+   q(edit).click();assert.equal(field('name').value,draft.name);
+   field('cat').value=revised.cat;field('cat').dispatchEvent(new w.Event('change',{bubbles:true}));
+   for(const name of ['sub','name','profile','measure'])field(name).value=revised[name];
+   for(const road of ['urban','hot','mountain'])field('roads',road).click();
+   field('loadConditions','فقط راننده').click();
+   field('vehicle-gear','Manual').click();
+   q('dialog form').requestSubmit();
+   assert(q('dialog[open] .qb-error').textContent.trim(),'Load conditions are required');
+   field('loadConditions','بار کامل').click();
+   field('vehicle-gear','Automatic').click();
+   q('dialog form').requestSubmit();
+   assert(q('dialog[open]'),'Vehicle filters must still include the current vehicle');
+   field('vehicle-gear','Automatic').click();
+   field('name').value=w.BAMCO_DATA.tests[0].name+' !';
+   q('dialog form').requestSubmit();
+   assert(q('dialog[open]'),'Punctuation does not make an existing question new');
+   field('name').value=revised.name;
+   q('dialog form').requestSubmit();
+   await until(()=>!q('dialog[open]')&&day(3));
+   for(const name of ['cat','sub','name','profile','measure'])assert(q('.qb-preview').textContent.includes(revised[name]));
+   assert(q('.qb-condition-roads [data-road=mountain]'));assert(!q('.qb-condition-roads [data-road=urban]'));
+   assert(!day(1)&&day(2).checked&&!day(3).checked,'Only compatible selected days survive an edit');
+   assert.equal(approvals.length+editing.saves.length+bankRows.length,0);
+   assert(!w.BAMCO_DATA.tests.some(test=>test.name===revised.name));
+   assert(!row.snapshot.missions['alignment:general']);
+   const review=Object.values(settings(row.snapshot).alignmentReviews)[0];
+   assert.deepEqual(review.report.proposals[0].newQuestion,draft);
+   editing.tab('technical');editing.tab('alignment');
+   await until(()=>q(edit)&&day(3));
+   assert(day(2).checked&&q('.qb-preview').textContent.includes(revised.name));
+   day(3).click();
+   q(approve).click();q(approve)?.click();
+   await until(()=>w.BAMCO_DATA.tests.some(test=>test.name===revised.name));
+   assert.equal(approvals.length,1);assert.deepEqual(approvals[0].days,[2,3]);assert.equal(approvals[0].confirmed,true);
+   assert.deepEqual(approvals[0].newQuestion,revised);
+   assert.equal(approvals[0].proposalSource,[entry.id,Date.parse(review.at),0].join(':'));
+   assert.deepEqual([...w.BAMCO_ASSESSMENT.eligibleTests('drive').find(t=>t.name===revised.name).days],[2,3]);
+   assert.deepEqual(row.snapshot.records,savedProposal.records);
+   assert(!q(edit)||q(edit).disabled);
+   assert.equal(editing.calls.length,0);
+  }finally{editing.close()}
+
+  const approved=await open({admin:true,proposals:newProposals,snapshot:editing.row.snapshot,bankRows});
+  try{
+   await until(()=>approved.find('.ea-proposal'));
+   assert(!approved.find('[data-proposal-edit]')&&!approved.find('.ea-new-proposal'),'A renamed and approved proposal is now a bank item');
+   assert(approved.find('.ea-proposal').textContent.includes(bankRows[0].definition.name));
+   assert(!approved.find('[data-proposal-approve]'));
+   assert.equal(approved.calls.length+approved.approvals.length,0);
+  }finally{approved.close()}
+
   const completion=await open({proposals,admin:true});
   try{
    completion.find(run).click();await until(()=>completion.calls.length);completion.respond();
    await until(()=>completion.find('[data-proposal-approve]'));
    const q=s=>completion.find(s);
+   assert(!q('[data-proposal-edit]'),'An existing bank question cannot be edited from a proposal');
    assert.equal(completion.approvals.length,0);assert(q('[data-proposal-approve]').disabled);assert(!q('.ea-question-info'));assert(!q('.ea-proposals').textContent.includes(proposals[0].profile));
    assert.equal(completion.row.snapshot.records['drive:1:CR-0002'],undefined);
    assert.equal(q('[data-proposal-score]'),null);assert.equal(q('[data-proposal-comment]'),null);assert.doesNotMatch(q('.ea-proposals').textContent,/LEGACY|نمره پیشنهادی|کامنت/);
@@ -507,10 +599,11 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
    assert.equal(completion.row.snapshot.records['drive:1:CR-0002'],undefined,'New questions remain unanswered');
   }finally{completion.close()}
   for(const options of [{admin:false},{admin:true,history:true}]){
-   const viewer=await open({proposals,...options});
+   const viewer=await open({proposals:[...proposals,...newProposals],...options});
    try{viewer.find(run).click();await until(()=>viewer.calls.length);viewer.respond();await until(()=>viewer.find('.ea-proposal'));
+    assert(viewer.find('.ea-new-proposal'));assert(!viewer.find('[data-proposal-edit]'));
     assert(!viewer.find('[data-proposal-approve]'));assert(viewer.find('[data-proposal-day]').disabled);assert.equal(viewer.approvals.length,0);
    }finally{viewer.close()}
   }
-  console.log('PASS expert alignment UI: explicit requests, safe evidence, case persistence, opinion selection, stale scores, failed rerun, read-only history and empty states.');
+  console.log('PASS expert alignment UI: explicit requests, safe evidence, case persistence, opinion selection, stale scores, failed rerun, read-only history, proposal edits and explicit approval.');
 })().catch(error=>{console.error(error);process.exit(1)});

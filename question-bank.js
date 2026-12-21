@@ -26,6 +26,13 @@
   const words = {
     title: ['بانک سؤالات', 'Question bank', '题库'], back: ['بازگشت', 'Back', '返回'],
     proposed: ['سؤال جدید', 'New question', '新问题'],
+    editProposal: ['ویرایش سؤال پیشنهادی', 'Edit proposed question', '编辑建议问题'],
+    apply: ['اعمال تغییرات', 'Apply changes', '应用更改'],
+    proposalFields: ['عنوان، شاخص، زیرشاخص، روش اجرا و روش سنجش را کامل کنید.', 'Complete the title, criterion, subcriterion, procedure and measurement method.', '请填写标题、指标、子指标、测试方法及测量方法。'],
+    proposalRoad: ['نوع جاده یا حالت ایستا را انتخاب کنید.', 'Select a road type or stationary mode.', '请选择道路类型或静态模式。'],
+    proposalLoad: ['حداقل یک حالت بار انتخاب کنید.', 'Select at least one load condition.', '请至少选择一种载荷条件。'],
+    proposalVehicle: ['مشخصات خودرو باید شامل خودروی این پرونده باشد.', 'Include the vehicle in this assessment.', '适用车辆必须包括本次评估的车辆。'],
+    duplicate: ['این عنوان در بانک سؤالات وجود دارد.', 'This title already exists in the question bank.', '题库中已存在该标题。'],
     unselected: ['انتخاب نشده', 'None selected', '未选择'],
     create: ['تعریف سؤال / آزمون', 'Add question / test', '新增问题 / 测试'],
     edit: ['ویرایش', 'Edit', '编辑'], save: ['ذخیره تغییرات', 'Save changes', '保存更改'],
@@ -558,64 +565,115 @@
     }
 
     function edit(existing, revision = 0) {
-      const vehicleValues = Object.fromEntries(['cls','body','power','gear','drive'].map(key =>
-        [key, [...new Set([...originals.flatMap(test => test.vehicle[key]),...(existing?.vehicle?.[key]||[])])]]));
-      const test = existing ? complete(existing) : {
-        id: 'QB-' + crypto.randomUUID(), active: true, name: '', cat: originals[0].cat, sub: '',
-        profile: '', measure: '', scope: [], days: [], routeIds: [], loadConditions: [],
-        stationary: false, route: '', freq: '', vehicle: vehicleValues
-      };
-      const dialog = element('dialog', '', 'qb-dialog portal-dialog');
-      const form = element('form', '', 'portal-dialog-body portal-editor'); const fields = element('fieldset', '', 'portal-section');
-      const controls = {};
-      const editorTitle = element('h2', text(existing ? 'edit' : 'create')); editorTitle.id = 'qb-editor-title';
-      dialog.setAttribute('aria-labelledby', editorTitle.id);
-      const head = element('div', '', 'portal-dialog-head'), heading = element('div', '', 'portal-heading');
-      heading.innerHTML = '<svg class="portal-head-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M9 12h6m-6 4h6"/></svg>';
-      heading.append(editorTitle);
-      const close = element('button', '×', 'portal-dialog-close'); close.type = 'button'; close.setAttribute('aria-label', text('close')); close.onclick = () => dialog.close();
-      head.append(heading, close); dialog.append(head); form.append(fields);
-      const editorButton = (key, action) => { const node = button(key, action); node.className = 'portal-secondary'; return node; };
-      function input(key, label, multiline = false) {
-        const wrapper = element('label', text(label), ['cat','sub'].includes(key) ? 'qb-field' : 'qb-field qb-wide');
-        const control = element(['cat','sub'].includes(key) ? 'select' : multiline ? 'textarea' : 'input');
-        if(key === 'cat') for(const value of new Set(originals.map(item => item.cat))) control.append(new Option(value, value));
-        control.name = key; control.value = test[key] || ''; control.maxLength = multiline ? 5000 : 500;
-        control.required = ['name','cat','sub'].includes(key);
-        wrapper.append(control); fields.append(wrapper); controls[key] = control;
-        return control;
+      openEditor(host,existing,{language,driveDays,
+        saveBank: next => save(next, revision),
+        onSaved() { status.textContent = text('saved'); renderFilters(); renderResults(); },
+        onConflict: renderResults
+      });
+    }
+
+    async function refresh() {
+      status.textContent = text('loading');
+      try {
+        await load(); if (!host.isConnected) return;
+        status.textContent = ''; renderFilters(); renderResults();
+      } catch {
+        if (host.isConnected) { status.textContent = text('loadError'); status.append(' ', button('retry', refresh)); }
       }
-      if (test.approved) fields.append(element('p',text('reviewReset'),'qb-help qb-review-reset'));
-      input('cat', 'category');
-      const sub = input('sub', 'sub');
-      const customSubLabel = element('label', text('subName'), 'qb-field qb-wide');
-      const customSub = element('input'); customSub.name = 'subCustom'; customSub.maxLength = 500;
-      customSubLabel.append(customSub); fields.append(customSubLabel);
-      const updateCustomSub = () => {
-        customSubLabel.hidden = sub.value !== '__new__'; customSub.required = !customSubLabel.hidden;
-      };
-      const updateSubs = (value = '') => {
-        sub.replaceChildren(new Option('—', ''));
-        const values = new Set(database.tests.filter(item => item.cat === controls.cat.value).map(item => item.sub));
-        if (value) values.add(value);
-        for (const name of values) sub.append(new Option(name, name));
-        sub.append(new Option(text('newSub'), '__new__')); sub.value = value;
-        updateCustomSub(); sub._refreshDropdown?.();
-      };
-      updateSubs(test.sub); controls.cat.addEventListener('change', () => updateSubs());
-      sub.addEventListener('change', updateCustomSub);
-      input('name', 'name'); input('profile', 'profile', true); input('measure', 'measure', true);
-      function choices(label, key, options, selected, parent = fields) {
-        const group = element('fieldset', '', 'qb-choice-group'); group.append(element('legend', text(label)));
-        for (const [value, name] of options) {
-          const wrapper = element('label'); const control = element('input');
-          control.type = 'checkbox'; control.name = key; control.value = value; control.checked = selected.includes(value);
-          const captionNode=element('span',name);
-          if (englishVehicle(label)) {captionNode.dataset.noTranslate='';captionNode.classList.add('qb-english-values');captionNode.dir='ltr';}
-          wrapper.append(control,captionNode); group.append(wrapper);
-        }
-        parent.append(group); return group;
+    }
+    refresh();
+  }
+
+  function cleanProposalText(value) {
+    const normalized = value.trim().normalize('NFC').replace(/\u064a/g,'ی').replace(/\u0643/g,'ک');
+    return window.BAMCO_PLAIN_HEH?.(normalized) ?? normalized.replace(/ه[\u0654\u0655]+|[\u0629\u06be\u06c0]/g,'ه');
+  }
+
+  // Match the bank's duplicate-title check without changing the displayed text.
+  function titleKey(value) {
+    return cleanProposalText(value).toLowerCase().replace(/[\u0660-\u0669۰-۹]/g,c=>String(c.charCodeAt(0)&15))
+      .replace(/[\s\p{P}\p{S}\u0640\u064b-\u065f\u200b-\u200f\ufeff]+/gu,'');
+  }
+
+  function editProposal(host, draft, {language='fa',vehicle,onApply}) {
+    if (!window.BAMCO_PORTAL?.user?.admin || !host.isConnected || !vehicle || typeof onApply !== 'function') return;
+    return openEditor(host,draft,{language,caseVehicle:vehicle,onApply});
+  }
+
+  function openEditor(host, existing, {language,driveDays,saveBank,onSaved,onConflict,caseVehicle,onApply}) {
+    const {element,text,caption,number} = cardRenderer(language);
+    const proposal = !!onApply;
+    const permitted = () => proposal ? window.BAMCO_PORTAL?.user?.admin : canEdit();
+    const classification = proposal ? [...database.tests, existing] : database.tests;
+    const vehicleValues = Object.fromEntries(['cls','body','power','gear','drive'].map(key =>
+      [key, [...new Set([...originals.flatMap(test => test.vehicle[key]),...(existing?.vehicle?.[key]||[])])]]));
+    const test = existing ? complete(existing) : {
+      id: 'QB-' + crypto.randomUUID(), active: true, name: '', cat: originals[0].cat, sub: '',
+      profile: '', measure: '', scope: [], days: [], routeIds: [], loadConditions: [],
+      stationary: false, route: '', freq: '', vehicle: vehicleValues
+    };
+    const dialog = element('dialog', '', 'qb-dialog portal-dialog');
+    if (proposal) {
+      dialog.classList.add('qb-proposal-editor');
+      dialog.dir = language === 'fa' ? 'rtl' : 'ltr';
+    }
+    const form = element('form', '', 'portal-dialog-body portal-editor'); const fields = element('fieldset', '', 'portal-section');
+    const controls = {};
+    const editorTitle = element('h2', text(proposal ? 'editProposal' : existing ? 'edit' : 'create')); editorTitle.id = 'qb-editor-title';
+    dialog.setAttribute('aria-labelledby', editorTitle.id);
+    const head = element('div', '', 'portal-dialog-head'), heading = element('div', '', 'portal-heading');
+    heading.innerHTML = '<svg class="portal-head-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M9 12h6m-6 4h6"/></svg>';
+    heading.append(editorTitle);
+    const close = element('button', '×', 'portal-dialog-close'); close.type = 'button'; close.setAttribute('aria-label', text('close')); close.onclick = () => dialog.close();
+    head.append(heading, close); dialog.append(head); form.append(fields);
+    const editorButton = (key, action) => {
+      const node = element('button', text(key), 'portal-secondary');
+      node.type = 'button'; node.onclick = action; node.dataset.qbAction = key;
+      return node;
+    };
+    function input(key, label, multiline = false) {
+      const wrapper = element('label', text(label), ['cat','sub'].includes(key) ? 'qb-field' : 'qb-field qb-wide');
+      const control = element(['cat','sub'].includes(key) ? 'select' : multiline ? 'textarea' : 'input');
+      if(key === 'cat') for(const value of new Set((proposal ? classification : originals).map(item => item.cat))) control.append(new Option(value, value));
+      control.name = key; control.value = test[key] || ''; control.maxLength = multiline ? 5000 : 500;
+      control.required = proposal || ['name','cat','sub'].includes(key);
+      wrapper.append(control); fields.append(wrapper); controls[key] = control;
+      return control;
+    }
+    if (!proposal && test.approved) fields.append(element('p',text('reviewReset'),'qb-help qb-review-reset'));
+    input('cat', 'category');
+    const sub = input('sub', 'sub');
+    const customSubLabel = element('label', text('subName'), 'qb-field qb-wide');
+    const customSub = element('input'); customSub.name = 'subCustom'; customSub.maxLength = 500;
+    customSubLabel.append(customSub); if (!proposal) fields.append(customSubLabel);
+    const updateCustomSub = () => {
+      customSubLabel.hidden = sub.value !== '__new__'; customSub.required = !customSubLabel.hidden;
+    };
+    const updateSubs = (value = '') => {
+      sub.replaceChildren(new Option('—', ''));
+      const values = new Set(classification.filter(item => item.cat === controls.cat.value).map(item => item.sub));
+      if (value) values.add(value);
+      for (const name of values) sub.append(new Option(name, name));
+      if (!proposal) sub.append(new Option(text('newSub'), '__new__'));
+      sub.value = value;
+      updateCustomSub(); sub._refreshDropdown?.();
+    };
+    updateSubs(test.sub); controls.cat.addEventListener('change', () => updateSubs());
+    sub.addEventListener('change', updateCustomSub);
+    input('name', 'name'); input('profile', 'profile', true); input('measure', 'measure', true);
+    function choices(label, key, options, selected, parent = fields) {
+      const group = element('fieldset', '', 'qb-choice-group'); group.append(element('legend', text(label)));
+      for (const [value, name] of options) {
+        const wrapper = element('label'); const control = element('input');
+        control.type = 'checkbox'; control.name = key; control.value = value; control.checked = selected.includes(value);
+        const captionNode=element('span',name);
+        if (englishVehicle(label)) {captionNode.dataset.noTranslate='';captionNode.classList.add('qb-english-values');captionNode.dir='ltr';}
+        wrapper.append(control,captionNode); group.append(wrapper);
       }
+      parent.append(group); return group;
+    }
+    // Distribution, activity and assignments are fixed by the approval transaction for drafts.
+    if (!proposal) {
       if (existing) {
         const effect = choices('scoreEffect', 'changeMeaning', [['yes',text('changeMeaning')]], []);
         const explanation = element('p', text('changeHint'), 'qb-help');
@@ -623,7 +681,7 @@
         effect.querySelector('input').setAttribute('aria-describedby', explanation.id);
         effect.append(explanation);
       }
-      const active = choices('state', 'active', [['yes', text('active')]], test.active ? ['yes'] : []);
+      choices('state', 'active', [['yes', text('active')]], test.active ? ['yes'] : []);
       if (test.alignmentOnly !== undefined) {
         const visibility = choices('distribution','alignmentOnly',[['yes',text('alignmentOnly')]],test.alignmentOnly?['yes']:[]);
         visibility.append(element('p',text('releaseHint'),'qb-help'));
@@ -663,94 +721,126 @@
         fields.querySelector('input[name="alignmentOnly"]')?.addEventListener('change',updatePlacement);
         updatePlacement();
       }
-      const roadGroup = choices('roads', 'roads', Object.keys(routeNames).map(key => [key,text(key)]), roads(test));
-      const loadOptions = [...new Set([...originals.flatMap(loads), ...database.tests.flatMap(loads)])];
-      choices('loads', 'loadConditions', loadOptions.map(value => [value,caption('loads',value)]), loads(test));
-      const vehicles = element('details', '', 'qb-vehicle-details'); vehicles.open = true;
-      vehicles.append(element('summary', text('vehicles')));
-      for (const [key, values] of Object.entries(vehicleValues)) {
-        choices(key === 'drive' ? 'vehicleDrive' : key, 'vehicle-' + key, values.map(value => [value,caption(key,value)]), test.vehicle[key], vehicles);
-      }
-      const selected = key => [...form.querySelectorAll('input[name="' + key + '"]:checked')].map(control => control.value);
-      const routeSelection = () => {
-        const values = selected('roads');
-        return {routeIds:values.filter(key => key !== 'stationary'), stationary:values.includes('stationary'),
-          route:values.map(key => routeNames[key][0]).join(' / ')};
-      };
-      const driveHint = element('p', '', 'qb-help');
-      driveHint.setAttribute('role','status');
-      roadGroup.append(driveHint);
-      // Remember the previous choices if the editor briefly selects off-road alone.
-      const suspended = new Map();
-      const updateDrives = () => {
-        const restricted = offroadOnly(routeSelection());
-        driveHint.hidden = !restricted;
-        driveHint.textContent = restricted ? text('offroadDrive') : '';
-        for (const input of vehicles.querySelectorAll('input[name="vehicle-drive"]')) {
-          if (offroadDrive(input.value)) continue;
-          if (restricted && !suspended.has(input)) {
-            suspended.set(input,input.checked);
-            input.checked = false;
-          } else if (!restricted && suspended.has(input)) {
-            input.checked = suspended.get(input);
-            suspended.delete(input);
-          }
-          input.disabled = restricted;
+    }
+    const roadGroup = choices('roads', 'roads', Object.keys(routeNames).map(key => [key,text(key)]), roads(test));
+    const loadOptions = proposal
+      ? ['وزن خالص خودرو','فقط راننده','سرنشینان کامل','بار کامل','بار کامل صندوق','بدون بار صندوق','نیمه بار','بار یدک']
+      : [...new Set([...originals.flatMap(loads), ...database.tests.flatMap(loads)])];
+    choices('loads', 'loadConditions', loadOptions.map(value => [value,caption('loads',value)]), loads(test));
+    const vehicles = element('details', '', 'qb-vehicle-details'); vehicles.open = true;
+    vehicles.append(element('summary', text('vehicles')));
+    for (const [key, values] of Object.entries(vehicleValues)) {
+      choices(key === 'drive' ? 'vehicleDrive' : key, 'vehicle-' + key, values.map(value => [value,caption(key,value)]), test.vehicle[key], vehicles);
+    }
+    const selected = key => [...form.querySelectorAll('input[name="' + key + '"]:checked')].map(control => control.value);
+    const routeSelection = () => {
+      const values = selected('roads');
+      return {routeIds:values.filter(key => key !== 'stationary'), stationary:values.includes('stationary'),
+        route:values.map(key => routeNames[key][0]).join(' / ')};
+    };
+    const driveHint = element('p', '', 'qb-help');
+    driveHint.setAttribute('role','status');
+    roadGroup.append(driveHint);
+    // The suggestion generator limits all off-road proposals to AWD / 4WD.
+    // Restore suspended choices if the editor changes the route again.
+    const needsOffroadDrive = routing => proposal ? routing.routeIds.includes('offroad') : offroadOnly(routing);
+    const suspended = new Map();
+    const updateDrives = () => {
+      const restricted = needsOffroadDrive(routeSelection());
+      driveHint.hidden = !restricted;
+      driveHint.textContent = restricted ? text('offroadDrive') : '';
+      for (const input of vehicles.querySelectorAll('input[name="vehicle-drive"]')) {
+        if (offroadDrive(input.value)) continue;
+        if (restricted && !suspended.has(input)) {
+          suspended.set(input,input.checked);
+          input.checked = false;
+        } else if (!restricted && suspended.has(input)) {
+          input.checked = suspended.get(input);
+          suspended.delete(input);
         }
-      };
-      roadGroup.addEventListener('change',updateDrives);
-      updateDrives();
-      fields.append(vehicles);
-      const errorMessage = element('p', '', 'qb-error'); errorMessage.setAttribute('role', 'alert');
-      const actions = element('div', '', 'qb-actions portal-actions');
-      const submit = element('button', text('save'), 'portal-primary'); submit.type = 'submit';
-      actions.append(submit, editorButton('cancel', () => dialog.close()));
-      form.append(errorMessage, actions); dialog.append(form); host.append(dialog);
-      dialog.onclose = () => dialog.remove();
-      window.BAMCO_DROPDOWNS?.(dialog); dialog.showModal();
-      form.onsubmit = async event => {
-        event.preventDefault(); if (submit.disabled || !canEdit()) return;
-        const scopes = selected('scope'), chosenDays = selected('days').map(Number), routing = routeSelection();
-        const vehicle = Object.fromEntries(Object.keys(vehicleValues).map(key => [key, selected('vehicle-' + key)]));
-        if (scopes.includes('drive') && !chosenDays.length) { errorMessage.textContent = text('selectDays'); return; }
-        if (offroadOnly(routing) && (!vehicle.drive.length || !vehicle.drive.every(offroadDrive))) {
-          errorMessage.textContent = text('offroadDrive');
+        input.disabled = restricted;
+      }
+    };
+    roadGroup.addEventListener('change',updateDrives);
+    updateDrives();
+    fields.append(vehicles);
+    const errorMessage = element('p', '', 'qb-error'); errorMessage.setAttribute('role', 'alert');
+    const actions = element('div', '', 'qb-actions portal-actions');
+    const submit = element('button', text(proposal ? 'apply' : 'save'), 'portal-primary'); submit.type = 'submit';
+    actions.append(submit, editorButton('cancel', () => dialog.close()));
+    if (proposal) {
+      actions.prepend(errorMessage);
+      form.addEventListener('input', () => { errorMessage.textContent = ''; });
+    } else form.append(errorMessage);
+    form.append(actions); dialog.append(form); host.append(dialog);
+    dialog.onclose = () => dialog.remove();
+    window.BAMCO_DROPDOWNS?.(dialog); dialog.showModal();
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (submit.disabled || !permitted() || !dialog.isConnected) return;
+      const scopes = selected('scope'), chosenDays = selected('days').map(Number), routing = routeSelection();
+      const vehicle = Object.fromEntries(Object.keys(vehicleValues).map(key => [key, selected('vehicle-' + key)]));
+      if (scopes.includes('drive') && !chosenDays.length) { errorMessage.textContent = text('selectDays'); return; }
+      if (needsOffroadDrive(routing) && (!vehicle.drive.length || !vehicle.drive.every(offroadDrive))) {
+        errorMessage.textContent = text('offroadDrive');
+        vehicles.open = true;
+        vehicles.querySelector('input[name="vehicle-drive"]:enabled')?.focus();
+        return;
+      }
+      const emptyVehicleField = Object.keys(vehicle).find(key=>!vehicle[key].length);
+      if (emptyVehicleField) {
+        errorMessage.textContent = text('selectVehicle');
+        vehicles.open = true;
+        vehicles.querySelector('input[name="vehicle-'+emptyVehicleField+'"]:enabled')?.focus();
+        return;
+      }
+      const values = Object.fromEntries(Object.entries(controls).map(([key, control]) => [key, control.value.trim()]));
+      const loadConditions = selected('loadConditions');
+      if (proposal) {
+        const invalid = (key,control) => {
+          errorMessage.textContent = text(key);
+          control?.focus();
+        };
+        for (const key of ['name','profile','measure']) values[key] = cleanProposalText(values[key]);
+        for (const [key,value] of Object.entries(values)) {
+          if (!titleKey(value)) return invalid('proposalFields',controls[key]);
+        }
+        const title = titleKey(values.name);
+        if (database.tests.some(item=>titleKey(item.name)===title)) return invalid('duplicate',controls.name);
+        if (!routing.routeIds.length && !routing.stationary) return invalid('proposalRoad',roadGroup.querySelector('input'));
+        if (!loadConditions.length) return invalid('proposalLoad',form.querySelector('[name="loadConditions"]'));
+        for (const [key,allowed] of Object.entries(vehicle)) {
+          if (allowed.includes(caseVehicle[key])) continue;
           vehicles.open = true;
-          vehicles.querySelector('input[name="vehicle-drive"]:enabled')?.focus();
-          return;
+          return invalid('proposalVehicle', [...vehicles.querySelectorAll('[name="vehicle-'+key+'"]')].find(input=>input.value===caseVehicle[key]));
         }
-        if (Object.values(vehicle).some(values => !values.length)) { errorMessage.textContent = text('selectVehicle'); return; }
-        const next = {...test, ...Object.fromEntries(Object.entries(controls).map(([key, control]) => [key, control.value.trim()])),
-          sub: sub.value === '__new__' ? customSub.value.trim() : sub.value,
-          active: active.querySelector('input').checked, approved: false, scope: scopes, days: chosenDays, vehicle,
-          ...routing, loadConditions: selected('loadConditions')};
-        if (test.alignmentOnly !== undefined) next.alignmentOnly = selected('alignmentOnly').length > 0;
-        if (existing && selected('changeMeaning').length) {
-          next.meaningVersion = crypto.randomUUID();
-          next.meaningHistory = [...(test.meaningHistory || []), {token:test.meaningVersion || '', name:test.name}];
-        }
-        fields.disabled = true; submit.disabled = true; errorMessage.textContent = '';
-        try {
-          await save(next, revision);
-          dialog.close(); status.textContent = text('saved'); renderFilters(); renderResults();
-        } catch (error) {
-          fields.disabled = false; submit.disabled = false;
-          errorMessage.textContent = text(error.conflict ? 'conflict' : 'error');
-          if(error.conflict) renderResults();
-        }
-      };
-    }
-
-    async function refresh() {
-      status.textContent = text('loading');
-      try {
-        await load(); if (!host.isConnected) return;
-        status.textContent = ''; renderFilters(); renderResults();
-      } catch {
-        if (host.isConnected) { status.textContent = text('loadError'); status.append(' ', button('retry', refresh)); }
+        // No bank write or extra bank metadata until the separate explicit approval.
+        submit.disabled = true;
+        dialog.close();
+        onApply({...values,vehicle,routeIds:routing.routeIds,stationary:routing.stationary,loadConditions});
+        return;
       }
-    }
-    refresh();
+      const next = {...test, ...values,
+        sub: sub.value === '__new__' ? customSub.value.trim() : sub.value,
+        active: selected('active').length > 0, approved: false, scope: scopes, days: chosenDays, vehicle,
+        ...routing, loadConditions};
+      if (test.alignmentOnly !== undefined) next.alignmentOnly = selected('alignmentOnly').length > 0;
+      if (existing && selected('changeMeaning').length) {
+        next.meaningVersion = crypto.randomUUID();
+        next.meaningHistory = [...(test.meaningHistory || []), {token:test.meaningVersion || '', name:test.name}];
+      }
+      fields.disabled = true; submit.disabled = true; errorMessage.textContent = '';
+      try {
+        await saveBank(next);
+        dialog.close(); onSaved();
+      } catch (error) {
+        fields.disabled = false; submit.disabled = false;
+        errorMessage.textContent = text(error.conflict ? 'conflict' : 'error');
+        if(error.conflict) onConflict();
+      }
+    };
+    return dialog;
   }
-  window.BAMCO_QUESTION_BANK = {load, mergeRow, refreshAssigned, mount, preview, loads, roads, matches, routeNames, label, criterionTheme, frequency};
+
+  window.BAMCO_QUESTION_BANK = {load, mergeRow, refreshAssigned, mount, preview, editProposal, loads, roads, matches, routeNames, label, criterionTheme, frequency};
 })();

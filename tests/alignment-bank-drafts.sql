@@ -47,7 +47,7 @@ begin
   'routeIds','["urban"]'::jsonb,'stationary',false,'loadConditions','["فقط راننده"]'::jsonb,
   'vehicle','{"cls":["M1"],"body":["Sedan"],"gear":["Automatic"],"power":["ICE"],"drive":["FWD"]}'::jsonb);
  request:=jsonb_build_object('caseId',case_uuid,'revision',rev,'requestId',request_uuid,'opinionId',opinion_uuid,'opinionRevision',1,
-                            'newQuestion',draft,'days',selected,'confirmed',true);
+                            'newQuestion',draft,'days',selected,'confirmed',true,'proposalSource',opinion_uuid::text||':1789000100199:2');
 
  -- All of these calls must leave the case, bank and approval log unchanged.
  perform set_config('request.jwt.claims','{}',true);
@@ -60,12 +60,19 @@ begin
  if result->>'error' is distinct from 'case_changed' then raise exception 'Stale case accepted';end if;
  result:=public.bamco_alignment_approve(request||'{"opinionRevision":99}');
  if result->>'error' is distinct from 'opinion_changed' then raise exception 'Stale opinion accepted';end if;
+ result:=public.bamco_alignment_approve(request||jsonb_build_object('proposalSource',second_opinion::text||':1789000100199:2'));
+ if result->>'error' is distinct from 'invalid_question' then raise exception 'Other opinion source accepted';end if;
  result:=public.bamco_alignment_approve(jsonb_set(request,'{newQuestion,measure}','""'));
  if result->>'error' is distinct from 'invalid_question' then raise exception 'Empty measurement accepted';end if;
  result:=public.bamco_alignment_approve(jsonb_set(request,'{newQuestion,loadConditions}','[]'));
  if result->>'error' is distinct from 'invalid_question' then raise exception 'Empty load conditions accepted';end if;
  result:=public.bamco_alignment_approve(jsonb_set(request,'{newQuestion,sub}',to_jsonb(title)));
  if result->>'error' is distinct from 'invalid_question' then raise exception 'Unknown subcriterion accepted';end if;
+ insert into private.bamco_alignment_catalog(id,definition)
+ values('CR-9998',jsonb_build_object('cat',draft->>'cat','sub',title||' ','name','Test '||title));
+ if private.bamco_alignment_definition(draft||jsonb_build_object('sub',title),selected)->>'sub' is distinct from title||' '
+   then raise exception 'Legacy subcriterion key was lost';end if;
+ delete from private.bamco_alignment_catalog where id='CR-9998';
  result:=public.bamco_alignment_approve(jsonb_set(request,'{newQuestion,routeIds}','["offroad"]'));
  if result->>'error' is distinct from 'invalid_question' then raise exception 'Off-road only FWD accepted';end if;
  result:=public.bamco_alignment_approve(jsonb_set(request,'{newQuestion,vehicle,body}','["Pickup"]'));
@@ -88,7 +95,7 @@ begin
  assignments:=result#>'{case,snapshot,missions,alignment:general,assignments}';
  if jsonb_array_length(assignments) is distinct from 2 or exists(
   select 1 from jsonb_array_elements(selected) day_number where not assignments @> jsonb_build_array(
-    jsonb_build_object('id',question_id,'section','drive','day',day_number,'key','drive:'||day_number::text||':'||question_id))
+    jsonb_build_object('id',question_id,'section','drive','day',day_number,'key','drive:'||day_number::text||':'||question_id,'proposalSource',request->'proposalSource'))
  ) then raise exception 'Assignment mismatch';end if;
  if result#>'{case,snapshot,records}' is distinct from baseline->'records' then raise exception 'Scores or notes changed';end if;
  rev:=(result#>>'{case,revision}')::int;
@@ -97,7 +104,9 @@ begin
   or (result#>>'{case,revision}')::int is distinct from rev then raise exception 'Replay changed the record';end if;
  result:=public.bamco_alignment_approve(jsonb_set(request,'{newQuestion,name}',to_jsonb(title||' دوم')));
  if result->>'error' is distinct from 'idempotency_conflict' then raise exception 'Changed replay accepted';end if;
- result:=public.bamco_alignment_approve(jsonb_set(request,'{newQuestion,name}',to_jsonb(upper(title)||' !'))||jsonb_build_object('requestId',gen_random_uuid(),'revision',rev));
+ result:=public.bamco_alignment_approve(jsonb_set(request,'{newQuestion,name}',to_jsonb(title||' تغییر عنوان'))||jsonb_build_object('requestId',gen_random_uuid(),'revision',rev));
+ if result->>'error' is distinct from 'proposal_accepted' then raise exception 'Same proposal with changed title accepted twice';end if;
+ result:=public.bamco_alignment_approve(jsonb_set(request-'proposalSource','{newQuestion,name}',to_jsonb(upper(title)||' !'))||jsonb_build_object('requestId',gen_random_uuid(),'revision',rev));
  if result->>'error' is distinct from 'duplicate_question' then raise exception 'Duplicate title accepted';end if;
  ctx:=public.bamco_alignment_context(case_uuid);
  select value into q from jsonb_array_elements(ctx->'bank') where value->>'id'=question_id;

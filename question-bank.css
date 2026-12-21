@@ -82,6 +82,20 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 .qb-error {color:#a1374b;margin:0;line-height:1.7}
 .qb-error:not(:empty) {margin-top:16px}
 .qb-dialog form>.qb-actions {margin-top:0;box-shadow:none}
+.qb-proposal-editor .portal-editor {grid-template-columns:minmax(0,1fr);scroll-padding-block:12px 110px;scrollbar-color:#a6c8b9 transparent}
+.qb-proposal-editor .qb-choice-group label:has(input:disabled) {opacity:.55;cursor:not-allowed}
+.qb-proposal-editor .qb-choice-group label:has(input:focus-visible) {outline:2px solid #68af95;outline-offset:2px}
+.qb-proposal-editor .qb-actions>.qb-error {flex-basis:100%;margin:0;font-size:16px}
+.qb-proposal-editor .qb-error:empty {display:none}
+.qb-proposal-editor .qb-vehicle-details {min-width:0}
+#assessmentDashboard .qb-proposal-editor textarea {min-height:110px;line-height:1.75;scrollbar-width:thin}
+#assessmentDashboard .qb-proposal-editor input[type=checkbox] {padding:0;margin:0;width:17px;height:17px}
+@media(max-width:540px) {
+  .qb-proposal-editor {max-width:calc(100vw - 24px)}
+  .qb-proposal-editor form>fieldset {grid-template-columns:minmax(0,1fr);padding:10px}
+  .qb-proposal-editor .qb-choice-group {padding:10px;gap:8px}
+  .qb-proposal-editor .qb-actions>button {flex:1}
+}
 .question-bank [hidden] {display:none!important}
 @media(max-width:850px){.qb-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.qb-card-grid{grid-template-columns:1fr}}
 @media(max-width:540px){.qb-filters{padding:16px;gap:12px}.qb-filters>label{grid-column:1/-1}.qb-card-grid{gap:18px}.qb-question{border-radius:22px}.qb-card-intro{padding:20px;min-height:0;gap:14px}.qb-question-heading{gap:9px;align-items:flex-start}.qb-card-symbol{width:40px;height:40px;border-radius:13px}.qb-card-symbol .qb-icon{width:24px;height:24px}.qb-question h2{font-size:1.2em}.qb-badge{padding:3px 8px}.qb-question>.qb-actions{padding:14px 18px}.qb-header [data-qb-action=create]{flex:1}.qb-dialog form>fieldset{grid-template-columns:1fr;gap:14px;padding:12px}.qb-actions>.assessment-action{flex:1 1 auto}.qb-choice-group{padding:12px}}

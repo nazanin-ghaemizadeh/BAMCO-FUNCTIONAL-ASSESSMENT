@@ -79,6 +79,7 @@ declare
  choices jsonb;
  allowed jsonb;
  route_label text;
+ classification jsonb;
 begin
  if jsonb_typeof(d) is distinct from 'object' or octet_length(d::text)>26000 then return null;end if;
  if d - array['name','cat','sub','profile','measure','stationary','routeIds','loadConditions','vehicle'] <> '{}'::jsonb
@@ -94,11 +95,16 @@ begin
  foreach field in array array['name','profile','measure'] loop
   d:=jsonb_set(d,array[field],to_jsonb(regexp_replace(translate(d->>field,U&'\064A\0643\0629\06C0\06BE','یکههه'),U&'ه[\0654\0655]+','ه','g')));
  end loop;
- if not exists (
-  select 1 from private.bamco_alignment_catalog c full join private.bamco_question_bank b on c.id=b.id
-  where coalesce(b.definition->>'cat',c.definition->>'cat')=d->>'cat'
-    and coalesce(b.definition->>'sub',c.definition->>'sub')=d->>'sub'
- ) then return null;end if;
+ -- Some legacy labels contain trailing spaces. Align with the exact existing
+ -- criterion pair so the new item stays in the same filter and score group.
+ select jsonb_build_object('cat',cat,'sub',sub) into classification from (
+  select coalesce(b.definition->>'cat',c.definition->>'cat') cat,
+         coalesce(b.definition->>'sub',c.definition->>'sub') sub
+  from private.bamco_alignment_catalog c full join private.bamco_question_bank b on c.id=b.id
+ ) pairs where btrim(cat)=d->>'cat' and btrim(sub)=d->>'sub'
+ order by length(cat)+length(sub),cat,sub limit 1;
+ if not found then return null;end if;
+ d:=d||classification;
  for field,allowed in select * from jsonb_each('{
    "cls":["M1","N1"],"body":["Sedan","SUV","Crossover","Pickup","Station","Hatchback"],
    "power":["ICE","HEV","PHEV","BEV","EREV"],"gear":["Manual","Automatic"],
@@ -134,6 +140,7 @@ declare
  previous private.bamco_alignment_approvals;
  request_uuid uuid:=(args->>'requestId')::uuid;
  creating boolean:=args ? 'newQuestion';
+ proposal_source text:=args->>'proposalSource';
  question_key text:=args->>'questionId';
  bank_row jsonb;
  definition_doc jsonb;
@@ -168,6 +175,14 @@ begin
  if a.assessment_type='drive' then perform 1 from private.bamco_functional_settings where kind='drive' for share;end if;
  if creating then
   if a.assessment_type<>'drive' or args ?| array['questionId','questionVersion'] then return '{"error":"invalid_question"}';end if;
+  -- The originating review and position outlive edits to the proposed name.
+  -- No draft content or opinion text is copied to the day assignments.
+  if args ? 'proposalSource' then
+   if jsonb_typeof(args->'proposalSource') is distinct from 'string'
+      or proposal_source !~ ('^'||op.request_id::text||':[0-9]{1,15}:[0-9]{1,5}$') then return '{"error":"invalid_question"}';end if;
+   if a.snapshot#>'{missions,alignment:general,assignments}' @> jsonb_build_array(jsonb_build_object('proposalSource',proposal_source))
+      then return '{"error":"proposal_accepted"}';end if;
+  end if;
   definition_doc:=private.bamco_alignment_definition(args->'newQuestion',args->'days');
   if definition_doc is null then return '{"error":"invalid_question"}';end if;
   title_key:=private.bamco_alignment_title_key(definition_doc->>'name');
@@ -204,7 +219,8 @@ begin
   if slot->>'existing'='true' then continue;end if;
   if slot->>'answered'='true' then raise sqlstate 'BA001' using message='already_answered';end if;
   if not assignments @> jsonb_build_array(jsonb_build_object('id',q->>'id','day',selected_day,'section',context->>'section')) then
-   assignments:=assignments||jsonb_build_array(jsonb_build_object('id',q->>'id','day',selected_day,'section',context->>'section','key',slot->>'key'));
+   assignments:=assignments||jsonb_build_array(jsonb_build_object('id',q->>'id','day',selected_day,'section',context->>'section','key',slot->>'key')
+     ||case when creating and proposal_source is not null then jsonb_build_object('proposalSource',proposal_source) else '{}'::jsonb end);
    added:=added||jsonb_build_array(selected_day);
   end if;
  end loop;

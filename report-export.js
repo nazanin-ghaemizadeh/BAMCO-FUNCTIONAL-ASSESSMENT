@@ -18,6 +18,7 @@ async function build(Excel,sheets,charts,{rtl=false,font='serif'}={}){
  const sheet=book.addWorksheet('Charts',{views:[{rightToLeft:rtl}]});sheet.columns=Array.from({length:18},()=>({width:12}));let row=1;
  await document.fonts?.ready;
  for(const chart of charts){const bitmap=await png(chart.svg,font),width=Math.min(1400,bitmap.width),height=width/bitmap.width*bitmap.height;sheet.mergeCells(row,1,row,18);sheet.getCell(row,1).value=chart.name;sheet.getCell(row,1).font={name:'Times New Roman',size:16,bold:true,color:{argb:'FF173E62'}};sheet.getCell(row,1).alignment={horizontal:'center'};sheet.getRow(row).height=32;const image=book.addImage({base64:bitmap.data,extension:'png'});sheet.addImage(image,{tl:{col:0,row},ext:{width,height},editAs:'oneCell'});row+=Math.ceil(height/20)+4;}
+ window.BAMCO_EXCEL_FONTS.apply(book,rtl?'fa':'en');
  return new Blob([await book.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 window.BAMCO_REPORT_EXPORT={build};

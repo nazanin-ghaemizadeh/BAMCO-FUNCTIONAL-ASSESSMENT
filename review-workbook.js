@@ -103,7 +103,7 @@
     s.diagnosticTest,s.correctiveActionIfConfirmed,s.relatedStandards||l('نیازمند تطبیق با متن رسمی استاندارد','Requires verification against the official standard','需与官方标准核实'),
     (s.standardSources||[]).map(a=>[a.title,a.url].filter(Boolean).join('\n')).join('\n\n')
    ]));
-   return book;
+   return window.BAMCO_EXCEL_FONTS.apply(book,language);
   }
   const {claims,omissions}=report;
   const counts=Object.entries(verdict).map(([v,label])=>label+'  '+claims.filter(c=>c.verdict===v).length.toLocaleString(fa?'fa-IR':'en'));
@@ -157,7 +157,7 @@
    ],[9,25,30,50,45,65]);
    report.proposals.forEach((p,i)=>write([i+1,tx(p.criterion),tx(p.subcriterion),tx(p.title),(p.options||[]).map(o=>o.day).filter(d=>Number.isInteger(d)).join('، '),p.profile||'']));
   }
-  return book;
+  return window.BAMCO_EXCEL_FONTS.apply(book,language);
  }
  window.BAMCO_REVIEW_WORKBOOK={build};
 })();

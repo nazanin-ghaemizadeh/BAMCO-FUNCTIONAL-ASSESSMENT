@@ -93,26 +93,12 @@ function fontProperties(script,variant,run=false){
   return '<'+(run?'rFont':'name')+' val="'+faces[script]+'"/>'+(variant?'<b/>':'')+
     '<color rgb="FF'+colors[variant]+'"/><sz val="'+(script==='fa'?13:11)+'"/>';
 }
-function textRuns(value,fallback){
-  const runs=[];
-  let script,start=0;
-  // Leave punctuation and spaces intact. Keep Latin acronyms such as (BO) and 4WD together.
-  for(const match of value.matchAll(/(\p{Script=Arabic}+)|(\p{Script=Han}+)|[(（]?[0-9]*\p{Script=Latin}+/gu)){
-    const next=match[1]?'fa':match[2]?'zh':'en';
-    if(script&&script!==next){
-      runs.push({script,text:value.slice(start,match.index)});
-      start=match.index;
-    }
-    script=next;
-  }
-  runs.push({script:script||fallback,text:value.slice(start)});
-  return runs;
-}
+const scriptsByFace=new Map(Object.entries(faces).map(([script,face])=>[face,script]));
 function inlineText(runs,style){
   const element=text=>'<t xml:space="preserve">'+xml(text)+'</t>';
   if(runs.length===1)return element(runs[0].text);
   const variant=cellFormats[style][0];
-  return runs.map(({script,text})=>'<r><rPr>'+fontProperties(script,variant,true)+'</rPr>'+element(text)+'</r>').join('');
+  return runs.map(({name,text})=>'<r><rPr>'+fontProperties(scriptsByFace.get(name),variant,true)+'</rPr>'+element(text)+'</r>').join('');
 }
 function styles(scripts){
   const fonts=scripts.flatMap(script=>colors.map((_,variant)=>'<font>'+fontProperties(script,variant)+'</font>'));
@@ -152,8 +138,8 @@ function worksheet({rows,widths,profile,headers=1,freeze=0,merges=[],styleFor},s
   const content=rows.map((row,r)=>{
     const cells=row.map((value,c)=>{
       const style=styleFor?styleFor(r,c):r===0?1:profile?(c?0:7):c===5?3:c===6?4:c===0||c===7?(r%2?5:6):(r%2?0:2);
-      const runs=value==null||value===''||typeof value==='number'?null:textRuns(String(value),language);
-      const styleId=1+style+(runs?scripts.indexOf(runs[0].script)*cellFormats.length:0);
+      const runs=value==null||value===''||typeof value==='number'?null:window.BAMCO_EXCEL_FONTS.segments(String(value),faces[language]);
+      const styleId=1+style+(runs?scripts.indexOf(scriptsByFace.get(runs[0].name))*cellFormats.length:0);
       const start='<c r="'+ref(c,r)+'" s="'+styleId+'"';
       if(value==null||value==='')return start+'/>';
       if(typeof value==='number')return start+'><v>'+value+'</v></c>';

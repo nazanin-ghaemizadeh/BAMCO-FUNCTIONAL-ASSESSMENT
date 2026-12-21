@@ -2542,6 +2542,77 @@ html body :is(#assessmentPageActions,.assessment-page-toolbar) button[data-text-
 
 <script async src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script>
+// One type policy for ExcelJS workbooks and the lightweight OOXML writers.
+(function(root) {
+ 'use strict';
+ const fa='B Nazanin', en='Times New Roman', zh='Microsoft YaHei';
+ const faces={fa,en,zh};
+ const arabic=/[\p{Script=Arabic}\u0660-\u0669\u06f0-\u06f9]/u;
+ const latin=/[\p{Script=Latin}0-9]/u;
+ const han=/\p{Script=Han}/u;
+ function face(ch) {
+  return arabic.test(ch)?fa:latin.test(ch)?en:han.test(ch)?zh:null;
+ }
+ function name(value,fallback=fa) {
+  if(typeof value!=='string')return fallback;
+  return arabic.test(value)?fa:han.test(value)?zh:latin.test(value)?en:fallback;
+ }
+ function segments(text,fallback=fa) {
+  const runs=[];
+  let start=0,offset=0,current=null;
+  for(const ch of text){
+   const next=face(ch);
+   if(next&&current&&next!==current){
+    runs.push({text:text.slice(start,offset),name:current});
+    start=offset;
+   }
+   if(next)current=next;
+   offset+=ch.length;
+  }
+  runs.push({text:text.slice(start),name:current||fallback});
+  return runs;
+ }
+ function font(base,family) {
+  const result={...base,name:family};
+  // A workbook theme may otherwise take precedence over the requested family.
+  delete result.scheme;
+  return result;
+ }
+ function styled(parts,base,fallback) {
+  return parts.flatMap(part=>segments(part.text,fallback).map(run=>({
+   text:run.text,font:font({...base,...part.font},run.name)
+  })));
+ }
+ function apply(book,language='fa') {
+  const fallback=faces[language]||fa;
+  book.eachSheet(sheet=>sheet.eachRow(row=>row.eachCell({includeEmpty:true},cell=>{
+   // Merged children delegate their value to the master. Never write it twice.
+   if(cell.isMerged&&cell.master!==cell)return;
+   const value=cell.value;
+   if(value==null&&!cell.font)return;
+   const plain=typeof value==='string';
+   const text=plain?value:value?.richText?.map(run=>run.text).join('')??value?.text;
+   const base=font(cell.font,name(text,fallback));
+   cell.style={...cell.style,font:base};
+   if(plain){
+    const runs=segments(text,fallback);
+    if(runs.length>1)cell.value={richText:runs.map(run=>({text:run.text,font:font(base,run.name)}))};
+   }else if(value?.richText){
+    cell.value={...value,richText:styled(value.richText,base,fallback)};
+   }
+   const note=cell.note;
+   if(typeof note==='string'&&note)cell.note={texts:styled([{text:note}],{},fallback)};
+   else if(note?.texts)cell.note={...note,texts:styled(note.texts,{},fallback)};
+  })));
+  return book;
+ }
+ const api={name,segments,apply};
+ if(typeof module==='object'&&module.exports)module.exports=api;
+ else root.BAMCO_EXCEL_FONTS=api;
+})(typeof window==='object'?window:globalThis);
+
+</script>
+<script>
 'use strict';
 const dashboardHost=window.parent!==window?window.parent.BAMCO_MANAGER:null;
 if(!dashboardHost)throw Error('این داشبورد را از پرونده خودرو باز کنید.');
@@ -2883,6 +2954,7 @@ async function exportExcel(){
   const binary=wb.addWorksheet(txt("داده رسانه‌ای","Media Data"));setSheet(binary);binary.state="veryHidden";const binaryHead=binary.addRow([txt("کد آیتم","Item Code"),txt("نام فایل","File Name"),txt("نوع فایل","File Type"),txt("شماره بخش","Part No."),txt("داده رمزگذاری‌شده","Encoded Data")]);styleHeader(binaryHead);binary.columns=[{width:15},{width:36},{width:22},{width:12},{width:110}];
   let evidenceRow=2;Object.entries(state.attachments||{}).forEach(([key,files])=>files.forEach(file=>{const item=key.split("/").pop();const supportedImage=/^image\/(png|jpeg|gif)$/i.test(file.type);evidence.addRow([key,item,file.type,file.name,Math.round((file.size||0)/1024),supportedImage?txt("تصویر در این ردیف درج شده است","Image embedded in this row"):txt("فایل در شیت پنهان داده رسانه‌ای ذخیره شده است","The file is stored in the hidden Media Data sheet")]);if(supportedImage){try{const ext=file.type.split("/")[1].toLowerCase();const imageId=wb.addImage({base64:String(file.data||"").split(",")[1]||file.data,extension:ext});evidence.addImage(imageId,{tl:{col:5,row:evidenceRow-1},ext:{width:210,height:130}});evidence.getRow(evidenceRow).height=104}catch(_){evidence.getCell(evidenceRow,6).value=txt("ثبت تصویر ناموفق بود؛ داده فایل در شیت پنهان ذخیره شده است","Image embedding failed; file data is retained in the hidden sheet")}}const base64=String(file.data||"").split(",")[1]||"";for(let i=0,part=1;i<base64.length;i+=30000,part++)binary.addRow([key,file.name,file.type,part,base64.slice(i,i+30000)]);evidenceRow++}));
   
+  window.BAMCO_EXCEL_FONTS.apply(wb,locale);
   const buffer=await wb.xlsx.writeBuffer();const blob=new Blob([buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`vehicle_assessment_${englishFileToken(state.metadata.model,"vehicle")}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 function setLocale(next){locale=next;document.documentElement.lang=locale;document.documentElement.dir=locale==="fa"?"rtl":"ltr";document.body.classList.toggle("english",locale==="en");const languageLabel=locale==="fa"?"زبان انگلیسی":"Persian Language";const languageButton=$("#languageButton"),entryLanguageButton=$("#entryLanguageButton");if(languageButton){languageButton.textContent=languageLabel;languageButton.setAttribute("aria-label",languageLabel)}if(entryLanguageButton){entryLanguageButton.textContent=languageLabel;entryLanguageButton.setAttribute("aria-label",languageLabel)}document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=tr(el.dataset.i18n));document.querySelectorAll("[data-i18n-aria]").forEach(el=>el.setAttribute("aria-label",tr(el.dataset.i18nAria)));document.querySelectorAll("[data-i18n-alt]").forEach(el=>el.alt=tr(el.dataset.i18nAlt));$("#switchRoleButton").textContent=locale==="fa"?"تغییر نقش":"Switch Role";document.title=locale==="fa"?"سامانه ارزیابی خودرو":"Vehicle Assessment System";renderScoreGuide();renderMetadata();renderVehiclePhotos();renderTabs();renderCriteria();update();if(currentRole==="expert"&&window.renderExpertPanel)window.renderExpertPanel()}
@@ -2966,6 +3038,7 @@ async function exportExpertExcel(){
   window.ASSESSMENT_CRITERIA.forEach((main,index)=>{const row=ws.getRow(headerRow+1+index);row.values=[index+1,title(main.titleFa,"main",main.id),numericWeight(expertState.weights[main.id])];row.getCell(3).numFmt="0.000000";if(index%2===1)row.eachCell(cell=>cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF3F8FB"}})});
   const totalRow=headerRow+1+window.ASSESSMENT_CRITERIA.length;ws.getCell(totalRow,2).value=et("total");ws.getCell(totalRow,2).font={bold:true};ws.getCell(totalRow,3).value={formula:`SUM(C${headerRow+1}:C${totalRow-1})`,result:1};ws.getCell(totalRow,3).numFmt="0.000";ws.getRow(totalRow).eachCell(cell=>{cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFDDF4E9"}};cell.font={bold:true,color:{argb:"FF08734B"}}});
   ws.columns=[{width:10},{width:58},{width:18}];ws.getColumn(2).alignment={wrapText:true,vertical:"middle"};ws.autoFilter={from:{row:headerRow,column:1},to:{row:totalRow-1,column:3}};ws.views=[{state:"frozen",ySplit:headerRow,rightToLeft:fa,showGridLines:false}];
+  window.BAMCO_EXCEL_FONTS.apply(wb,locale);
   const buffer=await wb.xlsx.writeBuffer(),blob=new Blob([buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`criterion_weights_${window.englishFileToken?window.englishFileToken(expertState.info.name,"expert"):"expert"}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 
@@ -3025,10 +3098,13 @@ async function exportManagerDashboard(){
  rows.forEach((r,index)=>{const row=ws.addRow([index+1,r.main.id,criterionName(r.main),Number.isFinite(r.avg)?Number(r.avg.toFixed(2)):"",Number(r.weight.toFixed(6)),Number.isFinite(r.contribution)?Number(r.contribution.toFixed(2)):"",Number((r.completion/100).toFixed(4))]);if(index%2)row.eachCell(cell=>cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF1F6FB"}})});
  ws.getColumn(7).numFmt="0%";ws.columns=[{width:8},{width:13},{width:42},{width:16},{width:13},{width:20},{width:15}];ws.autoFilter={from:{row:9,column:1},to:{row:9,column:7}};ws.eachRow((row,rowNumber)=>{if(rowNumber>9)row.eachCell(cell=>{cell.alignment={horizontal:"center",vertical:"middle",wrapText:true};cell.border={bottom:{style:"thin",color:{argb:"FFDCE4ED"}}}})});
  const palette=["#2463a5","#b54d66","#128778","#d58a24","#7454b8","#d9673a","#3e8c47","#ad5f99","#2c7d9a","#96733c","#5475b5","#b85c48","#4b9a91","#8f5c6b","#527e50"];
- const chartDataUrl=kind=>{const canvas=document.createElement("canvas"),W=1200,H=500;canvas.width=W;canvas.height=H;const c=canvas.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,W,H);c.fillStyle="#163b69";c.font="bold 25px Tahoma";c.textAlign="center";c.fillText(kind==="bar"?txt("مقایسه عملکرد وزن‌دار شاخص‌ها","Weighted Criterion Performance"):kind==="quality"?txt("توزیع درجه کیفی","Quality Grade Distribution"):txt("نمودار عنکبوتی وزن‌دار شاخص‌ها","Weighted Criteria Radar"),W/2,36);
-   if(kind==="bar"){const data=rows.map(r=>({...r,visual:weightedVisual(r)})).filter(r=>Number.isFinite(r.visual)).sort((a,b)=>b.visual-a.visual),pad=65,base=420,maxH=320,bw=42,gap=(W-pad*2)/Math.max(1,data.length);data.forEach((r,i)=>{const v=r.visual,x=pad+i*gap+gap/2;c.fillStyle="#e8eef5";c.fillRect(x-bw/2,base-maxH,bw,maxH);if(v>0){c.fillStyle=palette[i%palette.length];c.fillRect(x-bw/2,base-maxH*v/100,bw,maxH*v/100)}c.fillStyle="#294a72";c.font="bold 15px Tahoma";c.fillText(Number.isFinite(v)?v.toFixed(1):"—",x,base-(v>0?maxH*v/100:0)-8);c.save();c.translate(x,base+14);c.rotate(-Math.PI/4);c.textAlign="right";c.font="12px Tahoma";c.fillText(criterionName(r.main),0,0);c.restore()})}
-   else if(kind==="quality"){const max=Math.max(1,...qualityCounts),left=205,right=90,top=68,rowH=38,trackW=W-left-right-60;qualityCounts.forEach((count,i)=>{const y=top+i*rowH,label=fa?(SCORE_LEVELS.find(x=>x.n===i+1)?.fa||String(i+1)):(SCORE_LEVELS.find(x=>x.n===i+1)?.en||String(i+1)),width=count/max*trackW;c.textAlign="right";c.fillStyle="#294a72";c.font="14px Tahoma";c.fillText(label,left-18,y+18);c.fillStyle="#edf3f8";c.fillRect(left,y,trackW,20);if(width>0){c.fillStyle=scoreColor(i+1);c.fillRect(left,y,width,20)}c.textAlign="left";c.fillStyle="#111827";c.font="bold 15px Tahoma";c.fillText(String(count),left+Math.min(width+8,trackW+10),y+16)})}
-   else{const cx=W/2,cy=265,R=175,n=rows.length,pt=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[cx+Math.cos(a)*r,cy+Math.sin(a)*r]};c.strokeStyle="#cad9e5";[.2,.4,.6,.8,1].forEach(k=>{c.beginPath();rows.forEach((_,i)=>{const [x,y]=pt(i,R*k);i?c.lineTo(x,y):c.moveTo(x,y)});c.closePath();c.stroke()});rows.forEach((r,i)=>{const [x,y]=pt(i,R);c.strokeStyle=palette[i%palette.length];c.beginPath();c.moveTo(cx,cy);c.lineTo(x,y);c.stroke()});const values=rows.map(r=>weightedVisual(r));c.beginPath();rows.forEach((r,i)=>{const v=Number.isFinite(values[i])?values[i]:0,[x,y]=pt(i,R*v/100);i?c.lineTo(x,y):c.moveTo(x,y)});c.closePath();c.fillStyle="#2463a533";c.fill();c.strokeStyle="#2463a5";c.lineWidth=3;c.stroke();rows.forEach((r,i)=>{const v=Number.isFinite(values[i])?values[i]:0,[x,y]=pt(i,R*v/100),[lx,ly]=pt(i,R+42);c.fillStyle=palette[i%palette.length];c.beginPath();c.arc(x,y,v<=0?3.5:5,0,Math.PI*2);c.fill();c.font="bold 13px Tahoma";c.textAlign=lx>cx+20?"left":lx<cx-20?"right":"center";if(v>0)c.fillText(v.toFixed(1),x+(x-cx)*.08,y+(y-cy)*.08);c.font="11px Tahoma";c.fillText(criterionName(r.main),lx,ly)})}
+ // Charts are embedded as PNGs, so their labels need the web fonts before rendering.
+ const chartFont = size => size + ' "B Nazanin", "Times New Roman", "Assessment Latin", serif';
+ await document.fonts?.ready;
+ const chartDataUrl=kind=>{const canvas=document.createElement("canvas"),W=1200,H=500;canvas.width=W;canvas.height=H;const c=canvas.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,W,H);c.fillStyle="#163b69";c.font=chartFont("bold 25px");c.textAlign="center";c.fillText(kind==="bar"?txt("مقایسه عملکرد وزن‌دار شاخص‌ها","Weighted Criterion Performance"):kind==="quality"?txt("توزیع درجه کیفی","Quality Grade Distribution"):txt("نمودار عنکبوتی وزن‌دار شاخص‌ها","Weighted Criteria Radar"),W/2,36);
+   if(kind==="bar"){const data=rows.map(r=>({...r,visual:weightedVisual(r)})).filter(r=>Number.isFinite(r.visual)).sort((a,b)=>b.visual-a.visual),pad=65,base=420,maxH=320,bw=42,gap=(W-pad*2)/Math.max(1,data.length);data.forEach((r,i)=>{const v=r.visual,x=pad+i*gap+gap/2;c.fillStyle="#e8eef5";c.fillRect(x-bw/2,base-maxH,bw,maxH);if(v>0){c.fillStyle=palette[i%palette.length];c.fillRect(x-bw/2,base-maxH*v/100,bw,maxH*v/100)}c.fillStyle="#294a72";c.font=chartFont("bold 15px");c.fillText(Number.isFinite(v)?v.toFixed(1):"—",x,base-(v>0?maxH*v/100:0)-8);c.save();c.translate(x,base+14);c.rotate(-Math.PI/4);c.textAlign="right";c.font=chartFont("12px");c.fillText(criterionName(r.main),0,0);c.restore()})}
+   else if(kind==="quality"){const max=Math.max(1,...qualityCounts),left=205,right=90,top=68,rowH=38,trackW=W-left-right-60;qualityCounts.forEach((count,i)=>{const y=top+i*rowH,label=fa?(SCORE_LEVELS.find(x=>x.n===i+1)?.fa||String(i+1)):(SCORE_LEVELS.find(x=>x.n===i+1)?.en||String(i+1)),width=count/max*trackW;c.textAlign="right";c.fillStyle="#294a72";c.font=chartFont("14px");c.fillText(label,left-18,y+18);c.fillStyle="#edf3f8";c.fillRect(left,y,trackW,20);if(width>0){c.fillStyle=scoreColor(i+1);c.fillRect(left,y,width,20)}c.textAlign="left";c.fillStyle="#111827";c.font=chartFont("bold 15px");c.fillText(String(count),left+Math.min(width+8,trackW+10),y+16)})}
+   else{const cx=W/2,cy=265,R=175,n=rows.length,pt=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[cx+Math.cos(a)*r,cy+Math.sin(a)*r]};c.strokeStyle="#cad9e5";[.2,.4,.6,.8,1].forEach(k=>{c.beginPath();rows.forEach((_,i)=>{const [x,y]=pt(i,R*k);i?c.lineTo(x,y):c.moveTo(x,y)});c.closePath();c.stroke()});rows.forEach((r,i)=>{const [x,y]=pt(i,R);c.strokeStyle=palette[i%palette.length];c.beginPath();c.moveTo(cx,cy);c.lineTo(x,y);c.stroke()});const values=rows.map(r=>weightedVisual(r));c.beginPath();rows.forEach((r,i)=>{const v=Number.isFinite(values[i])?values[i]:0,[x,y]=pt(i,R*v/100);i?c.lineTo(x,y):c.moveTo(x,y)});c.closePath();c.fillStyle="#2463a533";c.fill();c.strokeStyle="#2463a5";c.lineWidth=3;c.stroke();rows.forEach((r,i)=>{const v=Number.isFinite(values[i])?values[i]:0,[x,y]=pt(i,R*v/100),[lx,ly]=pt(i,R+42);c.fillStyle=palette[i%palette.length];c.beginPath();c.arc(x,y,v<=0?3.5:5,0,Math.PI*2);c.fill();c.font=chartFont("bold 13px");c.textAlign=lx>cx+20?"left":lx<cx-20?"right":"center";if(v>0)c.fillText(v.toFixed(1),x+(x-cx)*.08,y+(y-cy)*.08);c.font=chartFont("11px");c.fillText(criterionName(r.main),lx,ly)})}
    return canvas.toDataURL("image/png").split(",")[1]};
  [["bar",27],["quality",52],["radar",77]].forEach(([kind,row])=>{const id=wb.addImage({base64:chartDataUrl(kind),extension:"png"});ws.addImage(id,{tl:{col:0,row:row-1},ext:{width:1040,height:430}});for(let rr=row;rr<row+24;rr++)ws.getRow(rr).height=15});
 
@@ -3045,11 +3121,12 @@ async function exportManagerDashboard(){
    const headerRow=4+labels.length,head=[txt("ردیف","No."),txt("کد شاخص","Code"),txt("شاخص","Criterion"),...labels];for(let i=1;i<labels.length;i++)head.push(txt(`اختلاف ${i+1} با خودروی فعلی`,`Δ Vehicle ${i+1} vs Current`));const cmpHeader=cmp.getRow(headerRow);cmpHeader.values=head;cmpHeader.eachCell(cell=>{cell.font={bold:true,color:{argb:"FFFFFFFF"}};cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF167D78"}};cell.alignment={horizontal:"center",vertical:"middle",wrapText:true}});
    rows.forEach((r,index)=>{const scores=allMetrics.map(m=>Number.isFinite(m.rows[index]?.avg)?Number(m.rows[index].avg.toFixed(2)):"");const diffs=allMetrics.slice(1).map(m=>Number.isFinite(r.avg)&&Number.isFinite(m.rows[index]?.avg)?Number((m.rows[index].avg-r.avg).toFixed(2)):"");const row=cmp.addRow([index+1,r.main.id,criterionName(r.main),...scores,...diffs]);if(index%2)row.eachCell(cell=>cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF1F6FB"}});row.eachCell(cell=>{cell.alignment={horizontal:"center",vertical:"middle",wrapText:true};cell.border={bottom:{style:"thin",color:{argb:"FFDCE4ED"}}}});row.getCell(3).alignment={horizontal:fa?"right":"left",vertical:"middle",wrapText:true};for(let c=4+labels.length;c<=3+labels.length+(labels.length-1);c++)row.getCell(c).numFmt="+0.00;-0.00;0.00"});
    cmp.getColumn(1).width=8;cmp.getColumn(2).width=12;cmp.getColumn(3).width=38;for(let c=4;c<=3+labels.length;c++)cmp.getColumn(c).width=18;for(let c=4+labels.length;c<=totalCols;c++)cmp.getColumn(c).width=18;
-   const comparisonRadarImage=(caseRows,label)=>{const canvas=document.createElement("canvas"),W=900,H=650;canvas.width=W;canvas.height=H;const c=canvas.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,W,H);c.fillStyle="#163b69";c.font="bold 23px Tahoma";c.textAlign="center";c.fillText(label,W/2,32);const cx=W/2,cy=318,R=190,n=caseRows.length,pt=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[cx+Math.cos(a)*r,cy+Math.sin(a)*r]},values=caseRows.map(r=>weightedVisual(r));c.strokeStyle="#cad9e5";[.2,.4,.6,.8,1].forEach(k=>{c.beginPath();caseRows.forEach((_,i)=>{const [x,y]=pt(i,R*k);i?c.lineTo(x,y):c.moveTo(x,y)});c.closePath();c.stroke()});caseRows.forEach((r,i)=>{const [x,y]=pt(i,R);c.strokeStyle=palette[i%palette.length];c.beginPath();c.moveTo(cx,cy);c.lineTo(x,y);c.stroke()});c.beginPath();caseRows.forEach((r,i)=>{const v=Number.isFinite(values[i])?values[i]:0,[x,y]=pt(i,R*v/100);i?c.lineTo(x,y):c.moveTo(x,y)});c.closePath();c.fillStyle="#2463a533";c.fill();c.strokeStyle="#2463a5";c.lineWidth=3;c.stroke();caseRows.forEach((r,i)=>{const v=Number.isFinite(values[i])?values[i]:0,[x,y]=pt(i,R*v/100),[lx,ly]=pt(i,R+72),a=-Math.PI/2+i*2*Math.PI/n,ux=Math.cos(a);c.fillStyle=palette[i%palette.length];c.beginPath();c.arc(x,y,v<=0?3.5:5,0,Math.PI*2);c.fill();if(v>0){c.font="bold 13px Tahoma";c.textAlign=ux>.28?"left":ux<-.28?"right":"center";c.fillText(v.toFixed(1),x+ux*18,y+Math.sin(a)*18)}c.font="11px Tahoma";c.textAlign=lx>cx+20?"left":lx<cx-20?"right":"center";c.fillText(criterionName(r.main),lx,ly)});return canvas.toDataURL("image/png").split(",")[1]};
+   const comparisonRadarImage=(caseRows,label)=>{const canvas=document.createElement("canvas"),W=900,H=650;canvas.width=W;canvas.height=H;const c=canvas.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,W,H);c.fillStyle="#163b69";c.font=chartFont("bold 23px");c.textAlign="center";c.fillText(label,W/2,32);const cx=W/2,cy=318,R=190,n=caseRows.length,pt=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[cx+Math.cos(a)*r,cy+Math.sin(a)*r]},values=caseRows.map(r=>weightedVisual(r));c.strokeStyle="#cad9e5";[.2,.4,.6,.8,1].forEach(k=>{c.beginPath();caseRows.forEach((_,i)=>{const [x,y]=pt(i,R*k);i?c.lineTo(x,y):c.moveTo(x,y)});c.closePath();c.stroke()});caseRows.forEach((r,i)=>{const [x,y]=pt(i,R);c.strokeStyle=palette[i%palette.length];c.beginPath();c.moveTo(cx,cy);c.lineTo(x,y);c.stroke()});c.beginPath();caseRows.forEach((r,i)=>{const v=Number.isFinite(values[i])?values[i]:0,[x,y]=pt(i,R*v/100);i?c.lineTo(x,y):c.moveTo(x,y)});c.closePath();c.fillStyle="#2463a533";c.fill();c.strokeStyle="#2463a5";c.lineWidth=3;c.stroke();caseRows.forEach((r,i)=>{const v=Number.isFinite(values[i])?values[i]:0,[x,y]=pt(i,R*v/100),[lx,ly]=pt(i,R+72),a=-Math.PI/2+i*2*Math.PI/n,ux=Math.cos(a);c.fillStyle=palette[i%palette.length];c.beginPath();c.arc(x,y,v<=0?3.5:5,0,Math.PI*2);c.fill();if(v>0){c.font=chartFont("bold 13px");c.textAlign=ux>.28?"left":ux<-.28?"right":"center";c.fillText(v.toFixed(1),x+ux*18,y+Math.sin(a)*18)}c.font=chartFont("11px");c.textAlign=lx>cx+20?"left":lx<cx-20?"right":"center";c.fillText(criterionName(r.main),lx,ly)});return canvas.toDataURL("image/png").split(",")[1]};
    const radarStart=headerRow+18;allMetrics.forEach((m,i)=>{const imageId=wb.addImage({base64:comparisonRadarImage(m.rows,labels[i]),extension:"png"}),pairCol=i%2===0?0:7,pairRow=radarStart+Math.floor(i/2)*27;cmp.addImage(imageId,{tl:{col:pairCol,row:pairRow-1},ext:{width:600,height:455}});for(let rr=pairRow;rr<pairRow+26;rr++)cmp.getRow(rr).height=15});
    cmp.pageSetup={orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9};
  }
- ws.pageSetup={orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9};ws.headerFooter.oddFooter=fa?"&Cصفحه &P از &N":"&CPage &P of &N";
+ ws.pageSetup={orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9};ws.headerFooter.oddFooter=fa?'&C&"B Nazanin,Regular"صفحه &P از &N':'&C&"Times New Roman,Regular"Page &P of &N' ;
+ window.BAMCO_EXCEL_FONTS.apply(wb,locale);
  const buffer=await wb.xlsx.writeBuffer(),blob=new Blob([buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`management_dashboard_${window.englishFileToken?window.englishFileToken(state.metadata.model,"vehicle"):"vehicle"}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 window.exportManagerDashboard=exportManagerDashboard;
@@ -5633,6 +5710,7 @@ window.bindManagerControls=bindManagerControls;
         row.eachCell((cell,col)=>{cell.alignment={vertical:'top',horizontal:col===1?'center':(isFa?'right':'left'),wrapText:true};cell.border={bottom:{style:'thin',color:{argb:'FFD9E3EA'}}}});
       });
       ws.columns=[{width:9},{width:28},{width:50},{width:38},{width:48},{width:48}];
+      window.BAMCO_EXCEL_FONTS.apply(wb,isFa?'fa':'en');
       const buffer=await wb.xlsx.writeBuffer();
       const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
       const url=URL.createObjectURL(blob);

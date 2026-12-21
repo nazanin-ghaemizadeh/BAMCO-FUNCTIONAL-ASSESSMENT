@@ -134,7 +134,7 @@
    if(tank.rate!==null)metric(rate,'0.00');
    ws.pageSetup.printArea='A1:H'+summary;
   }
-  return book;
+  return window.BAMCO_EXCEL_FONTS.apply(book,language);
  }
  window.BAMCO_PROGRESS_EXPORT={build};
 })();

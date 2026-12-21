@@ -231,6 +231,10 @@ function mountRoute(host,d,{editable=false,onPoints=()=>{},language='fa',showDet
  return cleanup;
 }
 
+function applyFonts(book,language){
+ const fonts=typeof module==='object'&&module.exports?require('./excel-fonts.js'):root.BAMCO_EXCEL_FONTS;
+ return fonts.apply(book,language);
+}
 function buildWorkbook(Excel,records,{language='fa',now=new Date()}={}){
  const categoryOrder=['urban','rural','hot','mountain','offroad'];records=[...records].sort((a,b)=>categoryOrder.indexOf(a.definition.routeId)-categoryOrder.indexOf(b.definition.routeId)||(a.definition.importOrder??Infinity)-(b.definition.importOrder??Infinity));
  const t=labels[language]||labels.fa,li=langIndex[language]??0,rtl=language==='fa',font=rtl?'B Nazanin':language==='zh'?'Microsoft YaHei':'Times New Roman';
@@ -252,7 +256,7 @@ function buildWorkbook(Excel,records,{language='fa',now=new Date()}={}){
  const total=summary.addRow([rtl?'تعداد کل مسیر':t.count,records.length,records.filter(r=>r.definition.active).length,records.filter(r=>!r.definition.active).length,records.reduce((sum,r)=>sum+Number(r.definition.km||0),0)]);styleRow(total,{header:true});total.height=30;
  const cityRow=summary.addRow([rtl?'تعداد نقاط یکتای مبدأ و مقصد':t.cities,new Set(records.flatMap(r=>[r.definition.origin,r.definition.destination]).map(normalize)).size]);summary.mergeCells('B9:E9');styleRow(cityRow);cityRow.height=34;
 
- return book;
+ return applyFonts(book,language);
 }
 async function downloadExcel(records,options){
  await script('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',()=>root.ExcelJS);
@@ -290,7 +294,7 @@ function buildDriveWorkbook(Excel,days,{now=new Date()}={}){
  sheet.getCell(last,5).value={formula:'SUM(E3:E'+(last-1)+')',result:total};
  styleRow(sheet.getRow(last),{header:true});sheet.getRow(last).height=34;sheet.getCell(last,5).numFmt='#,##0.###';
  sheet.pageSetup.printArea='A1:E'+last;
- return book;
+ return applyFonts(book,'fa');
 }
 async function downloadDriveExcel(days){
  await script('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',()=>root.ExcelJS);

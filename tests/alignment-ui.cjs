@@ -132,13 +132,14 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     await until(()=>find(run)&&!find(run).disabled);
     assert(!find(panel).textContent.includes(opinion));
     const prompt=read('supabase/functions/expert-alignment/prompt.ts').split('`')[1];
-    const preview=find(panel+' .ea-prompt-disclosure textarea');
+    const preview=find(panel+' .rd-studio textarea');
     assert(preview.readOnly);
     assert.equal(preview.value,prompt);
     assert.match(preview.value,/«نظر نهایی ارزیاب»/);
     assert(find('[data-report-tab=alignment]').textContent.includes('تطبیق نظر ارزیاب با نمرات'));
-    assert.equal(find(panel+' .ea-prompt-disclosure').open,false);
-    assert(!find(panel+' .rd-studio'),'No large illustration and repeated metrics');
+    assert(!find(panel+' .rd-prompt-hint'));
+    assert(find(panel+' .rd-studio use[href="#rd-art-technical"]'));
+    assert.equal(find(panel+' .rd-studio dl').children.length,3);
     assert.equal(find(panel+' [data-alignment-run]').textContent,'تحلیل');
     assert(!find(panel+' .ea-scope'));
     assert(!find(panel+' .ea-preview')&&!find(panel+' .ea-input'));

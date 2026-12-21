@@ -7,7 +7,7 @@ function open(weighted=false,overrides={}){
  const w=dom.window;w.ExcelJS=ExcelJS;w.alert=message=>{throw Error(message)};w.scrollTo=()=>{};w.ResizeObserver=class{observe(){} disconnect(){}};w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
  const payload={snapshot,tests:[{id:'CR-1',cat:'ایمنی',sub:'ترمز',name:'بررسی',measure:'روش',profile:'شرایط'}],categories:['ایمنی'],case:{id:'a',title:'Test vehicle'},settings,readOnly:false,...overrides};
  Object.defineProperty(w,'parent',{value:{BAMCO_MANAGER:{data:()=>payload,criterionAverage:weighted?((main,scores)=>Object.values(scores)[0]/2):undefined,save:async storage=>{saved=storage;settings={storage};return true},close:()=>{}},document:w.document}});
- for(const file of ['bridge.js','scripts-2.js','scripts-3.js','scripts-4.js','scripts-5.js','scripts-6.js','scripts-7-base.js','scripts-8.js','scripts-9.js','scripts-10.js','scripts-11.js','integration.js','ai-review.js'])require('node:vm').runInContext(fs.readFileSync(root+file,'utf8'),dom.getInternalVMContext());
+ for(const file of ['../excel-fonts.js','bridge.js','scripts-2.js','scripts-3.js','scripts-4.js','scripts-5.js','scripts-6.js','scripts-7-base.js','scripts-8.js','scripts-9.js','scripts-10.js','scripts-11.js','integration.js','ai-review.js'])require('node:vm').runInContext(fs.readFileSync(root+file,'utf8'),dom.getInternalVMContext());
  w.eval(fs.readFileSync('dropdowns.js','utf8'));
  return dom;
 }

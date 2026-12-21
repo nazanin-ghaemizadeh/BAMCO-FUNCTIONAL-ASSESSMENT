@@ -7,7 +7,7 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   const w=new JSDOM(fs.readFileSync('case.html','utf8'),{url:'https://example.test',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:console}).window;
   const d=w.document;
   w.structuredClone=structuredClone;w.ExcelJS=Excel;w.scrollTo=()=>{};
-  for(const f of ['translations-en.js','translations-zh.js','pre-drive-checklist.js','i18n.js','data.js','durability-planner.js','legacy-planner.js','route-map.js','review-contract.js','workbook-metadata.js','report-model.js','app.js','dropdowns.js','polish.js','day-workflow.js','case-progress.js','day-scores.js']) w.eval(fs.readFileSync(f,'utf8'));
+  for(const f of ['excel-fonts.js','translations-en.js','translations-zh.js','pre-drive-checklist.js','i18n.js','data.js','durability-planner.js','legacy-planner.js','route-map.js','review-contract.js','workbook-metadata.js','report-model.js','app.js','dropdowns.js','polish.js','day-workflow.js','case-progress.js','day-scores.js']) w.eval(fs.readFileSync(f,'utf8'));
   const app=w.BAMCO_ASSESSMENT, find=s=>{const el=d.querySelector(s);assert(el,s);return el};
   const click=s=>{require('./navigation.cjs')(d,s);find(s).click()};
   const enter=(tab='drive',day=1)=>{click('[data-open="'+tab+'"]');click('[data-day="'+day+'"]');click('[data-daysection="form"]')};
@@ -117,7 +117,7 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   form().elements.temperature.value='0';form().elements.weather.value='آفتابی';form().elements.date.value='۱۴۰۵/۰۸/۲۳';
   const {book,name}=await exportBook();assert.equal(name,'Case A-driveability-day-1-daily-form.xlsx');
   const [report,list]=book.worksheets;assert.equal(report.name,'فرم روزانه');assert.equal(list.name,'چک‌لیست پیش از پیمایش');
-  assert.equal(report.getCell('A1').value,'Case A | قابلیت رانندگی | روز 1 | ۱۴۰۵/۰۸/۲۳');
+  assert.equal(report.getCell('A1').text,'Case A | قابلیت رانندگی | روز 1 | ۱۴۰۵/۰۸/۲۳');
   for(const ws of book.worksheets){
     assert(ws.views[0].rightToLeft);assert.equal(ws.views[0].ySplit,2);assert(ws.getTables()[0].model.tableRef.startsWith('A2:'));
     assert.equal(ws.getCell('B2').fill.fgColor.argb,'FF216C56');assert.equal(ws.getCell('B3').font.name,'B Nazanin');
@@ -128,8 +128,8 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
     for (const item of group.items) {
       const row=list.getRow(serial+2);
       assert.equal(row.getCell(1).value,serial++);
-      assert.equal(row.getCell(2).value,group.title);
-      assert.equal(row.getCell(3).value,item.title);
+      assert.equal(row.getCell(2).text,group.title);
+      assert.equal(row.getCell(3).text,item.title);
     }
   }
   assert.equal(list.rowCount,73);assert.equal(list.getCell('E3').value,'<با توضیح>');
@@ -191,8 +191,8 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
     assert.equal(cells[name].value,value);
     assert.doesNotMatch(cells[name].numFmt||'',/نمایشی|شبیه‌سازی/);
   }
-  assert.match(cells['سایر توضیحات'].value,/A5/);
-  assert.match(demoWorkbook.worksheets[1].getCell('E3').value,/X8/);
+  assert.match(cells['سایر توضیحات'].text,/A5/);
+  assert.match(demoWorkbook.worksheets[1].getCell('E3').text,/X8/);
   const beforeInvalid=writes;
   for(const [name,value] of [['fuelLiters','7.891'],['fuelLiters','-1'],['fuelLiters','۱۲a'],['fuelOdometer','۱۳٫۲۵'],['fuelOdometer','-۵']]){
     km(name,value);await save();assert(fields[name].validity.customError);assert.equal(writes,beforeInvalid);

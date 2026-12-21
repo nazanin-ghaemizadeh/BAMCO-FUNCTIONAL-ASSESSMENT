@@ -111,7 +111,7 @@ function addDailyTable(book, info, name, tableName, headers, widths, rows, color
   colors ??= new Map([...new Set(rows.map(row => row[1]))].map((cat,i) => [cat,palette[i % palette.length]]));
 
   const primary = tableName !== 'DayEvidence';
-  const face = primary ? 'B Nazanin' : 'Tahoma';
+  const face = 'B Nazanin';
   const headingFont = size => ({name:face, size, bold:true, color:{argb:'FFFFFFFF'}});
   const ws = book.addWorksheet(name, {
     views:[{rightToLeft:true, state:'frozen', ySplit:headerRow}],
@@ -183,6 +183,7 @@ async function build(Excel, data) {
       editAs:'oneCell'
     });
   });
+  window.BAMCO_EXCEL_FONTS.apply(book,'fa');
   return new Blob([await book.xlsx.writeBuffer()], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 function addFormSheets(book, info, values) {
@@ -221,6 +222,7 @@ async function downloadForm() {
     book.creator = 'BAMCO';
     book.title = info;
     addFormSheets(book,info,data.values);
+    window.BAMCO_EXCEL_FONTS.apply(book,'fa');
     const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     const blob = new Blob([await book.xlsx.writeBuffer()], {type:mime});
     app.exportFile(blob, exportName(data,'daily-form'), mime);

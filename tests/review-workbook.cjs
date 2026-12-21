@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const ExcelJS=require('../vendor/exceljs.min.js');
-global.window={BAMCO_ALIGNMENT_EVIDENCE:require('../alignment-evidence.js')};
+global.window={BAMCO_EXCEL_FONTS:require('../excel-fonts.js'),BAMCO_ALIGNMENT_EVIDENCE:require('../alignment-evidence.js')};
 require('../review-workbook.js');
 const {build}=window.BAMCO_REVIEW_WORKBOOK;
 const base={language:'fa',title:'خودرو',section:'آزمون دوام',at:'۱۴۰۵/۰۹/۲۹'};
@@ -31,6 +31,7 @@ async function exportAndRead(data){
  assert.equal(technical.rowCount,technical.views[0].ySplit+5);
  assert.equal(technical.lastRow.getCell(2).value,'=1+2');
  assert.match(technical.lastRow.getCell(4).text,/علت ۱.*\n.*علت ۲/);
+ assert.deepEqual(technical.lastRow.getCell(8).value.richText.map(part=>part.font.name),['B Nazanin','Times New Roman']);
  assert.equal(technical.lastRow.getCell(8).text,'عنوان منبع\nhttps://example.test/a');
 
  const note='نظر کارشناس\n'.repeat(650);

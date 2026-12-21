@@ -1,7 +1,7 @@
 const {JSDOM,VirtualConsole}=require('jsdom'),Excel=require('exceljs'),fs=require('fs'),assert=require('assert');
 (async()=>{
 const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));const w=new JSDOM(fs.readFileSync('case.html','utf8'),{url:'https://example.test',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc}).window,d=w.document;w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};w.structuredClone=structuredClone;w.fetch=async()=>{throw Error('offline')};
-for(const f of ['translations-en.js','translations-zh.js','planning-translations.js','dashboard-translations.js','pre-drive-checklist.js','i18n.js','data.js','durability-planner.js','legacy-planner.js','route-map.js','review-contract.js','app.js','question-review.js','dropdowns.js','polish.js','day-workflow.js','day-pdf.js','day-scores.js'])w.eval(fs.readFileSync(f,'utf8'));
+for(const f of ['excel-fonts.js','translations-en.js','translations-zh.js','planning-translations.js','dashboard-translations.js','pre-drive-checklist.js','i18n.js','data.js','durability-planner.js','legacy-planner.js','route-map.js','review-contract.js','app.js','question-review.js','dropdowns.js','polish.js','day-workflow.js','day-pdf.js','day-scores.js'])w.eval(fs.readFileSync(f,'utf8'));
 w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
 w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
 const api=w.BAMCO_ASSESSMENT,feature=w.BAMCO_DAY_SCORES,click=s=>{require('./navigation.cjs')(d,s);if(s==='[data-open="results"]'&&d.getElementById('assessmentDashboard'))return;assert(d.querySelector(s),s);d.querySelector(s).click()};let snapshot;
@@ -50,12 +50,13 @@ click('[data-category]:not([data-category="همه"])');const all=api.currentTest
 data.title='Nazi';const before=JSON.stringify(api.snapshot()),blob=await feature.build(Excel,data);const bytes=await new Promise(resolve=>{const reader=new w.FileReader();reader.onload=()=>resolve(Buffer.from(reader.result));reader.readAsArrayBuffer(blob)});const book=new Excel.Workbook();await book.xlsx.load(bytes);assert.equal(book.worksheets.length,2);const scores=book.worksheets[0],evidence=book.worksheets[1];assert.equal(scores.rowCount,all+3);assert(scores.getTable('DayScores'));assert.equal(scores.views[0].ySplit,2);assert(scores.views[0].rightToLeft);assert.equal(evidence.getImages().length,1);assert(evidence.getTable('DayEvidence'));assert.equal(scores.getCell(3,5).value,8);assert.notEqual(scores.getCell(3,1).fill.fgColor.argb,scores.getCell(scores.rowCount,1).fill.fgColor.argb);assert.equal(JSON.stringify(api.snapshot()),before);
 assert.deepEqual(scores.getRow(2).values.slice(1),['ردیف','شاخص','زیرشاخص','آزمون','نمره از ۱۰']);
 for (const ws of book.worksheets) {
-  const isScore=ws===scores, last=isScore?'E':'F', face=isScore?'B Nazanin':'Tahoma';
-  assert.equal(ws.getCell('A1').value,'Nazi | قابلیت رانندگی | روز 1 | ۱۴۰۵/۰۸/۲۳');
+  const isScore=ws===scores, last=isScore?'E':'F', face='B Nazanin';
+  assert.equal(ws.getCell('A1').text,'Nazi | قابلیت رانندگی | روز 1 | ۱۴۰۵/۰۸/۲۳');
   assert.equal(ws.getCell('A2').value,'ردیف');
   assert.equal(ws.getCell('A3').value,1);
   assert.equal(ws.getCell('A1').fill.fgColor.argb,ws.getCell(last+'2').fill.fgColor.argb);
-  for (const pos of ['A1',last+'1','A2','D3',last+'3']) assert.equal(ws.getCell(pos).font.name,face);
+  for (const pos of ['A1',last+'1','A2']) assert.equal(ws.getCell(pos).font.name,face);
+  assert.equal(ws.getCell('A1').value.richText[0].font.name,'Times New Roman');
   assert.equal(ws.getRow(1).height,36);
   assert.equal(ws.getRow(2).height,31.95);
   assert.equal(ws.getRow(3).height,54);
@@ -65,9 +66,10 @@ for (const ws of book.worksheets) {
   assert.equal(ws.getTables()[0].model.tableRef,'A2:'+last+ws.rowCount);
   assert.equal(ws.pageSetup.printTitlesRow,'1:2');
   const customRow=ws.getRows(3,ws.rowCount-2).find(row=>row.getCell(4).value==='Custom test');
-  assert.equal(customRow.getCell(2).value,first.cat);
-  assert.equal(customRow.getCell(3).value,first.sub);
-  assert.equal(ws.getRow(customRow.number-1).getCell(3).value,first.sub);
+  assert.equal(customRow.getCell(4).font.name,'Times New Roman');
+  assert.equal(customRow.getCell(2).text,first.cat);
+  assert.equal(customRow.getCell(3).text,first.sub);
+  assert.equal(ws.getRow(customRow.number-1).getCell(3).text,first.sub);
   for(let col=1;col<=ws.columnCount;col++){
     assert.equal(customRow.getCell(col).font.color.argb,'FFFF0000');
     assert.equal(customRow.getCell(col).fill.fgColor.argb,ws.getCell(3,col).fill.fgColor.argb);

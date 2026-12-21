@@ -10,7 +10,7 @@ const {JSDOM} = require('jsdom');
   w.eval(fs.readFileSync(require.resolve('exceljs/dist/exceljs.min.js'), 'utf8'));
   w.BAMCO_DATA = {tests:[]};
   w.BAMCO_WORKBOOK = {criteria:[{name:'سایر'}, {name:'ایمنی'}]};
-  for (const script of ['question-bank.js', 'question-export.js']) w.eval(fs.readFileSync(script, 'utf8'));
+  for (const script of ['excel-fonts.js', 'question-bank.js', 'question-export.js']) w.eval(fs.readFileSync(script, 'utf8'));
   const api = w.BAMCO_QUESTION_EXPORT;
   const test = {
     cat:'ایمنی', sub:'ترمز * ؟', name:'آزمون', profile:'روش اجرا', measure:'روش اندازه‌گیری',
@@ -36,8 +36,10 @@ const {JSDOM} = require('jsdom');
     assert(!ws.autoFilter);
     assert.deepEqual(ws.dataValidations.model,{});
     ws.eachRow(row => row.eachCell(cell => {
-      assert.equal(cell.font.name,'B Nazanin',ws.name+' '+cell.address);
-      assert(!cell.value?.richText);
+      for(const run of cell.value?.richText||[{text:cell.text,font:cell.font}]){
+        if(/\p{Script=Arabic}/u.test(run.text))assert.equal(run.font.name,'B Nazanin');
+        if(/\p{Script=Latin}/u.test(run.text))assert.equal(run.font.name,'Times New Roman');
+      }
     }));
   }
   assert.equal(criteria.rowCount, 15);
@@ -53,7 +55,8 @@ const {JSDOM} = require('jsdom');
   ]);
   assert.deepEqual(criteria.model.merges.sort(),['A2:A14','B2:B14','C2:C13']);
   assert.deepEqual(summary.model.merges.sort(),['A2:A3','A5:C5','B2:B3']);
-  assert.equal(criteria.getCell('C14').value,'ترمز ABS');
+  assert.equal(criteria.getCell('C14').text,'ترمز ABS');
+  assert.deepEqual(criteria.getCell('C14').value.richText.map(v=>v.font.name),['B Nazanin','Times New Roman']);
   assert.equal(criteria.getCell('D13').value,12);
   assert.equal(criteria.getCell('D14').value,1);
   assert.equal(criteria.getCell('D15').value,1);
@@ -88,5 +91,5 @@ const {JSDOM} = require('jsdom');
   assert.ok(blob.size > 0);
   assert.equal(w.document.querySelector('a'), null);
   dom.window.close();
-  console.log('PASS question export: 17 columns, grouped merges, uniform typography, phase settings, counts and download');
+  console.log('PASS question export: 17 columns, grouped merges, bilingual typography, phase settings, counts and download');
 })().catch(error => { console.error(error); process.exitCode = 1; });

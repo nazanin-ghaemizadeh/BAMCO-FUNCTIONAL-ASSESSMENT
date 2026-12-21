@@ -1596,8 +1596,37 @@ function buildExcelReport(sheets){
  add('_rels/.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
  add('xl/workbook.xml','<workbook xmlns="'+ns+'" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map((s,i)=>'<sheet name="'+xml(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>');
  add('xl/_rels/workbook.xml.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
- add('xl/styles.xml','<styleSheet xmlns="'+ns+'"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.0"/></numFmts><fonts count="2"><font><sz val="12"/><name val="'+reportFont+'"/><color rgb="FF25443B"/></font><font><b/><sz val="12"/><name val="'+reportFont+'"/><color rgb="FFFFFFFF"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF226C54"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF0F7F2"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom style="hair"><color rgb="FFDCE7E1"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment horizontal="'+(rtl?'right':'left')+'" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFill="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="10" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="3" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
- sheets.forEach((s,i)=>{const range='A1:'+col(s.rows[0].length-1)+s.rows.length;add('xl/worksheets/sheet'+(i+1)+'.xml','<worksheet xmlns="'+ns+'"><dimension ref="'+range+'"/><sheetViews><sheetView workbookViewId="0" rightToLeft="'+(rtl?1:0)+'"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="28"/><cols>'+s.widths.map((w,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+s.rows.map((row,r)=>'<row r="'+(r+1)+'" ht="'+(r===0?36:42)+'" customHeight="1">'+row.map((v,c)=>{const n=typeof v==='number'&&Number.isFinite(v),style=r===0?1:n?(s.percentCols?.includes(c)?3:Number.isInteger(v)?4:2):0;return '<c r="'+col(c)+(r+1)+'" s="'+style+'"'+(n?'><v>'+v+'</v>':' t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is>')+'</c>';}).join('')+'</row>').join('')+'</sheetData><autoFilter ref="'+range+'"/><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" paperSize="9"/></worksheet>');});
+ // Both the default cell style and rich runs must retain the foreground on the header fill.
+ const faces=[...new Set([reportFont,'B Nazanin','Times New Roman','Microsoft YaHei'])];
+ const properties=(name,heading,run=false)=>'<'+(run?'rFont':'name')+' val="'+xml(name)+'"/>'+(heading?'<b/>':'')+
+  '<color rgb="'+(heading?'FFFFFFFF':'FF25443B')+'"/><sz val="12"/>';
+ const fonts=faces.flatMap(face=>[false,true].map(header=>'<font>'+properties(face,header)+'</font>'));
+ const formats=['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
+ const xf=(font,fill,align,number=0)=>'<xf numFmtId="'+number+'" fontId="'+font+'" fillId="'+fill+'" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"'+(number?' applyNumberFormat="1"':'')+'>'+
+  '<alignment horizontal="'+align+'" vertical="center"'+(number?'':' wrapText="1"')+'/></xf>';
+ faces.forEach((_,i)=>formats.push(xf(i*2,0,rtl?'right':'left'),xf(i*2+1,2,'center')));
+ const numericStyle=formats.length;
+ for(const format of [164,10,3])formats.push(xf(0,3,'center',format));
+ add('xl/styles.xml','<styleSheet xmlns="'+ns+'"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.0"/></numFmts>'+
+  '<fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts>'+
+  '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF226C54"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF0F7F2"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom style="hair"><color rgb="FFDCE7E1"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+  '<cellXfs count="'+formats.length+'">'+formats.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
+ const literal=text=>'<t xml:space="preserve">'+xml(text)+'</t>';
+ function cell(value,c,r,sheet){
+  const start='<c r="'+col(c)+(r+1)+'" s="';
+  if(typeof value==='number'&&Number.isFinite(value)){
+   const style=r===0?2:numericStyle+(sheet.percentCols?.includes(c)?1:Number.isInteger(value)?2:0);
+   return start+style+'"><v>'+value+'</v></c>';
+  }
+  const heading=r===0, runs=window.BAMCO_EXCEL_FONTS.segments(String(value??''),reportFont);
+  const style=1+2*faces.indexOf(runs[0]?.name||reportFont)+Number(heading);
+  const text=runs.length<2?literal(value):runs.map(run=>'<r><rPr>'+properties(run.name,heading,true)+'</rPr>'+literal(run.text)+'</r>').join('');
+  return start+style+'" t="inlineStr"><is>'+text+'</is></c>';
+ }
+ sheets.forEach((s,i)=>{
+  const range='A1:'+col(s.rows[0].length-1)+s.rows.length;
+  add('xl/worksheets/sheet'+(i+1)+'.xml','<worksheet xmlns="'+ns+'"><dimension ref="'+range+'"/><sheetViews><sheetView workbookViewId="0" rightToLeft="'+(rtl?1:0)+'"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="28"/><cols>'+s.widths.map((w,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+s.rows.map((row,r)=>'<row r="'+(r+1)+'" ht="'+(r===0?36:42)+'" customHeight="1">'+row.map((v,c)=>cell(v,c,r,s)).join('')+'</row>').join('')+'</sheetData><autoFilter ref="'+range+'"/><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" paperSize="9"/></worksheet>');
+ });
  const chunks=[],central=[];let offset=0;
  const header=(size)=>new Uint8Array(size),set=(b,o,v,n)=>{const d=new DataView(b.buffer);n===2?d.setUint16(o,v,true):d.setUint32(o,v,true);};
  const crc=data=>{let c=0xffffffff;for(const v of data){c^=v;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;};

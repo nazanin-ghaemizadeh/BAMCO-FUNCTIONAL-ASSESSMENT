@@ -31,7 +31,7 @@ html body :is(#assessmentPageActions,.assessment-page-toolbar) button[data-text-
 <script id="release-runtime">
 (() => {
   'use strict';
-  const config = {"version":"0b1ab48075fbbbdd","assets":{"alignment-evidence.js":"5494e61163e98e35","app.js":"6b8287bcd15c4b52","assessment-rules.js":"7e435e1a14a53b3b","assessment-settings.js":"5be4035e3082da93","assessment-workspace.css":"a75d3e94cc1ad741","assessment-workspace.js":"fd1d179bd864a446","bayes-bwm.js":"dfdac99c275ab001","case-progress.js":"0b2211470e895ea8","case-tools.css":"0c4963b0eaf635d8","case-tools.js":"ddd114208caa5053","catalog-banks.css":"bad515d33e076a2c","catalog-banks.js":"e94cc5eb329f6890","comment-translation.js":"e0bf5c69b44476c6","comprehensive-routing.css":"19440e134a628581","comprehensive-routing.js":"93afd46d65e74877","dashboard-export.js":"2b7e86d8afd30ee8","dashboard-translations.js":"efd5ce336a4613e5","data.js":"1dd18a084f01126e","day-pdf.css":"ae1d1863abf51b5e","day-pdf.js":"f30f981325438893","day-scores.js":"7ae9686c45ad50ca","day-workflow.css":"5d553ed2a81cff4c","day-workflow.js":"b51cef53cb9fe41d","dropdowns.css":"9b4c570293f02215","dropdowns.js":"24f56cc0a8cee929","durability-optimizer-ui.js":"3544a913d44a6a5e","durability-optimizer-worker.js":"ce0040c835732756","durability-optimizer.js":"80e709e855398b59","durability-phases-ui.js":"6e544cded0c31f10","durability-phases.css":"496d280671704cf0","durability-phases.js":"13b8933c4fbd98df","durability-planner.js":"ed01757aeff0673f","equipment-bank.js":"2d31789911645b42","equipment-catalog.js":"3c5fcc731a3df4db","equipment-store.js":"3d772fbaa74b79b1","equipment.css":"55f2758f79e238bc","equipment.js":"dc603580bddf4c7b","excel-loader.js":"47efd59a5b18020e","expert-alignment.js":"d1e8cb7eb1651bf6","expert-opinions.js":"783ba4430163a76c","i18n.js":"228d157206630518","legacy-planner.js":"7b60eea51d435f28","manager-dashboard.js":"1ec91fc5ffa4da1d","minutes-zip.js":"581f872c6e4c5165","minutes.css":"2898b22a26adf6d4","minutes.js":"4bdb9439ce060601","planning-translations.js":"dc6d3e409630ae54","planning.css":"618a1f36e27998d3","polish.js":"00a4b392e9d767e9","portal.css":"e702527bbfca2020","portal.js":"237febf4c61c3a9d","pre-drive-checklist.js":"b169d0a9a139e4bd","progress-export.js":"20633f843e1ef3c2","question-bank.css":"a42c154dc94bf79b","question-bank.js":"f8fde9dd80a13b69","question-export.js":"a5ecd9325ee76637","question-review.css":"364630e1ff91fe88","question-review.js":"04befbb2327b4ad3","refined.css":"125ec5ce7f910954","release.css":"dd6ef96f04cf2a04","release.js":"3b29467a50cb3c87","report-art.js":"4c15825ab0c16bd7","report-charts.js":"3b9e9004ec64ee37","report-export.js":"ee6a80236064e1f4","report-model.js":"258b5d66197f4cd5","report-pdf.js":"9d34438377a56690","report-ui.css":"49ca6366aa7fc319","report-ui.js":"89da65dec97eca4c","review-contract.js":"1f4e8ab4da5e7949","review-workbook.js":"75810e31aca9e61e","route-bank-tools.js":"f21b5b69711e2542","route-map.js":"e54d653aa9b5d747","snapshot-merge.js":"dfe04520de17288b","style.css":"33130e9b06a83e90","text-buttons.css":"c969099e9a0aa87e","text-buttons.js":"a25315bcd6e53512","translations-en.js":"36fcc1fb62c5dd75","translations-zh.js":"fad00c66f43c272d","weighting-catalog.js":"89ce5973a60e78d0","weighting-consistency.js":"e1c6a573a30cbe33","weighting-content.js":"16b166bf1b8ab706","weighting-export.js":"3df02c9b713399d3","weighting-guest.css":"8c5e3b2c613226ab","weighting-guest.js":"1a439caa003671fe","weighting-policy.js":"4f039f44686a5a38","weighting-results.css":"7e159d2d5418d102","weighting-results.js":"e0e3afebfd28ed6d","weighting.css":"3cea16838f81f1bd","weighting.js":"661500d3aaaf38f3","workbook-metadata.js":"8398e4408169a6d6","assets/assessment-modules.svg":"e1690b8da40ac12c","assets/consistency-mascot.webp":"e4bd43b2a2ee7511","assets/drive-routes.json":"7afc3e33edc613f5","assets/expert-invite.svg":"5ba8118f61ff5feb","assets/iran-boundary.json":"f106ee7353e37907","assets/progress-car-crossover.webp":"2d9b08ce6f3629d4","assets/progress-car-hatchback.webp":"3bb62086211e7a19","assets/progress-car-offroad.webp":"b03063919031f083","assets/progress-car-sedan.webp":"3c259ea5276e27b8","assets/progress-car-suv.webp":"bdddcc5ea2f6a16b","assets/progress-car-wagon.webp":"5294da8342881919","assets/progress-road-hot.webp":"b7287827be042e7b","assets/progress-road-mountain.webp":"c73276639ce9b569","assets/progress-road-neutral.webp":"f8cf64faeff2adc7","assets/progress-road-offroad.webp":"b915e6d4ddbbce5c","assets/progress-road-rural.webp":"27e4b3f144832552","assets/progress-road-urban.webp":"492c035cf649f7a2","assets/rely-r8-trail.webp":"827745be4035bbb2","assets/route-cities.json":"1922bfa0b1cb53f8","assets/settings-icons.svg":"e5335bb947a5b030","assets/weighting-sample.json":"116ea5f6d9e2a50f","assets/weighting-sections.svg":"aa971815227f8c27","vendor/exceljs.min.js":"107a5e44f2a7984a","vendor/leaflet-1.9.4.css":"652db25ba73a950c","vendor/leaflet-1.9.4.js":"b117185e02a3d27d","vendor/highs/highs.js":"4e21caba96b452eb","vendor/highs/highs.wasm":"69a85477acde1387","manager-reference/view/manager.html":"ce285c3dd757530f"}};
+  const config = {"version":"901fe348fd52404f","assets":{"alignment-evidence.js":"5494e61163e98e35","app.js":"ca2fd605c9da9a34","assessment-rules.js":"7e435e1a14a53b3b","assessment-settings.js":"5be4035e3082da93","assessment-workspace.css":"a75d3e94cc1ad741","assessment-workspace.js":"fd1d179bd864a446","bayes-bwm.js":"dfdac99c275ab001","case-progress.js":"0b2211470e895ea8","case-tools.css":"0c4963b0eaf635d8","case-tools.js":"ddd114208caa5053","catalog-banks.css":"bad515d33e076a2c","catalog-banks.js":"e94cc5eb329f6890","comment-translation.js":"e0bf5c69b44476c6","comprehensive-routing.css":"19440e134a628581","comprehensive-routing.js":"93afd46d65e74877","dashboard-export.js":"5f9c247ec1e3e01c","dashboard-translations.js":"aaa290ad1b765a38","data.js":"1dd18a084f01126e","day-pdf.css":"ae1d1863abf51b5e","day-pdf.js":"f30f981325438893","day-scores.js":"a789e7eb8de731d9","day-workflow.css":"5d553ed2a81cff4c","day-workflow.js":"b51cef53cb9fe41d","dropdowns.css":"9b4c570293f02215","dropdowns.js":"24f56cc0a8cee929","durability-optimizer-ui.js":"3544a913d44a6a5e","durability-optimizer-worker.js":"ce0040c835732756","durability-optimizer.js":"80e709e855398b59","durability-phases-ui.js":"6e544cded0c31f10","durability-phases.css":"496d280671704cf0","durability-phases.js":"13b8933c4fbd98df","durability-planner.js":"ed01757aeff0673f","equipment-bank.js":"2d31789911645b42","equipment-catalog.js":"3c5fcc731a3df4db","equipment-store.js":"3d772fbaa74b79b1","equipment.css":"55f2758f79e238bc","equipment.js":"dc603580bddf4c7b","excel-fonts.js":"7a1a320d6313e553","excel-loader.js":"47efd59a5b18020e","expert-alignment.js":"d1e8cb7eb1651bf6","expert-opinions.js":"783ba4430163a76c","i18n.js":"228d157206630518","legacy-planner.js":"7b60eea51d435f28","manager-dashboard.js":"1ec91fc5ffa4da1d","minutes-zip.js":"581f872c6e4c5165","minutes.css":"2898b22a26adf6d4","minutes.js":"4bdb9439ce060601","planning-translations.js":"dc6d3e409630ae54","planning.css":"618a1f36e27998d3","polish.js":"00a4b392e9d767e9","portal.css":"e702527bbfca2020","portal.js":"237febf4c61c3a9d","pre-drive-checklist.js":"b169d0a9a139e4bd","progress-export.js":"666cee0608300839","question-bank.css":"a42c154dc94bf79b","question-bank.js":"f8fde9dd80a13b69","question-export.js":"f25130e57d546d2e","question-review.css":"d3ace222d0dc2620","question-review.js":"04befbb2327b4ad3","refined.css":"125ec5ce7f910954","release.css":"dd6ef96f04cf2a04","release.js":"3b29467a50cb3c87","report-art.js":"4c15825ab0c16bd7","report-charts.js":"3b9e9004ec64ee37","report-export.js":"b1a8963c0c1a1e46","report-model.js":"258b5d66197f4cd5","report-pdf.js":"9d34438377a56690","report-ui.css":"4080de9ab9106f01","report-ui.js":"c86861187e172a8e","review-contract.js":"1f4e8ab4da5e7949","review-workbook.js":"3d03294d955176db","route-bank-tools.js":"28488494cd64bcbb","route-map.js":"e54d653aa9b5d747","snapshot-merge.js":"dfe04520de17288b","style.css":"9b6110e0ce45f4d6","text-buttons.css":"c969099e9a0aa87e","text-buttons.js":"a25315bcd6e53512","translations-en.js":"36fcc1fb62c5dd75","translations-zh.js":"fad00c66f43c272d","weighting-catalog.js":"89ce5973a60e78d0","weighting-consistency.js":"e1c6a573a30cbe33","weighting-content.js":"16b166bf1b8ab706","weighting-export.js":"85d54ae921bc09a6","weighting-guest.css":"8c5e3b2c613226ab","weighting-guest.js":"1a439caa003671fe","weighting-policy.js":"4f039f44686a5a38","weighting-results.css":"7e159d2d5418d102","weighting-results.js":"e0e3afebfd28ed6d","weighting.css":"3cea16838f81f1bd","weighting.js":"661500d3aaaf38f3","workbook-metadata.js":"8398e4408169a6d6","assets/assessment-modules.svg":"e1690b8da40ac12c","assets/consistency-mascot.webp":"e4bd43b2a2ee7511","assets/drive-routes.json":"7afc3e33edc613f5","assets/expert-invite.svg":"5ba8118f61ff5feb","assets/iran-boundary.json":"f106ee7353e37907","assets/progress-car-crossover.webp":"2d9b08ce6f3629d4","assets/progress-car-hatchback.webp":"3bb62086211e7a19","assets/progress-car-offroad.webp":"b03063919031f083","assets/progress-car-sedan.webp":"3c259ea5276e27b8","assets/progress-car-suv.webp":"bdddcc5ea2f6a16b","assets/progress-car-wagon.webp":"5294da8342881919","assets/progress-road-hot.webp":"b7287827be042e7b","assets/progress-road-mountain.webp":"c73276639ce9b569","assets/progress-road-neutral.webp":"f8cf64faeff2adc7","assets/progress-road-offroad.webp":"b915e6d4ddbbce5c","assets/progress-road-rural.webp":"27e4b3f144832552","assets/progress-road-urban.webp":"492c035cf649f7a2","assets/rely-r8-trail.webp":"827745be4035bbb2","assets/route-cities.json":"1922bfa0b1cb53f8","assets/settings-icons.svg":"e5335bb947a5b030","assets/weighting-sample.json":"116ea5f6d9e2a50f","assets/weighting-sections.svg":"aa971815227f8c27","vendor/exceljs.min.js":"107a5e44f2a7984a","vendor/leaflet-1.9.4.css":"652db25ba73a950c","vendor/leaflet-1.9.4.js":"b117185e02a3d27d","vendor/highs/highs.js":"4e21caba96b452eb","vendor/highs/highs.wasm":"69a85477acde1387","manager-reference/view/manager.html":"f5fc83a53f7b8ad9"}};
   const root = new URL('./', location.href);
   function asset(value) {
     const url = new URL(value, root);
@@ -197,6 +197,75 @@ html body :is(#assessmentPageActions,.assessment-page-toolbar) button[data-text-
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
+
+// One type policy for ExcelJS workbooks and the lightweight OOXML writers.
+(function(root) {
+ 'use strict';
+ const fa='B Nazanin', en='Times New Roman', zh='Microsoft YaHei';
+ const faces={fa,en,zh};
+ const arabic=/[\p{Script=Arabic}\u0660-\u0669\u06f0-\u06f9]/u;
+ const latin=/[\p{Script=Latin}0-9]/u;
+ const han=/\p{Script=Han}/u;
+ function face(ch) {
+  return arabic.test(ch)?fa:latin.test(ch)?en:han.test(ch)?zh:null;
+ }
+ function name(value,fallback=fa) {
+  if(typeof value!=='string')return fallback;
+  return arabic.test(value)?fa:han.test(value)?zh:latin.test(value)?en:fallback;
+ }
+ function segments(text,fallback=fa) {
+  const runs=[];
+  let start=0,offset=0,current=null;
+  for(const ch of text){
+   const next=face(ch);
+   if(next&&current&&next!==current){
+    runs.push({text:text.slice(start,offset),name:current});
+    start=offset;
+   }
+   if(next)current=next;
+   offset+=ch.length;
+  }
+  runs.push({text:text.slice(start),name:current||fallback});
+  return runs;
+ }
+ function font(base,family) {
+  const result={...base,name:family};
+  // A workbook theme may otherwise take precedence over the requested family.
+  delete result.scheme;
+  return result;
+ }
+ function styled(parts,base,fallback) {
+  return parts.flatMap(part=>segments(part.text,fallback).map(run=>({
+   text:run.text,font:font({...base,...part.font},run.name)
+  })));
+ }
+ function apply(book,language='fa') {
+  const fallback=faces[language]||fa;
+  book.eachSheet(sheet=>sheet.eachRow(row=>row.eachCell({includeEmpty:true},cell=>{
+   // Merged children delegate their value to the master. Never write it twice.
+   if(cell.isMerged&&cell.master!==cell)return;
+   const value=cell.value;
+   if(value==null&&!cell.font)return;
+   const plain=typeof value==='string';
+   const text=plain?value:value?.richText?.map(run=>run.text).join('')??value?.text;
+   const base=font(cell.font,name(text,fallback));
+   cell.style={...cell.style,font:base};
+   if(plain){
+    const runs=segments(text,fallback);
+    if(runs.length>1)cell.value={richText:runs.map(run=>({text:run.text,font:font(base,run.name)}))};
+   }else if(value?.richText){
+    cell.value={...value,richText:styled(value.richText,base,fallback)};
+   }
+   const note=cell.note;
+   if(typeof note==='string'&&note)cell.note={texts:styled([{text:note}],{},fallback)};
+   else if(note?.texts)cell.note={...note,texts:styled(note.texts,{},fallback)};
+  })));
+  return book;
+ }
+ const api={name,segments,apply};
+ if(typeof module==='object'&&module.exports)module.exports=api;
+ else root.BAMCO_EXCEL_FONTS=api;
+})(typeof window==='object'?window:globalThis);
 </script>
 <!--release-end-->
 
@@ -420,7 +489,7 @@ body[data-view=home]:has(#assessmentHub .gate-grid) { padding-inline: 28px; }
 html[lang=en] #landing #assessmentHub .gate-card:not(.bw-group-tile) strong { font-size: 16px; }}
 @media (max-width: 319px){:is(#assessmentHub, #moduleLanding, #caseToolLanding, #dayNavigation) :is(.gate-grid, .assessment-day-sections, .assessment-days-grid, .phase-grid) { --tile-columns: 1; }}
 </style>
-<link rel="stylesheet" data-shell-style href="./style.css?v=33130e9b06a83e90" media="print" onload="this.media='all'">
+<link rel="stylesheet" data-shell-style href="./style.css?v=9b6110e0ce45f4d6" media="print" onload="this.media='all'">
 <link rel="stylesheet" data-shell-style href="./refined.css?v=125ec5ce7f910954" media="print" onload="this.media='all'"><link data-style="banks" data-href="./catalog-banks.css?v=bad515d33e076a2c"><link data-style="questions" data-href="./question-bank.css?v=a42c154dc94bf79b"><link data-style="weighting" data-href="./weighting.css?v=3cea16838f81f1bd"><link data-style="weighting" data-href="./weighting-results.css?v=7e159d2d5418d102"><link data-style="map" data-href="./vendor/leaflet-1.9.4.css?v=652db25ba73a950c"><link rel="stylesheet" data-shell-style href="./assessment-workspace.css?v=a75d3e94cc1ad741" media="print" onload="this.media='all'"><link rel="preconnect" href="https://cwpfzvcwuiawjtvsnpkq.supabase.co">
 <style id="portal-styles">
 #portalSessionState {margin:clamp(32px,8vh,88px) auto;text-align:center;color:#486c5d}

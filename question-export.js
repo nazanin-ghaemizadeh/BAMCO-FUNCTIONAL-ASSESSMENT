@@ -138,7 +138,7 @@
       formula(`SUM(C2:C${numbers.rowCount})`,tests.length)], {total:true});
     append(summary, ['جمع',null,null,formula(`SUM(D2:D${end})`,tests.length)], {total:true});
     summary.mergeCells(end+1,1,end+1,3);
-    return book;
+    return window.BAMCO_EXCEL_FONTS.apply(book,'fa');
   }
 
   async function download(tests, options = {}) {

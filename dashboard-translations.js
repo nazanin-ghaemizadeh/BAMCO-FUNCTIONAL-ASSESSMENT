@@ -161,7 +161,6 @@ Object.assign(text,{
  reportTranslationFailed:['ترجمه گزارش کامل نشد. دوباره تلاش کنید.','Translation failed. Please retry.','报告翻译失败，请重试。']
 });
 Object.assign(text,{
- promptManaged:["متن پرامپت فقط از بانک پرامپت‌ها مدیریت می‌شود.","Prompt text is managed only in the prompt bank.","提示词文本仅在提示词库中管理。"],
  promptLoading:["در حال دریافت پرامپت از بانک…","Loading the prompt from the bank…","正在从提示词库加载…"],
  promptUnavailable:["پرامپت فعال دریافت نشد؛ وضعیت آن را در بانک پرامپت‌ها بررسی کنید.","The active prompt could not be loaded. Check its status in the prompt bank.","无法加载启用的提示词，请检查提示词库中的状态。"],
  promptChanged:["پرامپت تغییر کرده است؛ متن تازه را بررسی و دوباره تحلیل کنید.","The prompt changed. Review the current text and run the analysis again.","提示词已更新，请检查当前文本并重新分析。"]

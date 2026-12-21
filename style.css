@@ -182,3 +182,16 @@ body{background:#f5f8f7;color:var(--ink)}
 @media(max-width:600px){.gate-grid,.route-report-grid{grid-template-columns:1fr}.gate-card{min-height:230px}.gate-title{font-size:30px}}
 
 /* Paint Shop gateway — actual dark entrance pattern */
+
+/* Thin, rounded scrollbars on dashboard prompts and navigation. */
+:is(#assessmentDashboard .rd-studio textarea,#assessmentDashboard .report-tabs,.workspace>.sidebar,.sidebar .cat-scroll,#frReview .fr-sidebar){--scroll-thumb:#99bfb2;--scroll-hover:#558f80;scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent}
+#assessmentDashboard .rd-studio textarea{--scroll-thumb:#b4a1d6;--scroll-hover:#876ab5}
+@supports selector(::-webkit-scrollbar){
+ :is(#assessmentDashboard .rd-studio textarea,#assessmentDashboard .report-tabs,.workspace>.sidebar,.sidebar .cat-scroll,#frReview .fr-sidebar){scrollbar-width:auto;scrollbar-color:auto}
+ :is(#assessmentDashboard .rd-studio textarea,#assessmentDashboard .report-tabs,.workspace>.sidebar,.sidebar .cat-scroll,#frReview .fr-sidebar)::-webkit-scrollbar{width:5px;height:5px}
+ :is(#assessmentDashboard .rd-studio textarea,#assessmentDashboard .report-tabs,.workspace>.sidebar,.sidebar .cat-scroll,#frReview .fr-sidebar)::-webkit-scrollbar-button{display:none;width:0;height:0}
+ :is(#assessmentDashboard .rd-studio textarea,#assessmentDashboard .report-tabs,.workspace>.sidebar,.sidebar .cat-scroll,#frReview .fr-sidebar)::-webkit-scrollbar-track{background:transparent;margin:10px}
+ :is(#assessmentDashboard .rd-studio textarea,#assessmentDashboard .report-tabs,.workspace>.sidebar,.sidebar .cat-scroll,#frReview .fr-sidebar)::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border-radius:8px;min-height:32px}
+ :is(#assessmentDashboard .rd-studio textarea,#assessmentDashboard .report-tabs,.workspace>.sidebar,.sidebar .cat-scroll,#frReview .fr-sidebar)::-webkit-scrollbar-thumb:hover{background:var(--scroll-hover)}
+ :is(#assessmentDashboard .rd-studio textarea,#assessmentDashboard .report-tabs,.workspace>.sidebar,.sidebar .cat-scroll,#frReview .fr-sidebar)::-webkit-scrollbar-corner{background:transparent}
+}

@@ -8,7 +8,7 @@ const Excel = require('exceljs');
  Object.assign(w,{structuredClone,TextEncoder,TextDecoder});
  w.eval(fs.readFileSync('vendor/exceljs.min.js','utf8'));
  w.BAMCO_WORKBOOK={criteria:[]};
- for(const file of ['report-model.js','progress-export.js'])w.eval(fs.readFileSync(file,'utf8'));
+ for(const file of ['excel-fonts.js','report-model.js','progress-export.js'])w.eval(fs.readFileSync(file,'utf8'));
  const build=w.BAMCO_PROGRESS_EXPORT.build;
  const drivePlan=[
   {day:1,legs:[{route:'تهران',km:100,roadKm:50,roundTrip:true},{route:'قم',km:80}]},
@@ -108,6 +108,7 @@ const Excel = require('exceljs');
   assert.equal(only.worksheets.length,1);
   assert.equal(only.worksheets[0].views[0].rightToLeft,false);
   assert.equal(only.worksheets[0].getCell('G2').value,language==='en'?'Yes':'是');
+  assert.equal(only.worksheets[0].getCell('G2').font.name,language==='en'?'Times New Roman':'Microsoft YaHei');
  }
  assert.deepEqual(context,source);
  for(const bad of [{startKm:1100,endKm:''},{startKm:1450,endKm:950},{startKm:1000,endKm:1000}]){

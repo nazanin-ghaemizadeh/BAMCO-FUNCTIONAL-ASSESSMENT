@@ -290,7 +290,7 @@
    summary.addConditionalFormatting({ref,rules:[{type:'expression',formulae:['AND(COUNT('+cell+')=1,ABS('+cell+')>0.0000001)'],
     style:{fill:fill('FFD8D0'),font:{bold:true,color:color('9B2420')}}}]});
   }
-  return book;
+  return window.BAMCO_EXCEL_FONTS.apply(book,language);
  }
  window.BAMCO_DASHBOARD_EXPORT={build};
 })();

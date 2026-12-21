@@ -16,7 +16,7 @@
 @media(min-width:1050px){
  #caseToolPage>#frReview:has(.fr-sidebar){display:grid;grid-template-columns:clamp(235px,21vw,285px) minmax(0,1fr);gap:24px;align-items:start}
  #caseToolPage #frReview .fr-sync{grid-column:1/-1}
- #frReview .fr-sidebar{display:block;position:sticky;top:16px;max-height:calc(100dvh - 36px);overflow:auto;scrollbar-width:thin}
+ #frReview .fr-sidebar{display:block;position:sticky;top:16px;max-height:calc(100dvh - 36px);overflow:auto}
  #frReview .fr-sidebar h3{margin:8px 8px 10px}
  #frReview .fr-sidebar + .fr-content .fr-cat-filter{display:none}
 }

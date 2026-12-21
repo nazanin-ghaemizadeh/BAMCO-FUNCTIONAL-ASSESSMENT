@@ -67,6 +67,7 @@ async function exportExpertExcel(){
   window.ASSESSMENT_CRITERIA.forEach((main,index)=>{const row=ws.getRow(headerRow+1+index);row.values=[index+1,title(main.titleFa,"main",main.id),numericWeight(expertState.weights[main.id])];row.getCell(3).numFmt="0.000000";if(index%2===1)row.eachCell(cell=>cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF3F8FB"}})});
   const totalRow=headerRow+1+window.ASSESSMENT_CRITERIA.length;ws.getCell(totalRow,2).value=et("total");ws.getCell(totalRow,2).font={bold:true};ws.getCell(totalRow,3).value={formula:`SUM(C${headerRow+1}:C${totalRow-1})`,result:1};ws.getCell(totalRow,3).numFmt="0.000";ws.getRow(totalRow).eachCell(cell=>{cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFDDF4E9"}};cell.font={bold:true,color:{argb:"FF08734B"}}});
   ws.columns=[{width:10},{width:58},{width:18}];ws.getColumn(2).alignment={wrapText:true,vertical:"middle"};ws.autoFilter={from:{row:headerRow,column:1},to:{row:totalRow-1,column:3}};ws.views=[{state:"frozen",ySplit:headerRow,rightToLeft:fa,showGridLines:false}];
+  window.BAMCO_EXCEL_FONTS.apply(wb,locale);
   const buffer=await wb.xlsx.writeBuffer(),blob=new Blob([buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`criterion_weights_${window.englishFileToken?window.englishFileToken(expertState.info.name,"expert"):"expert"}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 

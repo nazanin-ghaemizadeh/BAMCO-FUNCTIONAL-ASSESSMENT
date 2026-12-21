@@ -1172,8 +1172,9 @@ const review=()=>view.transientTechnical||settings().technicalReview;
 const getPrompt=(purpose='improvement')=>view.prompts[purpose]?.definition?.content||'';
 function promptField(purpose,id){
  const text=getPrompt(purpose),error=view.promptErrors[purpose];
- const note=error?t('promptUnavailable'):!text?t('promptLoading'):t('promptManaged');
- return `<label class="field">${t('prompt')}<textarea id="${id}" dir="auto" rows="8" readonly>${esc(text)}</textarea></label><p class="rd-prompt-hint" role="status">${esc(note)} ${error?button(t('retry'),'data-prompt-reload="'+purpose+'"'):''}</p>`;
+ const note=error?t('promptUnavailable'):!text?t('promptLoading'):'';
+ const status=note?`<p class="rd-prompt-hint" role="status">${esc(note)} ${error?button(t('retry'),'data-prompt-reload="'+purpose+'"'):''}</p>`:'';
+ return `<label class="field">${t('prompt')}<textarea id="${id}" dir="auto" rows="8" readonly>${esc(text)}</textarea></label>${status}`;
 }
 function suggestions(){
  const list=review()?.report?.suggestions||[];
@@ -1225,8 +1226,7 @@ function reviewStudio(illustration,field,controls){
 function alignmentPanel(){
  const field=promptField('expert_opinion','rdAlignmentPrompt');
  const controls=`<div class="report-actions">${button(t('send'),'data-alignment-run','primary',true)}</div>`;
- const label=lang()==='fa'?'پرامپت تحلیل':lang()==='zh'?'分析提示词':'Analysis prompt';
- const panel='<div class="ea-workbench"><details class="ea-prompt-disclosure"><summary>'+label+'</summary>'+field+'</details>'+controls+'</div>';
+ const panel=reviewStudio('technical',field,controls);
  return card(t('alignment'),`<div data-alignment-panel data-no-translate>${panel}<div data-alignment-output></div></div>`,'technical','rd-analysis rd-alignment');
 }
 function technical(){

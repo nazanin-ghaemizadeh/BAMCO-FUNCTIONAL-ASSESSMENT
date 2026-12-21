@@ -31,7 +31,7 @@ w.URL.revokeObjectURL = url => blobs.delete(url);
 w.HTMLAnchorElement.prototype.click = function(){
   downloads.push({name:this.download, blob:blobs.get(this.href)});
 };
-for (const file of ['weighting-catalog.js','weighting-content.js','weighting-export.js','weighting.js']) {
+for (const file of ['excel-fonts.js','weighting-catalog.js','weighting-content.js','weighting-export.js','weighting.js']) {
   w.eval(fs.readFileSync(file, 'utf8'));
 }
 
@@ -101,7 +101,7 @@ function checkFonts(book) {
     if (runs.length>1) mixed++;
     for (const {text,font} of runs) {
       if (/\p{Script=Arabic}/u.test(text)) assert.equal(font.name,'B Nazanin',text);
-      if (/\p{Script=Latin}/u.test(text)) assert.equal(font.name,'Times New Roman',text);
+      if (/[0-9\p{Script=Latin}]/u.test(text)) assert.equal(font.name,'Times New Roman',text);
       if (/\p{Script=Han}/u.test(text)) assert.equal(font.name,'Microsoft YaHei',text);
       if (cell.value?.richText) {
         assert.equal(font.color.argb,cell.font.color.argb,'Preserve rich text foreground');
@@ -252,7 +252,8 @@ async function checkWideMatrix() {
   for(const sheet of [main,sub]){
     assert.equal(sheet.autoFilter,'A2:AC4');
     assert.equal(sheet.getCell('AA1').master.address,'Z1');
-    assert.equal(sheet.getCell('AB1').value,'خبره 13');
+    assert.equal(sheet.getCell('AB1').text,'خبره 13');
+    assert.deepEqual(sheet.getCell('AB1').value.richText.map(part=>part.font.name),['B Nazanin','Times New Roman']);
   }
   assert.equal(main.getCell('AC3').value,7);
   assert.equal(sub.getCell('AC3').value,null);

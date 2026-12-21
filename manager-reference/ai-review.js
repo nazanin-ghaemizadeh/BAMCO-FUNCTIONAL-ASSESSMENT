@@ -124,6 +124,7 @@
         row.eachCell((cell,col)=>{cell.alignment={vertical:'top',horizontal:col===1?'center':(isFa?'right':'left'),wrapText:true};cell.border={bottom:{style:'thin',color:{argb:'FFD9E3EA'}}}});
       });
       ws.columns=[{width:9},{width:28},{width:50},{width:38},{width:48},{width:48}];
+      window.BAMCO_EXCEL_FONTS.apply(wb,isFa?'fa':'en');
       const buffer=await wb.xlsx.writeBuffer();
       const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
       const url=URL.createObjectURL(blob);

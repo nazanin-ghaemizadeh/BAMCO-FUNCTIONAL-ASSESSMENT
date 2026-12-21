@@ -7,7 +7,7 @@ const ExcelJS = require('exceljs');
   const w = new JSDOM('<main/>',{runScripts:'outside-only',url:'https://example.test/'}).window;
   Object.assign(w,{structuredClone,TextEncoder,TextDecoder});
   w.eval(fs.readFileSync('vendor/exceljs.min.js','utf8'));
-  for(const name of ['weighting-policy','weighting-catalog','durability-planner','data','workbook-metadata',
+  for(const name of ['excel-fonts','weighting-policy','weighting-catalog','durability-planner','data','workbook-metadata',
     'review-contract','report-model','dashboard-export']) w.eval(fs.readFileSync(name+'.js','utf8'));
   const R=w.BAMCO_REPORT,policy=w.BAMCO_WEIGHTING_POLICY,catalog=w.BAMCO_WEIGHTING_CATALOG;
   const bank=w.BAMCO_DATA.tests;
@@ -51,7 +51,14 @@ const ExcelJS = require('exceljs');
         assert.equal(row.getCell(width).border.right.style,'medium');
         if(r===2||current!==key(sheet.getRow(r-1)))for(let col=1;col<=width;col++)assert.equal(row.getCell(col).border.top.style,'medium',sheet.name+' top '+r+','+col);
         if(r===end||current!==key(sheet.getRow(r+1)))for(let col=1;col<=width;col++)assert.equal(row.getCell(col).border.bottom.style,'medium',sheet.name+' bottom '+r+','+col);
-        if(language==='fa')for(let col=1;col<=width;col++)assert.equal(row.getCell(col).font.name,'B Nazanin',sheet.name+' font '+r+','+col);
+        for(let col=1;col<=width;col++){
+          const cell=row.getCell(col);
+          if(typeof cell.value==='number'||cell.formula)assert.equal(cell.font.name,language==='fa'?'B Nazanin':language==='zh'?'Microsoft YaHei':'Times New Roman');
+          if(typeof cell.value==='string'||cell.value?.richText)for(const run of cell.value?.richText||[{text:cell.text,font:cell.font}]){
+            if(/\p{Script=Arabic}/u.test(run.text))assert.equal(run.font.name,'B Nazanin');
+            if(/\p{Script=Latin}/u.test(run.text))assert.equal(run.font.name,'Times New Roman');
+          }
+        }
       }
     }
     const total=main.lastRow;
@@ -63,7 +70,7 @@ const ExcelJS = require('exceljs');
     if(language==='fa'){
       assert.deepEqual(main.getRow(1).values.slice(1,13),['شاخص','زیرشاخص نمره‌دار','میانگین از ۱۰','وزن اولیه','وزن نسبی','وزن دارای نمره','وزن موثر','سهم از ۱۰۰','مقدار نمودار','میانگین داشبورد','اختلاف','وزن جایگزین زیرشاخص']);
       assert.deepEqual(subs.getRow(1).values.slice(1,11),['شاخص','زیرشاخص','کل سوالات','سوال نمره‌دار','میانگین از ۱۰','وزن اولیه','وزن دارای نمره','وزن موثر','سهم از ۱۰','دارای نمره']);
-      assert.deepEqual(questions.getRow(1).values.slice(1,8),['شاخص','زیرشاخص','آزمون','بخش','تکرار برنامه','تعداد نمره','نمره 1']);
+      assert.deepEqual(questions.getRow(1).values.slice(1,8).map((_,i)=>questions.getCell(1,i+1).text),['شاخص','زیرشاخص','آزمون','بخش','تکرار برنامه','تعداد نمره','نمره 1']);
       assert.deepEqual(occurrences.getRow(1).values.slice(1,10),['شاخص','زیرشاخص','آزمون','شماره تکرار','نمره','بخش','روز','نوع مسیر','تاریخ']);
     }
     if(expected!==null){

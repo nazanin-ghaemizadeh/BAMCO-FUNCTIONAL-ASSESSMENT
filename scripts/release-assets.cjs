@@ -19,7 +19,7 @@ module.exports = function prepareRelease(pages, root = process.cwd()) {
   const manager = 'manager-reference/view/manager.html';
   if (fs.existsSync(path.join(root, manager))) add(manager);
   const runtime = ['release.js','text-buttons.js','persian-text.js','excel-fonts.js'].map(file=>fs.readFileSync(path.join(root,file),'utf8')).join('\n');
-  const styles = ['release.css','text-buttons.css'].map(file=>fs.readFileSync(path.join(root,file),'utf8')).join('\n');
+  const styles = ['release.css','text-buttons.css','scrollbars.css'].map(file=>fs.readFileSync(path.join(root,file),'utf8')).join('\n');
   const normalized = Object.fromEntries(Object.entries(pages).map(([file, html]) => [file, html
     .replace(/\n?<!--release-start-->[\s\S]*?<!--release-end-->\n?/g, '\n')
     .replace(/((?:src|href|data-href)=["'])(\.\/[^"'?]+\.(?:js|css))(?:\?[^"']*)?(["'])/g,

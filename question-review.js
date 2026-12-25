@@ -111,7 +111,9 @@ function openReview(){
   r.index=index;r.cat=tr(r.test.cat);r.sub=tr(r.test.sub);r.period=period(r);r.section=t(r.tab);
   r.search=searchKey(r);
  });
- const catFilter=filter('cat','criteria',rows.map(r=>r.cat));
+ const categories=app.questionFilters.orderedCategories(new Set(rows.map(row=>row.test.cat)));
+ const categorySources=new Map(categories.map(cat=>[tr(cat),cat]));
+ const catFilter=filter('cat','criteria',[...categorySources.keys()]);
  const dlg=panel=document.createElement('section');
  dlg.id='frReview';dlg.className='fr-dialog';dlg.setAttribute('aria-labelledby','pageTitle');
  dlg.innerHTML=`
@@ -138,7 +140,7 @@ function openReview(){
  // The desktop sidebar and compact dropdown control one filter.
  const categoryList=$('.fr-categories');
  if(categoryList)categoryList.innerHTML=Array.from(category.options,(item,index)=>
-  `<button type="button" class="cat-item" data-fr-category="${index}"><span>${esc(item.textContent)}</span><span></span></button>`).join('');
+  `<button type="button" class="cat-item" data-fr-category="${index}">${app.questionFilters.categoryContents(categorySources.get(item.value),item.textContent)}</button>`).join('');
  function updateCategories(filtered){
   if(!categoryList)return;
   const counts=new Map();
@@ -147,7 +149,7 @@ function openReview(){
    const selected=category.selectedIndex===i;
    item.classList.toggle('active',selected);
    item.setAttribute('aria-pressed',String(selected));
-   item.lastElementChild.textContent=number(i?(counts.get(category.options[i].value)||0):filtered.length);
+   item.querySelector('.cat-count').textContent=number(i?(counts.get(category.options[i].value)||0):filtered.length);
   });
  }
  let status='all',page=0;

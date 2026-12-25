@@ -38,7 +38,7 @@ html[dir=rtl] .portal-form-side {direction:rtl}
 :is(#portalDialog,.portal-dialog,.portal-user-page) .portal-heading h2 {font-size:clamp(21px,2vw,27px);line-height:1.35;color:#fff;margin:0;font-weight:600}
 :is(#portalClose,.portal-dialog-close) {width:34px;height:34px;min-height:0;min-width:0;padding:0;background:#ffffff12;border-color:#ffffff4d;color:#fff;font-size:24px;line-height:1}
 :is(#portalClose,.portal-dialog-close):hover {background:#ffffff2b}
-:is(#portalDialogBody,.portal-dialog-body) {min-height:0;overflow:auto;overscroll-behavior:contain;padding:18px 22px;scrollbar-width:thin}
+:is(#portalDialogBody,.portal-dialog-body) {min-height:0;overflow:auto;overscroll-behavior:contain;padding:18px 22px}
 :is(#portalDialog,.portal-dialog,.portal-user-page) :is(button,input):focus-visible {outline:2px solid #258664;outline-offset:2px}
 .portal-directory-tools,.portal-section-heading,.portal-account-tools,.portal-actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .portal-directory-tools {margin-bottom:12px;justify-content:space-between}

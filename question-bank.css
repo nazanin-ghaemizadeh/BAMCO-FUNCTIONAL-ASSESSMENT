@@ -87,13 +87,13 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 .qb-error {color:#a1374b;margin:0;line-height:1.7}
 .qb-error:not(:empty) {margin-top:16px}
 .qb-dialog form>.qb-actions {margin-top:0;box-shadow:none}
-.qb-proposal-editor .portal-editor {grid-template-columns:minmax(0,1fr);scroll-padding-block:12px 110px;scrollbar-color:#a6c8b9 transparent}
+.qb-proposal-editor .portal-editor {grid-template-columns:minmax(0,1fr);scroll-padding-block:12px 110px}
 .qb-proposal-editor .qb-choice-group label:has(input:disabled) {opacity:.55;cursor:not-allowed}
 .qb-proposal-editor .qb-choice-group label:has(input:focus-visible) {outline:2px solid #68af95;outline-offset:2px}
 .qb-proposal-editor .qb-actions>.qb-error {flex-basis:100%;margin:0;font-size:16px}
 .qb-proposal-editor .qb-error:empty {display:none}
 .qb-proposal-editor .qb-vehicle-details {min-width:0}
-#assessmentDashboard .qb-proposal-editor textarea {min-height:110px;line-height:1.75;scrollbar-width:thin}
+#assessmentDashboard .qb-proposal-editor textarea {min-height:110px;line-height:1.75}
 #assessmentDashboard .qb-proposal-editor input[type=checkbox] {padding:0;margin:0;width:17px;height:17px}
 @media(max-width:540px) {
   .qb-proposal-editor {max-width:calc(100vw - 24px)}

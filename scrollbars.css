@@ -1,0 +1,47 @@
+/* The page, its nested panels and both axes share one native scrollbar theme.
+   Keep the OS controls intact when Windows high contrast is active. */
+@media not (forced-colors: active) {
+  :root { --scroll-accent: var(--primary, var(--teal, #287c66)) }
+
+  /* Match the active view even when the document itself owns the scroll. */
+  :root:has(body[data-view=home] .wb-layout[data-board=consistency]) { --scroll-accent: #61518f }
+  :root:has(body[data-view=home] .catalog-bank-prompts) { --scroll-accent: #80609e }
+  :root:has(body[data-view=results] :is(.rd-nav-technical,.rd-nav-trends,.rd-nav-summaryNav)[aria-current=page]) { --scroll-accent: #576fa5 }
+  :root:has(body[data-view=results] :is(.rd-nav-pointSummary,.rd-nav-fuel)[aria-current=page]) { --scroll-accent: #a16d28 }
+  :root:has(body[data-view=results] :is(.rd-nav-compare,.rd-nav-feedback)[aria-current=page]) { --scroll-accent: #906087 }
+
+  /* Nested scrollers inherit their closest section's palette. */
+  .wb-layout { --scroll-accent: var(--wb-accent) }
+  .cc-workspace { --scroll-accent: var(--cc-purple) }
+  .wr-panel { --scroll-accent: #996421 }
+  .bw-bayes-overlap .bw-bayes-field { --scroll-accent: var(--ink) }
+  .pb-dialog,.pb-card { --scroll-accent: var(--pb-accent) }
+  .assessment-day-tile,.bank-route-card { --scroll-accent: var(--route-color) }
+  .functional-settings { --scroll-accent: var(--settings-accent) }
+  .report-tabs,.rd-dialog,.qb-proposal-editor { --scroll-accent: var(--teal, #287c66) }
+  .rd-studio { --scroll-accent: #7956a3 }
+  .aiReviewTableWrap,.criteriaNav { --scroll-accent: #416d90 }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-accent) transparent;
+    scrollbar-color: color-mix(in srgb, var(--scroll-accent) 78%, transparent) transparent;
+  }
+  select::picker(select) { scrollbar-width: thin; scrollbar-color: var(--scroll-accent) transparent }
+
+  /* Non-auto standard properties suppress Chromium's rounded thumb and hover. */
+  @supports selector(::-webkit-scrollbar) {
+    * { scrollbar-width: auto; scrollbar-color: auto }
+    ::-webkit-scrollbar { width: 5px; height: 5px }
+    ::-webkit-scrollbar-button { display: none; width: 0; height: 0 }
+    ::-webkit-scrollbar-track,::-webkit-scrollbar-corner { background: transparent }
+    ::-webkit-scrollbar-thumb {
+      min-width: 32px;
+      min-height: 32px;
+      border-radius: 999px;
+      background: var(--scroll-accent);
+      background: color-mix(in srgb, var(--scroll-accent) 78%, transparent);
+    }
+    ::-webkit-scrollbar-thumb:hover,::-webkit-scrollbar-thumb:active { background: var(--scroll-accent) }
+  }
+}

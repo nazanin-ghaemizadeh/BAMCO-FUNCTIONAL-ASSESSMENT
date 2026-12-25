@@ -37,7 +37,7 @@
 .ag-heatmap,.ag-ranking{display:flex;flex-direction:column;gap:15px}
 .ag-legend{display:flex;align-items:center;gap:8px;font-size:15px;font-variant-numeric:tabular-nums}
 .ag-legend i{display:block;width:95px;height:7px;border-radius:9px;background:linear-gradient(90deg,#faa384,#fff0cf 70%,#53c1a6)}
-.ag-scroll,.ag-ranks,.ag-exceptions{overflow:auto;max-height:450px;scrollbar-width:thin;scrollbar-color:#b1cec5 transparent}
+.ag-scroll,.ag-ranks,.ag-exceptions{overflow:auto;max-height:450px}
 .ag-exceptions{max-height:210px}
 .ag-scroll .ag-table{border-collapse:separate;border-spacing:4px;width:100%;min-width:0;margin:0;font:inherit;font-size:16px;table-layout:auto;background:#fff}
 html[dir] #assessmentHub .ag-scroll .ag-table :is(th,td){

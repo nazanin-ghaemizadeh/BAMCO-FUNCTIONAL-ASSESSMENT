@@ -110,7 +110,13 @@ async function reportNavigation(){
   };
   w.BAMCO_WEIGHTING.mount(get('main'),{language:'en',requestRpc});
   await tick();
-  get('[data-rank-scope="7"]').click();
+  const links=[...d.querySelectorAll('.sidebar .cat-item[data-rank-scope]')];
+  const art=node=>node.querySelector('svg[aria-hidden=true] use').getAttribute('href').split('#').pop();
+  assert.equal(links.length,18);
+  assert.equal(new Set(links.map(art)).size,18);
+  assert.equal(art(get('[data-rank-scope="7"]')), 'leaf');
+  get('[data-rank-scope="7"] .cat-label').click();
+  assert.equal(art(get('.wb-toggle')), 'leaf');
   get('[data-medal=gold] .wb-person').click();
   assert(!get('.cc-edit'));
   get('.cc-close').click();

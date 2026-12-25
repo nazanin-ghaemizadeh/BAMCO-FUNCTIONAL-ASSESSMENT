@@ -718,10 +718,30 @@ document.addEventListener('submit',e=>{if(e.target.id!=='routeEditor')return;e.p
  }catch(error){toast(error.message)}
 });
 
+// Keep the catalog order across views. Locally added categories follow the standard ones.
+function orderedCategories(visible){
+ const standard=window.BAMCO_WEIGHTING_CATALOG?.map(group=>group.title[0])||[];
+ return [...new Set([...standard,...categories,...visible])].filter(key=>visible.has(key));
+}
+// Use the original criterion, independent of filters, display order and locale.
+function categoryContents(category,label,count=''){
+ const icon=category ? window.BAMCO_WEIGHTING_CATALOG?.find(group=>group.title[0]===category)?.icon||'book' : 'layers';
+ const path='./assets/weighting-sections.svg';
+ const sprite=window.BAMCO_RELEASE?.asset(path)||path;
+ return '<svg aria-hidden="true" focusable="false" viewBox="0 0 160 128"><use href="'+esc(sprite+'#'+icon)+'"/></svg>'+
+   '<span class="cat-label">'+esc(label)+'</span><span class="cat-count">'+esc(count)+'</span>';
+}
 function renderCategories(items,available=items){
-const visible=new Set(available.map(t=>t.cat));
-const grouped=new Map();items.forEach(t=>grouped.set(t.cat,(grouped.get(t.cat)||0)+1));
-byId('categories').innerHTML=['<button class="cat-item '+(state.category==='همه'?'active':'')+'" data-category="همه"><span>همه شاخص‌ها</span><span>'+numberFormats.fa.format(items.length)+'</span></button>'].concat([...new Set([...categories,...visible])].filter(c=>visible.has(c)).map(c=>'<button class="cat-item '+(state.category===c?'active':'')+'" data-category="'+esc(c)+'"><span>'+esc(c)+'</span><span>'+numberFormats.fa.format(grouped.get(c)||0)+'</span></button>')).join('')
+ const visible=new Set(available.map(t=>t.cat));
+ const grouped=new Map();items.forEach(t=>grouped.set(t.cat,(grouped.get(t.cat)||0)+1));
+ const list=byId('categories'),focused=list.contains(document.activeElement);
+ const keys=orderedCategories(visible);
+ list.innerHTML=['همه',...keys].map(key=>{
+   const all=key==='همه',active=state.category===key;
+   const content=categoryContents(all?null:key,all?'همه شاخص‌ها':key,numberFormats.fa.format(all?items.length:grouped.get(key)||0));
+   return '<button type="button" class="cat-item'+(active?' active':'')+'" aria-pressed="'+active+'" data-category="'+esc(key)+'">'+content+'</button>';
+ }).join('');
+ if(focused)list.querySelector('.active')?.focus({preventScroll:true});
 }
 
 function comprehensiveDays(){
@@ -1894,7 +1914,7 @@ window.BAMCO_ASSESSMENT={
   },
   criterionNames(){return categories.slice()},
   canCheckProgress,
-  questionFilters:{scoreOptions,groups:questionGroups},
+  questionFilters:{scoreOptions,groups:questionGroups,orderedCategories,categoryContents},
   dailyFormValues,progressSections,openProgressTarget,excluded,excludeButton,reviewContext,snapshot:workingSnapshot,sourceFields,buildExcelReport,exportFile,reportContext(){return {snapshot:snapshot(),drivePlan:driveProgram(),durabilityPlan:dayCategoryPlan(),categories}},eligibleTests:candidates,currentTests:dayItems,dayQuestionCards(){return scoreContext()?.section==='scores'?dayItems().map(t=>({id:t.id,html:questionCard(t,false,true)})):[]},drivePlan:driveProgram,refresh:render,
   durabilityPlan(){return dayCategoryPlan()},
   phaseState(){return {settingsNotice:phaseSettingsNotice,origins:originOptions(),destinations:destinationOptions(),phaseCount:phaseCount(),active:state.tab==='durability'&&dayScreen==='phase',generation:caseGeneration,snapshot:workingSnapshot(),plan:dayCategoryPlan(),rows:targetRows(),phase:state.durPhase,tests:candidates('durability'),catalog:DB.roadCatalog,readOnly:readOnly||!hasPermission('durability')}},

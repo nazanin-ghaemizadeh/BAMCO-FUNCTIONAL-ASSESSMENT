@@ -1,6 +1,7 @@
 // Workbook order is the v1 storage contract. Names match the assessment bank.
 window.BAMCO_WEIGHTING_CATALOG = [
  {
+  "icon": "shield",
   "title": [
    "ایمنی",
    "Safety",
@@ -92,6 +93,7 @@ window.BAMCO_WEIGHTING_CATALOG = [
   }
  },
  {
+  "icon": "lock",
   "title": [
    "امنیت و ضدسرقت",
    "Security and anti-theft",
@@ -143,6 +145,7 @@ window.BAMCO_WEIGHTING_CATALOG = [
   }
  },
  {
+  "icon": "seat",
   "title": [
    "طراحی بدنه و ارگونومی / پکیجینگ",
    "Body design, ergonomics and packaging",
@@ -264,6 +267,7 @@ window.BAMCO_WEIGHTING_CATALOG = [
   }
  },
  {
+  "icon": "wind",
   "title": [
    "آیرودینامیک و مدیریت حرارتی",
    "Aerodynamics and Thermal Management",
@@ -305,6 +309,7 @@ window.BAMCO_WEIGHTING_CATALOG = [
   }
  },
  {
+  "icon": "wheel",
   "title": [
    "دینامیک خودرو",
    "Vehicle dynamics",
@@ -536,6 +541,7 @@ window.BAMCO_WEIGHTING_CATALOG = [
   }
  },
  {
+  "icon": "bolt",
   "title": [
    "عملکرد و بهره‌وری انرژی",
    "Performance and energy efficiency",
@@ -767,6 +773,7 @@ window.BAMCO_WEIGHTING_CATALOG = [
   }
  },
  {
+  "icon": "leaf",
   "title": [
    "حفاظت محیط‌زیست",
    "Environmental Protection",
@@ -808,6 +815,7 @@ window.BAMCO_WEIGHTING_CATALOG = [
   }
  },
  {
+  "icon": "sound",
   "title": [
    "صدا، ارتعاش و سختی",
    "Noise, vibration and harshness (NVH)",
@@ -939,6 +947,7 @@ window.BAMCO_WEIGHTING_CATALOG = [
   }
  },
  {
+  "icon": "chip",
   "title": [
    "سامانه‌های الکتریکی و الکترونیکی",
    "Electrical and electronic systems",
@@ -1080,6 +1089,7 @@ window.BAMCO_WEIGHTING_CATALOG = [
   }
  },
  {
+  "icon": "sun",
   "title": [
    "آسایش حرارتی کابین",
    "Cabin thermal comfort",
@@ -1141,6 +1151,7 @@ window.BAMCO_WEIGHTING_CATALOG = [
   }
  },
  {
+  "icon": "balance",
   "title": [
    "وزن و تعادل جرم",
    "Weight and Mass Balance",
@@ -1172,6 +1183,7 @@ window.BAMCO_WEIGHTING_CATALOG = [
   }
  },
  {
+  "icon": "tool",
   "title": [
    "فرآیند و طراحی برای تولید",
    "Manufacturing process and design for manufacturability",
@@ -1253,6 +1265,7 @@ window.BAMCO_WEIGHTING_CATALOG = [
   }
  },
  {
+  "icon": "cycle",
   "title": [
    "چرخه عمر مشتری و قابلیت اطمینان",
    "Customer lifecycle and reliability",
@@ -1334,6 +1347,7 @@ window.BAMCO_WEIGHTING_CATALOG = [
   }
  },
  {
+  "icon": "gem",
   "title": [
    "سبک و طراحی ظاهری",
    "Style and exterior design",
@@ -1375,6 +1389,7 @@ window.BAMCO_WEIGHTING_CATALOG = [
   }
  },
  {
+  "icon": "wallet",
   "title": [
    "هزینه و اقتصاد محصول",
    "Product cost and economics",

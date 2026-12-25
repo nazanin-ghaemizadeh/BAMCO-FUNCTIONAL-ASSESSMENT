@@ -50,7 +50,7 @@ const groupCount = () => window.BAMCO_WEIGHTING_CATALOG.length;
 // Storage group 0 compares the main criteria in the same order used by groups 1…N.
 const groupTitle = i => i===0 ? text('شاخص‌های اصلی','Main criteria','主指标') : window.BAMCO_WEIGHTING_CATALOG[i-1].title[li];
 const items = i => i===0 ? window.BAMCO_WEIGHTING_CATALOG.map(c=>c.title[li]) : window.BAMCO_WEIGHTING_CATALOG[i-1].items.map(c=>c[li]);
-const groupIcons=['layers','shield','lock','seat','wind','wheel','bolt','leaf','sound','chip','sun','balance','tool','cycle','gem','wallet'];
+const groupIcon = i => i===0 ? 'layers' : window.BAMCO_WEIGHTING_CATALOG[i-1]?.icon || 'book';
 const artAsset = name => {
   const path='./assets/'+name+'.svg';
   return window.BAMCO_RELEASE?.asset(path)||path;
@@ -566,14 +566,14 @@ function dossier(rec) {
   const caption=el('span',null,'bw-main-caption');
   caption.append(el('strong',text('مقایسه‌ی '+num(groupCount())+' شاخص اصلی','Compare all '+num(groupCount())+' main criteria','比较全部 '+num(groupCount())+' 项主指标')),el('span',tr(mainState),'bw-main-state'));
   const next=rec.readOnly||mainState==='done'?text('بازبینی پاسخ‌ها','Review answers','查看答卷'):mainState==='draft'?text('ادامه‌ی پاسخ‌دهی','Continue answering','继续填写'):tr('start');
-  tile.append(stamp(groupIcons[0]),caption,el('span',next,'bw-main-action'));
+  tile.append(stamp(groupIcon(0)),caption,el('span',next,'bw-main-action'));
   main.append(mainHeading,tile);
   const section=el('section',null,'assessment-list-section'),heading=el('div',null,'assessment-list-heading');
   heading.append(el('h2',tr('subgroup')),el('span',num(subCount)+' / '+num(groupCount()),'assessment-count'));
   const grid=el('div',null,'gate-grid three bw-groups');
   for(let g=1;g<=groupCount();g++){
     const card=action('',()=>go('e/'+rec.id+'/g/'+g),'gate-card bw-group-tile');
-    const art=el('span',null,'gate-illustration');art.setAttribute('aria-hidden','true');art.append(icon(groupIcons[g],'0 0 160 128'));
+    const art=el('span',null,'gate-illustration');art.setAttribute('aria-hidden','true');art.append(icon(groupIcon(g),'0 0 160 128'));
     card.append(art,el('strong',groupTitle(g)),el('span',tr(mark(g,rec)),'gate-cta'));grid.append(card);
   }
   section.append(heading,grid);host.append(main,el('hr',null,'bw-level-divider'),section,guide());
@@ -802,7 +802,7 @@ async function analysis(v,report){
   const content=el('div');host.append(content);
   const controller=report==='agreement'?window.BAMCO_WEIGHTING_AGREEMENT:window.BAMCO_WEIGHTING_CONSISTENCY;
   const cleanup=controller.mount(content,{rows:[...rows.values()],...chartOptions(),initialScope:scope,
-    groupArt:key=>icon(typeof key==='number'?groupIcons[key]:key,'0 0 160 128'),
+    groupArt:key=>icon(typeof key==='number'?groupIcon(key):key,'0 0 160 128'),
     onScopeChange:key=>{if(v===version&&host.isConnected)history.replaceState({...history.state,scope:key},'',location.href)},
     canReview:id=>editable.has(id),
     review:(id,g,focusItems=[])=>{

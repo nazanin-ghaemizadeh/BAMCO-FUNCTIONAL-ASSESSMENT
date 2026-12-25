@@ -13,27 +13,39 @@ function create(host,options,kind) {
     {key:'sub',title:t('همه زیرشاخص‌ها','All subcriteria','全部子指标'),indices:groups,icon:'results'},
     ...groups.map(g=>({key:String(g),title:groupTitle(g),indices:[g],icon:g}))
   ];
-  const layout=el('div','wb-layout'),aside=el('aside','wb-rail'),toggle=action('wb-toggle','',()=>setExpanded(!aside.classList.contains('expanded')));
+  const layout=el('div','wb-layout'),aside=el('aside','surface sidebar wb-rail'),toggle=action('wb-toggle','',()=>setExpanded(!aside.classList.contains('expanded')));
   const label=t('دامنه بررسی','Scope','分析范围');
   const nav=el('nav','wb-nav'),links=el('div','wb-links'),wrap=el('div','wb-main');
   const head=el('div','wb-heading'),title=el('h2','wb-title'),meta=el('span','wb-meta'),body=el('div','wb-body');
   nav.setAttribute('aria-label',label);
+  nav.append(el('h3','wb-scope-title',label));
   layout.dataset.board=kind;nav.id='wb-navigation-'+kind;toggle.setAttribute('aria-controls',nav.id);
-  const setExpanded=open=>{toggle.setAttribute('aria-expanded',String(open));aside.classList.toggle('expanded',open)};
+  function revealSelection(){
+    const selected=nav.querySelector('[aria-pressed=true]');
+    if(!selected||!nav.clientHeight)return;
+    const top=selected.offsetTop,height=selected.offsetHeight;
+    if(top<nav.scrollTop||top+height>nav.scrollTop+nav.clientHeight)
+      nav.scrollTop=top-(nav.clientHeight-height)/2;
+  }
+  function setExpanded(open){
+    toggle.setAttribute('aria-expanded',String(open));
+    aside.classList.toggle('expanded',open);
+    if(open)revealSelection();
+  }
   setExpanded(false);
   const linkMap=new Map();
   for(const scope of scopes){
-    const button=action('wb-link','',()=>select(scope.key,true));
+    const button=action('cat-item wb-link','',()=>select(scope.key,true));
     button.dataset.rankScope=scope.key;
     if(groupArt) button.append(groupArt(scope.icon));
-    button.append(el('span','',scope.title));
+    button.append(el('span','cat-label',scope.title));
     button.title=scope.title;
     linkMap.set(scope.key,button);
     if(typeof scope.icon==='string')nav.append(button);else links.append(button);
   }
   nav.append(el('strong','wb-nav-title',t('به تفکیک شاخص','By criterion','按主指标')),links);
   aside.append(toggle,nav);
-  aside.addEventListener('keydown',e=>{if(e.key==='Escape'){setExpanded(false);toggle.focus()}});
+  aside.addEventListener('keydown',e=>{if(e.key==='Escape'&&aside.classList.contains('expanded')){setExpanded(false);toggle.focus()}});
   head.append(title,meta);wrap.append(head,body);layout.append(aside,wrap);host.replaceChildren(layout);
   let current=null,listener;
   function select(key,scroll=false){
@@ -44,9 +56,10 @@ function create(host,options,kind) {
     if(current===scope)return;
     current=scope;
     linkMap.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===scope.key)));
-    const selected=linkMap.get(scope.key);
-    if(selected.parentElement===links)links.scrollTop=Math.max(0,selected.offsetTop-links.clientHeight/2);
-    toggle.textContent=label+' · '+scope.title;
+    revealSelection();
+    toggle.replaceChildren();
+    if(groupArt)toggle.append(groupArt(scope.icon));
+    toggle.append(el('span','cat-label',label+' · '+scope.title));
     title.textContent=scope.title;
     meta.replaceChildren();
     onScopeChange?.(scope.key);

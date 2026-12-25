@@ -335,13 +335,8 @@
   overflow-y:hidden!important;
   -webkit-overflow-scrolling:touch;
   overscroll-behavior-inline:contain;
-  scrollbar-width:thin;
-  scrollbar-color:#ffffff80 transparent;
   padding:2px 0 5px!important;
 }
-#appShell .headerActions::-webkit-scrollbar{height:5px}
-#appShell .headerActions::-webkit-scrollbar-track{background:transparent}
-#appShell .headerActions::-webkit-scrollbar-thumb{background:#ffffff70;border-radius:999px}
 #appShell .headerActions .actionCard{
   display:flex!important;
   flex-direction:row!important;
@@ -477,13 +472,8 @@ body.english #appShell .topbar .brand{
   box-shadow:0 4px 12px #0f27400d!important;
   -webkit-overflow-scrolling:touch;
   overscroll-behavior-inline:contain;
-  scrollbar-width:thin;
-  scrollbar-color:#9fb4c8 transparent;
   scroll-snap-type:x proximity;
 }
-#appShell > .headerActions::-webkit-scrollbar{height:5px}
-#appShell > .headerActions::-webkit-scrollbar-track{background:transparent}
-#appShell > .headerActions::-webkit-scrollbar-thumb{background:#9fb4c8;border-radius:999px}
 
 #appShell > .headerActions .actionCard{
   display:flex!important;

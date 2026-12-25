@@ -10,7 +10,7 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 (async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bamco-release-'));
   try {
-    for (const file of ['release.js', 'release.css', 'text-buttons.js', 'text-buttons.css', 'persian-text.js', 'excel-fonts.js']) fs.copyFileSync(file, path.join(root, file));
+    for (const file of ['release.js', 'release.css', 'scrollbars.css', 'text-buttons.js', 'text-buttons.css', 'persian-text.js', 'excel-fonts.js']) fs.copyFileSync(file, path.join(root, file));
     fs.writeFileSync(path.join(root, 'sample.css'), 'body{color:green}');
     fs.writeFileSync(path.join(root, 'sample.js'), 'window.fixture=1;');
     const html = '<!doctype html><meta charset="utf-8">\n<link href="./sample.css?v=old"><script src="./sample.js"></script>';

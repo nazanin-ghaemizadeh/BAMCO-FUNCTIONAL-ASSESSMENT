@@ -19,7 +19,7 @@ w.HTMLDialogElement.prototype.close = function () {
 };
 const load = file => w.eval(fs.readFileSync(file, 'utf8'));
 for (const file of ['translations-en.js','translations-zh.js','planning-translations.js',
-  'dashboard-translations.js','pre-drive-checklist.js','i18n.js','data.js']) load(file);
+  'dashboard-translations.js','pre-drive-checklist.js','i18n.js','data.js','weighting-catalog.js']) load(file);
 
 // Ten scores, three unanswered questions, and two exclusions. The active set spans two pages.
 const scores = Array.from({length: 10}, (_, i) => i + 1);
@@ -156,6 +156,19 @@ async function checkLanguages() {
 async function run() {
   open();
   const before = structuredClone(app.snapshot());
+  const icon = item => item.querySelector('svg[aria-hidden=true] use').getAttribute('href').split('#').pop();
+  const catalog = w.BAMCO_WEIGHTING_CATALOG;
+  const titles = Array.from(catalog, group => group.title[0]);
+  assert.deepEqual([...app.questionFilters.orderedCategories(new Set(['custom',...titles.slice().reverse()]))], [...titles,'custom']);
+  for (const group of catalog) {
+    const button = d.createElement('button');
+    button.innerHTML = app.questionFilters.categoryContents(group.title[0],group.title[1],3);
+    assert.equal(icon(button),group.icon);
+    assert.equal(button.querySelector('.cat-label').textContent,group.title[1]);
+    assert.equal(button.querySelector('.cat-count').textContent,'3');
+  }
+  assert.equal(icon(find('#categories .active')), 'layers');
+  assert.equal(icon(find('[data-category="ترمز"]')), 'book');
   const progress = structuredClone(app.progressSections());
   await checkLanguages();
   cards(...scores, 11, 12);
@@ -177,7 +190,8 @@ async function run() {
   change('#comprehensiveLoad', 'full'); cards(4, 6);
   change('#comprehensiveRoad', 'mountain'); cards(4);
   change('#comprehensiveRoad', ''); cards(4, 6);
-  click('[data-category="ترمز"]'); cards(4);
+  click('[data-category="ترمز"] .cat-label'); cards(4);
+  assert.equal(find('[data-category="ترمز"]').getAttribute('aria-pressed'),'true');
   change('#questionSearch', tests[3].name); cards(4);
   change('#questionSearch', 'missing'); cards();
   reset(); cards(...scores, 11, 12);
@@ -190,6 +204,10 @@ async function run() {
   assert.deepEqual(structuredClone(app.snapshot()), before);
 
   await openReview();
+  assert.equal(icon(find('.fr-categories .active')), 'layers');
+  click('[data-fr-category="1"] .cat-label'); rows(1,2,3,4,5);
+  assert.equal(find('.fr-categories [aria-pressed=true] .cat-count').textContent, '۵');
+  click('[data-fr-category="0"] .cat-label');
   click('[data-fr-status=answered]'); rows(...scores);
   checkScores(reviewScore, rows);
   reviewScore('review');

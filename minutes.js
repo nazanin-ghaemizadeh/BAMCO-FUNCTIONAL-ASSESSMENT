@@ -6,9 +6,7 @@ if(!app||!button)return;
 const lang=()=>window.BAMCO_I18N?.language||'fa';
 const copy={
  title:['صورت‌جلسات روزانه','Daily meeting minutes','每日会议纪要'],
- blank:['فرم خام صورت‌جلسه','Blank meeting form','空白会议表'],
- full:['دستورالعمل و فرم','Instructions and form','操作指南和表格'],
- templates:['دریافت فرم‌ها','Download templates','下载模板'],
+ full:['دستورالعمل و فرم صورت‌جلسه روزانه','Daily meeting instructions and form','每日会议指南与纪要表'],
  add:['بارگذاری صورت‌جلسه','Upload minutes','上传纪要'],
  drive:['قابلیت رانندگی','Drivability','驾驶性能'],durability:['دوام','Durability','耐久性'],
  static:['بررسی استاتیک','Static inspection','静态检查'],comprehensive:['ارزیابی جامع','Comprehensive assessment','综合评估'],
@@ -157,13 +155,15 @@ function mount(host,row){
  const find=selector=>page.querySelector(selector);
  const all=selector=>page.querySelectorAll(selector);
  const label=key=>'<span data-mn-label="'+key+'">'+t(key)+'</span>';
- const templates=(key,file)=>'<div class="mn-template"><span class="mn-doc">'+icon(key==='blank'?'minutes':'file')+'</span><strong>'+label(key)+'</strong>'+
- ['docx','pdf'].map(ext=>'<button type="button" class="mn-'+ext+'" data-minutes-template="'+file+'.'+ext+'" aria-label="'+t(key)+' '+ext+'">'+icon('download')+(ext==='pdf'?'PDF':'Word')+'</button>').join('')+'</div>';
+ const formats=['docx','pdf'].map(ext=>'<button type="button" class="mn-'+ext+'" data-minutes-template="SOP.'+ext+'" aria-label="'+t('full')+' '+ext+'">'+icon('download')+(ext==='pdf'?'PDF':'Word')+'</button>').join('');
  page.id='minutesDialog';page.dir=lang()==='fa'?'rtl':'ltr';page.dataset.noTranslate='';
  page.setAttribute('aria-labelledby','pageTitle');
  page.innerHTML=`
  <div class="mn-scroll">
-  <section class="mn-templates" aria-label="${t('templates')}">${templates('blank','minutes')}${templates('full','SOP')}</section>
+  <section class="mn-template" aria-labelledby="mnFormTitle">
+   <span class="mn-doc">${icon('minutes')}</span><strong id="mnFormTitle">${label('full')}</strong>
+   ${formats}
+  </section>
   <div class="mn-tools"><h3>${label('archive')} <span class="mn-count"></span></h3>
   </div>
   <p class="mn-locked" hidden>${label('locked')}</p>
@@ -509,7 +509,7 @@ function mount(host,row){
   const key=b.dataset.minutesTemplate,ext=key.split('.').pop(),file=await rpc('template',key);
   if(!file.content)throw Error('Missing template');
   const blob=new Blob([bytes(file.content)],{type:mime[ext]});
-  download(blob,(key.startsWith('minutes')?'BAMCO-Daily-Minutes':'BAMCO-Road-Test-SOP')+'.'+ext);tell();
+  download(blob,'BAMCO-Road-Test-SOP.'+ext);tell();
  });
  zip.onclick=()=>run(async()=>{
   tell(t('packing'));await refresh();
@@ -523,10 +523,8 @@ function mount(host,row){
   find('#mnDeleteDialog [data-mn-cancel]')?.click();
   page.dir=lang()==='fa'?'rtl':'ltr';
   for(const node of all('[data-mn-label]'))node.textContent=t(node.dataset.mnLabel);
-  find('.mn-templates').setAttribute('aria-label',t('templates'));
   for(const b of all('[data-minutes-template]')){
-   const [key,ext]=b.dataset.minutesTemplate.split('.');
-   b.setAttribute('aria-label',t(key==='minutes'?'blank':'full')+' '+ext);
+   b.setAttribute('aria-label',t('full')+' '+b.dataset.minutesTemplate.split('.').pop());
   }
   zip.textContent=t('zip');
   const retry=find('[data-minutes-retry]');if(retry)retry.textContent=t('retry');

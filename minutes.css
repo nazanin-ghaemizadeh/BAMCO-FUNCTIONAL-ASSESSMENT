@@ -25,12 +25,9 @@ html[lang=fa] body :is(#minutesDialog,#minutesDialog *){
 #minutesDialog button.mn-primary:hover:not(:disabled){background:#104c3f}
 #minutesDialog button.mn-icon{padding:0;width:38px;min-height:38px;flex:none}
 #minutesDialog .mn-scroll{padding:20px 24px 24px}
-#minutesDialog .mn-templates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-#minutesDialog .mn-template{display:flex;align-items:center;gap:8px;padding:14px;border:1px solid #cee7db;border-radius:14px;background:#eff9f4}
+#minutesDialog section.mn-template{display:flex;align-items:center;gap:8px;padding:14px;border:1px solid #cee7db;border-radius:14px;background:#eff9f4}
 #minutesDialog .mn-doc{display:flex;color:#207b60}
 #minutesDialog .mn-doc svg{width:25px;height:25px}
-#minutesDialog .mn-template:last-child{background:#f3f7fc;border-color:#dbe6f5;color:#2e5071}
-#minutesDialog .mn-template:last-child .mn-doc{color:#496d98}
 #minutesDialog .mn-template strong{margin-inline-end:auto;line-height:1.4;font-size:17px}
 #minutesDialog .mn-template button{padding:6px 9px;font-size:14px;gap:4px;direction:ltr;min-height:34px}
 #minutesDialog .mn-template button svg{width:16px;height:16px}
@@ -79,12 +76,11 @@ html[lang=fa] body :is(#minutesDialog,#minutesDialog *){
 #minutesDialog .mn-delete{color:#ab4c55;border-color:#efdadb}
 #minutesDialog .mn-delete:hover{background:#fff1f2}
 @media(max-width:850px){
- #minutesDialog .mn-templates{grid-template-columns:1fr;gap:8px}
- #minutesDialog .mn-template{padding:9px 12px}
+ #minutesDialog section.mn-template{padding:9px 12px}
 }
 @media(max-width:600px){
  #minutesDialog .mn-scroll{padding:14px}
- #minutesDialog .mn-template{padding:8px;gap:6px}
+ #minutesDialog section.mn-template{padding:8px;gap:6px}
  #minutesDialog .mn-template strong{font-size:16px}
  #minutesDialog .mn-template button{padding:5px 6px}
  #minutesDialog .mn-fields{gap:7px;margin:6px 0 12px}
@@ -101,6 +97,8 @@ html[lang=fa] body :is(#minutesDialog,#minutesDialog *){
 }
 @media(max-width:380px){
  #minutesDialog .mn-doc{display:none}
+ #minutesDialog section.mn-template{display:grid;grid-template-columns:1fr 1fr}
+ #minutesDialog .mn-template strong{grid-column:1/-1}
  #minutesDialog .mn-template strong{font-size:15px}
  #minutesDialog .mn-scroll{padding:12px 9px}
  #minutesDialog .mn-record button{width:34px;min-height:34px}

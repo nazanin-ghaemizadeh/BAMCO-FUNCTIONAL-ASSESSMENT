@@ -260,7 +260,9 @@ async function uploadFromCase() {
     assert.match(filename, /^[\w-]+\.pdf$/);
     return Buffer.from(filename.slice(0, -4), 'base64url').toString();
   }).sort(), names.sort());
-  for (const template of ['minutes.pdf', 'minutes.docx', 'SOP.pdf', 'SOP.docx']) {
+  assert.equal(all('.mn-template').length,1);
+  assert.deepEqual(all('.mn-template [data-minutes-template]').map(b=>b.dataset.minutesTemplate).sort(),['SOP.docx','SOP.pdf']);
+  for (const template of ['SOP.pdf', 'SOP.docx']) {
     const s = '[data-minutes-template="' + template + '"]', count = downloads.length;
     await until(() => enabled(s));
     find(s).click();

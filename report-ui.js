@@ -1363,7 +1363,7 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={},onePage=false
  const section=(section,label)=>blocks.push({section,label});
  const grid=(heads,rows,widths,options)=>blocks.push({heads,rows:rows.length?rows:[[t('noData')]],widths,...options});
  const chart=(label,svg,height,part)=>blocks.push({label,svg,height,part});
- const pictures=include('vehiclePhoto')?[[t('vehiclePhoto'),coverPhoto(s.photos)]]:[];
+ const pictures=(include('vehiclePhoto')||onePage)?[[t('vehiclePhoto'),coverPhoto(s.photos)]]:[];
  if(include('overview')){
   section('overview',t('overview'));
   if(part('overview','performance'))chart(t('performance'),Charts.columns(model.rows,chartOptions(t('performance'))),473,'performance');
@@ -1562,13 +1562,15 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={},onePage=false
  blocks.length=0;
  for(const key of [...chapterOrder,'quality','records','photos'])if(chapters.has(key))blocks.push(...chapters.get(key));
  const attention=[];
- for(const band of ['weakness','review'])for(const group of summary[band])for(const sub of group.subs)attention.push({criterion:tx(group.name),name:tx(sub),score:R.pointDetails(model,group.id,[sub]).average});
+ for(const band of ['weakness','review'])for(const group of summary[band])for(const sub of group.subs)attention.push({id:group.id,sub,criterion:tx(group.name),name:tx(sub),score:R.pointDetails(model,group.id,[sub]).average});
  attention.sort((a,b)=>a.score-b.score);
  const meter=answerProgress(model);
  const executive=!include('executive')?null:{meter,metrics:[[t('completion'),meter.percent],[t('recordCount'),n(model.entries.length)],[t('ratedCriteria'),n(model.rows.filter(r=>r.avg!==null).length)]],groups:groupsByBand,attention:attention.slice(0,5).map(a=>[a.criterion,a.name,n(a.score,2)]),attentionHeads:[t('criterion'),t('sub'),t('average')+' / '+n(10)]};
  const reportLabels=Object.fromEntries(['contents','executiveSummary','executiveEdition','reportDate','reportPages','backContents','priorityScores','classification','noData','scoredSubs'].map(k=>[k,t(k)]));
  if(onePage){
   const local=(fa,en,zh)=>({fa,en,zh})[lang()];
+  const body=model.snapshot.config?.body;
+  executive.body=body==='Pickup'?'pickup':body==='Sedan'?'sedan':'utility';
   const strengths=[];
   for(const g of summary.strength)for(const sub of g.subs){
    const score=R.pointDetails(model,g.id,[sub]).average;
@@ -1587,14 +1589,22 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={},onePage=false
   ];
   const pending=Math.max(0,model.total-model.answered);
   const weak=summary.weakness.length>0;
+  const priority=attention[0];
+  const evidence=priority?R.pointDetails(model,priority.id,[priority.sub]).observations
+   .filter(row=>Number.isFinite(row.score)).sort((a,b)=>a.score-b.score)[0]:null;
+  const target=evidence?testName(evidence.test):'';
   Object.assign(reportLabels,{
+   focus:local('اولویت نخست برای پیگیری','First priority','首要跟进项'),
+   highlight:local('برجسته‌ترین نتیجه','Key finding','主要结果'),
    scope:view.mode==='all'?t('pdf'):t(view.mode),out10:local('نمرهٔ زیرشاخص‌ها از ۱۰','Subcriteria scored out of 10','子指标满分 10 分'),distributionTitle:local('وضعیت زیرشاخص‌ها','Subcriterion results','子指标分布'),
    positive:local('نقاط قوت برتر','Top strengths','主要优势'),
    priorities:local('اولویت‌های پیگیری','Follow-up priorities','重点跟进事项'),
    nextStep:local('اقدام پیشنهادی','Recommended action','建议措施'),
    action:!model.entries.length?local('ابتدا نتایج آزمون‌ها ثبت شود.','Record test results before reviewing the vehicle.','请先记录测试结果。'):
+    weak&&target?local('پس از اصلاح، آزمون «'+target+'» تکرار شود.','After correction, repeat the test “'+target+'”.','整改后复测“'+target+'”。'):
     weak?local('برای نقاط ضعف، مسئول اصلاح و زمان آزمون مجدد تعیین شود.','Assign corrective actions and schedule retests for the weak areas.','明确薄弱项整改责任人并安排复测。'):
     pending?local('پیش از تصمیم نهایی، ارزیابی موارد باقی‌مانده تکمیل شود.','Complete the outstanding assessments before a final decision.','请先完成剩余评估，再作最终决定。'):
+    target?local('نتیجهٔ آزمون «'+target+'» برای تعیین اقدام اصلاحی بررسی شود.','Review “'+target+'” to determine the corrective action.','请复核“'+target+'”并确定改进措施。'):
     attention.length?local('برای موارد نیازمند بهبود، برنامهٔ اصلاح تدوین شود.','Prepare an improvement plan for the priorities listed above.','请针对上述重点项目制定改进计划。'):
     local('نتایج برای تصمیم‌گیری نهایی بررسی شوند.','Review the results for a final decision.','请审核评估结果并作最终决定。'),
    pending:pending?local(n(pending)+' پاسخ باقی مانده است',n(pending)+' outstanding responses','待答 '+n(pending)+' 项'):'',
@@ -1679,12 +1689,17 @@ function reportOptions(){
  }).join('');
  const body=`<form id="rdReportForm" data-no-translate>
   <div class="rds-toolbar">
+   <div class="rdx-identity"><span>BAMCO</span><strong>${esc(title())}</strong></div>
    <div class="rds-choice">
     <button type="button" data-profile="brief" aria-pressed="true">${local('مدیریتی','Executive','管理简报')}</button>
     <button type="button" data-profile="custom" aria-pressed="false">${local('سفارشی','Custom','自定义')}</button>
    </div>
+   <div class="rdx-languages" role="group" aria-label="${t('reportLanguage')}">
+    <strong>${t('reportLanguage')}</strong>
+    ${[['fa','فارسی'],['en','English'],['zh','中文']].map(([value,label])=>`<button type="button" lang="${value}" data-rdx-lang="${value}" aria-pressed="${value===locale}"><i></i>${label}</button>`).join('')}
+   </div>
    <div class="rds-presets">${presets.map(([k,image,title,hint])=>`<button type="button" data-profile="${k}" aria-pressed="${k==='full'}" title="${esc(hint)}">${art(image)}<strong>${title}</strong></button>`).join('')}</div>
-   <div class="rd-pdf-language">
+   <div class="rd-pdf-language" hidden>
     <label for="rdReportLanguage">${t('reportLanguage')}</label>
     <select id="rdReportLanguage">${[['fa','فارسی'],['en','English'],['zh','中文']].map(([value,label])=>option(value,label,locale)).join('')}</select>
    </div>
@@ -1710,7 +1725,7 @@ function reportOptions(){
    </section>
   </div>
  </form>`;
- const dialog=popup(t('reportOptions'),body,'rd-report-options','summaryNav');
+ const dialog=popup(t('reportOptions'),body,'rd-report-options rdx','summaryNav');
  dialog.dataset.noTranslate='';
  const footer=document.createElement('footer');
  footer.innerHTML='<span role="status" aria-live="polite"></span>'+button(t('reportCancel'),'data-pdf-cancel')+
@@ -1741,6 +1756,13 @@ function reportOptions(){
  dialog.addEventListener('cancel',e=>{
   if(form.classList.contains('rds-expanded')&&!v.pdf){e.preventDefault();expand.click()}
  });
+ const langButtons=[...form.querySelectorAll('[data-rdx-lang]')];
+ const markLanguage=()=>langButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.rdxLang===language.value)));
+ for(const btn of langButtons)btn.onclick=()=>{
+  if(btn.dataset.rdxLang===language.value)return;
+  language.value=btn.dataset.rdxLang;
+  language.dispatchEvent(new Event('change',{bubbles:true}));
+ };
  const waiting=local('در حال صفحه‌بندی…','Paginating…','正在分页…');
  let focused=cards[0],ticket=0,paintId=0,timer,ready=null,page=1;
  function clearPage(note){
@@ -1837,7 +1859,7 @@ function reportOptions(){
   const keys=selected(),count=[...keys].filter(key=>!coverKeys.has(key)).length;
   create.disabled=!simple&&!count;
   status.classList.toggle('rds-valid',!!count);
-  status.textContent=simple?local('یک صفحهٔ A4','One A4 page','一页 A4'):count?local(n(count)+' بخش انتخاب شده',n(count)+' sections selected','已选择 '+n(count)+' 个章节'):t('selectOneChapter');
+  status.textContent=simple?local('گزارش مدیریتی  ·  یک صفحهٔ A4','Executive summary  ·  1 A4 page','管理摘要  ·  1 页 A4'):count?local(n(count)+' بخش انتخاب شده',n(count)+' sections selected','已选择 '+n(count)+' 个章节'):t('selectOneChapter');
   profileButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.profile===profile)));
   for(const {field,items,toggle,key} of cards)if(toggle){
    const fixed=base[key]?1:0;
@@ -1860,7 +1882,7 @@ function reportOptions(){
  footer.querySelector('[data-pdf-cancel]').onclick=()=>dialog.close();
  form.onchange=({target})=>{
   const card=cards.find(c=>c.field===target||c.items.includes(target));
-  if(target===language){schedule();return}
+  if(target===language){markLanguage();schedule();return}
   if(!card)return;
   if(card!==focused){
    focusCard(card);

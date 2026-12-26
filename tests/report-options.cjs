@@ -208,8 +208,13 @@ const until = async check=>{
     click('[data-dashboard-pdf]');
     assert(get(dialog).classList.contains('rds-simple'));
     const reads=requests.length;
-    get(locale).value=lang;get(locale).dispatchEvent(new w.Event('change',{bubbles:true}));
+    click('[data-rdx-lang='+lang+']');
+    assert.equal(get('[data-rdx-lang='+lang+']').getAttribute('aria-pressed'),'true');
+    assert.equal(get(locale).value,lang);
     brief=await submit();
+    assert.equal(brief.executive.body,'pickup');
+    assert(brief.reportLabels.focus);
+    assert.equal(brief.pictures.length,1);
     assert.equal(brief.onePage,true);
     assert.equal(brief.blocks.length,0);
     assert.equal(brief.executive.metrics.length,3);

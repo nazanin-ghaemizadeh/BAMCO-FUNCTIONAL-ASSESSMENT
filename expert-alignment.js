@@ -289,6 +289,25 @@
  }
 
 
+ // Project the saved review for the list, claim links and workbook. The original
+ // positions remain the approval keys even after editing, sorting or filtering.
+ function pendingReview(entry,op,ctx,state){
+  if(!Array.isArray(entry.report.proposals))return entry;
+  const assignments=ctx.model.snapshot?.missions?.['alignment:general']?.assignments||[];
+  const accepted=new Set(assignments.map(a=>a.proposalSource).filter(Boolean));
+  const prefix=op.id+':'+Date.parse(entry.at)+':';
+  const completed=new Set();
+  const items=entry.report.proposals.map((item,position)=>{
+   if(!item?.newQuestion?.name||item.questionId)return item;
+   const proposalSource=prefix+position;
+   if(accepted.has(proposalSource)||state.proposalDrafts?.get(proposalSource)?.done)
+    completed.add(item.newQuestion.name);
+   return {...item,proposalSource};
+  });
+  // Legacy runs can contain several copies of the same draft, shown as one card.
+  const proposals=items.filter(p=>p&&(p.questionId||!completed.has(p.newQuestion?.name)));
+  return {...entry,report:{...entry.report,proposals}};
+ }
  function proposalCards(entry,op,ctx,state){
   const fa=ctx.language==='fa',zh=ctx.language==='zh',l=(f,e,z)=>fa?f:zh?z:e,n=ctx.n;
   const display=window.BAMCO_ALIGNMENT_EVIDENCE.displayText(ctx.language,entry.tests,ctx.tx);
@@ -296,10 +315,6 @@
   const catalog=ctx.model.snapshot?.assessmentFreeze
    ?window.BAMCO_ASSESSMENT_RULES.context(ctx.model.snapshot).tests
    :window.BAMCO_DATA?.tests||[];
-  // Identify a suggestion by its position in the immutable run, before sorting.
-  // A reviewer can change even the title and both criteria before approval.
-  const assignments=ctx.model.snapshot?.missions?.['alignment:general']?.assignments||[];
-  const accepted=new Map(assignments.filter(a=>a.proposalSource).map(a=>[a.proposalSource,a.id]));
   const proposalMap=new Map();
   function collect(key,item){
    const current=proposalMap.get(key);
@@ -309,21 +324,17 @@
    }else proposalMap.set(key,{...item,claimIndexes:indices,labels:[]});
   }
   const saved=Array.isArray(entry.report.proposals)?entry.report.proposals:[];
-  for(const [position,item] of saved.entries()){
+  for(const item of saved){
    if(!item)continue;
    if(typeof item.questionId==='string'){collect(item.questionId,item);continue}
    const d=item.newQuestion;
    if(!d?.name||!d.vehicle||!Array.isArray(d.routeIds)||!Array.isArray(d.loadConditions))continue;
-   const proposalSource=op.id+':'+Date.parse(entry.at)+':'+position;
-   const linked=accepted.get(proposalSource);
-   const known=linked?catalog.find(t=>t.id===linked):
-    !ctx.readOnly&&catalog.find(t=>t.active!==false&&t.name===d.name&&t.cat===d.cat&&t.sub===d.sub);
-   if(known||linked){
-    const id=linked||(known.meaningVersion?known.id+'~'+known.meaningVersion:known.id);
-    const details=known?{title:known.name,criterion:known.cat,subcriterion:known.sub,roadIds:known.routeIds,stationary:known.stationary,
-     ...(linked?{options:assignments.filter(a=>a.id===id).map(a=>({day:a.day,existing:true}))}:{})}:{};
-    collect(id,{...item,...details,newQuestion:null,questionId:id});
-   }else collect('draft:'+d.name,{...item,proposalSource});
+   const known=!ctx.readOnly&&catalog.find(t=>t.active!==false&&t.name===d.name&&t.cat===d.cat&&t.sub===d.sub);
+   if(known){
+    const id=known.meaningVersion?known.id+'~'+known.meaningVersion:known.id;
+    collect(id,{...item,title:known.name,criterion:known.cat,subcriterion:known.sub,roadIds:known.routeIds,
+     stationary:known.stationary,newQuestion:null,proposalSource:null,questionId:id});
+   }else collect('draft:'+d.name,item);
   }
   const proposals=[...proposalMap.values()].sort((a,b)=>Number(!!b.newQuestion)-Number(!!a.newQuestion));
   const byClaim=new Map();
@@ -397,7 +408,8 @@
    if(!live()||root.hidden)return;
    const card=root.querySelector('[data-proposal="'+position+'"]');
    if(!card){
-    state.jump={opinion:op.id,at:entry.at,position};
+    const item=proposals[position];
+    state.jump={opinion:op.id,at:entry.at,key:item.proposalSource||item.questionId};
     status.tabIndex=-1;status.focus();
     return;
    }
@@ -424,7 +436,11 @@
   function paint(bank,days=[],canApprove=false,section,vehicle,offline=false,phaseCount=entry.report.phaseCount){
    root.replaceChildren();
    for(const [index,p] of proposals.entries())root.append(renderCard(index,p));
-   if(state.jump?.opinion===op.id&&state.jump.at===entry.at)reveal(state.jump.position);
+   if(state.jump?.opinion===op.id&&state.jump.at===entry.at){
+    const target=proposals.findIndex(p=>(p.proposalSource||p.questionId)===state.jump.key);
+    state.jump=null;
+    if(target>=0)reveal(target);
+   }
    function renderCard(index,p){
     const key=p.proposalSource||op.id+':'+entry.at+':'+p.questionId;
     if(!state.proposalDrafts.has(key))state.proposalDrafts.set(key,{days:new Set(),requestId:crypto.randomUUID()});
@@ -499,16 +515,11 @@
     return card;
     function update(){
      if(edit)edit.disabled=!!(draft.pending||draft.done);
-     if(draft.done&&preview){
-      preview.querySelector('.qb-proposed').textContent=l('ثبت‌شده در بانک','Added to bank','已加入题库');
-      preview.querySelector('.qb-review').hidden=true;
-      if(edit)edit.hidden=true;
-     }
      for(const {input,occupied} of inputs){input.disabled=!canApprove||occupied||draft.pending||draft.done;input.checked=draft.days.has(Number(input.value))}
      preview?.updateDays(draft.days);
      count.textContent=draft.days.size?n(draft.days.size)+' '+l('روز انتخاب‌شده','days selected','个已选日期'):'';
      button.disabled=!canApprove||draft.pending||draft.done||!draft.days.size;selectAll.disabled=!!(draft.pending||draft.done);
-     message.textContent=draft.done&&d?l('در بانک و روزهای انتخابی ثبت شد.','Added to the bank and selected days.','已添加至题库及所选日期。'):draft.done?l('به فهرست سؤالات اضافه شد.','Added to the question list.','已添加至问题列表。'):draft.pending?l('در حال ثبت…','Saving…','正在保存…'):draft.error||(!q?l('سؤال تغییر کرده؛ تحلیل مجدد.','Question changed; run again.','问题已更改，请重新分析。'):!options.length?l('روز سازگار وجود ندارد.','No matching day.','无匹配日期。'):'');
+     message.textContent=draft.done?l('به فهرست سؤالات اضافه شد.','Added to the question list.','已添加至问题列表。'):draft.pending?l('در حال ثبت…','Saving…','正在保存…'):draft.error||(!q?l('سؤال تغییر کرده؛ تحلیل مجدد.','Question changed; run again.','问题已更改，请重新分析。'):!options.length?l('روز سازگار وجود ندارد.','No matching day.','无匹配日期。'):'');
     }
     async function submit(){
      if(button.disabled||!live()||!card.isConnected||draft.pending||draft.done)return;
@@ -526,7 +537,8 @@
       })[error.message]||l('ثبت نشد. روزها را تازه‌سازی کنید.','Not saved; refresh the days.','未保存，请刷新日期。')}
      finally{
       draft.pending=false;
-      if(card.isConnected)update();
+      if(draft.done&&d&&ctx.sameSession()&&state.selectedId===op.id)state.repaint?.();
+      else if(card.isConnected)update();
       else if(ctx.sameSession()&&state.pane==='questions')state.repaint?.();
      }
     }
@@ -640,7 +652,7 @@
    status.textContent=state.pending?w('busy'):state.message?(words[state.message]?w(state.message):t(state.message)):!scores.length?w('noScore'):'';
    output.replaceChildren();
    if(previous){
-    const {entry,refs:savedRefs}=previous;
+    const entry=pendingReview(previous.entry,entries[index],ctx,state),savedRefs=previous.refs;
     const op=entries[index],stale=previous.edited?w('edited'):ctx.bankPrompt&&entry.stamp!==stamp?w('stale'):'';
     const issues=entry.report.issues;
     const notice=[issues?.claims&&w('verification'),issues?.omissions&&w('skippedWeakness')].filter(Boolean).join(' ');

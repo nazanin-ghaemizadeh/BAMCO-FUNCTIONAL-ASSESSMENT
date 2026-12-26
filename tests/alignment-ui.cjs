@@ -109,10 +109,11 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
       const a=payload.args;assert.equal(a.revision,row.revision);assert.equal(a.confirmed,true);
       if(a.newQuestion){
         assert(!a.questionId);assert(!a.questionVersion);
-        const id='QB-22222222-2222-4222-8222-222222222222';
+        const id='QB-'+w.crypto.randomUUID();
         const bankRow={id,revision:1,definition:{...a.newQuestion,scope:['drive'],freq:'حین حرکت',days:a.days,active:true,approved:false,alignmentOnly:true}};
         bankRows.push(structuredClone(bankRow));
-        row.snapshot.missions['alignment:general']={assignments:a.days.map(day=>({id,day,section:'drive',proposalSource:a.proposalSource}))};row.revision++;
+        const alignment=row.snapshot.missions['alignment:general']??={assignments:[]};
+        alignment.assignments.push(...a.days.map(day=>({id,day,section:'drive',proposalSource:a.proposalSource})));row.revision++;
         return {data:{ok:true,case:structuredClone(row),bankRow}};
       }
       assert.equal(a.questionId,'CR-0002');assert.deepEqual(Array.from(a.days),[1,2]);
@@ -574,8 +575,61 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
    const request=proposed.approvals[0];assert.deepEqual(request.days,[2]);assert.deepEqual(request.newQuestion,draft);
    assert(!request.comment&&!request.score);assert.equal(request.confirmed,true);
    await until(()=>proposed.w.BAMCO_DATA.tests.some(test=>test.name===draft.name));
+   await until(()=>q('.ea-proposals .ea-empty'));
+   assert(!q('[data-proposal]')&&!q('.ea-proposals').hidden);
+   assert.equal(q('[data-alignment-pane="questions"] b').textContent,'۰');
    assert.deepEqual([...proposed.w.BAMCO_ASSESSMENT.eligibleTests('drive').find(t=>t.name===draft.name).days],[2]);
   }finally{proposed.close()}
+
+  const failed=await open({admin:true,proposals:newProposals,snapshot:savedProposal,approvalError:'slot_unavailable'});
+  try{
+   const {find:q}=failed;
+   await until(()=>q('[data-proposal-approve]'));
+   q('[data-alignment-pane="questions"]').click();
+   q('[data-proposal-day="2"]').click();q('[data-proposal-approve]').click();
+   await until(()=>failed.approvals.length&&!q('[data-proposal-approve]').disabled);
+   assert(q('[data-proposal-day="2"]').checked&&q('[data-proposal-edit]'));
+   assert.match(q('.ea-proposal-status').textContent,/برنامه/);
+   assert(!failed.row.snapshot.missions['alignment:general']);
+  }finally{failed.close()}
+
+  // The stored bank suggestion sorts last. Removing the first draft must not
+  // reassign the second draft's approval key or discard its selected days.
+  const next={...linked[1],newQuestion:{...draft,name:'آزمون دوم پدال ترمز'},claimIndexes:[2]};
+  const mixedItems=[linked[0],linked[1],next,{...linked[1]}];
+  const mixed=await open({admin:true,proposals:mixedItems,opinions:linkedOpinions});
+  try{
+   const {find:q,w,row,approvals}=mixed;
+   q(run).click();await until(()=>mixed.calls.length);
+   mixed.respond({ok:true,report:{...completeReport,proposals:mixedItems}});
+   await until(()=>q('[data-proposal="1"] [data-proposal-day="2"]'));
+   const saved=structuredClone(settings(row.snapshot).alignmentReviews);
+   q('[data-alignment-pane="questions"]').click();
+   q('[data-proposal="1"] [data-proposal-day="2"]').click();
+   q('[data-proposal="0"] [data-proposal-day="1"]').click();
+   q('[data-proposal="0"] [data-proposal-approve]').click();
+   await until(()=>approvals.length&&q('details[data-proposal="1"]'));
+   assert(approvals[0].proposalSource.endsWith(':1'));
+   assert.equal(q('[data-alignment-pane="questions"] b').textContent,'۲');
+   assert(!q('[data-claim-index="1"] [data-proposal-link]'));
+   assert.equal(q('[data-claim-index="0"] [data-proposal-link]').dataset.proposalLink,'1');
+   assert(q('[data-proposal="0"] [data-proposal-day="2"]').checked);
+   assert(!q('.ea-proposals').textContent.includes(draft.name));
+   assert.deepEqual(settings(row.snapshot).alignmentReviews,saved);
+   let download;
+   w.BAMCO_EXCEL.load=async()=>({});
+   w.BAMCO_REVIEW_WORKBOOK.build=(_,data)=>{download=data.report;return {xlsx:{writeBuffer:async()=>new ArrayBuffer(0)}}};
+   w.BAMCO_ASSESSMENT.exportFile=()=>{};
+   q(exportReview).click();await until(()=>download);
+   assert.deepEqual(Array.from(download.proposals,p=>p.newQuestion?.name||p.questionId),['CR-0002',next.newQuestion.name]);
+   q('[data-proposal="0"] [data-proposal-approve]').click();
+   await until(()=>approvals.length===2&&q('details[data-proposal="0"]'));
+   assert(approvals[1].proposalSource.endsWith(':2'));
+   assert.deepEqual(approvals[1].days,[2]);
+   assert.equal(q('[data-alignment-pane="questions"] b').textContent,'۱');
+   assert(!q('.ea-new-proposal'));
+   assert.deepEqual(settings(row.snapshot).alignmentReviews,saved);
+  }finally{mixed.close()}
 
   // Edit a proposal from the last saved analysis, without a new model call or a bank write.
   const bankRows=[];
@@ -637,16 +691,17 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
    assert.equal(approvals[0].proposalSource,[entry.id,Date.parse(review.at),0].join(':'));
    assert.deepEqual([...w.BAMCO_ASSESSMENT.eligibleTests('drive').find(t=>t.name===revised.name).days],[2,3]);
    assert.deepEqual(row.snapshot.records,savedProposal.records);
-   assert(!q(edit)||q(edit).disabled);
+   await until(()=>q('.ea-proposals .ea-empty'));
+   assert(!q(edit)&&!q('[data-proposal]'));
    assert.equal(editing.calls.length,0);
   }finally{editing.close()}
 
   const approved=await open({admin:true,proposals:newProposals,snapshot:editing.row.snapshot,bankRows});
   try{
-   await until(()=>approved.find('.ea-proposal'));
-   assert(!approved.find('[data-proposal-edit]')&&!approved.find('.ea-new-proposal'),'A renamed and approved proposal is now a bank item');
-   assert(approved.find('.ea-proposal').textContent.includes(bankRows[0].definition.name));
-   assert(!approved.find('[data-proposal-approve]'));
+   await until(()=>approved.find('.ea-proposals .ea-empty'));
+   assert(!approved.find('[data-proposal],[data-proposal-link]'),'Approved drafts stay out of the list after reopening, even when renamed');
+   assert.equal(approved.find('[data-alignment-pane="questions"] b').textContent,'۰');
+   assert(approved.w.BAMCO_DATA.tests.some(t=>t.name===bankRows[0].definition.name));
    assert.equal(approved.calls.length+approved.approvals.length,0);
   }finally{approved.close()}
 

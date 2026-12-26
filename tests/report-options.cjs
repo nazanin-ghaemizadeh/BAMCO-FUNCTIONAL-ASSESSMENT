@@ -116,9 +116,22 @@ const until = async check=>{
   const chapters=source=>Array.from(source.blocks.filter(b=>b.section),b=>b.section).sort();
   open();
   assert.equal(get(locale).value,'fa');
-  assert.deepEqual(all(locale+' option').map(el=>el.value).sort(),['en','fa','zh']);
+  assert.deepEqual(all('[data-rdx-lang]').map(el=>el.dataset.rdxLang).sort(),['en','fa','zh']);
   for(const key of ['executive','bed','opinions','alignment','notes','summary','details','trends','records'])
     assert(get('[data-pdf-section][value="'+key+'"]').checked,key);
+  const filter=value=>{
+    const input=get('[data-section-search]');input.value=value;
+    input.dispatchEvent(new w.Event('input',{bubbles:true}));
+  };
+  filter('سوخت');
+  assert(!get('[data-chapter=fuel]').hidden);
+  assert(get('[data-chapter=summary]').hidden);
+  assert(!get('#rds-fuel').hidden);
+  filter('xyz-not-found');assert(!get('[data-no-match]').hidden);
+  filter('');assert(get('[data-no-match]').hidden);
+  assert(all('[data-pdf-section]').every(field=>field.checked));
+  click('[data-expand]');assert(get(dialog).classList.contains('rds-expanded'));
+  click('[data-expand]');assert(!get(dialog).classList.contains('rds-expanded'));
   for(const field of all('[data-pdf-section]'))field.click();
   assert(get(create).disabled);click(create);
   assert.equal(sources.length,0);
@@ -212,9 +225,9 @@ const until = async check=>{
     assert.equal(get('[data-rdx-lang='+lang+']').getAttribute('aria-pressed'),'true');
     assert.equal(get(locale).value,lang);
     brief=await submit();
-    assert.equal(brief.executive.body,'pickup');
-    assert(brief.reportLabels.focus);
-    assert.equal(brief.pictures.length,1);
+    assert(!brief.executive.body);
+    assert(!brief.reportLabels.focus);
+    assert.equal(brief.pictures.length,0);
     assert.equal(brief.onePage,true);
     assert.equal(brief.blocks.length,0);
     assert.equal(brief.executive.metrics.length,3);

@@ -1363,7 +1363,7 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={},onePage=false
  const section=(section,label)=>blocks.push({section,label});
  const grid=(heads,rows,widths,options)=>blocks.push({heads,rows:rows.length?rows:[[t('noData')]],widths,...options});
  const chart=(label,svg,height,part)=>blocks.push({label,svg,height,part});
- const pictures=(include('vehiclePhoto')||onePage)?[[t('vehiclePhoto'),coverPhoto(s.photos)]]:[];
+ const pictures=include('vehiclePhoto')?[[t('vehiclePhoto'),coverPhoto(s.photos)]]:[];
  if(include('overview')){
   section('overview',t('overview'));
   if(part('overview','performance'))chart(t('performance'),Charts.columns(model.rows,chartOptions(t('performance'))),473,'performance');
@@ -1562,15 +1562,13 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={},onePage=false
  blocks.length=0;
  for(const key of [...chapterOrder,'quality','records','photos'])if(chapters.has(key))blocks.push(...chapters.get(key));
  const attention=[];
- for(const band of ['weakness','review'])for(const group of summary[band])for(const sub of group.subs)attention.push({id:group.id,sub,criterion:tx(group.name),name:tx(sub),score:R.pointDetails(model,group.id,[sub]).average});
+ for(const band of ['weakness','review'])for(const group of summary[band])for(const sub of group.subs)attention.push({criterion:tx(group.name),name:tx(sub),score:R.pointDetails(model,group.id,[sub]).average});
  attention.sort((a,b)=>a.score-b.score);
  const meter=answerProgress(model);
  const executive=!include('executive')?null:{meter,metrics:[[t('completion'),meter.percent],[t('recordCount'),n(model.entries.length)],[t('ratedCriteria'),n(model.rows.filter(r=>r.avg!==null).length)]],groups:groupsByBand,attention:attention.slice(0,5).map(a=>[a.criterion,a.name,n(a.score,2)]),attentionHeads:[t('criterion'),t('sub'),t('average')+' / '+n(10)]};
  const reportLabels=Object.fromEntries(['contents','executiveSummary','executiveEdition','reportDate','reportPages','backContents','priorityScores','classification','noData','scoredSubs'].map(k=>[k,t(k)]));
  if(onePage){
   const local=(fa,en,zh)=>({fa,en,zh})[lang()];
-  const body=model.snapshot.config?.body;
-  executive.body=body==='Pickup'?'pickup':body==='Sedan'?'sedan':'utility';
   const strengths=[];
   for(const g of summary.strength)for(const sub of g.subs){
    const score=R.pointDetails(model,g.id,[sub]).average;
@@ -1589,22 +1587,14 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={},onePage=false
   ];
   const pending=Math.max(0,model.total-model.answered);
   const weak=summary.weakness.length>0;
-  const priority=attention[0];
-  const evidence=priority?R.pointDetails(model,priority.id,[priority.sub]).observations
-   .filter(row=>Number.isFinite(row.score)).sort((a,b)=>a.score-b.score)[0]:null;
-  const target=evidence?testName(evidence.test):'';
   Object.assign(reportLabels,{
-   focus:local('اولویت نخست برای پیگیری','First priority','首要跟进项'),
-   highlight:local('برجسته‌ترین نتیجه','Key finding','主要结果'),
    scope:view.mode==='all'?t('pdf'):t(view.mode),out10:local('نمرهٔ زیرشاخص‌ها از ۱۰','Subcriteria scored out of 10','子指标满分 10 分'),distributionTitle:local('وضعیت زیرشاخص‌ها','Subcriterion results','子指标分布'),
    positive:local('نقاط قوت برتر','Top strengths','主要优势'),
    priorities:local('اولویت‌های پیگیری','Follow-up priorities','重点跟进事项'),
    nextStep:local('اقدام پیشنهادی','Recommended action','建议措施'),
    action:!model.entries.length?local('ابتدا نتایج آزمون‌ها ثبت شود.','Record test results before reviewing the vehicle.','请先记录测试结果。'):
-    weak&&target?local('پس از اصلاح، آزمون «'+target+'» تکرار شود.','After correction, repeat the test “'+target+'”.','整改后复测“'+target+'”。'):
     weak?local('برای نقاط ضعف، مسئول اصلاح و زمان آزمون مجدد تعیین شود.','Assign corrective actions and schedule retests for the weak areas.','明确薄弱项整改责任人并安排复测。'):
     pending?local('پیش از تصمیم نهایی، ارزیابی موارد باقی‌مانده تکمیل شود.','Complete the outstanding assessments before a final decision.','请先完成剩余评估，再作最终决定。'):
-    target?local('نتیجهٔ آزمون «'+target+'» برای تعیین اقدام اصلاحی بررسی شود.','Review “'+target+'” to determine the corrective action.','请复核“'+target+'”并确定改进措施。'):
     attention.length?local('برای موارد نیازمند بهبود، برنامهٔ اصلاح تدوین شود.','Prepare an improvement plan for the priorities listed above.','请针对上述重点项目制定改进计划。'):
     local('نتایج برای تصمیم‌گیری نهایی بررسی شوند.','Review the results for a final decision.','请审核评估结果并作最终决定。'),
    pending:pending?local(n(pending)+' پاسخ باقی مانده است',n(pending)+' outstanding responses','待答 '+n(pending)+' 项'):'',
@@ -1687,49 +1677,81 @@ function reportOptions(){
     ${sub||`<p>${local('این بخش به‌صورت یکپارچه در گزارش می‌آید.','This section is included as a whole.','此章节整体导出。')}</p>`}
    </section>`;
  }).join('');
+ const glyphs={
+  brief:'M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h3',
+  custom:'M3 6h6m4 0h8M3 12h12m4 0h2M3 18h3m4 0h11 M9 4h4v4H9z M15 10h4v4h-4z M6 16h4v4H6z',
+  search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',
+  expand:'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6',
+  shrink:'M10 4v6H4m16 0h-6V4M4 14h6v6m4 0v-6h6',
+  download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  prev:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7'
+ };
+ const glyph=k=>`<svg class="rp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${glyphs[k]}"/></svg>`;
+ const searchLabel=local('جست‌وجوی بخش یا جزئیات','Search sections or details','搜索章节或明细');
+ const summaryItems=[
+  ['award',local('نمره و نتیجهٔ ارزیابی','Score and assessment result','评分与评估结果')],
+  ['fuel',local('پیمایش و مصرف سوخت','Distance and fuel consumption','里程与油耗')],
+  ['strength',local('نقاط قوت و اولویت‌های پیگیری','Strengths and follow-up priorities','优势与跟进重点')],
+  ['focus',local('اقدام پیشنهادی','Recommended action','建议措施')]
+ ];
+ const zoomTitle=local('بزرگ‌نمایی','Enlarge','放大'),fitTitle=local('نمایش کامل صفحه','Fit page','适合页面');
  const body=`<form id="rdReportForm" data-no-translate>
-  <div class="rds-toolbar">
-   <div class="rdx-identity"><span>BAMCO</span><strong>${esc(title())}</strong></div>
-   <div class="rds-choice">
-    <button type="button" data-profile="brief" aria-pressed="true">${local('مدیریتی','Executive','管理简报')}</button>
-    <button type="button" data-profile="custom" aria-pressed="false">${local('سفارشی','Custom','自定义')}</button>
-   </div>
-   <div class="rdx-languages" role="group" aria-label="${t('reportLanguage')}">
-    <strong>${t('reportLanguage')}</strong>
-    ${[['fa','فارسی'],['en','English'],['zh','中文']].map(([value,label])=>`<button type="button" lang="${value}" data-rdx-lang="${value}" aria-pressed="${value===locale}"><i></i>${label}</button>`).join('')}
-   </div>
-   <div class="rds-presets">${presets.map(([k,image,title,hint])=>`<button type="button" data-profile="${k}" aria-pressed="${k==='full'}" title="${esc(hint)}">${art(image)}<strong>${title}</strong></button>`).join('')}</div>
-   <div class="rd-pdf-language" hidden>
-    <label for="rdReportLanguage">${t('reportLanguage')}</label>
-    <select id="rdReportLanguage">${[['fa','فارسی'],['en','English'],['zh','中文']].map(([value,label])=>option(value,label,locale)).join('')}</select>
-   </div>
-   <div class="rds-total" aria-live="polite">${t('reportPages')} <strong data-page-total>…</strong></div>
-  </div>
-  <div class="rds-workspace">
-   <aside class="rds-nav">
-    <div class="rd-pdf-heading"><strong id="rdReportSections">${t('reportSections')}</strong><button type="button" data-clear>${local('پاک کردن','Clear','清空')}</button></div>
-    <div class="rds-grid" role="group" aria-labelledby="rdReportSections">${fields(false)}</div>
-    <div class="rd-pdf-heading"><strong id="rdReportCover">${t('reportCover')}</strong></div>
-    <div class="rds-grid" role="group" aria-labelledby="rdReportCover">${fields(true)}</div>
-   </aside>
-   <div hidden data-panels>${panels}</div>
-
-   <section class="rds-preview" aria-label="${previewLabel}">
-    <div class="rds-preview-top"><strong data-page-title>${previewLabel}</strong><button type="button" data-expand aria-pressed="false" aria-label="${local('بزرگ‌نمایی صفحه','Enlarge page','放大页面')}">⛶</button></div>
-    <div class="rds-sheet"><div data-page-image></div><div data-page-message aria-live="polite"></div></div>
-    <div class="rds-pages">
-     <button type="button" data-prev disabled aria-label="${local('صفحهٔ قبل','Previous page','上一页')}">‹</button>
-     <span data-page-position>—</span>
-     <button type="button" data-next disabled aria-label="${local('صفحهٔ بعد','Next page','下一页')}">›</button>
+  <div class="rp-controls">
+   <div class="rp-options">
+    <div class="rds-choice" role="group" aria-label="${t('reportOptions')}">
+     <button type="button" data-profile="brief" aria-pressed="true">${glyph('brief')}${local('مدیریتی','Executive','管理简报')}</button>
+     <button type="button" data-profile="custom" aria-pressed="false">${glyph('custom')}${local('سفارشی','Custom','自定义')}</button>
     </div>
-   </section>
+    <div class="rp-language" role="group" aria-label="${t('reportLanguage')}">
+     <strong>${t('reportLanguage')}</strong>
+     <div>${[['fa','فارسی'],['en','English'],['zh','中文']].map(([value,label])=>`<button type="button" lang="${value}" data-rdx-lang="${value}" aria-pressed="${value===locale}">${label}</button>`).join('')}</div>
+     <input type="hidden" id="rdReportLanguage" value="${locale}">
+    </div>
+   </div>
+   <div class="rp-brief">
+    <strong>${local('در این صفحه','On this page','本页内容')}</strong>
+    ${summaryItems.map(([key,label])=>`<div>${art(key)}<span>${label}</span></div>`).join('')}
+   </div>
+   <div class="rp-custom">
+    <div class="rds-presets">
+     ${presets.map(([k,,title,hint])=>`<button type="button" data-profile="${k}" aria-pressed="false" title="${esc(hint)}">${title}</button>`).join('')}
+     <button type="button" data-clear>${local('پاک کردن انتخاب‌ها','Clear all','清空选择')}</button>
+    </div>
+    <label class="rp-search">${glyph('search')}<input type="search" data-section-search autocomplete="off" placeholder="${searchLabel}" aria-label="${searchLabel}"></label>
+   </div>
+   <div class="rds-nav">
+    <div class="rp-group"><strong id="rdReportSections">${t('reportSections')}</strong>
+     <div role="group" aria-labelledby="rdReportSections">${fields(false)}</div></div>
+    <div class="rp-group"><strong id="rdReportCover">${t('reportCover')}</strong>
+     <div role="group" aria-labelledby="rdReportCover">${fields(true)}</div></div>
+    <p data-no-match hidden>${local('بخشی پیدا نشد.','No matching sections.','没有匹配的章节。')}</p>
+   </div>
+   <div hidden data-panels>${panels}</div>
   </div>
+  <section class="rds-preview" aria-label="${previewLabel}">
+   <div class="rds-preview-top">
+    <strong data-page-title>${previewLabel}</strong>
+    <span class="rp-paper">A4</span>
+    <button type="button" data-expand aria-pressed="false" title="${zoomTitle}" aria-label="${zoomTitle}">${glyph('expand')}</button>
+   </div>
+   <div class="rds-sheet"><div data-page-image></div><div data-page-message aria-live="polite"></div></div>
+   <div class="rds-pages" dir="ltr">
+    <button type="button" data-prev disabled aria-label="${local('صفحهٔ قبل','Previous page','上一页')}">${glyph('prev')}</button>
+    <span data-page-position>—</span>
+    <button type="button" data-next disabled aria-label="${local('صفحهٔ بعد','Next page','下一页')}">${glyph('next')}</button>
+   </div>
+  </section>
  </form>`;
- const dialog=popup(t('reportOptions'),body,'rd-report-options rdx','summaryNav');
+ const dialog=popup(t('reportOptions'),body,'rd-report-options','summaryNav');
  dialog.dataset.noTranslate='';
+ const header=dialog.querySelector('header');
+ header.querySelector('.rd-art').outerHTML='<span class="rp-pdf" aria-hidden="true">PDF</span>';
+ const vehicle=document.createElement('bdi');
+ vehicle.textContent=title();vehicle.title=title();header.querySelector('h2').append(vehicle);
  const footer=document.createElement('footer');
- footer.innerHTML='<span role="status" aria-live="polite"></span>'+button(t('reportCancel'),'data-pdf-cancel')+
-   '<button type="submit" form="rdReportForm" class="primary" data-pdf-create>'+t('createPDF')+'</button>';
+ const downloadLabel=glyph('download')+t('createPDF');
+ footer.innerHTML='<div class="rp-info"><strong aria-live="polite">'+t('reportPages')+' <span data-page-total>…</span></strong><span role="status" aria-live="polite"></span></div>'+button(t('reportCancel'),'data-pdf-cancel')+
+   '<button type="submit" form="rdReportForm" class="primary" data-pdf-create>'+downloadLabel+'</button>';
  dialog.append(footer);
  const form=dialog.querySelector('form'),fieldsList=[...form.querySelectorAll('[data-pdf-section]')];
  const create=footer.querySelector('[data-pdf-create]'),status=footer.querySelector('[role=status]');
@@ -1744,17 +1766,24 @@ function reportOptions(){
  form.querySelector('[data-panels]').remove();
  const engine=window.BAMCO_REPORT_PDF;
  const active=()=>current(v)&&dialog.isConnected&&dialog.open&&document.body.dataset.view==='results';
- const total=form.querySelector('[data-page-total]'),position=form.querySelector('[data-page-position]');
+ const total=footer.querySelector('[data-page-total]'),position=form.querySelector('[data-page-position]');
  const previous=form.querySelector('[data-prev]'),next=form.querySelector('[data-next]');
  const image=form.querySelector('[data-page-image]'),message=form.querySelector('[data-page-message]');
  const titleNode=form.querySelector('[data-page-title]'),language=form.querySelector('#rdReportLanguage');
  const expand=form.querySelector('[data-expand]');
- expand.onclick=()=>{
-  const large=form.classList.toggle('rds-expanded');
-  expand.setAttribute('aria-pressed',String(large));expand.textContent=large?'×':'⛶';
- };
+ const sheet=form.querySelector('.rds-sheet');
+ function zoom(large){
+  dialog.classList.toggle('rds-expanded',large);
+  expand.setAttribute('aria-pressed',String(large));
+  expand.title=large?fitTitle:zoomTitle;
+  expand.setAttribute('aria-label',expand.title);
+  expand.innerHTML=glyph(large?'shrink':'expand');
+  sheet.scrollTop=0;
+ }
+ expand.onclick=()=>zoom(!dialog.classList.contains('rds-expanded'));
+ image.onclick=()=>{if(!v.pdf&&image.firstElementChild)expand.click()};
  dialog.addEventListener('cancel',e=>{
-  if(form.classList.contains('rds-expanded')&&!v.pdf){e.preventDefault();expand.click()}
+  if(dialog.classList.contains('rds-expanded')&&!v.pdf){e.preventDefault();expand.click()}
  });
  const langButtons=[...form.querySelectorAll('[data-rdx-lang]')];
  const markLanguage=()=>langButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.rdxLang===language.value)));
@@ -1787,7 +1816,7 @@ function reportOptions(){
   const chapter=layout.chapters.findLast(c=>c.page<=page);
   titleNode.textContent=source.onePage?t('executiveSummary'):page===1?t('reportCover'):page===2?t('contents'):chapter?.title||previewLabel;
   previous.disabled=page<=1;next.disabled=page>=layout.total;
-  position.textContent=ratio(page,layout.total);
+  position.textContent=ratio(page,layout.total);sheet.scrollTop=0;
   image.replaceChildren();message.textContent=local('در حال ترسیم…','Rendering…','绘制中…');
   try{
    const canvas=await engine.preview(source,layout,page,valid);
@@ -1821,6 +1850,7 @@ function reportOptions(){
   const close=!card.pane.hidden;
   focusCard(card);
   if(close){card.pane.hidden=true;card.toggle.setAttribute('aria-expanded','false')}
+  else card.toggle.scrollIntoView({block:'nearest'});
   showFocused();
  };
  focusCard(focused);
@@ -1833,7 +1863,7 @@ function reportOptions(){
   const id=ticket,valid=()=>id===ticket&&active()&&!v.pdf;
   for(const c of cards)c.pane.querySelector('.rds-scope').textContent='';
   if(create.disabled){total.textContent=n(0);clearPage(t('selectOneChapter'));return}
-  total.textContent='…';clearPage(waiting);
+  total.textContent=simple?n(1):'…';clearPage(waiting);
   timer=setTimeout(async()=>{
    if(!valid())return;
    try{
@@ -1854,20 +1884,47 @@ function reportOptions(){
  const readParts=()=>Object.fromEntries(cards.filter(c=>c.field.checked&&c.items.length).map(c=>[
   c.key,new Set(c.items.filter(el=>el.checked).map(el=>el.dataset.part))
  ]));
+ const search=form.querySelector('[data-section-search]'),nav=form.querySelector('.rds-nav');
+ const clean=value=>searchKey(value).replace(/\s/g,'');
+ const index=cards.map(({toggle,pane,field})=>({
+  card:field.closest('[data-chapter]'),toggle,pane,
+  name:clean(toggle.querySelector('strong').textContent),
+  details:clean([...pane.querySelectorAll('label,b')].map(el=>el.textContent).join(' '))
+ }));
+ function filterSections(){
+  const q=clean(search.value);
+  for(const entry of index){
+   const {card,pane,toggle,name,details}=entry;
+   card.hidden=!!q&&!name.includes(q)&&!details.includes(q);
+   const reveal=!card.hidden&&!!q&&details.includes(q);
+   pane.hidden=!reveal;toggle.setAttribute('aria-expanded',String(reveal));
+  }
+  for(const group of nav.querySelectorAll('.rp-group'))group.hidden=!group.querySelector('[data-chapter]:not([hidden])');
+  nav.querySelector('[data-no-match]').hidden=index.some(row=>!row.card.hidden);
+  nav.scrollTop=0;
+ }
+ search.oninput=filterSections;
+ search.onkeydown=event=>{
+  if(event.key==='Enter')event.preventDefault();
+  if(event.key==='Escape'&&search.value){
+   event.preventDefault();event.stopPropagation();search.value='';filterSections();
+  }
+ };
  const profileButtons=[...form.querySelectorAll('.rds-presets [data-profile]')];
  const sync=(profile='')=>{
   const keys=selected(),count=[...keys].filter(key=>!coverKeys.has(key)).length;
   create.disabled=!simple&&!count;
-  status.classList.toggle('rds-valid',!!count);
-  status.textContent=simple?local('گزارش مدیریتی  ·  یک صفحهٔ A4','Executive summary  ·  1 A4 page','管理摘要  ·  1 页 A4'):count?local(n(count)+' بخش انتخاب شده',n(count)+' sections selected','已选择 '+n(count)+' 个章节'):t('selectOneChapter');
+  status.classList.toggle('rds-valid',simple||!!count);
+  status.textContent=simple?'':count?local(n(count)+' بخش انتخاب شده',n(count)+' sections selected','已选择 '+n(count)+' 个章节'):t('selectOneChapter');
   profileButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.profile===profile)));
   for(const {field,items,toggle,key} of cards)if(toggle){
    const fixed=base[key]?1:0;
-   toggle.querySelector('span').textContent=ratio(field.checked?items.filter(i=>i.checked).length+fixed:0,items.length+fixed);
+   toggle.querySelector('span').textContent=items.length&&field.checked?ratio(items.filter(i=>i.checked).length+fixed,items.length+fixed):'';
   }
   schedule();
  };
  const apply=profile=>{
+  search.value='';filterSections();
   const map=profiles[profile];
   for(const {field,key,items} of cards){
    field.checked=profile==='full'||!!map?.[key];
@@ -1912,7 +1969,7 @@ function reportOptions(){
   simple=brief;
   dialog.classList.toggle('rds-simple',simple);
   for(const btn of form.querySelectorAll('.rds-choice button'))btn.setAttribute('aria-pressed',String((btn.dataset.profile==='brief')===simple));
-  form.classList.remove('rds-expanded');expand.setAttribute('aria-pressed','false');expand.textContent='⛶';
+  zoom(false);
   sync(profileButtons.find(btn=>btn.getAttribute('aria-pressed')==='true')?.dataset.profile);
  };
  form.querySelector('[data-profile=brief]').onclick=()=>switchMode(true);
@@ -1942,7 +1999,7 @@ function reportOptions(){
    v.pdf=false;
    if(active()){
     controls.forEach(c=>c.disabled=false);
-    create.textContent=t('createPDF');schedule();
+    create.innerHTML=downloadLabel;schedule();
    }
    if(current(v)){
     const launch=document.querySelector('[data-dashboard-pdf]');

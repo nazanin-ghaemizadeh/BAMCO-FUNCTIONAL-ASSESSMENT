@@ -105,7 +105,7 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     }
     if(name==='bamco_alignment_approve'){
       approvals.push(structuredClone(payload.args));
-      if(approvalError)return {data:{error:approvalError}};
+      if(approvalError){const error=approvalError;approvalError=null;return {data:{error}}}
       const a=payload.args;assert.equal(a.revision,row.revision);assert.equal(a.confirmed,true);
       if(a.newQuestion){
         assert(!a.questionId);assert(!a.questionVersion);
@@ -116,9 +116,10 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
         alignment.assignments.push(...a.days.map(day=>({id,day,section:'drive',proposalSource:a.proposalSource})));row.revision++;
         return {data:{ok:true,case:structuredClone(row),bankRow}};
       }
-      assert.equal(a.questionId,'CR-0002');assert.deepEqual(Array.from(a.days),[1,2]);
+      assert.equal(a.questionId,'CR-0002');
       for(const field of ['day','score','comment','performed'])assert(!Object.hasOwn(a,field));
-      row.snapshot.missions['alignment:general']={assignments:a.days.map(day=>({id:a.questionId,day,section:'drive'}))};row.revision++;
+      const alignment=row.snapshot.missions['alignment:general']??={assignments:[]};
+      alignment.assignments.push(...a.days.map(day=>({id:a.questionId,day,section:'drive',key:'drive:'+day+':'+a.questionId})));row.revision++;
       return {data:{ok:true,case:structuredClone(row)}};
     }
     if(name==='bamco_assessment_revision')return {data:{revision:row.revision,status:row.status}};
@@ -593,13 +594,22 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
    assert(!failed.row.snapshot.missions['alignment:general']);
   }finally{failed.close()}
 
+  async function exportedQuestions({w,find}){
+   let download;
+   w.BAMCO_EXCEL.load=async()=>({});
+   w.BAMCO_REVIEW_WORKBOOK.build=(_,data)=>{download=data.report;return {xlsx:{writeBuffer:async()=>new ArrayBuffer(0)}}};
+   w.BAMCO_ASSESSMENT.exportFile=()=>{};
+   find(exportReview).click();await until(()=>download);
+   return Array.from(download.proposals,p=>p.newQuestion?.name||p.questionId);
+  }
+
   // The stored bank suggestion sorts last. Removing the first draft must not
   // reassign the second draft's approval key or discard its selected days.
   const next={...linked[1],newQuestion:{...draft,name:'آزمون دوم پدال ترمز'},claimIndexes:[2]};
   const mixedItems=[linked[0],linked[1],next,{...linked[1]}];
   const mixed=await open({admin:true,proposals:mixedItems,opinions:linkedOpinions});
   try{
-   const {find:q,w,row,approvals}=mixed;
+   const {find:q,row,approvals}=mixed;
    q(run).click();await until(()=>mixed.calls.length);
    mixed.respond({ok:true,report:{...completeReport,proposals:mixedItems}});
    await until(()=>q('[data-proposal="1"] [data-proposal-day="2"]'));
@@ -616,12 +626,7 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
    assert(q('[data-proposal="0"] [data-proposal-day="2"]').checked);
    assert(!q('.ea-proposals').textContent.includes(draft.name));
    assert.deepEqual(settings(row.snapshot).alignmentReviews,saved);
-   let download;
-   w.BAMCO_EXCEL.load=async()=>({});
-   w.BAMCO_REVIEW_WORKBOOK.build=(_,data)=>{download=data.report;return {xlsx:{writeBuffer:async()=>new ArrayBuffer(0)}}};
-   w.BAMCO_ASSESSMENT.exportFile=()=>{};
-   q(exportReview).click();await until(()=>download);
-   assert.deepEqual(Array.from(download.proposals,p=>p.newQuestion?.name||p.questionId),['CR-0002',next.newQuestion.name]);
+   assert.deepEqual(await exportedQuestions(mixed),['CR-0002',next.newQuestion.name]);
    q('[data-proposal="0"] [data-proposal-approve]').click();
    await until(()=>approvals.length===2&&q('details[data-proposal="0"]'));
    assert(approvals[1].proposalSource.endsWith(':2'));
@@ -725,11 +730,49 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
    assert(!q('[data-proposal-approve]').disabled);const before=structuredClone(completion.row.snapshot.records);
    q('[data-proposal-approve]').click();q('[data-proposal-approve]')?.click();
    await until(()=>completion.approvals.length===1);
+   assert.deepEqual(completion.approvals[0].days,[1,2]);
    await until(()=>completion.w.BAMCO_ASSESSMENT.snapshot().missions['alignment:general']?.assignments.length===2);
+   await until(()=>q('.ea-proposals .ea-empty'));
+   assert.equal(q('[data-alignment-pane="questions"] b').textContent,'۰');
    assert.deepEqual(completion.row.snapshot.records,before);
    const added=completion.w.BAMCO_ASSESSMENT.eligibleTests('drive').find(t=>t.id==='CR-0002');assert(added.days.includes(1)&&added.days.includes(2));
    assert.equal(completion.row.snapshot.records['drive:1:CR-0002'],undefined,'New questions remain unanswered');
   }finally{completion.close()}
+
+  // A default existing day does not count as a case approval. Once one chosen
+  // day is saved, the whole bank suggestion is handled even with day 2 free.
+  const bankCase={admin:true,proposals:linked,opinions:linkedOpinions};
+  const bankRetry=await open({...bankCase,snapshot:covered.row.snapshot,approvalError:'slot_unavailable'});
+  try{
+   const {find:q,row,approvals}=bankRetry;
+   const bank=selector=>q('details[data-proposal] '+selector);
+   await until(()=>bank('[data-proposal-approve]'));
+   q('[data-alignment-pane="questions"]').click();
+   assert(bank('[data-proposal-day="3"]').disabled);
+   assert(!bank('[data-proposal-day="2"]').disabled);
+   bank('[data-proposal-day="1"]').click();
+   bank('[data-proposal-approve]').click();
+   await until(()=>approvals.length===1&&!bank('[data-proposal-approve]').disabled);
+   assert(bank('[data-proposal-day="1"]').checked);
+   assert.match(bank('.ea-proposal-status').textContent,/برنامه/);
+   assert(!row.snapshot.missions['alignment:general']);
+   bank('[data-proposal-approve]').click();
+   await until(()=>approvals.length===2&&q('.ea-new-proposal')&&!q('details[data-proposal]'));
+   assert.deepEqual(approvals[1].days,[1]);
+   assert.equal(q('[data-alignment-pane="questions"] b').textContent,'۱');
+   assert(!q('[data-claim-index="0"] [data-proposal-link],[data-claim-index="2"] [data-proposal-link]'));
+   assert.equal(q('[data-claim-index="1"] [data-proposal-link]').dataset.proposalLink,'0');
+   assert.deepEqual(await exportedQuestions(bankRetry),[draft.name]);
+   assert.deepEqual(settings(row.snapshot).alignmentReviews,settings(covered.row.snapshot).alignmentReviews);
+  }finally{bankRetry.close()}
+  const bankReopened=await open({...bankCase,snapshot:bankRetry.row.snapshot});
+  try{
+   const {find:q}=bankReopened;
+   await until(()=>q('.ea-new-proposal'));
+   assert(!q('details[data-proposal]'));
+   assert.equal(q('[data-alignment-pane="questions"] b').textContent,'۱');
+   assert.equal(bankReopened.calls.length+bankReopened.approvals.length,0);
+  }finally{bankReopened.close()}
   for(const options of [{admin:false},{admin:true,history:true}]){
    const viewer=await open({proposals:[...proposals,...newProposals],...options});
    try{viewer.find(run).click();await until(()=>viewer.calls.length);viewer.respond();await until(()=>viewer.find('.ea-proposal'));

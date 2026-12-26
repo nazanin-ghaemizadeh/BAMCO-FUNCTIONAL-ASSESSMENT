@@ -289,19 +289,36 @@
  }
 
 
+ const bankDraftKey=(op,entry,id)=>op.id+':'+entry.at+':'+id;
  // Project the saved review for the list, claim links and workbook. The original
  // positions remain the approval keys even after editing, sorting or filtering.
  function pendingReview(entry,op,ctx,state){
   if(!Array.isArray(entry.report.proposals))return entry;
   const assignments=ctx.model.snapshot?.missions?.['alignment:general']?.assignments||[];
   const accepted=new Set(assignments.map(a=>a.proposalSource).filter(Boolean));
+  // An explicit placement completes the suggestion even if other days are free.
+  // Normal bank defaults on a day do not constitute an approval for this case.
+  const assigned=new Set(assignments.filter(a=>a.section==='drive'&&Number.isInteger(a.day)).map(a=>a.id));
+  const scheduled=id=>assigned.has(id)||state.proposalDrafts?.get(bankDraftKey(op,entry,id))?.done;
+  const catalog=ctx.model.snapshot?.assessmentFreeze
+   ?window.BAMCO_ASSESSMENT_RULES.context(ctx.model.snapshot).tests
+   :window.BAMCO_DATA?.tests||[];
   const prefix=op.id+':'+Date.parse(entry.at)+':';
   const completed=new Set();
   const items=entry.report.proposals.map((item,position)=>{
-   if(!item?.newQuestion?.name||item.questionId)return item;
+   if(item?.questionId)return scheduled(item.questionId)?null:item;
+   const d=item?.newQuestion;
+   if(!d?.name||!d.vehicle||!Array.isArray(d.routeIds)||!Array.isArray(d.loadConditions))return null;
    const proposalSource=prefix+position;
    if(accepted.has(proposalSource)||state.proposalDrafts?.get(proposalSource)?.done)
     completed.add(item.newQuestion.name);
+   const known=!ctx.readOnly&&catalog.find(t=>t.active!==false&&t.name===d.name&&t.cat===d.cat&&t.sub===d.sub);
+   if(known){
+    const id=known.meaningVersion?known.id+'~'+known.meaningVersion:known.id;
+    if(scheduled(id)||completed.has(d.name))return null;
+    return {...item,title:known.name,criterion:known.cat,subcriterion:known.sub,roadIds:known.routeIds,
+     stationary:known.stationary,newQuestion:null,proposalSource:null,questionId:id};
+   }
    return {...item,proposalSource};
   });
   // Legacy runs can contain several copies of the same draft, shown as one card.
@@ -312,9 +329,6 @@
   const fa=ctx.language==='fa',zh=ctx.language==='zh',l=(f,e,z)=>fa?f:zh?z:e,n=ctx.n;
   const display=window.BAMCO_ALIGNMENT_EVIDENCE.displayText(ctx.language,entry.tests,ctx.tx);
   const root=el('section',null,'ea-proposals');
-  const catalog=ctx.model.snapshot?.assessmentFreeze
-   ?window.BAMCO_ASSESSMENT_RULES.context(ctx.model.snapshot).tests
-   :window.BAMCO_DATA?.tests||[];
   const proposalMap=new Map();
   function collect(key,item){
    const current=proposalMap.get(key);
@@ -325,16 +339,7 @@
   }
   const saved=Array.isArray(entry.report.proposals)?entry.report.proposals:[];
   for(const item of saved){
-   if(!item)continue;
-   if(typeof item.questionId==='string'){collect(item.questionId,item);continue}
-   const d=item.newQuestion;
-   if(!d?.name||!d.vehicle||!Array.isArray(d.routeIds)||!Array.isArray(d.loadConditions))continue;
-   const known=!ctx.readOnly&&catalog.find(t=>t.active!==false&&t.name===d.name&&t.cat===d.cat&&t.sub===d.sub);
-   if(known){
-    const id=known.meaningVersion?known.id+'~'+known.meaningVersion:known.id;
-    collect(id,{...item,title:known.name,criterion:known.cat,subcriterion:known.sub,roadIds:known.routeIds,
-     stationary:known.stationary,newQuestion:null,proposalSource:null,questionId:id});
-   }else collect('draft:'+d.name,item);
+   collect(item.questionId||'draft:'+item.newQuestion.name,item);
   }
   const proposals=[...proposalMap.values()].sort((a,b)=>Number(!!b.newQuestion)-Number(!!a.newQuestion));
   const byClaim=new Map();
@@ -442,7 +447,7 @@
     if(target>=0)reveal(target);
    }
    function renderCard(index,p){
-    const key=p.proposalSource||op.id+':'+entry.at+':'+p.questionId;
+    const key=p.proposalSource||bankDraftKey(op,entry,p.questionId);
     if(!state.proposalDrafts.has(key))state.proposalDrafts.set(key,{days:new Set(),requestId:crypto.randomUUID()});
     const draft=state.proposalDrafts.get(key),d=draft.edited||p.newQuestion;
     const validDraft=!!d&&section==='drive'&&vehicle&&['cls','body','power','gear','drive'].every(k=>d.vehicle[k]?.includes(vehicle[k]));
@@ -537,7 +542,7 @@
       })[error.message]||l('ثبت نشد. روزها را تازه‌سازی کنید.','Not saved; refresh the days.','未保存，请刷新日期。')}
      finally{
       draft.pending=false;
-      if(draft.done&&d&&ctx.sameSession()&&state.selectedId===op.id)state.repaint?.();
+      if(draft.done&&ctx.sameSession()&&state.selectedId===op.id)state.repaint?.();
       else if(card.isConnected)update();
       else if(ctx.sameSession()&&state.pane==='questions')state.repaint?.();
      }

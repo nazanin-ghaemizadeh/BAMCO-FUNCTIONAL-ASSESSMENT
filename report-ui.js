@@ -1648,7 +1648,7 @@ function reportOptions(){
    <div class="rp-options">
     <div class="rp-language" role="group" aria-label="${t('reportLanguage')}">
      <strong>${t('reportLanguage')}</strong>
-     <div>${[['fa','فارسی'],['en','English'],['zh','简体中文']].map(([value,label])=>`<button type="button" lang="${value}" data-rdx-lang="${value}" aria-pressed="${value===locale}">${label}</button>`).join('')}</div>
+     <div>${[['fa','فارسی'],['en','English'],['zh','中文']].map(([value,label])=>`<button type="button" lang="${value}" data-rdx-lang="${value}" aria-pressed="${value===locale}">${label}</button>`).join('')}</div>
      <input type="hidden" id="rdReportLanguage" value="${locale}">
     </div>
    </div>

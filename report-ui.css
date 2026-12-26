@@ -987,8 +987,9 @@ dialog.rd-report-options>header svg.rp-pdf{display:block;flex:none;width:40px;he
 .rd-report-options .rp-language{margin:0}
 .rd-report-options .rp-language>strong{display:block;text-align:start;margin:0 0 8px;line-height:1.45}
 .rd-report-options .rp-language button{flex:1;border-color:#dbe4e2;color:#435d59}
-dialog.rd-report-options .rp-language button[data-rdx-lang="zh"]{font-family:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif!important;font-size:14px;font-weight:500;line-height:1.5;letter-spacing:.06em;direction:ltr;white-space:nowrap;padding-inline:4px}
-dialog.rd-report-options .rp-language button[data-rdx-lang="zh"][aria-pressed=true]{font-weight:600}
+/* Original rounded glyphs for the Chinese language button only. */
+@font-face{font-family:"Bamco Round SC";src:url(data:font/woff2;base64,d09GMgABAAAAAAIwAAoAAAAAA9gAAAHkAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAAPAqCBIF+ATYCJAMICwgABCAFgUkHMhsWAyCeBXYz9SESjA2qTE+3sMZD/NXe/Om4aakbNyugKD2xxMKoONfAW7F8+HX1/vw9IwGe2QOIkEFVODGky9sAQi0FM5067f9u8n8HUpvHAjuHxuJN0yjtJR7gXVk2BQOOIki3iRjbJY3QpKe7viqzIaOYFsk9YE8Ejs/qoaWCXggMtQBoDUVJVEmQ5amhU4VySC8QgM2uPsw3gARK6ECLeAMPAAQMuTAVFd02tEkMwMK+xMW5fkLqt4QEZ+DV3BmJT21JvOAsYN8pbNFEaqCb8I18jHq0WPB/ik5sN1ZrMc8xtrWAe8vHqL3S/aRNQmrWIcZ3dORnPIyP6B9/zVHh2mT6jZBK9u3YTXu7/RptneQ99pusHcb+LM32qovW3DmOY7ky46fWwSIvvTxVP52/Huqp7al69z7R9XVV3HWsSS5ptBn26bSusesJj8+q1ZsRYVmODQIgEGx2VkyKjOO/KM0G4BflooZ7Jv91ek4jAamA4ErwBiZ08xwEiWJTgysTLW3RkUJPdBwRECYIUHRNBOioKKGi1RfmDFOjmDisdNQiSivKKHmbn0Z4fJHl1J0hRniY/gfu0hTJUEJDuBJVimXSEMFDuCw5qhRK0xzAwZCpTWAoTG5EiWw/c0uKc2hNVjEAAAA=) format("woff2");font-display:swap;unicode-range:U+4E2D,U+6587}
+dialog.rd-report-options .rp-language button[data-rdx-lang="zh"]{font-family:"Bamco Round SC","PingFang SC","Microsoft YaHei UI",sans-serif!important;font-size:17px;font-weight:400;line-height:1.25;letter-spacing:.08em;direction:ltr;white-space:nowrap;padding-inline:4px}
 .rd-report-options .rp-language [aria-pressed=true]{border-color:#36957f;color:#126856;background:var(--rp-soft);font-weight:bold;box-shadow:inset 0 0 0 .5px #36957f}
 .rd-report-options .rp-language button:hover,.rd-report-options .rds-card:hover,.rd-report-options .rds-parts label:hover{background:#edf7f3}
 .rd-report-options .rp-custom{padding:0 17px 12px;border-bottom:1px solid var(--rp-rule)}

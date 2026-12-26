@@ -1055,3 +1055,10 @@ dialog.rd-report-options .rp-language button[data-rdx-lang="zh"]{font-family:"Ba
  dialog.rd-report-options>header h2{font-size:17px}
  .rd-report-options>header bdi{max-width:25%;font-size:14px}
 }
+
+.rd-bands .rd-low>div{max-height:340px;overflow:auto;scrollbar-width:thin;scrollbar-color:#d699a3 transparent}
+.rd-bands .rd-low button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;padding:9px 5px;text-align:start;background:white;color:inherit;border:0;border-top:1px solid var(--stroke);border-radius:0;font:inherit;line-height:1.55;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
+.rd-bands .rd-low button:hover,.rd-bands .rd-low button:focus-visible{background:var(--tint)}
+.rd-bands .rd-low small{display:block;color:#546966;font-size:14px}
+.rd-bands .rd-low bdi{flex:none;color:var(--heading);background:var(--tint);border-radius:8px;padding:1px 9px;font-weight:bold}
+.rd-bands h3 span{flex-shrink:1;overflow-wrap:anywhere;font-size:14px;line-height:1.4}

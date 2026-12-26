@@ -557,6 +557,16 @@ function bandChart(groups){
  const rows=groups.map(g=>`<div style="--band:${g.color};--coverage:${100*g.count/total}%"><i style="background:${g.color}"></i>${g.label}<b>${n(g.count)}</b><bdi dir="ltr">${n(100*g.count/total,1)}${pct()}</bdi></div>`).join('');
  return `<div class="rd-band-chart"><div class="rd-ring"><svg aria-hidden="true" viewBox="0 0 140 140">${arcs}</svg><strong>${n(total)}</strong></div><div><h3>${t('scoredSubs')}</h3>${rows}</div></div>`;
 }
+function lowScoreList(){
+ const entries=model.pointBands.weakness;
+ if(!entries.length)return '';
+ const title={fa:'نمرات ثبت‌شدهٔ ۱ تا ۳',en:'Individual scores 1–3',zh:'单项低分（1–3 分）'}[lang()];
+ const rows=entries.map((e,i)=>{
+  const context=[t(e.tab),period(e),e.quarter?n(e.quarter*25)+pct():''].filter(Boolean).join(' · ');
+  return `<button type="button" data-low-score="${i}" aria-haspopup="dialog"><span>${esc(testName(e.test))}<small>${esc(context)}</small></span><bdi>${n(e.score)}</bdi></button>`;
+ }).join('');
+ return `<article class="rd-low"><b>${title} · ${n(entries.length)}</b><div>${rows}</div></article>`;
+}
 function pointsView(){
  view.pointGroups=[];
  const link=(r,subs,label)=>{const index=view.pointGroups.push({criterion:r.id,subs,label})-1;return button(label,'data-point-group="'+index+'" aria-haspopup="dialog"','rd-point-link')};
@@ -566,8 +576,9 @@ function pointsView(){
   const items=rows.map(r=>`<article><b>${art(r.id)}${link(r,r.subs,tx(r.name))}</b>
     <ul>${r.subs.map(sub=>'<li>'+link(r,[sub],tx(sub))+'</li>').join('')}</ul></article>`).join('');
   return `<section class="${k}" data-point-band="${k}">
-   <h3>${art(k)}${t(k+'Band')}<span aria-label="${t('sub')}">${n(count)}</span></h3>
-   ${items||empty('none')}</section>`;
+   <h3>${art(k)}${t(k+'Band')}<span>${n(count)} ${lang()==='en'&&count!==1?'Subcriteria':t('sub')}</span></h3>
+   ${k==='weakness'?lowScoreList():''}
+   ${items||(k==='weakness'&&model.pointBands.weakness.length?'':empty('none'))}</section>`;
  });
  return card(t('pointSummary'),bandChart(bandCounts(summary))+'<div class="rd-bands">'+sections.join('')+'</div>');
 }
@@ -2022,6 +2033,7 @@ document.addEventListener('click',async event=>{
  if('caseCompare' in d)return compareCases();
  if('compareBack' in d||d.compareDetail)return changeTab('compare',{detail:d.compareDetail||''});
  if(d.radarMode){view.radarMode=d.radarMode;render()}
+ if('lowScore' in d)return showPoint(model.pointBands.weakness[Number(d.lowScore)]);
  if('pointGroup' in d)return showPointGroup(Number(d.pointGroup));
  if('point' in d)return showPoint(view.dots?.[Number(d.point)]);
  if('enlarge' in d||'evidence' in d){const img=b.querySelector('img');return popup(img.alt,img.outerHTML,'rd-photo-dialog','camera')}

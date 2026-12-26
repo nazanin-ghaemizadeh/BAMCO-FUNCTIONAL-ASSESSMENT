@@ -216,9 +216,24 @@ async function openCase() {
     await until(()=>!get('#assessmentSync').textContent);
     assert.equal(calls.opens,8);
 
+    // A score of 3 remains visible even when the subcriterion averages 6.
+    click('[data-report-tab=pointSummary]');
+    const low='[data-point-band=weakness] [data-low-score]';
+    assert(get(low));
+    row.snapshot.missions['drive:1'].customTests.push({...test(row.snapshot),id:'custom-other',name:'Other',score:9});
+    update(3);focus();
+    await until(()=>get(low+' bdi')?.textContent==='۳');
+    assert.equal(d.querySelectorAll(low).length,1);
+    assert(get('[data-point-band=review]').textContent.includes('ترمز'));
+    assert(!get('[data-point-band=weakness] [data-point-group]'));
+    update(4);focus();
+    await until(()=>!get(low)&&board.model().entries.some(e=>e.score===4));
+    row.snapshot.missions['drive:1'].customTests.pop();
+    click('[data-report-tab=summaryNav]');
+    const opensBeforeDraft=calls.opens;
     // A new local draft must survive even if the server response was already on its way.
     const delayed=pause.open=barrier();
-    update(6);focus();await until(()=>calls.opens===9);
+    update(6);focus();await until(()=>calls.opens===opensBeforeDraft+1);
     api.setMission('results:general',{photos:{cover:'data:image/png;base64,QQ=='}});
     delete pause.open;delayed.release();
     await tick();await tick();
@@ -234,7 +249,7 @@ async function openCase() {
     update(3);focus();
     await tick();await tick();
     checkDraft();
-    assert.equal(calls.opens,9);
+    assert.equal(calls.opens,opensBeforeDraft+1);
     for(const args of calls.checks)assert.deepEqual(args,{case_id:id});
     assert.deepEqual(errors,[]);
     console.log('PASS dashboard sync: revision checks, focus, delayed saves, cross-tab and Realtime updates, navigation and drafts.');

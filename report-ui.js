@@ -408,8 +408,7 @@ function render(){
  if(pdf){pdf.setAttribute('aria-haspopup','dialog');pdf.innerHTML=icon('pdf')+t(view.pdf?'pdfWait':'pdf');pdf.disabled=!!view.pdf}
  excelButton();
  const previousScroll=host.querySelector('.report-tabs')?.scrollLeft||0;
- const visibleTabs=tabs.filter(k=>(k!=='bed'||api.hasBed(model.snapshot.config||{}))&&(k!=='opinions'||hasExpertOpinions())&&
-   (k!=='alignment'||(hasExpertOpinions()&&window.BAMCO_ALIGNMENT&&window.BAMCO_PORTAL?.can('results'))));
+ const visibleTabs=visibleReportTabs();
  if(!visibleTabs.includes(view.tab))view.tab='overview';
  const nav=visibleTabs.map(k=>`<button type="button" class="rd-nav-${k}" data-report-tab="${k}" aria-current="${view.tab===k?'page':'false'}">${Art.navigation(k)}<span>${t(k)}</span></button>`).join('');
  const pages={overview,opinions:expertOpinions,
@@ -1303,7 +1302,55 @@ function saveMessage(ok){
  return (ok?['داشبورد ذخیره شد.','Dashboard saved.','仪表板已保存。']:['ذخیره تأیید نشد. دوباره تلاش کنید.','Save failed. Try again.','保存失败，请重试。'])[index];
 }
 
-function pdfData({sections,opinions,stale}={}){
+// The same tab order and case permissions drive the dashboard and its export.
+function visibleReportTabs(){
+ return tabs.filter(k=>(k!=='bed'||api.hasBed(model.snapshot.config||{}))&&(k!=='opinions'||hasExpertOpinions())&&
+   (k!=='alignment'||(hasExpertOpinions()&&window.BAMCO_ALIGNMENT&&window.BAMCO_PORTAL?.can('results'))));
+}
+const chapterKey=tab=>({summaryNav:'summary',pointSummary:'points',feedback:'notes'})[tab]||tab;
+const chapterOrder=tabs.map(chapterKey);
+function bedPrintViews(){
+ const template=document.createElement('template');
+ template.innerHTML=api.bedDiagram('print-bed-');
+ const labels=[['نمای بالا','Top view','俯视图'],['نمای سمت چپ','Left side','左视图'],['نمای سمت راست','Right side','右视图']];
+ return Array.from(template.content.querySelectorAll('.bed-sketch'),(pane,index)=>{
+  const svg=pane.querySelector('svg'),height=Number(svg.getAttribute('viewBox').split(' ')[3]);
+  svg.setAttribute('color','#126750');
+  for(const pin of pane.querySelectorAll('[data-bed-pin]')){
+   const x=parseFloat(pin.style.left)*4.8,y=parseFloat(pin.style.top)*height/100;
+   const badge=document.createElementNS(svg.namespaceURI,'g');
+   badge.setAttribute('transform','translate('+x+' '+y+')');
+   badge.innerHTML='<circle r="12" fill="#125554" stroke="white" stroke-width="2"/><text y="5" text-anchor="middle" fill="white" font-size="15" font-weight="bold">'+n(Number(pin.dataset.bedPin))+'</text>';
+   svg.append(badge);
+  }
+  return {label:labels[index][lang()==='fa'?0:lang()==='zh'?2:1],svg:new XMLSerializer().serializeToString(svg),height:index?205:252};
+ });
+}
+function appendTrends({heading,grid,blocks}){
+ const units=trendUnits(),missing=[];
+ for(const {u,entries} of units){
+  if(!entries.length){missing.push([tx(u.test.cat),tx(u.test.sub),testName(u.test),n(u.total)]);continue}
+  const name=[tx(u.test.cat),tx(u.test.sub),testName(u.test)].filter(Boolean).join(' · ');
+  // Split long series so individual day labels and scores remain legible on A4.
+  for(let i=0;i<entries.length;i+=11){
+   const part=entries.slice(i,i+11);
+   const range=entries.length>11?' · '+n(i+1)+'–'+n(i+part.length)+' / '+n(entries.length):'';
+   blocks.push({label:name+range,svg:lineSvg(part,i),height:212});
+   grid(['day','date','route','score','distance','note'].map(t),part.map(e=>[
+    [period(e),e.quarter?n(e.quarter*25)+pct():''].filter(Boolean).join(' · ')||'—',dateDigits(e.date)||'—',
+    [roadNames(e),e.routeLabel].filter(Boolean).join('\n')||'—',n(e.score),markedText(n(e.distance),e.simulatedDistance),e.note||'—'
+   ]),[12,14,22,10,12,30],{grades:part.map(e=>Contract.band(e.score)),gradeColumn:3,proseColumn:5});
+  }
+ }
+ if(missing.length||!units.length){
+  heading(t('noData'));
+  grid(['criterion','sub','test','scheduled'].map(t),missing,[21,24,42,13]);
+ }
+}
+
+function pdfData({sections,opinions,stale,alignmentPrompt}={}){
+ const allowed=visibleReportTabs();
+ const date=value=>new Intl.DateTimeFormat(lang()==='fa'?'fa-IR':lang(),{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'}).format(new Date(value));
  const include=key=>!sections||sections.has(key);
  const s=settings(),blocks=[];
  const heading=label=>blocks.push({label});
@@ -1317,10 +1364,25 @@ function pdfData({sections,opinions,stale}={}){
   chart(initial[0].name,initial[0].svg,473);
   chart(initial[1].name,initial[1].svg,385);
   if(model.rows.some(r=>r.visual>0))chart(initial[2].name,initial[2].svg,550);
+  for(const r of radarCriteria()){
+   const locale=lang()==='fa'?0:lang()==='zh'?2:1;
+   const axes=R.radarSubcriteria(model,r.id).map(a=>({...a,name:a.labels?.[locale]||tx(a.name)}));
+   if(!axes.length)continue;
+   const label=t('subRadar')+' · '+tx(r.name);
+   chart(label,Charts.subRadar(axes,chartOptions(label)),490);
+   grid([t('sub'),t('average')+' / '+n(10),t('weight'),t('radarValue')+' / '+n(100)],
+    axes.map(a=>[a.name,n(a.avg,2),n(a.weight*100,2)+pct(),n(a.visual,2)]),[49,16,16,19],{grades:axes.map(a=>Contract.band(a.avg)),gradeColumn:1});
+  }
  }
- const equipment=include('equipment')?window.BAMCO_EQUIPMENT.report():[];
- if(equipment.length){
+ if(include('alignment')&&allowed.includes('alignment')&&opinions){
+  section('alignment',t('alignment'));
+  window.BAMCO_ALIGNMENT.appendReport({opinions,model,caseId:stateKey(),saved:s.alignmentReviews||{},
+   view:view.analysis.alignment.get(view.mode),language:lang(),readOnly:api.isReadOnly(),t,n,tx,heading,grid,date,prompt:alignmentPrompt});
+ }
+ if(include('equipment')){
+  const equipment=window.BAMCO_EQUIPMENT.report();
   section('equipment',t('equipment'));
+  if(!equipment.length)grid([t('equipment')],[]);
   for(const group of equipment){
    heading(group.title);
    grid([...group.heads.slice(0,2),group.label],group.rows,[22,27,51],{equipmentState:group.state});
@@ -1329,11 +1391,23 @@ function pdfData({sections,opinions,stale}={}){
  if(include('bed')&&api.hasBed(model.snapshot.config||{})){
   const {result,ordered,heads,values,prior,pairHeads,pairValues}=bedReport();
   section('bed',t('bed'));
+  const paired=list=>ratio(list.filter(r=>r.level!==null).length,list.length);
+  grid([t('bedCount'),t('bedPairsDone'),t('bedWorst')+' · '+t('bedUnit'),t('bedFinal')],
+    [[paired(result.rows),paired(result.pairs),api.bedValue(result.peak),api.bedRating(result.level)]],[22,22,28,28],{bedLevels:[result.level],bedColumn:3});
+  blocks.push(...bedPrintViews());
+  const alerts=[...ordered,...result.pairs].filter(r=>r.level>=2).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
+  if(alerts.length)grid([t('bedAlerts'),t('bedMm'),t('bedQuality')],alerts.map(r=>[
+   r.id?n(r.id)+' · '+tx(r.label):n(r.right)+' ↔ '+n(r.left),api.bedValue(r.delta,!!r.id),api.bedRating(r.level)
+  ]),[50,25,25],{bedLevels:alerts.map(r=>r.level),bedColumn:2});
   heading(t('bedTitle')+' · '+t('bedUnit'));
   grid(heads,values,prior?[24,11,11,11,10,20,13]:[28,12,12,12,12,24],{bedLevels:ordered.map(r=>r.level),bedColumn:5});
   heading(t('bedPairTitle')+' · '+t('bedUnit'));
   grid(pairHeads,pairValues,[16,17,17,20,30],{bedLevels:result.pairs.map(r=>r.level),bedColumn:4});
-  grid([t('bedWorst')+' · '+t('bedUnit'),t('bedFinal')],[[api.bedValue(result.peak),api.bedRating(result.level)]],[50,50],{bedLevels:[result.level],bedColumn:1});
+  grid([t('bedThresholds')+' · '+t('bedUnit'),t('bedQuality')],[0,...api.bedLimits].map((low,i)=>{
+   const high=api.bedLimits[i];
+   return [[i?t('bedOver'):'',n(low),high?t('bedThrough'):'',high?n(high):''].filter(Boolean).join(' '),api.bedRating(i)];
+  }),[65,35],{bedLevels:[0,1,2,3,4],bedColumn:1});
+  grid([t('bedTitle')],[[t('bedMethod')]]);
  }
  if(include('summary')){
   section('summary',t('summary'));
@@ -1347,11 +1421,24 @@ function pdfData({sections,opinions,stale}={}){
   if(groupsByBand.some(g=>g.count))blocks.push({kind:'bandChart',groups:groupsByBand});
   for(const [band,groups] of Object.entries(summary)){
    const count=groups.reduce((sum,g)=>sum+g.subs.length,0);
-   const rows=groups.map(g=>[tx(g.name),g.subs.map(tx).join(' • ')]);
-   blocks.push({band,criteria:groups.map(g=>criterionArt(g.id)),heads:[t(band+'Band'),t('sub')+' · '+n(count)],rows:count?rows:[['—','—']],widths:[32,68]});
+   const rows=[],criteria=[];
+   for(const g of groups)for(const sub of g.subs){
+    const detail=R.pointDetails(model,g.id,[sub]);
+    rows.push([tx(g.name),tx(sub),n(detail.average,2),n(detail.observations.length)]);
+    criteria.push(criterionArt(g.id));
+   }
+   grid([t(band+'Band'),t('sub')+' · '+n(count),t('average'),t('recordCount')],rows,[32,40,13,15],{band,criteria});
+   for(const g of groups){
+    const observations=R.pointDetails(model,g.id,g.subs).observations.slice().sort(order);
+    if(!observations.length)continue;
+    heading(t(band+'Band')+' · '+tx(g.name));
+    grid(['sub','test','day','score','note'].map(t),observations.map(e=>[
+     tx(e.test.sub),testName(e.test),[noteContext(e),roadNames(e),e.routeLabel].filter(Boolean).join('\n'),n(e.score),e.note||'—'
+    ]),[18,28,20,10,24],{band,grades:observations.map(e=>Contract.band(e.score)),gradeColumn:3,proseColumn:4});
+   }
   }
  }
- if(include('opinions')&&opinions){
+ if(include('opinions')&&opinions&&allowed.includes('opinions')){
   section('opinions',t('opinions'));
   const format=new Intl.DateTimeFormat(lang()==='fa'?'fa-IR':lang(),{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'});
   blocks.push({kind:'opinions',items:opinions.map(({author,body,created_at})=>({author,body,date:format.format(new Date(created_at))}))});
@@ -1365,6 +1452,7 @@ function pdfData({sections,opinions,stale}={}){
  }
  if(include('technical')){
   section('technical',t('technical'));
+  if(review()?.at)grid([t('lastAnalysis')],[[date(review().at)]]);
   if(stale??(review()?.report&&review().fingerprint!==fingerprint()))grid([t('analysisStale')],[[t('lastAnalysis')+' · '+formatDate(review().at)]]);
   const suggestionsTable=suggestions();grid(suggestionsTable.heads,suggestionsTable.rows);blocks.at(-1).kind='analysis';
  }
@@ -1415,11 +1503,16 @@ function pdfData({sections,opinions,stale}={}){
   }
  }
  if(include('details')){
-  section('details',t('details')+' · '+t('trends'));
+  section('details',t('details'));
+  if(!model.rows.length)grid([t('details')],[]);
   for(const r of model.rows){
    blocks.push({label:tx(r.name),art:criterionArt(r.id)});
    grid([t('sub'),t('test'),t('average'),t('completion'),t('trends')],r.units.map(u=>[tx(u.test.sub),testName(u.test),n(u.avg,2),ratio(u.answered,u.total),{values:u.entries.map(e=>e.score)}]),[23,34,11,14,18],{grades:r.units.map(u=>Contract.band(u.avg)),gradeColumn:2});
   }
+ }
+ if(include('trends')){
+  section('trends',t('trends'));
+  appendTrends({heading,grid,blocks});
  }
  if(include('quality')){
   section('quality',t('qualityTests'));
@@ -1434,6 +1527,15 @@ function pdfData({sections,opinions,stale}={}){
   const evidence=model.observations.filter(e=>safeImage(e.photo)).map(e=>[testName(e.test)+' · '+period(e),e.photo]);
   if(evidence.length){section('photos',t('photos'));blocks.push({pictures:evidence})}
  }
+ // Keep each heading, chart and table with its chapter, including appendices.
+ const chapters=new Map();
+ let group;
+ for(const block of blocks){
+  if(block.section){group=[];chapters.set(block.section,group)}
+  group.push(block);
+ }
+ blocks.length=0;
+ for(const key of [...chapterOrder,'quality','records','photos'])if(chapters.has(key))blocks.push(...chapters.get(key));
  const attention=[];
  for(const band of ['weakness','review'])for(const group of summary[band])for(const sub of group.subs)attention.push({criterion:tx(group.name),name:tx(sub),score:R.pointDetails(model,group.id,[sub]).average});
  attention.sort((a,b)=>a.score-b.score);
@@ -1456,18 +1558,14 @@ function reportOptions(){
  const v=view;
  if(!v||v.pdf||!current(v)||document.querySelector('.rd-report-options'))return;
  const choices=[
-  ['executive','executiveSummary'],['overview','overview'],
-  ['equipment','equipment',window.BAMCO_EQUIPMENT.report().length>0],
-  ['bed','bed',api.hasBed(model.snapshot.config||{})],['summary','summary'],
-  ['points','pointSummary'],['opinions','opinions',hasExpertOpinions()],['notes','feedback'],
-  ['technical','technical'],['compare','compare',v.comparisons.length>0],
-  ['fuel','fuel'],['routes','routes'],['details','details'],['quality','qualityTests'],
-  ['records','records'],['photos','photos',model.observations.some(e=>safeImage(e.photo))],
+  ['executive','executiveSummary'],
+  ...visibleReportTabs().map(tab=>[chapterKey(tab),tab]),
+  ['quality','qualityTests'],['records','records'],['photos','photos',model.observations.some(e=>safeImage(e.photo))],
   ['specs','specs'],['vehiclePhoto','vehiclePhoto',!!coverPhoto(settings().photos)]
  ].filter(([, ,available=true])=>available);
  const locale=v.pdfLocale||lang();
  const fields=cover=>choices.filter(([key])=>coverKeys.has(key)===cover).map(([key,label])=>{
-  const title=key==='details'?t('details')+' · '+t('trends'):t(label);
+  const title=t(label);
   return '<label><input type="checkbox" data-pdf-section value="'+key+'" checked><span>'+esc(title)+'</span></label>';
  }).join('');
  const body=`<form id="rdReportForm" data-no-translate>
@@ -1530,17 +1628,23 @@ async function pdf(locale,sections,active){
  const id=stateKey();
  await Promise.all([api.waitForImages(),window.BAMCO_CASES?.prepareReportLanguage?.(locale)]);
  if(!active())return;
- let opinions;
- if(sections.has('opinions')){
-  try{opinions=await window.BAMCO_EXPERT_OPINIONS.forReport(id)}
+ let opinions,alignmentPrompt;
+ const allowed=visibleReportTabs(),alignment=sections.has('alignment')&&allowed.includes('alignment');
+ if((sections.has('opinions')&&allowed.includes('opinions'))||alignment){
+  try{opinions=await window.BAMCO_EXPERT_OPINIONS.forReport(id,{withRevision:alignment})}
   catch{throw {reportMessage:'reportOpinionsFailed'}}
+  if(!active())return;
+ }
+ if(alignment&&opinions.length){
+  try{alignmentPrompt=(await window.BAMCO_BANKS.activePrompt('expert_opinion'))?.definition?.content}
+  catch{/* Mark the review as unverified if the prompt is unavailable. */}
   if(!active())return;
  }
  const previous={model,journeys,notes};
  const stale=!!(sections.has('technical')&&review()?.report&&review().fingerprint!==fingerprint());
  // Build the export in isolation. No language event or dashboard update is triggered.
  const source=window.BAMCO_I18N.withLanguage(locale,()=>{
-  try{data();return pdfData({sections,opinions,stale})}
+  try{data();return pdfData({sections,opinions,stale,alignmentPrompt})}
   finally{({model,journeys,notes}=previous)}
  });
  if(!source.executive&&!source.blocks.length)throw {reportMessage:'selectOneChapter'};

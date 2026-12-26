@@ -552,6 +552,90 @@
   }
   queueMicrotask(load);return {root,byClaim,reveal,count:proposals.length};
  }
+ // Resolve a review by opinion and assessment scope, independently of the active tab.
+ function latestReview(op,mode,caseId,saved,temporary){
+  const candidates=['fa','en','zh'].flatMap(locale=>{
+   const key=[mode,locale,op.id].join(':');
+   return [temporary.get(key),saved[key]];
+  }).filter(item=>item&&item.caseId===caseId);
+  candidates.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
+  for(const item of candidates){
+   const value=restore(item);
+   if(value)return {...value,edited:item.opinionVersion!==opinionVersion(op),temporary:temporary.get([mode,item.language,op.id].join(':'))===item};
+  }
+  return null;
+ }
+ function reviewStamp(language,prompt,evidence){
+  const rules=prompt.split(/\n\nشیوه[\u0654]? نمایش نتیجه\n/)[0].replace(/ ارزیاب(?=»| درباره یک ضعف| بنویس)/g,' خبره');
+  return fingerprint([language,rules,evidence]);
+ }
+ function appendReport(ctx){
+  const {language,model,view,opinions,saved,caseId,heading,grid,t,tx,n,date,prompt}=ctx;
+  const locale=language==='fa'?0:language==='zh'?2:1;
+  const l=(...a)=>a[locale],w=k=>words[k][locale],join=a=>a.filter(Boolean).join(' · ');
+  const state=states.get(view)||{temporary:new Map()};
+  const evidence=window.BAMCO_ALIGNMENT_EVIDENCE.build(model);
+  const statement=l('گزاره ارزیاب','Evaluator statement','评估员陈述');
+  const facts=(label,rows)=>grid([label,l('شرح','Details','详情')],rows,[25,75],{proseColumn:1});
+  if(!opinions.length)grid([t('opinions')],[[w('empty')]]);
+  for(const [index,op] of opinions.entries()){
+   heading(join([n(index+1),op.author,date(op.created_at)]));
+   const previous=latestReview(op,evidence.mode,caseId,saved,state.temporary);
+   if(!previous){
+    grid([w('heading')],[[l('برای این نظر نتیجه معتبر تطبیق در دسترس نیست.','No verified review is available for this opinion.','此意见暂无有效核对结果。')]]);
+    continue;
+   }
+   const {refs,edited,temporary}=previous;
+   const entry=pendingReview(previous.entry,op,ctx,state),report=entry.report;
+   const show=window.BAMCO_ALIGNMENT_EVIDENCE.displayText(language,entry.tests,tx);
+   const stale=prompt?entry.stamp!==reviewStamp(entry.language,prompt,evidence):null;
+   const warnings=[edited&&w('edited'),stale&&w('stale'),stale===null&&l('به‌روز بودن تحلیل تأیید نشد.','Review freshness could not be verified.','无法确认核对结果是否为最新。'),
+    entry.provisional&&w('provisional'),temporary&&w('temporary'),report.issues?.claims&&w('verification'),report.issues?.omissions&&w('skippedWeakness')].filter(Boolean);
+   grid([t('lastAnalysis')],[[join([date(entry.at),entry.source])],...warnings.map(s=>[s])]);
+   grid([w('total'),...verdicts.map(w)],[[n(report.claims.length),...verdicts.map(v=>n(report.claims.filter(c=>c.verdict===v).length))]]);
+   function citations(sides){
+    for(const [test,rows] of evidenceGroups(refs,sides)){
+     const values=rows.map(({obs})=>obs.score).filter(Number.isFinite);
+     const stats=values.length>1?join([w('mean')+' '+n(values.reduce((a,b)=>a+b,0)/values.length,2),w('min')+' '+n(Math.min(...values)),w('max')+' '+n(Math.max(...values))]):'';
+     grid([t('criterion'),t('test')],[[join([t(test.section),tx(test.criterion),tx(test.subcriterion)]),[tx(test.title),stats].filter(Boolean).join('\n')]],[33,67]);
+     grid([w('evidence'),w('day')+' / '+w('phase'),w('score'),w('noteTitle')],rows.map(({obs,side})=>[
+      w(side),join([obs.day&&w('day')+' '+n(obs.day),obs.phase&&w('phase')+' '+n(obs.phase),obs.checkpoint&&show(n(obs.checkpoint)+'%'),obs.road&&tx(obs.road)])||'—',
+      obs.score==null?w('note'):n(obs.score),obs.note?show(obs.note):'—'
+     ]),[20,23,12,45],{proseColumn:3});
+    }
+   }
+   report.claims.forEach((claim,i)=>{
+    const rows=[[statement,show(claim.quote)],[t('reasoning'),show(claim.reason)]];
+    if(claim.question)rows.push([w('follow'),show(claim.question)]);
+    facts(n(i+1)+' · '+w(claim.verdict),rows);
+    citations([['yes',claim.supports],['no',claim.opposes]]);
+   });
+   heading(w('omitted')+' · '+n(report.omissions.length));
+   grid([w('omittedHelp')],report.omissions.length?report.omissions.map((o,i)=>[n(i+1)+' · '+show(o.reason)]):[[t('none')]]);
+   report.omissions.forEach((o,i)=>{if(o.refs.length){heading(w('evidence')+' · '+n(i+1));citations([['evidence',o.refs]])}});
+   const proposals=report.proposals||[],bank=window.BAMCO_QUESTION_BANK;
+   heading(w('suggested')+' · '+n(proposals.length));
+   if(!proposals.length)grid([w('suggested')],[[t('none')]]);
+   proposals.forEach((p,i)=>{
+    const d=p.newQuestion,idx=proposalClaims(p,report.claims);
+    const roads=[...(d?.routeIds||p.roadIds||[])];
+    if(d?.stationary||p.stationary)roads.push('stationary');
+    const days=(p.options?.length?p.options:p.days||[]).filter(o=>!o.answered&&!o.existing&&Number.isInteger(o.day));
+    const rows=[[w('suggested'),tx(d?.name||p.title)],[statement,idx.length?idx.map(j=>n(j+1)+' · '+show(report.claims[j].quote)).join('\n'):show(p.quote)],
+     [t('criterion'),join([tx(d?.cat||p.criterion),tx(d?.sub||p.subcriterion)])],
+     [l('روش آزمون','Test procedure','测试方法'),d?.profile||p.profile],[l('روش سنجش','Measurement','测量方法'),d?.measure||p.method],
+     [t('route'),join(roads.map(r=>bank?.routeNames?.[r]?.[locale]||r))],
+     [l('روزهای قابل انتخاب در زمان تحلیل','Available days at review','核对时可选日期'),join(days.map(o=>n(o.day)))||'—']];
+    if(d){
+     rows.push([l('حالت بار','Load','载荷'),join(d.loadConditions||[])]);
+     const labels=[['رده','Class','车辆类别'],['بدنه','Body','车身'],['قوای محرکه','Powertrain','动力系统'],['گیربکس','Transmission','变速箱'],['سیستم محرک','Drive system','驱动系统']];
+     ['cls','body','power','gear','drive'].forEach((key,j)=>rows.push([l(...labels[j]),join(d.vehicle[key]||[])]));
+     rows.push([l('تناوب در دوام','Durability frequency','耐久测试频率'),bank?.frequency?.({...d,alignmentOnly:true},report.phaseCount,language)]);
+    }
+    facts(n(i+1)+' · '+(d?l('سؤال جدید','New question','新问题'):l('بانک سؤالات','Question bank','题库')),rows.filter(r=>r[1]));
+   });
+  }
+ }
  async function mount(host,ctx){
   const {view,caseId,language,active,sameSession,readOnly,t}=ctx;
   const w=k=>words[k][language==='fa'?0:language==='zh'?2:1];
@@ -594,31 +678,11 @@
   if(!entries.length){states.delete(view);status.textContent=w('empty');return}
   state.entries=entries;
   const evidence=window.BAMCO_ALIGNMENT_EVIDENCE.build(ctx.model);
-  // The formatting footer is applied on read, including to older results.
-  // Only edits to the review rules or evidence should mark a review stale.
-  const rules=host.querySelector('#rdAlignmentPrompt').value.split(/\n\nشیوه[\u0654]? نمایش نتیجه\n/)[0];
-  // The evaluator label changed, but the rules used by saved reviews did not.
-  // Keep the original role name only in the fingerprint, never in the prompt or user data.
-  const stampRules=rules.replace(/ ارزیاب(?=»| درباره یک ضعف| بنویس)/g,' خبره');
-  const stamp=ctx.bankPrompt?fingerprint([language,stampRules,evidence]):state.stamp||'';
+  const stamp=ctx.bankPrompt?reviewStamp(language,host.querySelector('#rdAlignmentPrompt').value,evidence):state.stamp||'';
   if(ctx.bankPrompt)state.stamp=stamp;
   const keys=entries.map(opinionKey);
   const storageKey=op=>[evidence.mode,language,op.id].join(':');
-  function reviewFor(op){
-   // Language is presentation. Keep the latest full result for exactly this
-   // case, assessment mode and opinion, even if its wording has since changed.
-   const saved=ctx.reviews();
-   const candidates=['fa','en','zh'].flatMap(locale=>{
-    const key=[evidence.mode,locale,op.id].join(':');
-    return [state.temporary.get(key),saved[key]];
-   }).filter(item=>item&&item.caseId===caseId);
-   candidates.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
-   for(const item of candidates){
-    const value=restore(item);
-    if(value)return {...value,edited:item.opinionVersion!==opinionVersion(op),temporary:[...state.temporary.values()].includes(item)};
-   }
-   return null;
-  }
+  const reviewFor=op=>latestReview(op,evidence.mode,caseId,ctx.reviews(),state.temporary);
   if(state.selectedId&&entries.some(o=>o.id===state.selectedId))state.selected=keys[entries.findIndex(o=>o.id===state.selectedId)];
   if(!keys.includes(state.selected)){
    // On a fresh visit prefer the most recently reviewed opinion, even when
@@ -730,5 +794,5 @@
   }
   paint();
  }
- window.BAMCO_ALIGNMENT={mount};
+ window.BAMCO_ALIGNMENT={mount,appendReport};
 })();

@@ -156,11 +156,13 @@ async function create(d,valid=()=>true){
   text(title,pos(88),y+43,25,navy,start,true,A-172);y+=115;
  }
  async function heading(title,need=150,art){
-  await space(need);subsection++;
+  const left=art?96:60,width=A-left-6;
+  const lines=wrap(title,width,18,true),extra=Math.max(0,lines.length-1)*25;
+  await space(need+extra);subsection++;
   const no=number(current?.index||1)+'.'+number(subsection);
   rect(pos(0,47),y,47,29,pale,7);text(no,pos(23.5),y+15,13,teal,'center',true);
   if(art&&!illustrate(art.id,pos(73),y+15,39))symbol(art.path,pos(73),y+15,24,art.ink);
-  text(title,pos(art?96:60),y+15,19,navy,start,true,A-(art?100:63));y+=46;
+  lines.forEach((s,i)=>text(s,pos(left),y+15+i*25,18,navy,start,true,width));y+=46+extra;
  }
  function spark(values,x,top,w,h){
   if(!values.length){text('—',x+w/2,top+h/2,13,muted);return}
@@ -606,7 +608,7 @@ async function create(d,valid=()=>true){
   if(b.label){
    const next=d.blocks[index+1],bounds=b.svg?.match(/viewBox="([^"]+)"/)?.[1].split(/\s+/).map(Number);
    const chartHeight=bounds?Math.min(b.height,A*bounds[3]/bounds[2]):b.height;
-   await heading(b.label,b.svg?chartHeight+(next?.legend?120:68):b.pictures?380:next?.kind==='roadPanels'&&next.panels.length?tripPair(next,0).h+60:next?.heads?175:180,b.art);
+   await heading(b.label,b.svg?chartHeight+(next?.legend?120:current?.id==='trends'?215:68):b.pictures?380:next?.kind==='roadPanels'&&next.panels.length?tripPair(next,0).h+60:next?.heads?175:180,b.art);
   }
   if(b.kind==='metrics')await metrics(b);
   else if(b.kind==='fuelRange')await fuelRange(b);

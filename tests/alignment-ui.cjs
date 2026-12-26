@@ -202,6 +202,28 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     assert.match(result().textContent,/[۷7]/);
     assert.match(result().textContent,/[۳3]/);
     assert(!result().textContent.includes('T1.1'));
+    // PDF export must follow the sidebar, without triggering a new model call.
+    const options={opinions:[entry,other],alignmentPrompt:prompt};
+    const sections=['overview','opinions','alignment','equipment','summary','details','trends','points','notes','technical','compare','fuel','routes'];
+    find('[data-dashboard-pdf]').click();
+    const fields=[...qa.w.document.querySelectorAll('[data-pdf-section]')].filter(e=>e.checked).map(e=>e.value);
+    assert.deepEqual(fields.slice(1,1+sections.length),sections);
+    find('[data-pdf-cancel]').click();
+    for(const locale of ['fa','en','zh']){
+     const data=qa.w.BAMCO_I18N.withLanguage(locale,()=>qa.w.BAMCO_DASHBOARD.pdfData(options));
+     assert.deepEqual(Array.from(data.blocks.filter(b=>b.section),b=>b.section).slice(0,sections.length),sections);
+     assert(data.blocks.some(b=>b.svg?.includes('data-report-chart="trend"')));
+     assert(data.blocks.some(b=>b.svg?.includes('weighted-subcriteria-')));
+     const alignment=qa.w.BAMCO_DASHBOARD.pdfData({...options,sections:new Set(['alignment'])});
+     assert.equal(alignment.blocks.filter(b=>b.section).length,1);
+     const contents=JSON.stringify(alignment.blocks);
+     assert(contents.includes(reason.split('=')[0])&&contents.includes(other.author));
+     assert(!contents.includes('T1.1')&&!contents.includes(entry.id)&&!contents.includes('synthetic-jwt'));
+    }
+    const limited=qa.w.BAMCO_DASHBOARD.pdfData({...options,sections:new Set(['details'])});
+    assert(!JSON.stringify(limited.blocks).includes(reason.split('=')[0]));
+    assert(!limited.blocks.some(b=>b.svg));
+    assert.equal(calls.length,1);
     tab('technical');
     assert(!find(panel));
     tab('alignment');
@@ -771,6 +793,9 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
    await until(()=>q('.ea-new-proposal'));
    assert(!q('details[data-proposal]'));
    assert.equal(q('[data-alignment-pane="questions"] b').textContent,'۱');
+   const printed=bankReopened.w.BAMCO_DASHBOARD.pdfData({sections:new Set(['alignment']),opinions:linkedOpinions});
+   const printable=JSON.stringify(printed.blocks);
+   assert(printable.includes(draft.name)&&!printable.includes(proposals[0].title));
    assert.equal(bankReopened.calls.length+bankReopened.approvals.length,0);
   }finally{bankReopened.close()}
   for(const options of [{admin:false},{admin:true,history:true}]){

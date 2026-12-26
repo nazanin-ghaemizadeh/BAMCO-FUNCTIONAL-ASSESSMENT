@@ -113,7 +113,7 @@ const until = async check=>{
   open();
   assert.equal(get(locale).value,'fa');
   assert.deepEqual(all(locale+' option').map(el=>el.value).sort(),['en','fa','zh']);
-  for(const key of ['executive','bed','opinions','notes','summary','records'])
+  for(const key of ['executive','bed','opinions','alignment','notes','summary','details','trends','records'])
     assert(get('[data-pdf-section][value="'+key+'"]').checked,key);
   for(const field of all('[data-pdf-section]'))field.click();
   assert(get(create).disabled);click(create);

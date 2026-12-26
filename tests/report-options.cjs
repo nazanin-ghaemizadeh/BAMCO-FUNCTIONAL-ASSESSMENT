@@ -91,10 +91,10 @@ const until = async check=>{
   const open=()=>{
     click('[data-dashboard-pdf]');assert(get(dialog));
     assert(!get('[data-pdf-toggle]'));
-    assert(get(dialog).classList.contains('rds-simple'));
-    assert.equal(get('[data-profile=brief]').getAttribute('aria-pressed'),'true');
-    click('[data-profile=custom]');
-    assert(!get(dialog).classList.contains('rds-simple'));
+    assert(!get('[data-profile=brief],[data-profile=custom],[data-chapter=executive],.rp-brief'));
+    assert.equal(get('[data-profile=standard]').getAttribute('aria-pressed'),'true');
+    assert(get(dialog+' header h2 + bdi'));
+    assert(!get(dialog+' header h2 bdi'));
     click('[data-profile=full]');
   };
   const choose=(lang,sections)=>{
@@ -117,7 +117,7 @@ const until = async check=>{
   open();
   assert.equal(get(locale).value,'fa');
   assert.deepEqual(all('[data-rdx-lang]').map(el=>el.dataset.rdxLang).sort(),['en','fa','zh']);
-  for(const key of ['executive','bed','opinions','alignment','notes','summary','details','trends','records'])
+  for(const key of ['bed','opinions','alignment','notes','summary','details','trends','records'])
     assert(get('[data-pdf-section][value="'+key+'"]').checked,key);
   const filter=value=>{
     const input=get('[data-section-search]');input.value=value;
@@ -144,7 +144,7 @@ const until = async check=>{
   const english=await submit();
   assert.equal(english.lang,'en');assert.equal(english.rtl,false);
   assert.equal(english.specs.length,0);assert.equal(english.pictures.length,0);
-  assert.equal(english.executive,null);
+  assert(!('executive' in english));
   assert.equal(english.brand,'Bam Automobile Company');
   assert.deepEqual(chapters(english),['bed','opinions']);
   const item=english.blocks.find(b=>b.kind==='opinions').items[0];
@@ -161,9 +161,9 @@ const until = async check=>{
   assert.equal(chinese.lang,'zh');assert.equal(chinese.brand,'巴姆汽车公司');
   assert.deepEqual(chapters(chinese),['summary']);
   assert.equal(requests.length,count,'Skipped opinions should not trigger a read');
-  open();choose('fa',['opinions','executive']);
+  open();choose('fa',['opinions']);
   const persian=await submit();
-  assert.equal(persian.rtl,true);assert(persian.executive);
+  assert.equal(persian.rtl,true);assert(!persian.executive);
   assert.deepEqual(chapters(persian),['opinions']);
   assert.equal(persian.blocks.find(b=>b.kind==='opinions').items[0].body,userNote);
 
@@ -205,8 +205,8 @@ const until = async check=>{
     choose(lang,available);
     const report=await submit();
     assert.equal(report.lang,lang);
-    assert(report.specs.length&&report.executive);
-    assert.deepEqual(chapters(report),available.filter(k=>!['specs','vehiclePhoto','executive'].includes(k)).sort());
+    assert(report.specs.length&&!report.executive);
+    assert.deepEqual(chapters(report),available.filter(k=>!['specs','vehiclePhoto'].includes(k)).sort());
     const forbidden={fa:/\p{Script=Han}/u,zh:/\p{Script=Arabic}/u,en:/[\p{Script=Arabic}\p{Script=Han}]/u}[lang];
     assert(!forbidden.test(JSON.stringify(report)),'Wrong script in '+lang+' report');
     const text=JSON.stringify(report.blocks);
@@ -216,34 +216,23 @@ const until = async check=>{
     assert.equal(report.blocks.find(b=>b.kind==='opinions').items[0].body.match(/^• /gm)?.length,2);
     assert(!translations.includes('4WD'));
   }
-  let brief;
   for(const lang of ['fa','en','zh']){
     click('[data-dashboard-pdf]');
-    assert(get(dialog).classList.contains('rds-simple'));
-    const reads=requests.length;
     click('[data-rdx-lang='+lang+']');
     assert.equal(get('[data-rdx-lang='+lang+']').getAttribute('aria-pressed'),'true');
     assert.equal(get(locale).value,lang);
-    brief=await submit();
-    assert(!brief.executive.body);
-    assert(!brief.reportLabels.focus);
-    assert.equal(brief.pictures.length,0);
-    assert.equal(brief.onePage,true);
-    assert.equal(brief.blocks.length,0);
-    assert.equal(brief.executive.metrics.length,3);
-    assert(brief.executive.attention.length<=3&&brief.executive.strengths.length<=3);
-    assert.equal(requests.length,reads);
-    assert(brief.reportLabels.action);
-    assert.equal(brief.lang,lang);
-    const forbidden={fa:/\p{Script=Han}/u,zh:/\p{Script=Arabic}/u,en:/[\p{Script=Arabic}\p{Script=Han}]/u}[lang];
-    assert(!forbidden.test(JSON.stringify(brief)),lang);
+    const selectedReport=await submit();
+    assert.equal(selectedReport.lang,lang);
+    assert(!selectedReport.onePage&&!selectedReport.executive);
+    assert(!chapters(selectedReport).includes('executive'));
+    assert(chapters(selectedReport).includes('overview'));
   }
   open();click('[data-profile=standard]');
   const standard=await submit();
   assert(chapters(standard).includes('overview'));
   assert(standard.blocks.some(b=>b.kind==='fuelRange'));
   assert(!standard.blocks.some(b=>b.group==='days'));
-  assert(brief.blocks.length<standard.blocks.length);
+  assert(!standard.reportLabels.executiveSummary);
   open();click('[data-clear]');
   assert(get(create).disabled);
   click('[aria-controls=rds-overview]');

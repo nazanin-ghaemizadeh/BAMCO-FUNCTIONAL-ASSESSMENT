@@ -228,8 +228,8 @@ function checkMeters(selector,meters){
   assert.equal(parseFloat(bar.firstElementChild.style.width),value);
  });
 }
-checkMeters('.rd-progress',[qualityPdf.executive.meter]);
-assert.equal(qualityPdf.pct,qualityPdf.executive.meter.percent);
+checkMeters('.rd-progress',[qualityPdf.meter]);
+assert.equal(qualityPdf.pct,qualityPdf.meter.percent);
 click('[data-report-tab="summaryNav"]');
 const summaryMeters=qualityPdf.blocks.find(b=>b.meters).meters;
 assert.equal(summaryMeters.length,w.BAMCO_DASHBOARD.model().rows.length);
@@ -370,14 +370,10 @@ assert.equal(pdf.pictures.length,1);assert.equal(pdf.pictures[0][1],oldPhoto);
 assert.equal(pdf.subtitle,'گزارش ارزیابی');
 const chapters=Array.from(pdf.blocks).filter(b=>b.section).map(b=>b.section);
 assert.deepEqual(chapters,['overview','equipment','summary','details','trends','points','notes','technical','compare','fuel','routes','quality','records']);
-assert.equal(pdf.reportLabels.executiveSummary,'خلاصه مدیریتی');
+assert(!pdf.reportLabels.executiveSummary&&!pdf.executive);
 assert.equal(pdf.reportLabels.contents,'فهرست گزارش');
-assert.equal(pdf.executive.metrics[1][1],(7).toLocaleString('fa-IR'),'Executive counts include all recorded answers, even with a filtered chart');
 const expectedGroups=R.pointSummary(w.BAMCO_DASHBOARD.model());
-assert.deepEqual(Array.from(pdf.executive.groups,g=>g.count),Object.values(expectedGroups).map(rows=>rows.reduce((n,g)=>n+g.subs.length,0)));
-const parseScore=s=>Number(s.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace('٫','.'));
-assert(pdf.executive.attention.length<=5);
-assert(pdf.executive.attention.every((row,i,all)=>i===0||parseScore(all[i-1][2])<=parseScore(row[2])));
+assert.deepEqual(Array.from(pdf.blocks.find(b=>b.kind==='bandChart').groups,g=>g.count),Object.values(expectedGroups).map(rows=>rows.reduce((n,g)=>n+g.subs.length,0)));
 assert(pdf.blocks.find(b=>b.kind==='analysis').heads.length===6);
 assert(!pdf.blocks.some(b=>b.section==='prompt'));
 assert.deepEqual(Object.keys(pdf.roads).sort(),['hot','mountain','offroad','rural','urban']);

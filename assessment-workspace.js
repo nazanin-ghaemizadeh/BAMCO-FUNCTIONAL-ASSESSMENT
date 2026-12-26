@@ -1214,7 +1214,7 @@ function checkBoard(live){
       syncWarning(live,true);return;
     }
     syncWarning(live,false);
-    if(check.data.revision<=revision)return;
+    if(check.data.revision<=revision)return check.data.revision===revision;
     const {data,error}=await ownerRequest('open',{id:row.id},controller.signal);
     if(!fresh())return;
     if(error||data?.id!==row.id||data.status!==row.status||!Number.isInteger(data.revision)||
@@ -1229,6 +1229,7 @@ function checkBoard(live){
     $('assessmentName').textContent=row.title;
     $('assessmentName').classList.toggle('assessment-name-latin',!/[\u0600-\u06ff]/.test(row.title));
     app.applyReconciledSnapshot(snapshot);
+    return true;
   })().catch(()=>syncWarning(live,true)).finally(()=>{
     clearTimeout(timeout);live.controller=null;live.request=null;
     const immediate=live.again;
@@ -1282,6 +1283,16 @@ window.addEventListener('beforeunload',event => {
 });
 
 window.BAMCO_CASES={
+ async verifyReport(){
+  if(current?.status!=='active')return true;
+  const live=liveBoard;
+  if(!live||!boardActive(live))return false;
+  // A poll started before the export may have missed a just-completed save.
+  if(live.request)await live.request;
+  if(saving)await saving;
+  if(!boardActive(live)||boardBusy(live))return false;
+  return !!await checkBoard(live)&&boardActive(live)&&!boardBusy(live);
+ },
  async approveSuggestion(args){
   const row=current;
   if(!row||row.id!==args.caseId||row.status!=='active'||app.isReadOnly()||portal.user?.admin!==true)throw Error('case_closed');

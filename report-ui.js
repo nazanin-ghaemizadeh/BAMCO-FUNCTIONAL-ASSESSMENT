@@ -405,6 +405,7 @@ function render(){
   refreshWeights(view);
  }
  data();
+ view.refreshPreview?.();
  const pdf=document.querySelector('[data-dashboard-pdf]');
  if(pdf){pdf.setAttribute('aria-haspopup','dialog');pdf.innerHTML=icon('pdf')+t(view.pdf?'pdfWait':'pdf');pdf.disabled=!!view.pdf}
  excelButton();
@@ -557,10 +558,11 @@ function bandChart(groups){
  const rows=groups.map(g=>`<div style="--band:${g.color};--coverage:${100*g.count/total}%"><i style="background:${g.color}"></i>${g.label}<b>${n(g.count)}</b><bdi dir="ltr">${n(100*g.count/total,1)}${pct()}</bdi></div>`).join('');
  return `<div class="rd-band-chart"><div class="rd-ring"><svg aria-hidden="true" viewBox="0 0 140 140">${arcs}</svg><strong>${n(total)}</strong></div><div><h3>${t('scoredSubs')}</h3>${rows}</div></div>`;
 }
+const lowScoreTitle=()=>({fa:'نمرات ثبت‌شدهٔ ۱ تا ۳',en:'Individual scores 1–3',zh:'单项低分（1–3 分）'})[lang()];
 function lowScoreList(){
  const entries=model.pointBands.weakness;
  if(!entries.length)return '';
- const title={fa:'نمرات ثبت‌شدهٔ ۱ تا ۳',en:'Individual scores 1–3',zh:'单项低分（1–3 分）'}[lang()];
+ const title=lowScoreTitle();
  const rows=entries.map((e,i)=>{
   const context=[t(e.tab),period(e),e.quarter?n(e.quarter*25)+pct():''].filter(Boolean).join(' · ');
   return `<button type="button" data-low-score="${i}" aria-haspopup="dialog"><span>${esc(testName(e.test))}<small>${esc(context)}</small></span><bdi>${n(e.score)}</bdi></button>`;
@@ -1449,6 +1451,13 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
     criteria.push(criterionArt(g.id));
    }
    grid([t(band+'Band'),t('sub')+' · '+n(count),t('average'),t('recordCount')],rows,[32,40,13,15],{band,criteria});
+   if(band==='weakness'&&model.pointBands.weakness.length){
+    const low=model.pointBands.weakness;
+    heading(lowScoreTitle()+' · '+n(low.length),'weakness');
+    grid(['test','section','day','score'].map(t),low.map(e=>[
+     testName(e.test),t(e.tab),[period(e),e.quarter?n(e.quarter*25)+pct():''].filter(Boolean).join(' · ')||'—',n(e.score)
+    ]),[54,20,16,10],{band,grades:low.map(()=>band),gradeColumn:3,part:'weakness'});
+   }
    if(part('points','evidence'))for(const g of groups){
     const observations=R.pointDetails(model,g.id,g.subs).observations.slice().sort(order);
     if(!observations.length)continue;
@@ -1586,6 +1595,14 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
  return {meter,reportLabels,chapterArt,artwork,roads,specIcons:specIcons.map(k=>icons[k]),quoteIcon:icons.quote,lang:lang(),title:title(),font,rtl:lang()==='fa',brand,subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:dateDigits(s.date)||formatDate(new Date()),score:n(model.final,2),result:decisionLabel(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:meter.percent,specs:include('specs')?specs():[],bands:bands.map(([range,k])=>[t(range),decisionLabel(k),k]),pictures,blocks};
 }
 const coverKeys=new Set(['specs','vehiclePhoto']);
+const reportRevision=()=>window.BAMCO_CASES?.current?.()?.revision;
+function syncError(){
+ return {syncMessage:{fa:'آخرین اطلاعات پرونده تأیید نشد. وضعیت ذخیره و اتصال را بررسی و دوباره تلاش کنید.',en:'Could not verify the latest case data. Check your save and connection, then retry.',zh:'无法确认最新数据，请检查保存状态和网络后重试。'}[lang()]};
+}
+async function verifyExport(){
+ if(window.BAMCO_CASES?.verifyReport&&!await window.BAMCO_CASES.verifyReport())throw syncError();
+ return reportRevision();
+}
 function reportOptions(){
  const v=view;
  if(!v||v.pdf||!current(v)||document.querySelector('.rd-report-options'))return;
@@ -1807,9 +1824,14 @@ function reportOptions(){
  function invalidate(){
   clearTimeout(timer);ticket++;paintId++;ready=null;
  }
- dialog.addEventListener('close',invalidate,{once:true});
+ let previewRevision=reportRevision();
+ v.refreshPreview=()=>{
+  if(active()&&!v.pdf&&previewRevision!==reportRevision())schedule();
+ };
+ dialog.addEventListener('close',()=>{invalidate();delete v.refreshPreview},{once:true});
  function schedule(){
   invalidate();
+  previewRevision=reportRevision();
   const id=ticket,valid=()=>id===ticket&&active()&&!v.pdf;
   if(create.disabled){total.textContent=n(0);clearPage(t('selectOneChapter'));return}
   total.textContent='…';clearPage(waiting);
@@ -1820,7 +1842,7 @@ function reportOptions(){
     if(!valid())return;
     const layout=await engine.paginate(source,valid);
     if(!valid())return;
-    ready={source,layout};total.textContent=n(layout.total);
+    ready={source,layout,revision:previewRevision};total.textContent=n(layout.total);
     showFocused();
    }catch(error){
     if(valid()){
@@ -1916,7 +1938,7 @@ function reportOptions(){
   if(!current(v)||create.disabled||v.pdf)return;
   const locale=form.querySelector('#rdReportLanguage').value,sections=selected();
   v.pdfLocale=locale;
-  const prepared=ready?.source;
+  const prepared=ready;
   invalidate();
   const controls=[...form.elements,create];
   controls.forEach(c=>c.disabled=true);
@@ -1924,13 +1946,17 @@ function reportOptions(){
   const btn=document.querySelector('[data-dashboard-pdf]');
   if(btn)btn.disabled=true;
   try{
-   const source=prepared||await preparePDF(locale,sections,active,readParts());
+   const revision=await verifyExport();
+   if(!active())return;
+   const source=prepared&&prepared.revision===revision?prepared.source:await preparePDF(locale,sections,active,readParts());
    if(!active())return;
    const blob=await engine.create(source,active);
+   if(!active())return;
+   if(await verifyExport()!==revision)throw syncError();
    if(active())api.exportFile(blob,source.subtitle+' - '+source.title.replace(/[\\/:*?"<>|]/g,'-').slice(0,60)+'.pdf','application/pdf');
    if(active())dialog.close();
   }catch(error){
-   if(active()){status.classList.remove('rds-valid');status.textContent=t(error.reportMessage||'pdfError')}
+   if(active()){status.classList.remove('rds-valid');status.textContent=error.syncMessage||t(error.reportMessage||'pdfError')}
   }finally{
    v.pdf=false;
    if(active()){
@@ -1983,15 +2009,19 @@ async function exportScores(){
  if(!v||v.excel||!active())return;
  v.excel=true;excelButton();
  const status=()=>document.querySelector('#assessmentDashboard .rd-status');
- if(status()?.textContent===t('scoreExcelFailed'))status().textContent='';
+ if([t('scoreExcelFailed'),syncError().syncMessage].includes(status()?.textContent))status().textContent='';
  try{
   const Excel=await window.BAMCO_EXCEL.load();
   if(!active())return;
+  const revision=await verifyExport();
+  if(!active())return;
   const name=title(),book=window.BAMCO_DASHBOARD_EXPORT.build(Excel,model,{title:name,language:locale});
   const buffer=await book.xlsx.writeBuffer();
+  if(!active())return;
+  if(await verifyExport()!==revision)throw syncError();
   if(active())api.exportFile(buffer,name.replace(/[\\/:*?"<>|]/g,'-').slice(0,100)+' - '+t('scoreExcelTitle')+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
  }catch(error){
-  if(active()&&status())status().textContent=t('scoreExcelFailed');
+  if(active()&&status())status().textContent=error.syncMessage||t('scoreExcelFailed');
  }finally{
   v.excel=false;
   if(current(v))excelButton();

@@ -53,8 +53,9 @@ const until = async check=>{
   require('./portal-fixture.cjs')(w,['active','results','drive','equipment']);
   w.BAMCO_PORTAL.token=async()=>'fixture';
   const rpc=w.BAMCO_PORTAL.rpc;
-  let unavailable=false;
+  let unavailable=false,offline=false;
   w.BAMCO_PORTAL.rpc=async(name,args)=>{
+    if(name==='bamco_assessment_revision')return offline?{error:{code:'network'}}:{data:{revision:row.revision,status:row.status}};
     if(name==='bamco_assessment'){
       requests.push(args.operation);
       return {data:structuredClone(row)};
@@ -182,6 +183,7 @@ const until = async check=>{
   api.waitForImages=()=>new Promise(resolve=>{release=resolve});
   open();choose('fa',['summary']);click(create);
   assert(get(create).disabled);
+  await until(()=>release);
   click('[data-pdf-cancel]');release();
   await until(()=>!get('[data-dashboard-pdf]').disabled);
   assert.equal(files.length,3);assert.equal(sources.length,3);
@@ -321,6 +323,49 @@ const until = async check=>{
   assert.equal(book.worksheets[0].getCell('A1').value,'شاخص');
   assert.equal(book.worksheets[2].getCell('C1').value,'آزمون');
   assert.equal(JSON.stringify(api.snapshot()),baseline);
+  // The evaluator saves after the preview has been paginated.
+  engine.paginate=async()=>({total:1,chapters:[]});
+  engine.preview=async source=>{previewSource=source;return d.createElement('canvas')};
+  previewSource=null;
+  open();choose('fa',['points','fuel','records']);
+  await until(()=>previewSource);
+  const old=previewSource,day=row.snapshot.missions['drive:1'];
+  day.customTests[0].score=3;
+  day.endKm=180;day.fuelLiters=8;day.refueled=true;
+  row.revision++;
+  const fresh=await submit();
+  assert(fresh!==old);
+  assert.equal(fresh.rawScore,30);
+  assert.equal(w.BAMCO_DASHBOARD.model().final,30);
+  assert.equal(w.BAMCO_DASHBOARD.pointBands().weakness.length,1);
+  assert(fresh.blocks.some(b=>b.part==='weakness'&&b.rows?.some(r=>r[3]==='۳')));
+  assert(fresh.blocks.some(b=>b.kind==='metrics'&&b.rows[0].join('|')==='۸۰|۱|۸|۱۰'));
+  assert(fresh.blocks.some(b=>b.rows?.some(r=>r[5]==='۳'&&r[6]==='۸۰')));
+  day.customTests[0].score=7;row.revision++;
+  const beforeExcel=files.length;
+  click('[data-dashboard-excel]');
+  await until(()=>files.length>beforeExcel);
+  const newerBook=new Excel.Workbook();
+  await newerBook.xlsx.load(Buffer.from(files.at(-1).blob));
+  assert.equal(newerBook.worksheets[0].lastRow.getCell('J').value,70);
+  assert.equal(w.BAMCO_DASHBOARD.pointBands().weakness.length,0);
+  // A new save while the PDF is being rendered must never release the old file.
+  const generated=engine.create,prior=files.length;
+  engine.create=async source=>{
+    const pdf=await generated(source);
+    day.customTests[0].score=8;row.revision++;
+    return pdf;
+  };
+  open();choose('fa',['summary']);click(create);
+  await until(()=>!get(create)?.disabled);
+  assert(get(dialog));assert.equal(files.length,prior);
+  assert.equal(w.BAMCO_DASHBOARD.model().final,80);
+  engine.create=generated;
+  offline=true;click(create);
+  await until(()=>!get(create)?.disabled);
+  assert(get(dialog));assert.equal(files.length,prior);
+  offline=false;
+  assert.equal((await submit()).rawScore,80);
   assert(requests.every(action=>['open','opinions'].includes(action)));
   assert.deepEqual(errors,[]);
   w.close();

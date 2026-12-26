@@ -4,7 +4,8 @@ const Art=window.BAMCO_REPORT_ART,art=Art.image;
 const Charts=window.BAMCO_REPORT_CHARTS,Contract=window.BAMCO_REVIEW_CONTRACT;
 const R=window.BAMCO_REPORT,api=window.BAMCO_ASSESSMENT,$=id=>document.getElementById(id);
 const lang=()=>window.BAMCO_I18N?.language||'fa',t=key=>window.BAMCO_DASHBOARD_TEXT?.[key]?.[lang()==='fa'?0:lang()==='zh'?2:1]||key;
-const markedText=(value,simulated,mode=view?.mode)=>simulated?value+' ('+R.simulationLabel(lang(),mode)+')':value;
+const databaseOnlyReadings=()=>R.databaseOnlyReadings(model?.snapshot?.missions?.['readingPolicy:general']);
+const markedText=(value,simulated,mode=view?.mode)=>simulated&&!databaseOnlyReadings()?value+' ('+R.simulationLabel(lang(),mode)+')':value;
 const dayLabel=day=>lang()==='zh'?'第'+n(day)+'天':t('day')+' '+n(day);
 const period=e=>e.phase?(lang()==='zh'?'第'+n(e.phase)+'阶段':(lang()==='fa'?'فاز ':'Phase ')+n(e.phase)):e.day?dayLabel(e.day):'';
 const displayDigits=value=>window.BAMCO_I18N?.displayDigits?.(value)??value;
@@ -976,7 +977,7 @@ function mileageCharts(j,interactive=false){
  for(let offset=0;offset<j.days.length;offset+=28){
   const days=j.days.slice(offset,offset+28),pitch=Math.min(105,832/days.length),bw=Math.min(39,pitch*.58);
   const title=t('mileageChart')+' · '+t('km');
-  const markPrintedDays=!interactive&&days.some(day=>day.simulated.distanceKm);
+  const markPrintedDays=!interactive&&!databaseOnlyReadings()&&days.some(day=>day.simulated.distanceKm);
   const legend=[['actual',teal],['plan',gold],['missingMileage','#c7d7d0']].map(([key,color],i)=>{
    const x=175+i*279;
    return `<rect x="${x+(lang()==='fa'?114:-128)}" y="${i===1?20:15}" width="15" height="${i===1?4:14}" rx="2" fill="${color}"/><text x="${x}" y="28">${esc(t(key)+(i===0&&markPrintedDays?'  (* '+R.simulationLabel(lang(),view.mode)+')':''))}</text>`;

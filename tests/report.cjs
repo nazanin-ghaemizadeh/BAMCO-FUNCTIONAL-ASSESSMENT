@@ -692,6 +692,20 @@ click('#backModulesBtn');api.home();
  }
  assert.deepEqual(structuredClone(api.snapshot().missions['drive:'+day1].simulatedReadings),sample.missions['drive:'+day1].simulatedReadings);
  api.home();
+ sample.missions['readingPolicy:general']={caseId:current,driveEdits:'databaseOnly'};
+ assert(!R.databaseOnlyReadings({caseId:'other',driveEdits:'databaseOnly'}));
+ api.open(sample,()=>{},false);click('[data-open="results"]');await tick();
+ for(const language of ['fa','en','zh']){
+  w.BAMCO_I18N.setLanguage(language);await tick();
+  const blocks=dashboard.pdfData().blocks;
+  assert(blocks.some(b=>b.kind==='fuelRange'));
+  assert(R.databaseOnlyReadings(api.snapshot().missions['readingPolicy:general']));
+  const label=/[(](?:[*] )?(?:شبیه‌سازی|نمایشی|آزمایشی|Simulated|模拟)[)]/;
+  assert.equal(JSON.stringify(blocks).match(label)?.[0],undefined,language);
+  assert(!dashboard.analysisPayload().dailyForms.some(f=>f.fields.some(row=>label.test(row.name))));
+ }
+ assert.deepEqual(structuredClone(api.snapshot().missions['drive:'+day1].simulatedReadings),sample.missions['drive:'+day1].simulatedReadings);
+ api.home();
 }
 w.BAMCO_I18N.setLanguage('en');
 const measured=structuredClone(source);

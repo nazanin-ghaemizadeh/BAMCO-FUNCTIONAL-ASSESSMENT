@@ -227,6 +227,18 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   km('fuelLiters','0.29');
   await save();assert(!Object.hasOwn(stored.missions['drive:1'],'simulatedReadings'));
   assert.equal(stored.missions['drive:1'].fuelLiters,0.29);
+  const tracked=structuredClone(stored);
+  tracked.missions['readingPolicy:general']={caseId:'test',driveEdits:'databaseOnly'};
+  app.open(tracked,()=>{},false);enter();
+  km('endKm','160');km('fuelLiters','31.25');form().elements.driver.value='';await save();
+  const markers={endKm:160,fuelLiters:31.25};
+  assert.deepEqual(stored.missions['drive:1'].dailyFormDraft.simulatedReadings,markers);
+  assert(!stored.missions['drive:1'].simulatedReadings);
+  app.open(stored,()=>{},false);enter();checkReadingDisplay();
+  form().elements.driver.value='Driver B';await save();
+  assert.deepEqual(stored.missions['drive:1'].simulatedReadings,markers);
+  km('startKm','101');await save();
+  assert.deepEqual(stored.missions['drive:1'].simulatedReadings,{...markers,startKm:101});
   const items=app.eligibleTests('drive').filter(t=>t.days.includes(1));
   assert(items.length);
   const records=Object.fromEntries(items.map(t=>['drive:1:'+t.id,{score:'۸'}]));

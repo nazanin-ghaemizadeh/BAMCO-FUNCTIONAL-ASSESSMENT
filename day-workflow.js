@@ -509,6 +509,7 @@ async function begin(c,form){
   const complete = !missingFields(form).length;
   const previous = app.mission(c.key);
   const priorValues = app.dailyFormValues(previous);
+  const auditReadings = c.tab==='drive' && window.BAMCO_REPORT?.databaseOnlyReadings?.(app.mission('readingPolicy:general'));
   for (const name of ['date','startTime','endTime','breakdownTime','fuelType']) {
     if (typeof priorValues[name]==='string' && toLatinDigits(values[name])===toLatinDigits(priorValues[name])) values[name]=priorValues[name];
   }
@@ -517,7 +518,7 @@ async function begin(c,form){
   if (complete) {
     Object.assign(mission, values, {dailyInfoSavedAt:now, startedAt:previous.startedAt||now});
     delete mission.dailyFormDraft;
-    if (previous.simulatedReadings && window.BAMCO_REPORT?.simulatedReadings) {
+    if (!auditReadings && previous.simulatedReadings && window.BAMCO_REPORT?.simulatedReadings) {
       const flags = readingFlags(previous,values);
       const kept = Object.entries(previous.simulatedReadings).filter(([name])=>flags[name]);
       if (kept.length) mission.simulatedReadings = Object.fromEntries(kept);
@@ -525,6 +526,13 @@ async function begin(c,form){
     }
   } else {
     mission.dailyFormDraft = values;
+  }
+  if (auditReadings) {
+    // Keep draft provenance separate until the form is completed.
+    const target = complete ? mission : mission.dailyFormDraft;
+    const markers = window.BAMCO_REPORT.editedReadings(priorValues,values);
+    if (!complete || Object.keys(markers).length) target.simulatedReadings = markers;
+    else delete target.simulatedReadings;
   }
   const status = $('bamco-live-state'), button = $('bamco-day-start');
   form.dataset.saving = 'true';

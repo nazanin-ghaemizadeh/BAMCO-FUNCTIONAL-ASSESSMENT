@@ -236,6 +236,20 @@ function reading(value){
  const v=num(String(value??'').trim());
  return Number.isFinite(v)&&v>=0?v:null;
 }
+function databaseOnlyReadings(policy){
+ return policy?.driveEdits==='databaseOnly' && !!policy.caseId && policy.caseId===window.BAMCO_CASES?.current?.()?.id;
+}
+function editedReadings(prior,values){
+ const next={...prior.simulatedReadings};
+ for(const key of ['startKm','endKm','fuelLiters','fuelOdometer']){
+  const before=reading(key==='fuelLiters'?prior.fuelLiters??prior.liters:prior[key]);
+  const after=reading(values[key]);
+  if(after===null)delete next[key];
+  else if(before!==after)next[key]=after;
+  else if(reading(next[key])!==after)delete next[key];
+ }
+ return next;
+}
 // Compare the values actually being shown (including edits in a draft) to the
 // marked readings. A replacement must not inherit the previous value's label.
 function simulatedReadings(m={}){
@@ -337,5 +351,5 @@ function parseWeightRows(data,aliases={}){
  for(const values of data){let found=false;for(let i=0;i<values.length;i++){const id=names.get(norm(values[i]));if(!id)continue;const candidates=values.slice(i+1).filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='');const weight=candidates.find(x=>Number.isFinite(num(x)));rows.push({id,weight:weight??NaN});found=true;break}if(!found&&values.some(x=>/^C\d+$/i.test(String(x).trim())))rows.push({id:String(values.find(x=>/^C\d+$/i.test(String(x).trim()))),weight:NaN});}
  return validateWeights(rows);
 }
-window.BAMCO_REPORT={build,journey,dailyInfo,dailyDistance,simulatedReadings,simulationLabel,fuelSummary,pointSummary,pointDetails,qualityEntries,radarSubcriteria,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,grades,routeKind,validateWeights,parseWeightRows,num,mean,valid};
+window.BAMCO_REPORT={build,journey,dailyInfo,dailyDistance,databaseOnlyReadings,editedReadings,simulatedReadings,simulationLabel,fuelSummary,pointSummary,pointDetails,qualityEntries,radarSubcriteria,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,grades,routeKind,validateWeights,parseWeightRows,num,mean,valid};
 })();

@@ -199,6 +199,35 @@ const until = async check=>{
     assert.equal(report.blocks.find(b=>b.kind==='opinions').items[0].body.match(/^• /gm)?.length,2);
     assert(!translations.includes('4WD'));
   }
+  open();
+  click('[data-profile=brief]');
+  assert(!get('[data-pdf-section][value=records]').checked);
+  assert(get('[data-pdf-section][value=fuel]').checked);
+  const brief=await submit();
+  assert(brief.executive);
+  assert.deepEqual(chapters(brief),['fuel','opinions','points','summary']);
+  assert(!brief.blocks.some(b=>b.kind==='fuelRange'||b.band||b.svg));
+  open();click('[data-profile=standard]');
+  const standard=await submit();
+  assert(chapters(standard).includes('overview'));
+  assert(standard.blocks.some(b=>b.kind==='fuelRange'));
+  assert(!standard.blocks.some(b=>b.group==='days'));
+  assert(brief.blocks.length<standard.blocks.length);
+  open();click('[data-clear]');
+  assert(get(create).disabled);
+  click('[aria-controls=rds-overview]');
+  assert(!get('#rds-overview').hidden);
+  click('#rds-overview [data-part=distribution]');
+  click('#rds-notes [data-part=dailyNotes]');
+  click('#rds-records [data-part=weakness]');
+  const custom=await submit();
+  assert.deepEqual(chapters(custom),['notes','overview','records']);
+  assert.equal(custom.blocks.filter(b=>b.svg).length,1);
+  assert.equal(custom.blocks.filter(b=>b.kind==='notes').length,1);
+  assert(!JSON.stringify(custom.blocks).includes('Brake vibration'));
+  open();click('[data-clear]');click('[data-profile=full]');
+  assert(all('[data-part]').every(i=>i.checked));
+  click('[data-pdf-cancel]');
   const link='https://example.test/standards/R13',photo='data:image/png;base64,abc';
   const mixed={lang:'en',title:'A5 PRO',pictures:[['پشت',photo]],blocks:[
     {section:'compare',label:'مقایسه',legend:[['خودرو','#ff0000']],rows:[['A5 PRO','۴٫۵']]},

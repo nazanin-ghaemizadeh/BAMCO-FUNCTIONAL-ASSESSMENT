@@ -810,18 +810,13 @@ dialog.rd-dialog>header button:hover{background:#fff1ef;color:#a63435;border-col
 /* Final report: independent language and chapter choices. */
 #assessmentDashboard .rd-all-opinions .expert-entries{max-height:none;overflow:visible}
 .report-tabs .rd-nav-opinions svg{color:#236f5a}
-dialog.rd-report-options{width:min(720px,94vw);max-width:96vw;color:#224c41}
+dialog.rd-report-options{width:min(960px,94vw);max-width:96vw;color:#224c41}
 .rd-report-options .rd-dialog-body{background:#f8fbfa;padding:18px 22px}
 .rd-report-options .rd-pdf-language,.rd-report-options .rd-pdf-heading,.rd-report-options footer{
  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .rd-report-options .rd-pdf-language label,.rd-report-options .rd-pdf-heading strong{font-size:18px;font-weight:700}
 .rd-report-options .rd-pdf-language select{width:min(215px,55%);min-height:42px;font:inherit;color:#204e45;background:#fff;border:1px solid #bdd8cf;border-radius:10px;padding:5px 12px}
 .rd-report-options .rd-pdf-heading{margin:16px 0 8px;line-height:1.55}
-.rd-report-options .rd-pdf-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px}
-.rd-report-options .rd-pdf-fields label{display:flex;align-items:center;gap:10px;line-height:1.45;cursor:pointer;background:white;
- border-radius:11px;border:1px solid #d5e4de;min-height:42px;padding:7px 12px;font-size:16px;text-align:start}
-.rd-report-options .rd-pdf-fields label:has(input:checked){background:#eff8f3;border-color:#badaca;color:#154e3e}
-.rd-report-options .rd-pdf-fields input{appearance:auto;accent-color:#216d56;width:17px;height:17px;margin:0;flex:none;cursor:pointer}
 .rd-report-options :is(input,select):focus-visible{outline:2px solid #368f77;outline-offset:3px}
 .rd-report-options footer{flex:none;padding:13px 22px;border-top:1px solid #dce8e2;gap:9px}
 .rd-report-options footer button{font-size:17px;padding:7px 18px;min-height:42px;margin:0}
@@ -829,7 +824,7 @@ dialog.rd-report-options{width:min(720px,94vw);max-width:96vw;color:#224c41}
 .rd-report-options button:disabled{opacity:.55;cursor:default}
 @media (max-width:560px){
  .rd-report-options .rd-dialog-body{padding:14px}
- .rd-report-options .rd-pdf-fields{grid-template-columns:1fr}
+
  .rd-report-options footer{padding:10px 14px;justify-content:flex-end}
  .rd-report-options footer [role=status]:not(:empty){flex-basis:100%}
  .rd-report-options footer [role=status]:empty{display:none}
@@ -989,3 +984,51 @@ dialog.rd-report-options{width:min(720px,94vw);max-width:96vw;color:#224c41}
 @media(max-width:850px){.rd-alignment .ea-counts{grid-template-columns:repeat(2,minmax(0,1fr))}.rd-alignment .ea-test-label{grid-template-columns:1fr}.rd-alignment .ea-stats{grid-column:1;grid-row:auto;justify-content:flex-start}.rd-alignment .ea-line{flex-direction:column;gap:4px}.rd-alignment .ea-line>strong{padding:0}}
 @media(max-width:520px){.ea-view-tabs{width:100%;gap:3px;padding:4px}#assessmentDashboard .ea-view-tab{flex:1;justify-content:center;gap:9px;padding:8px 9px;font-size:17px}.rd-alignment .ea-heading{display:grid;grid-template-columns:32px 1fr auto;gap:8px;padding:13px}.rd-alignment .ea-heading bdi{grid-column:1/-1;grid-row:2;font-size:19px}.rd-alignment .ea-verdict{justify-self:end}.rd-alignment .ea-heading::after{grid-column:3;grid-row:1}.rd-alignment .ea-proof{margin-inline:12px}.rd-alignment .ea-reason{padding:13px 15px}.rd-alignment .ea-question{display:grid;gap:4px;padding:12px 15px}.ea-proposal-head{padding:16px 14px;gap:10px}.ea-proposal-head h4{font-size:20px}.ea-proposal-head .ea-road-tags{gap:5px}.ea-proposal-head [data-road]{font-size:15px;padding:4px 8px}#assessmentDashboard .ea-day-picker{margin-inline:14px}.ea-day-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.ea-day-choice{padding:8px;gap:5px}.ea-day-choice [data-road]{font-size:14px;padding:3px 6px;gap:4px}.ea-day-choice b{font-size:17px}.ea-day-choice small{font-size:14px}.ea-proposal-footer{padding-inline:15px;gap:7px}.ea-selected-days{width:100%;margin:0}.rd-alignment .ea-counts{gap:8px}#assessmentDashboard .ea-counts button{padding:12px;font-size:17px}}
 @media(prefers-reduced-motion:reduce){.rd-review-download,.rd-review-download[aria-busy=true]{transition:none!important;animation:none!important}}
+
+/* PDF chapter picker */
+.rd-report-options .rd-dialog-body{scrollbar-width:thin;scrollbar-color:#97c8bb transparent}
+.rd-report-options #rdReportForm{display:block;margin:0}
+.rd-report-options .rds-presets,.rd-report-options .rds-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.rd-report-options .rds-presets{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px;align-items:stretch}
+.rd-report-options form :is([data-profile],[data-clear],.rds-line button){font:inherit;line-height:1.35;display:flex;align-items:center;text-align:start;gap:8px;cursor:pointer;background:transparent;color:#22594e;box-shadow:none;border:0;min-width:0;margin:0;padding:5px 9px;border-radius:10px;min-height:34px}
+.rd-report-options form button[data-profile]{--ink:#276799;--tint:#edf5ff;border:1px solid #d5e5e2;background:white;border-radius:15px;padding:12px;color:var(--ink)}
+.rd-report-options form button[data-profile=standard]{--ink:#156754;--tint:#e7f7ef}
+.rd-report-options form button[data-profile=full]{--ink:#7152a1;--tint:#f5effe}
+.rd-report-options form button[data-profile]:is(:hover,[aria-pressed=true]){background:var(--tint);border-color:var(--ink)}
+.rd-report-options form button[data-profile][aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--ink)}
+.rd-report-options .rds-presets :is(strong,small){display:block;font-size:19px}
+.rd-report-options .rds-presets small{color:#48635e;font-size:15px;margin-top:3px}
+.rd-report-options .rds-presets .rd-art{width:48px;height:46px;flex:none}
+.rd-report-options .rds-card{border:1px solid #dfe7e5;border-radius:13px;background:#fff;overflow:hidden}
+.rd-report-options .rds-card:has([data-pdf-section]:checked){border-color:#bcdacf}
+.rd-report-options .rds-card:has([aria-expanded=true]){border-color:#69a591;box-shadow:0 4px 12px #164e4310}
+.rd-report-options .rds-line,.rd-report-options .rds-card label{display:flex;align-items:center;gap:8px;margin:0;text-align:start}
+.rd-report-options .rds-line{padding:5px 9px;min-height:50px}
+.rd-report-options .rds-card label{cursor:pointer;line-height:1.45;font-size:17px;color:#445f5c;flex:1}
+.rd-report-options .rds-line label{font-weight:bold;min-height:40px}
+.rd-report-options .rds-card label:has(input:checked){color:#114c40}
+.rd-report-options .rds-line .rd-art{width:34px;height:34px;flex:none}
+.rd-report-options .rds-card input{appearance:auto;accent-color:#196f58;width:17px;height:17px;cursor:pointer;flex:none;margin:0}
+.rd-report-options form .rds-line button{font-size:15px;background:#edf6f3;gap:11px;min-width:74px;justify-content:center}
+.rd-report-options form .rds-line button:hover,.rd-report-options form [data-clear]:hover{background:#dcefe9}
+.rd-report-options .rds-line i{border:solid currentColor;border-width:0 1.7px 1.7px 0;width:7px;height:7px;transform:rotate(45deg);margin-bottom:4px}
+.rd-report-options .rds-line [aria-expanded=true] i{transform:rotate(225deg);margin:4px 0 0}
+.rd-report-options .rds-parts{border-top:1px solid #e5eeeb;padding:9px 14px;background:#f8fcfb}
+.rd-report-options .rds-parts[hidden]{display:none}
+.rd-report-options .rds-parts b{display:block;font-size:15px;color:#397762;margin:3px 0 5px}
+.rd-report-options .rds-parts label{padding:5px 0;font-size:16px}
+.rd-report-options footer [role=status].rds-valid{color:#216858;font-weight:bold}
+@media(max-width:740px){
+ .rd-report-options .rds-grid{grid-template-columns:1fr}
+ .rd-report-options .rds-presets{gap:5px}
+ .rd-report-options form button[data-profile]{flex-direction:column;text-align:center;padding:7px 2px;gap:3px}
+ .rd-report-options .rds-presets small{display:none}
+ .rd-report-options .rds-presets strong{font-size:16px}
+ .rd-report-options .rds-presets .rd-art{height:32px;width:34px}
+ .rd-report-options .rds-line{padding:5px 7px;gap:4px}
+ .rd-report-options .rds-line label{font-size:16px}
+ .rd-report-options .rds-line .rd-art{width:26px;height:26px}
+ .rd-report-options footer [role=status].rds-valid{flex-basis:auto;font-size:14px}
+}
+.rd-report-options .rds-line button small{font-size:inherit}
+@media(max-width:860px){.rd-report-options .rds-line button small{display:none}}

@@ -1359,24 +1359,24 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
  const date=value=>new Intl.DateTimeFormat(lang()==='fa'?'fa-IR':lang(),{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'}).format(new Date(value));
  const include=key=>!sections||sections.has(key);
  const s=settings(),blocks=[];
- const heading=label=>blocks.push({label});
+ const heading=(label,part)=>blocks.push({label,part});
  const section=(section,label)=>blocks.push({section,label});
  const grid=(heads,rows,widths,options)=>blocks.push({heads,rows:rows.length?rows:[[t('noData')]],widths,...options});
- const chart=(label,svg,height)=>blocks.push({label,svg,height});
+ const chart=(label,svg,height,part)=>blocks.push({label,svg,height,part});
  const pictures=include('vehiclePhoto')?[[t('vehiclePhoto'),coverPhoto(s.photos)]]:[];
  if(include('overview')){
   section('overview',t('overview'));
-  if(part('overview','performance'))chart(t('performance'),Charts.columns(model.rows,chartOptions(t('performance'))),473);
-  if(part('overview','distribution'))chart(t('distribution'),Charts.quality(model.histogram,gradeLabels(),chartOptions(t('distribution'))),385);
-  if(part('overview','radar')&&model.rows.some(r=>r.visual>0))chart(t('radar'),Charts.radar(R.criteria,[{title:title(),rows:model.rows}],chartOptions(t('radar'))),550);
+  if(part('overview','performance'))chart(t('performance'),Charts.columns(model.rows,chartOptions(t('performance'))),473,'performance');
+  if(part('overview','distribution'))chart(t('distribution'),Charts.quality(model.histogram,gradeLabels(),chartOptions(t('distribution'))),385,'distribution');
+  if(part('overview','radar')&&model.rows.some(r=>r.visual>0))chart(t('radar'),Charts.radar(R.criteria,[{title:title(),rows:model.rows}],chartOptions(t('radar'))),550,'radar');
   if(part('overview','subRadar')||part('overview','axes'))for(const r of radarCriteria()){
    const locale=lang()==='fa'?0:lang()==='zh'?2:1;
    const axes=R.radarSubcriteria(model,r.id).map(a=>({...a,name:a.labels?.[locale]||tx(a.name)}));
    if(!axes.length)continue;
    const label=t('subRadar')+' · '+tx(r.name);
-   if(part('overview','subRadar'))chart(label,Charts.subRadar(axes,chartOptions(label)),490);
+   if(part('overview','subRadar'))chart(label,Charts.subRadar(axes,chartOptions(label)),490,'subRadar');
    if(part('overview','axes'))grid([t('sub'),t('average')+' / '+n(10),t('weight'),t('radarValue')+' / '+n(100)],
-    axes.map(a=>[a.name,n(a.avg,2),n(a.weight*100,2)+pct(),n(a.visual,2)]),[49,16,16,19],{grades:axes.map(a=>Contract.band(a.avg)),gradeColumn:1});
+    axes.map(a=>[a.name,n(a.avg,2),n(a.weight*100,2)+pct(),n(a.visual,2)]),[49,16,16,19],{part:'axes',grades:axes.map(a=>Contract.band(a.avg)),gradeColumn:1});
   }
  }
  if(include('alignment')&&allowed.includes('alignment')&&opinions){
@@ -1405,7 +1405,7 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
    r.id?n(r.id)+' · '+tx(r.label):n(r.right)+' ↔ '+n(r.left),api.bedValue(r.delta,!!r.id),api.bedRating(r.level)
   ]),[50,25,25],{bedLevels:alerts.map(r=>r.level),bedColumn:2});
   if(part('bed','measurements')){
-  heading(t('bedTitle')+' · '+t('bedUnit'));
+  heading(t('bedTitle')+' · '+t('bedUnit'),'measurements');
   grid(heads,values,prior?[24,11,11,11,10,20,13]:[28,12,12,12,12,24],{bedLevels:ordered.map(r=>r.level),bedColumn:5});
   heading(t('bedPairTitle')+' · '+t('bedUnit'));
   grid(pairHeads,pairValues,[16,17,17,20,30],{bedLevels:result.pairs.map(r=>r.level),bedColumn:4});
@@ -1457,7 +1457,7 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
   section('notes',t('feedback'));
   for(const {id,items,heads,widths} of noteGroups()){
    if(!part('notes',id))continue;
-   heading(t(id));
+   heading(t(id),id);
    grid(['day','route',...heads].map(t),items.map(e=>[noteContext(e),roadNames(e),...noteDetails(e)]),widths,{kind:'notes',notes:items.map(noteMeta),roadColumn:{index:1,keys:items.map(roadKeys)}});
   }
  }
@@ -1476,7 +1476,7 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
    const {series,deltas,metrics,cases,items}=comparisonData();
    grid([t('vehicle'),t('final'),t('completion')],cases.map((c,i)=>[c.title,n(metrics[i].final,2),answerProgress(metrics[i]).percent]),[43,24,33],{meters:metrics.map(answerProgress)});
    if(part('compare','radar')){
-   chart(t('comparisonRadar'),Charts.radar(R.criteria,series,{...chartOptions(t('overlap')),compare:true}),480);
+   chart(t('comparisonRadar'),Charts.radar(R.criteria,series,{...chartOptions(t('overlap')),compare:true}),480,'radar');
    blocks.push({legend:cases.map((c,i)=>[c.title,Charts.seriesColors[i]])});
    }
    if(part('compare','difference')){
@@ -1484,7 +1484,7 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
    grid([t('criterion'),...cases.map(c=>c.title)],deltas,[26,...cases.map(()=>74/cases.length)],{criteria:items.map(c=>criterionArt(c.id))});
    }
    if(part('compare','criterionComparison'))for(let offset=0;offset<items.length;offset+=5){
-    chart(t('criterionComparison'),Charts.grouped(items.slice(offset,offset+5),series,chartOptions(t('criterionComparison'))),395);
+    chart(t('criterionComparison'),Charts.grouped(items.slice(offset,offset+5),series,chartOptions(t('criterionComparison'))),395,'criterionComparison');
     blocks.push({legend:cases.map((c,i)=>[c.title,Charts.seriesColors[i]])});
    }
    if(part('compare','vehicles'))for(const [i,c] of series.entries())if(c.rows.some(r=>r.visual>0))chart(c.title,Charts.radar(R.criteria,[{...c,color:Charts.seriesColors[i]}],{...chartOptions(t('radar')),compare:true}),470);
@@ -1496,7 +1496,7 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
   const showDocument=()=>{
    if(!part('fuel','docFuel'))return;
    const pairs=documentedFuel();
-   heading(t('docFuel'));grid(pairs.map(p=>p[0]),[pairs.map(p=>p[1])],undefined,{kind:'metrics',images:['car1','car3','fuel'],symbols:[icons.urban,icons.nonUrban,icons.fuel]});
+   heading(t('docFuel'),'docFuel');grid(pairs.map(p=>p[0]),[pairs.map(p=>p[1])],undefined,{kind:'metrics',images:['car1','car3','fuel'],symbols:[icons.urban,icons.nonUrban,icons.fuel]});
   };
   if(fuel&&!journeys.length){showDocument();continue}
   if(!journeys.length){heading(t(fuel?'fuel':'routes'));grid([t(fuel?'fuel':'routes')],[])}
@@ -1509,18 +1509,18 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
     showDocument();
     if(!part('fuel','log'))continue;
     const log=fuelLog(j,true);
-    heading(log.name);grid(log.heads,log.rows,log.widths);
+    heading(log.name,'log');grid(log.heads,log.rows,log.widths);
     continue;
    }
    for(const [i,a] of roadTables(j,true).entries()){
     const caption=a.name+' · '+t('km'),group=['types','routes','days'][i];
     if(part('routes',group)){
-    heading(caption);
+    heading(caption,group);
     grid(a.heads,a.rows,a.widths,{kind:'roadPanels',group,caption,panels:roadPanels(j,group),symbols:distanceIcons.map(k=>icons[k])});
     }
     if(i!==0||!part('routes','mileageChart'))continue;
     const charts=mileageCharts(j);
-    charts.forEach((svg,index)=>chart(t('mileageChart')+' · '+t('km')+(charts.length>1?' · '+ratio(index+1,charts.length):''),svg,280));
+    charts.forEach((svg,index)=>chart(t('mileageChart')+' · '+t('km')+(charts.length>1?' · '+ratio(index+1,charts.length) :''),svg,280,'mileageChart'));
    }
   }
  }
@@ -1629,24 +1629,49 @@ function reportOptions(){
  const standard={...brief,overview:['performance','distribution','radar'],summary:options.summary,alignment:['claims'],
   equipment:['required'],bed:['alerts'],points:['bandChart',...bands],technical:['correction'],routes:['types','mileageChart'],fuel:['range','docFuel']};
  const profiles={brief,standard,full:null};
- const fields=cover=>choices.filter(([key])=>coverKeys.has(key)===cover).map(([key,label])=>{
+ const detailsLabel=local('جزئیات','Details','详情'),previewLabel=local('پیش‌نمایش گزارش','Report preview','报告预览');
+ const fields=cover=>choices.filter(([key])=>coverKeys.has(key)===cover).map(([key,label])=>
+  `<div class="rds-card" data-chapter="${key}">
+   <input type="checkbox" data-pdf-section aria-label="${esc(t(label))}" value="${key}" checked>
+   <button type="button" aria-expanded="false" aria-controls="rds-${key}">${art(label)}<strong>${esc(t(label))}</strong><span></span></button>
+  </div>`).join('');
+ const panels=choices.map(([key,label])=>{
   const parts=options[key]||[];
-  const sub=parts.map(k=>`<label><input type="checkbox" data-part="${k}" checked><span>${esc(labels[k]||t(k))}</span></label>`).join('');
-  return `<div class="rds-card" data-chapter="${key}">
-   <div class="rds-line"><label><input type="checkbox" data-pdf-section value="${key}" checked>${art(label)}<span>${esc(t(label))}</span></label>
-   ${parts.length?`<button type="button" aria-expanded="false" aria-controls="rds-${key}" aria-label="${local('جزئیات','Details','详情')} · ${esc(t(label))}"><small>${local('جزئیات','Details','详情')}</small><span></span><i></i></button>`:''}</div>
-   ${parts.length?`<div class="rds-parts" id="rds-${key}" hidden>${base[key]?`<b>${esc(local('همیشه در این بخش','Always included','始终包含'))} · ${esc(base[key])}</b>`:''}${sub}</div>`:''}</div>`;
+  const sub=parts.map(k=>`<label><input type="checkbox" data-part="${k}" checked>${art(({chart:'trends',table:'summary',axes:'summary',log:'fuel',range:'car1',days:'dailyNotes',types:'routes',evidence:'details',subRadar:'radar',bandChart:'distribution',claims:'alignment',proposals:'dailyNotes',correction:'technical',present:'equipment',required:'review'})[k]||k)}<span>${esc(labels[k]||t(k))}</span></label>`).join('');
+  return `<section class="rds-parts" id="rds-${key}" hidden>
+    <h3>${art(label)}${esc(t(label))}</h3>
+    <div class="rds-scope"></div>
+    ${base[key]?`<b>${esc(local('همیشه در این بخش','Always included','始终包含'))} · ${esc(base[key])}</b>`:''}
+    ${sub||`<p>${local('این بخش به‌صورت یکپارچه در گزارش می‌آید.','This section is included as a whole.','此章节整体导出。')}</p>`}
+   </section>`;
  }).join('');
  const body=`<form id="rdReportForm" data-no-translate>
-  <div class="rd-pdf-language">
-   <label for="rdReportLanguage">${t('reportLanguage')}</label>
-   <select id="rdReportLanguage">${[['fa','فارسی'],['en','English'],['zh','中文']].map(([value,label])=>option(value,label,locale)).join('')}</select>
+  <div class="rds-toolbar">
+   <div class="rds-presets">${presets.map(([k,image,title,hint])=>`<button type="button" data-profile="${k}" aria-pressed="${k==='full'}" title="${esc(hint)}">${art(image)}<strong>${title}</strong></button>`).join('')}</div>
+   <div class="rd-pdf-language">
+    <label for="rdReportLanguage">${t('reportLanguage')}</label>
+    <select id="rdReportLanguage">${[['fa','فارسی'],['en','English'],['zh','中文']].map(([value,label])=>option(value,label,locale)).join('')}</select>
+   </div>
+   <div class="rds-total" aria-live="polite">${t('reportPages')} <strong data-page-total>…</strong></div>
   </div>
-  <div class="rds-presets">${presets.map(([k,image,title,hint])=>`<button type="button" data-profile="${k}" aria-pressed="${k==='full'}">${art(image)}<span><strong>${title}</strong><small>${hint}</small></span></button>`).join('')}</div>
-  <div class="rd-pdf-heading"><strong id="rdReportSections">${t('reportSections')}</strong><button type="button" data-clear>${local('پاک کردن انتخاب‌ها','Clear selection','清空选择')}</button></div>
-  <div class="rds-grid" role="group" aria-labelledby="rdReportSections">${fields(false)}</div>
-  <div class="rd-pdf-heading"><strong id="rdReportCover">${t('reportCover')}</strong></div>
-  <div class="rds-grid" role="group" aria-labelledby="rdReportCover">${fields(true)}</div>
+  <div class="rds-workspace">
+   <aside class="rds-nav">
+    <div class="rd-pdf-heading"><strong id="rdReportSections">${t('reportSections')}</strong><button type="button" data-clear>${local('پاک کردن','Clear','清空')}</button></div>
+    <div class="rds-grid" role="group" aria-labelledby="rdReportSections">${fields(false)}</div>
+    <div class="rd-pdf-heading"><strong id="rdReportCover">${t('reportCover')}</strong></div>
+    <div class="rds-grid" role="group" aria-labelledby="rdReportCover">${fields(true)}</div>
+   </aside>
+   <div class="rds-settings" aria-label="${detailsLabel}">${panels}</div>
+   <section class="rds-preview" aria-label="${previewLabel}">
+    <div class="rds-preview-top"><strong data-page-title>${previewLabel}</strong><button type="button" data-expand aria-pressed="false" aria-label="${local('بزرگ‌نمایی صفحه','Enlarge page','放大页面')}">⛶</button></div>
+    <div class="rds-sheet"><div data-page-image></div><div data-page-message aria-live="polite"></div></div>
+    <div class="rds-pages">
+     <button type="button" data-prev disabled aria-label="${local('صفحهٔ قبل','Previous page','上一页')}">‹</button>
+     <span data-page-position>—</span>
+     <button type="button" data-next disabled aria-label="${local('صفحهٔ بعد','Next page','下一页')}">›</button>
+    </div>
+   </section>
+  </div>
  </form>`;
  const dialog=popup(t('reportOptions'),body,'rd-report-options','summaryNav');
  dialog.dataset.noTranslate='';
@@ -1659,14 +1684,105 @@ function reportOptions(){
  const selected=()=>new Set(fieldsList.filter(field=>field.checked).map(field=>field.value));
  const cards=fieldsList.map(field=>{
   const card=field.closest('[data-chapter]'),key=field.value;
-  const items=[...card.querySelectorAll('[data-part]')],toggle=card.querySelector('button');
-  if(toggle)toggle.onclick=()=>{
-   const pane=card.querySelector('.rds-parts');
-   pane.hidden=!pane.hidden;
-   toggle.setAttribute('aria-expanded',String(!pane.hidden));
-  };
-  return {key,field,items,toggle};
+  const pane=form.querySelector('#rds-'+key);
+  return {key,field,pane,items:[...pane.querySelectorAll('[data-part]')],toggle:card.querySelector('button')};
  });
+ const engine=window.BAMCO_REPORT_PDF;
+ const active=()=>current(v)&&dialog.isConnected&&dialog.open&&document.body.dataset.view==='results';
+ const total=form.querySelector('[data-page-total]'),position=form.querySelector('[data-page-position]');
+ const previous=form.querySelector('[data-prev]'),next=form.querySelector('[data-next]');
+ const image=form.querySelector('[data-page-image]'),message=form.querySelector('[data-page-message]');
+ const titleNode=form.querySelector('[data-page-title]'),language=form.querySelector('#rdReportLanguage');
+ const expand=form.querySelector('[data-expand]');
+ expand.onclick=()=>{
+  const large=form.classList.toggle('rds-expanded');
+  expand.setAttribute('aria-pressed',String(large));expand.textContent=large?'×':'⛶';
+ };
+ dialog.addEventListener('cancel',e=>{
+  if(form.classList.contains('rds-expanded')&&!v.pdf){e.preventDefault();expand.click()}
+ });
+ const waiting=local('در حال صفحه‌بندی…','Paginating…','正在分页…');
+ let focused=cards[0],ticket=0,paintId=0,timer,ready=null,page=1;
+ function clearPage(note){
+  image.replaceChildren();message.textContent=note;
+  previous.disabled=next.disabled=true;position.textContent='—';titleNode.textContent=previewLabel;
+ }
+ function pageInfo(){
+  const {chapters,total}=ready.layout;
+  for(const card of cards){
+   const chapter=chapters.find(c=>c.id===card.key);
+   const from=chapter?.page,to=chapter?(chapters[chapter.index]?.page||total+1)-1:null;
+   const scope=card.pane.querySelector('.rds-scope');
+   scope.textContent=chapter?local('صفحه','Pages','页')+' '+(from===to?n(from):n(from)+' – '+n(to)):
+    card.field.checked&&coverKeys.has(card.key)?t('reportCover'):local('در گزارش انتخاب نشده','Not selected','未选择');
+  }
+ }
+ async function showPage(number){
+  if(!ready||!active()||v.pdf)return;
+  const {source,layout}=ready;
+  const serial=++paintId,valid=()=>serial===paintId&&active()&&!v.pdf;
+  page=Math.max(1,Math.min(number,layout.total));
+  const chapter=layout.chapters.findLast(c=>c.page<=page);
+  titleNode.textContent=page===1?t('reportCover'):page===2?t('contents'):chapter?.title||previewLabel;
+  previous.disabled=page<=1;next.disabled=page>=layout.total;
+  position.textContent=ratio(page,layout.total);
+  image.replaceChildren();message.textContent=local('در حال ترسیم…','Rendering…','绘制中…');
+  try{
+   const canvas=await engine.preview(source,layout,page,valid);
+   if(!valid())return;
+   canvas.setAttribute('aria-label',titleNode.textContent+' '+position.textContent);
+   image.replaceChildren(canvas);message.textContent='';
+  }catch{
+   if(valid())message.textContent=local('نمایش این صفحه ممکن نشد.','Page preview unavailable.','无法预览本页。');
+  }
+ }
+ previous.onclick=()=>showPage(page-1);
+ next.onclick=()=>showPage(page+1);
+ function showFocused(){
+  const target=ready?.layout.chapters.find(c=>c.id===focused.key);
+  if(!ready)return;
+  if(!target&&!coverKeys.has(focused.key)){showPage(2);return}
+  const key=focused.part;
+  const anchor=({leaders:'highlights',range:'fuelRange',table:'criteria'})[key]||key;
+  showPage(ready.layout.anchors?.[focused.key+'.'+anchor]||target?.page||1);
+ }
+ function focusCard(card){
+  focused=card;focused.part=null;
+  for(const c of cards){
+   c.pane.hidden=c!==card;
+   c.toggle.setAttribute('aria-expanded',String(c===card));
+  }
+  form.querySelector('.rds-settings').scrollTop=0;
+ }
+ for(const card of cards)card.toggle.onclick=()=>{focusCard(card);showFocused()};
+ focusCard(focused);
+ function invalidate(){
+  clearTimeout(timer);ticket++;paintId++;ready=null;
+ }
+ dialog.addEventListener('close',invalidate,{once:true});
+ function schedule(){
+  invalidate();
+  const id=ticket,valid=()=>id===ticket&&active()&&!v.pdf;
+  for(const c of cards)c.pane.querySelector('.rds-scope').textContent='';
+  if(create.disabled){total.textContent=n(0);clearPage(t('selectOneChapter'));return}
+  total.textContent='…';clearPage(waiting);
+  timer=setTimeout(async()=>{
+   if(!valid())return;
+   try{
+    const source=await preparePDF(language.value,selected(),valid,readParts());
+    if(!valid())return;
+    const layout=await engine.paginate(source,valid);
+    if(!valid())return;
+    ready={source,layout};total.textContent=n(layout.total);
+    pageInfo();showFocused();
+   }catch(error){
+    if(valid()){
+     total.textContent='—';
+     clearPage(error.reportMessage?t(error.reportMessage):local('محاسبهٔ صفحات ممکن نشد.','Page count unavailable.','无法计算页数。'));
+    }
+   }
+  },300);
+ }
  const readParts=()=>Object.fromEntries(cards.filter(c=>c.field.checked&&c.items.length).map(c=>[
   c.key,new Set(c.items.filter(el=>el.checked).map(el=>el.dataset.part))
  ]));
@@ -1681,6 +1797,7 @@ function reportOptions(){
    const fixed=base[key]?1:0;
    toggle.querySelector('span').textContent=ratio(field.checked?items.filter(i=>i.checked).length+fixed:0,items.length+fixed);
   }
+  schedule();
  };
  const apply=profile=>{
   const map=profiles[profile];
@@ -1688,6 +1805,7 @@ function reportOptions(){
    field.checked=profile==='full'||!!map?.[key];
    for(const el of items)el.checked=profile==='full'||!!map?.[key]?.includes(el.dataset.part);
   }
+  focusCard(cards.find(c=>c.field.checked)||cards[0]);
   sync(profile);
  };
  for(const btn of profileButtons)btn.onclick=()=>apply(btn.dataset.profile);
@@ -1695,8 +1813,11 @@ function reportOptions(){
  footer.querySelector('[data-pdf-cancel]').onclick=()=>dialog.close();
  form.onchange=({target})=>{
   const card=cards.find(c=>c.field===target||c.items.includes(target));
+  if(target===language){schedule();return}
   if(!card)return;
+  if(card!==focused)focusCard(card);
   const {field,items,key}=card;
+  card.part=target.checked?target.dataset.part:null;
   if(field===target)items.forEach(el=>el.checked=field.checked);
   else{
    field.checked=!!base[key]||items.some(el=>el.checked);
@@ -1718,14 +1839,18 @@ function reportOptions(){
   if(!current(v)||create.disabled||v.pdf)return;
   const locale=form.querySelector('#rdReportLanguage').value,sections=selected();
   v.pdfLocale=locale;
-  const active=()=>current(v)&&dialog.isConnected&&dialog.open&&document.body.dataset.view==='results';
+  const prepared=ready?.source;
+  invalidate();
   const controls=[...form.elements,create];
   controls.forEach(c=>c.disabled=true);
   v.pdf=true;v.error='';create.textContent=t('pdfWait');status.textContent='';
   const btn=document.querySelector('[data-dashboard-pdf]');
   if(btn)btn.disabled=true;
   try{
-   await pdf(locale,sections,active,readParts());
+   const source=prepared||await preparePDF(locale,sections,active,readParts());
+   if(!active())return;
+   const blob=await engine.create(source,active);
+   if(active())api.exportFile(blob,source.subtitle+' - '+source.title.replace(/[\\/:*?"<>|]/g,'-').slice(0,60)+'.pdf','application/pdf');
    if(active())dialog.close();
   }catch(error){
    if(active()){status.classList.remove('rds-valid');status.textContent=t(error.reportMessage||'pdfError')}
@@ -1733,7 +1858,7 @@ function reportOptions(){
    v.pdf=false;
    if(active()){
     controls.forEach(c=>c.disabled=false);
-    create.textContent=t('createPDF');
+    create.textContent=t('createPDF');schedule();
    }
    if(current(v)){
     const launch=document.querySelector('[data-dashboard-pdf]');
@@ -1742,7 +1867,7 @@ function reportOptions(){
   }
  };
 }
-async function pdf(locale,sections,active,parts){
+async function preparePDF(locale,sections,active,parts){
  const id=stateKey();
  await Promise.all([api.waitForImages(),window.BAMCO_CASES?.prepareReportLanguage?.(locale)]);
  if(!active())return;
@@ -1769,8 +1894,7 @@ async function pdf(locale,sections,active,parts){
  try{await window.BAMCO_COMMENTS.translateReport(source)}
  catch{throw {reportMessage:'reportTranslationFailed'}}
  if(!active())return;
- const blob=await window.BAMCO_REPORT_PDF.create(source,active);
- if(active())api.exportFile(blob,source.subtitle+' - '+source.title.replace(/[\\/:*?"<>|]/g,'-').slice(0,60)+'.pdf','application/pdf');
+ return source;
 }
 function excelButton(){
  const btn=document.querySelector('[data-dashboard-excel]');

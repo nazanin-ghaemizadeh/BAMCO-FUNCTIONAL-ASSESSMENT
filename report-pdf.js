@@ -41,7 +41,10 @@ function pdfBlob(pages,width,height,chapters,title){
  write(`trailer\n<< /Size ${offsets.length} /Root ${catalog} 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
  return new Blob(parts,{type:'application/pdf'});
 }
-async function create(d,valid=()=>true){
+// Pagination, single-page preview and download share all text measurements,
+ // section breaks, table splitting and cover/contents rules.
+async function render(d,valid,{measure=false,page=0,layout}={}){
+ const chosen=page>2?layout.chapters.findLast(c=>c.page<=page):null;
  // An export can use a different font from the open dashboard. Preload the
  // glyphs used by this report before measuring lines and drawing the pages.
  if(document.fonts?.load){
@@ -57,7 +60,7 @@ async function create(d,valid=()=>true){
  }
  await document.fonts?.ready;
  const W=900,H=1273,M=48,B=H-72,A=W-M*2,scale=2;
- const canvas=document.createElement('canvas');canvas.width=W*scale;canvas.height=H*scale;
+ const canvas=document.createElement('canvas');canvas.width=measure?1:W*scale;canvas.height=measure?1:H*scale;
  const ctx=canvas.getContext('2d',{alpha:false});ctx.scale(scale,scale);
  const teal='#226c54',navy='#143f48',muted='#60796f',pale='#edf5f0',ink='#213f39',line='#dce8e1',gold='#c5aa78',rtl=d.rtl;
  const L=d.reportLabels||{},label=(key,fallback)=>L[key]||fallback;
@@ -67,10 +70,17 @@ async function create(d,valid=()=>true){
  const [,resultInk,resultTint]=colors[d.decision]||colors.unrated;
  let pages=[],offset=2,y=0,links=[],current=null,subsection=0;
  const chapters=[],frontPages=[],bodyPages=pages;
+ const anchors={};
+ let anchor;
+ let paint=!measure,deadline=Date.now()+32;
+ if(chosen){
+  offset=chosen.page-1;
+  chapters.push(...layout.chapters.slice(0,chosen.index-1));
+ }
  // Decode each illustration once, including for long reports.
  const roadImages=new Map(),roadScenes=new Map();
  async function decodeSvg(key,svg,cache){
-  if(!svg)return;
+  if(measure||!svg)return;
   const img=new Image(),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
   try{img.src=url;await img.decode();cache.set(key,img)}finally{URL.revokeObjectURL(url)}
  }
@@ -90,9 +100,10 @@ async function create(d,valid=()=>true){
   const img=roadImages.get(key);
   if(img)ctx.drawImage(img,x-size/2,cy-size/2,size,size);
  }
- function rect(x,y,w,h,color,r=0){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+ function rect(x,y,w,h,color,r=0){if(!paint)return;ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
  function font(size,bold){ctx.font=(bold?'bold ':'')+size+'px '+d.font}
  function text(value,x,y,size,color=ink,align='center',bold=false,max=A){
+  if(!paint)return;
   font(size,bold);ctx.fillStyle=color;ctx.textAlign=align;ctx.direction=rtl?'rtl':'ltr';ctx.textBaseline='middle';ctx.fillText(display(value??'—'),x,y,max);
  }
  function wrap(value,width,size,bold=false){
@@ -123,6 +134,7 @@ async function create(d,valid=()=>true){
  }
  function gradient(){const g=ctx.createLinearGradient(0,0,W,H*.5);g.addColorStop(0,'#122f3d');g.addColorStop(.6,'#174b4d');g.addColorStop(1,'#246c54');return g}
  function begin(plain=false){
+  paint=!measure&&(!page||page===offset+pages.length+1);
   ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);links=[];
   if(!plain){
    rect(0,0,W,5,teal);text(d.brand,pos(0),32,18,navy,start,true,330);
@@ -133,15 +145,26 @@ async function create(d,valid=()=>true){
  }
  async function finish(){
   if(!valid())throw Error('Case changed');
+  if(!paint){
+   pages.push(null);
+   if(Date.now()>deadline){
+    await new Promise(resolve=>setTimeout(resolve,0));
+    if(!valid())throw Error('Case changed');
+    deadline=Date.now()+32;
+   }
+   return;
+  }
   const page=offset+pages.length+1;
   rect(M,H-49,A,1,line);text('BAMCO',pos(0),H-25,12,teal,start,true,140);
   if(page>2){text(label('backContents','Contents'),W/2,H-25,13,muted);links.push({page:2,rect:[W/2-65,H-44,130,35]})}
   rect(pos(A-46,46),H-41,46,29,pale,8);text(number(page),pos(A-23),H-25,14,teal,'center',true);
+  if(layout)throw new PreviewReady(canvas);
   const image=await new Promise((ok,fail)=>canvas.toBlob(blob=>blob?ok(blob):fail(Error('Page encoding failed')),'image/jpeg',.89));
   if(!valid())throw Error('Case changed');pages.push({image,links});
  }
  async function space(height){if(y+height>B){await finish();begin();return true}return false}
  async function image(src,x,top,w,h){
+  if(!paint)return;
   const img=new Image();img.src=src;await img.decode();if(!valid())throw Error('Case changed');
   const fit=Math.min(w/img.naturalWidth,h/img.naturalHeight),dw=img.naturalWidth*fit,dh=img.naturalHeight*fit;
   ctx.drawImage(img,x+(w-dw)/2,top+(h-dh)/2,dw,dh);
@@ -420,6 +443,12 @@ async function create(d,valid=()=>true){
   }y+=22;
  }
  async function chart(block){
+  const bounds=block.svg.match(/viewBox="([^"]+)"/)?.[1].split(/\s+/).map(Number);
+  if(bounds&&!paint){
+   const h=Math.min(block.height,A*bounds[3]/bounds[2]);
+   await space(h+18);
+   if(!paint){y+=h+22;return}
+  }
   const doc=new DOMParser().parseFromString(block.svg,'image/svg+xml'),root=doc.documentElement;if(doc.querySelector('parsererror'))throw Error('Chart encoding failed');
   const [,,w,h]=root.getAttribute('viewBox').split(' ').map(Number);root.setAttribute('width',w*2);root.setAttribute('height',h*2);root.style.fontFamily=d.font;root.style.minWidth='';
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(root)],{type:'image/svg+xml'})),height=Math.min(block.height,A*h/w);
@@ -599,17 +628,24 @@ async function create(d,valid=()=>true){
    links.push({page:chapter.page,rect:[M,y,A,rowH-8]});y+=rowH;
   }await finish();
  }
- if(d.executive)await executive();
- let omit=false;
+ if(page===1){offset=0;await cover(layout.total)}
+ if(page===2){offset=1;chapters.push(...layout.chapters);await contents()}
+ if(d.executive&&(!chosen||chosen.id==='executive'))await executive();
+ let omit=!!chosen;
  for(const [index,b] of d.blocks.entries()){
-  if(b.section)omit=b.section==='prompt';
+  if(b.section)omit=b.section==='prompt'||(chosen&&b.section!==chosen.id);
   if(omit)continue;
   if(b.section){await section(b.label,b.section);continue}
+  if(measure){
+   const key=b.part||b.band||b.group||b.equipmentState||b.kind;
+   anchor=key?current.id+'.'+key:null;
+  }
   if(b.label){
    const next=d.blocks[index+1],bounds=b.svg?.match(/viewBox="([^"]+)"/)?.[1].split(/\s+/).map(Number);
    const chartHeight=bounds?Math.min(b.height,A*bounds[3]/bounds[2]):b.height;
    await heading(b.label,b.svg?chartHeight+(next?.legend?120:current?.id==='trends'?215:68):b.pictures?380:next?.kind==='roadPanels'&&next.panels.length?tripPair(next,0).h+60:next?.heads?175:180,b.art);
   }
+  if(anchor)anchors[anchor]??=offset+pages.length+1;
   if(b.kind==='metrics')await metrics(b);
   else if(b.kind==='fuelRange')await fuelRange(b);
   else if(b.kind==='highlights')await highlights(b.items);
@@ -627,8 +663,21 @@ async function create(d,valid=()=>true){
   }
  }
  if(current)await finish();
+ if(page)throw Error('Page unavailable');
+ if(measure)return {total:bodyPages.length+2,chapters,anchors};
  pages=frontPages;offset=0;await cover(bodyPages.length+2);await contents();
  return pdfBlob([...frontPages,...bodyPages],canvas.width,canvas.height,chapters,d.subtitle+' - '+d.title);
 }
-window.BAMCO_REPORT_PDF={create};
+// End the traversal even inside a long table as soon as the requested page is painted.
+class PreviewReady{constructor(canvas){this.canvas=canvas}}
+async function preview(d,layout,page,valid=()=>true){
+ if(!Number.isInteger(page)||page<1||page>layout.total)throw RangeError('Invalid page');
+ try{await render(d,valid,{page,layout})}
+ catch(error){if(error instanceof PreviewReady)return error.canvas;throw error}
+}
+window.BAMCO_REPORT_PDF={
+ create:(d,valid=()=>true)=>render(d,valid),
+ paginate:(d,valid=()=>true)=>render(d,valid,{measure:true}),
+ preview
+};
 })();

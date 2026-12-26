@@ -228,6 +228,38 @@ const until = async check=>{
   open();click('[data-clear]');click('[data-profile=full]');
   assert(all('[data-part]').every(i=>i.checked));
   click('[data-pdf-cancel]');
+  // Delay one layout to ensure an obsolete result cannot replace the new page count.
+  const engine=w.BAMCO_REPORT_PDF;
+  const originalLayout=engine.paginate,originalPreview=engine.preview;
+  let lag,previewSource;
+  engine.paginate=source=>{
+    const chapters=source.blocks.filter(b=>b.section).map((b,i)=>({id:b.section,index:i+1,page:i+3,title:b.label}));
+    const layout={total:chapters.length+2,chapters};
+    if(!lag)return new Promise(resolve=>{lag=()=>resolve(layout)});
+    return Promise.resolve(layout);
+  };
+  engine.preview=async(source,layout,page)=>{
+    previewSource=source;
+    const c=d.createElement('canvas');c.dataset.previewPage=page;return c;
+  };
+  const pageNumber=()=>Number(get('[data-page-image] canvas')?.dataset.previewPage);
+  open();click('[data-clear]');
+  assert.equal(get('[data-page-total]').textContent,'۰');
+  click('[data-pdf-section][value=summary]');
+  await until(()=>lag);
+  click('[data-pdf-section][value=fuel]');
+  await until(()=>pageNumber()===4);
+  lag();await new Promise(r=>setTimeout(r,20));
+  assert.equal(get('[data-page-total]').textContent,'۴');
+  assert(get('[data-next]').disabled);
+  click('[data-prev]');await until(()=>pageNumber()===3);
+  click('[aria-controls=rds-fuel]');await until(()=>pageNumber()===4);
+  assert(!get('#rds-fuel').hidden&&get('#rds-summary').hidden);
+  click('#rds-fuel [data-part=log]');
+  get(locale).value='zh';get(locale).dispatchEvent(new w.Event('change',{bubbles:true}));
+  await until(()=>pageNumber()===4&&previewSource.lang==='zh');
+  assert.strictEqual(await submit(),previewSource);
+  engine.paginate=originalLayout;engine.preview=originalPreview;
   const link='https://example.test/standards/R13',photo='data:image/png;base64,abc';
   const mixed={lang:'en',title:'A5 PRO',pictures:[['پشت',photo]],blocks:[
     {section:'compare',label:'مقایسه',legend:[['خودرو','#ff0000']],rows:[['A5 PRO','۴٫۵']]},

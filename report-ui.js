@@ -1352,7 +1352,7 @@ function appendTrends({heading,grid,blocks,show}){
  }
 }
 
-function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
+function pdfData({sections,opinions,stale,alignmentPrompt,parts={},onePage=false}={}){
  const part=(chapter,key)=>!parts[chapter]||parts[chapter].has(key);
  const scoreGroup=score=>Contract.band(score)||'unrated';
  const allowed=visibleReportTabs();
@@ -1567,16 +1567,50 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
  const meter=answerProgress(model);
  const executive=!include('executive')?null:{meter,metrics:[[t('completion'),meter.percent],[t('recordCount'),n(model.entries.length)],[t('ratedCriteria'),n(model.rows.filter(r=>r.avg!==null).length)]],groups:groupsByBand,attention:attention.slice(0,5).map(a=>[a.criterion,a.name,n(a.score,2)]),attentionHeads:[t('criterion'),t('sub'),t('average')+' / '+n(10)]};
  const reportLabels=Object.fromEntries(['contents','executiveSummary','executiveEdition','reportDate','reportPages','backContents','priorityScores','classification','noData','scoredSubs'].map(k=>[k,t(k)]));
+ if(onePage){
+  const local=(fa,en,zh)=>({fa,en,zh})[lang()];
+  const strengths=[];
+  for(const g of summary.strength)for(const sub of g.subs){
+   const score=R.pointDetails(model,g.id,[sub]).average;
+   if(Number.isFinite(score))strengths.push({criterion:tx(g.name),name:tx(sub),score});
+  }
+  strengths.sort((a,b)=>b.score-a.score);
+  executive.strengths=strengths.slice(0,3).map(a=>[a.criterion,a.name,n(a.score,2)]);
+  executive.attention=executive.attention.slice(0,3);
+  const tank=R.fuelSummary(journeys);
+  const metrics=roadMetrics({tank},true);
+  const reading=index=>markedText(metrics[index][1],metrics[index][2]);
+  executive.metrics=[
+   [t('completion'),meter.percent],
+   [local('پیمایش (کیلومتر)','Distance (km)','行驶里程（公里）'),reading(0)],
+   [local('مصرف برآوردی (لیتر در ۱۰۰ کیلومتر)','Est. fuel (L/100 km)','预估油耗（升/百公里）'),reading(3)]
+  ];
+  const pending=Math.max(0,model.total-model.answered);
+  const weak=summary.weakness.length>0;
+  Object.assign(reportLabels,{
+   scope:view.mode==='all'?t('pdf'):t(view.mode),out10:local('نمرهٔ زیرشاخص‌ها از ۱۰','Subcriteria scored out of 10','子指标满分 10 分'),distributionTitle:local('وضعیت زیرشاخص‌ها','Subcriterion results','子指标分布'),
+   positive:local('نقاط قوت برتر','Top strengths','主要优势'),
+   priorities:local('اولویت‌های پیگیری','Follow-up priorities','重点跟进事项'),
+   nextStep:local('اقدام پیشنهادی','Recommended action','建议措施'),
+   action:!model.entries.length?local('ابتدا نتایج آزمون‌ها ثبت شود.','Record test results before reviewing the vehicle.','请先记录测试结果。'):
+    weak?local('برای نقاط ضعف، مسئول اصلاح و زمان آزمون مجدد تعیین شود.','Assign corrective actions and schedule retests for the weak areas.','明确薄弱项整改责任人并安排复测。'):
+    pending?local('پیش از تصمیم نهایی، ارزیابی موارد باقی‌مانده تکمیل شود.','Complete the outstanding assessments before a final decision.','请先完成剩余评估，再作最终决定。'):
+    attention.length?local('برای موارد نیازمند بهبود، برنامهٔ اصلاح تدوین شود.','Prepare an improvement plan for the priorities listed above.','请针对上述重点项目制定改进计划。'):
+    local('نتایج برای تصمیم‌گیری نهایی بررسی شوند.','Review the results for a final decision.','请审核评估结果并作最终决定。'),
+   pending:pending?local(n(pending)+' پاسخ باقی مانده است',n(pending)+' outstanding responses','待答 '+n(pending)+' 项'):'',
+   empty:local('موردی در این گروه ثبت نشده است.','No items in this group.','此组暂无记录。')
+  });
+ }
  const chapterIcons={opinions:'feedback',executive:'award',summary:'summaryNav',points:'pointSummary',notes:'feedback',records:'dailyNotes',quality:'distribution',photos:'camera'};
  const chapterArt=Object.fromEntries([...(executive?['executive']:[]),...blocks.filter(b=>b.section).map(b=>b.section)].map(key=>{
   const {ink,wash}=Art.get(key==='opinions'?'feedback':key);
   return [key,{ink,wash,path:icons[chapterIcons[key]||key]}];
  }));
- const artKeys=new Set([...Object.keys(chapterArt),...R.criteria.map(r=>r.id),...fuelArt,'car3','award','focus','share','strength','review','weakness','dailyNotes']);
+ const artKeys=new Set(onePage?[]:[...Object.keys(chapterArt),...R.criteria.map(r=>r.id),...fuelArt,'car3','award','focus','share','strength','review','weakness','dailyNotes']);
  const artwork=Object.fromEntries([...artKeys].map(key=>[key,Art.svg(key==='opinions'?'feedback':key)]));
  const brand={fa:'خودروسازان بم',en:'Bam Automobile Company',zh:'巴姆汽车公司'}[lang()];
  const font={fa:'"B Nazanin","Assessment Latin",serif',en:'"B Nazanin","Assessment Latin",serif',zh:'"Assessment Latin","Microsoft YaHei","PingFang SC","Noto Sans CJK SC","Ma Shan Zheng",KaiTi,STKaiti,"Noto Sans CJK JP",sans-serif'}[lang()];
- return {executive,reportLabels,chapterArt,artwork,roads,specIcons:specIcons.map(k=>icons[k]),quoteIcon:icons.quote,lang:lang(),title:title(),font,rtl:lang()==='fa',brand,subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:dateDigits(s.date)||formatDate(new Date()),score:n(model.final,2),result:decisionLabel(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:meter.percent,specs:include('specs')?specs():[],bands:bands.map(([range,k])=>[t(range),decisionLabel(k),k]),pictures,blocks};
+ return {onePage,executive,reportLabels,chapterArt,artwork,roads:onePage?{}:roads,specIcons:specIcons.map(k=>icons[k]),quoteIcon:icons.quote,lang:lang(),title:title(),font,rtl:lang()==='fa',brand,subtitle:onePage?t('executiveSummary'):t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:dateDigits(s.date)||formatDate(new Date()),score:n(model.final,2),result:decisionLabel(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:meter.percent,specs:include('specs')?specs():[],bands:bands.map(([range,k])=>[t(range),decisionLabel(k),k]),pictures,blocks};
 }
 const coverKeys=new Set(['specs','vehiclePhoto']);
 function reportOptions(){
@@ -1621,15 +1655,13 @@ function reportOptions(){
  const base={opinions:local('آخرین نظر','Latest opinion','最新意见'),alignment:local('آمار تطبیق','Verdict totals','核对统计'),
   bed:t('bedFinal'),technical:t('opportunity'),compare:t('final'),fuel:t('consumption'),routes:t('totalDistance')};
  const presets=[
-  ['brief','award',local('مدیریتی','Executive','管理简报'),local('نتیجه، نظر آخر و مصرف','Result, latest opinion and fuel','结论、最新意见与油耗')],
   ['standard','performance',local('استاندارد','Standard','标准'),local('شاخص‌ها و نمودارهای اصلی','Key metrics and charts','关键指标与图表')],
   ['full','dailyNotes',local('کامل','Complete','完整'),local('تمام جزئیات و پیوست‌ها','All details and appendices','所有明细和附录')]
  ];
- const brief={executive:[],opinions:[],summary:['table'],points:['bandChart'],fuel:[],specs:[],vehiclePhoto:[]};
- const standard={...brief,overview:['performance','distribution','radar'],summary:options.summary,alignment:['claims'],
+ const standard={executive:[],opinions:[],specs:[],vehiclePhoto:[],overview:['performance','distribution','radar'],summary:options.summary,alignment:['claims'],
   equipment:['required'],bed:['alerts'],points:['bandChart',...bands],technical:['correction'],routes:['types','mileageChart'],fuel:['range','docFuel']};
- const profiles={brief,standard,full:null};
- const detailsLabel=local('جزئیات','Details','详情'),previewLabel=local('پیش‌نمایش گزارش','Report preview','报告预览');
+ const profiles={standard,full:null};
+ const previewLabel=local('پیش‌نمایش گزارش','Report preview','报告预览');
  const fields=cover=>choices.filter(([key])=>coverKeys.has(key)===cover).map(([key,label])=>
   `<div class="rds-card" data-chapter="${key}">
    <input type="checkbox" data-pdf-section aria-label="${esc(t(label))}" value="${key}" checked>
@@ -1647,6 +1679,10 @@ function reportOptions(){
  }).join('');
  const body=`<form id="rdReportForm" data-no-translate>
   <div class="rds-toolbar">
+   <div class="rds-choice">
+    <button type="button" data-profile="brief" aria-pressed="true">${local('مدیریتی','Executive','管理简报')}</button>
+    <button type="button" data-profile="custom" aria-pressed="false">${local('سفارشی','Custom','自定义')}</button>
+   </div>
    <div class="rds-presets">${presets.map(([k,image,title,hint])=>`<button type="button" data-profile="${k}" aria-pressed="${k==='full'}" title="${esc(hint)}">${art(image)}<strong>${title}</strong></button>`).join('')}</div>
    <div class="rd-pdf-language">
     <label for="rdReportLanguage">${t('reportLanguage')}</label>
@@ -1661,7 +1697,8 @@ function reportOptions(){
     <div class="rd-pdf-heading"><strong id="rdReportCover">${t('reportCover')}</strong></div>
     <div class="rds-grid" role="group" aria-labelledby="rdReportCover">${fields(true)}</div>
    </aside>
-   <div class="rds-settings" aria-label="${detailsLabel}">${panels}</div>
+   <div hidden data-panels>${panels}</div>
+
    <section class="rds-preview" aria-label="${previewLabel}">
     <div class="rds-preview-top"><strong data-page-title>${previewLabel}</strong><button type="button" data-expand aria-pressed="false" aria-label="${local('بزرگ‌نمایی صفحه','Enlarge page','放大页面')}">⛶</button></div>
     <div class="rds-sheet"><div data-page-image></div><div data-page-message aria-live="polite"></div></div>
@@ -1682,11 +1719,14 @@ function reportOptions(){
  const form=dialog.querySelector('form'),fieldsList=[...form.querySelectorAll('[data-pdf-section]')];
  const create=footer.querySelector('[data-pdf-create]'),status=footer.querySelector('[role=status]');
  const selected=()=>new Set(fieldsList.filter(field=>field.checked).map(field=>field.value));
+ let simple=true;
  const cards=fieldsList.map(field=>{
   const card=field.closest('[data-chapter]'),key=field.value;
   const pane=form.querySelector('#rds-'+key);
+  card.after(pane);
   return {key,field,pane,items:[...pane.querySelectorAll('[data-part]')],toggle:card.querySelector('button')};
  });
+ form.querySelector('[data-panels]').remove();
  const engine=window.BAMCO_REPORT_PDF;
  const active=()=>current(v)&&dialog.isConnected&&dialog.open&&document.body.dataset.view==='results';
  const total=form.querySelector('[data-page-total]'),position=form.querySelector('[data-page-position]');
@@ -1723,7 +1763,7 @@ function reportOptions(){
   const serial=++paintId,valid=()=>serial===paintId&&active()&&!v.pdf;
   page=Math.max(1,Math.min(number,layout.total));
   const chapter=layout.chapters.findLast(c=>c.page<=page);
-  titleNode.textContent=page===1?t('reportCover'):page===2?t('contents'):chapter?.title||previewLabel;
+  titleNode.textContent=source.onePage?t('executiveSummary'):page===1?t('reportCover'):page===2?t('contents'):chapter?.title||previewLabel;
   previous.disabled=page<=1;next.disabled=page>=layout.total;
   position.textContent=ratio(page,layout.total);
   image.replaceChildren();message.textContent=local('در حال ترسیم…','Rendering…','绘制中…');
@@ -1741,6 +1781,7 @@ function reportOptions(){
  function showFocused(){
   const target=ready?.layout.chapters.find(c=>c.id===focused.key);
   if(!ready)return;
+  if(simple){showPage(1);return}
   if(!target&&!coverKeys.has(focused.key)){showPage(2);return}
   const key=focused.part;
   const anchor=({leaders:'highlights',range:'fuelRange',table:'criteria'})[key]||key;
@@ -1752,9 +1793,14 @@ function reportOptions(){
    c.pane.hidden=c!==card;
    c.toggle.setAttribute('aria-expanded',String(c===card));
   }
-  form.querySelector('.rds-settings').scrollTop=0;
+
  }
- for(const card of cards)card.toggle.onclick=()=>{focusCard(card);showFocused()};
+ for(const card of cards)card.toggle.onclick=()=>{
+  const close=!card.pane.hidden;
+  focusCard(card);
+  if(close){card.pane.hidden=true;card.toggle.setAttribute('aria-expanded','false')}
+  showFocused();
+ };
  focusCard(focused);
  function invalidate(){
   clearTimeout(timer);ticket++;paintId++;ready=null;
@@ -1769,7 +1815,7 @@ function reportOptions(){
   timer=setTimeout(async()=>{
    if(!valid())return;
    try{
-    const source=await preparePDF(language.value,selected(),valid,readParts());
+    const source=await preparePDF(language.value,selected(),valid,readParts(),simple);
     if(!valid())return;
     const layout=await engine.paginate(source,valid);
     if(!valid())return;
@@ -1786,12 +1832,12 @@ function reportOptions(){
  const readParts=()=>Object.fromEntries(cards.filter(c=>c.field.checked&&c.items.length).map(c=>[
   c.key,new Set(c.items.filter(el=>el.checked).map(el=>el.dataset.part))
  ]));
- const profileButtons=[...form.querySelectorAll('[data-profile]')];
+ const profileButtons=[...form.querySelectorAll('.rds-presets [data-profile]')];
  const sync=(profile='')=>{
   const keys=selected(),count=[...keys].filter(key=>!coverKeys.has(key)).length;
-  create.disabled=!count;
+  create.disabled=!simple&&!count;
   status.classList.toggle('rds-valid',!!count);
-  status.textContent=count?local(n(count)+' بخش انتخاب شده',n(count)+' sections selected','已选择 '+n(count)+' 个章节'):t('selectOneChapter');
+  status.textContent=simple?local('یک صفحهٔ A4','One A4 page','一页 A4'):count?local(n(count)+' بخش انتخاب شده',n(count)+' sections selected','已选择 '+n(count)+' 个章节'):t('selectOneChapter');
   profileButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.profile===profile)));
   for(const {field,items,toggle,key} of cards)if(toggle){
    const fixed=base[key]?1:0;
@@ -1806,6 +1852,7 @@ function reportOptions(){
    for(const el of items)el.checked=profile==='full'||!!map?.[key]?.includes(el.dataset.part);
   }
   focusCard(cards.find(c=>c.field.checked)||cards[0]);
+  focused.pane.hidden=true;focused.toggle.setAttribute('aria-expanded','false');
   sync(profile);
  };
  for(const btn of profileButtons)btn.onclick=()=>apply(btn.dataset.profile);
@@ -1815,7 +1862,13 @@ function reportOptions(){
   const card=cards.find(c=>c.field===target||c.items.includes(target));
   if(target===language){schedule();return}
   if(!card)return;
-  if(card!==focused)focusCard(card);
+  if(card!==focused){
+   focusCard(card);
+   if(target===card.field){
+    card.pane.hidden=true;
+    card.toggle.setAttribute('aria-expanded','false');
+   }
+  }
   const {field,items,key}=card;
   card.part=target.checked?target.dataset.part:null;
   if(field===target)items.forEach(el=>el.checked=field.checked);
@@ -1833,7 +1886,16 @@ function reportOptions(){
   }
   sync();
  };
- sync('full');
+ const switchMode=brief=>{
+  simple=brief;
+  dialog.classList.toggle('rds-simple',simple);
+  for(const btn of form.querySelectorAll('.rds-choice button'))btn.setAttribute('aria-pressed',String((btn.dataset.profile==='brief')===simple));
+  form.classList.remove('rds-expanded');expand.setAttribute('aria-pressed','false');expand.textContent='⛶';
+  sync(profileButtons.find(btn=>btn.getAttribute('aria-pressed')==='true')?.dataset.profile);
+ };
+ form.querySelector('[data-profile=brief]').onclick=()=>switchMode(true);
+ form.querySelector('[data-profile=custom]').onclick=()=>switchMode(false);
+ apply('standard');switchMode(true);
  form.onsubmit=async event=>{
   event.preventDefault();
   if(!current(v)||create.disabled||v.pdf)return;
@@ -1847,7 +1909,7 @@ function reportOptions(){
   const btn=document.querySelector('[data-dashboard-pdf]');
   if(btn)btn.disabled=true;
   try{
-   const source=prepared||await preparePDF(locale,sections,active,readParts());
+   const source=prepared||await preparePDF(locale,sections,active,readParts(),simple);
    if(!active())return;
    const blob=await engine.create(source,active);
    if(active())api.exportFile(blob,source.subtitle+' - '+source.title.replace(/[\\/:*?"<>|]/g,'-').slice(0,60)+'.pdf','application/pdf');
@@ -1867,7 +1929,8 @@ function reportOptions(){
   }
  };
 }
-async function preparePDF(locale,sections,active,parts){
+async function preparePDF(locale,sections,active,parts,onePage=false){
+ if(onePage)sections=new Set(['executive']);
  const id=stateKey();
  await Promise.all([api.waitForImages(),window.BAMCO_CASES?.prepareReportLanguage?.(locale)]);
  if(!active())return;
@@ -1887,7 +1950,7 @@ async function preparePDF(locale,sections,active,parts){
  const stale=!!(sections.has('technical')&&review()?.report&&review().fingerprint!==fingerprint());
  // Build the export in isolation. No language event or dashboard update is triggered.
  const source=window.BAMCO_I18N.withLanguage(locale,()=>{
-  try{data();return pdfData({sections,opinions,stale,alignmentPrompt,parts})}
+  try{data();return pdfData({sections,opinions,stale,alignmentPrompt,parts,onePage})}
   finally{({model,journeys,notes}=previous)}
  });
  if(!source.executive&&!source.blocks.length)throw {reportMessage:'selectOneChapter'};

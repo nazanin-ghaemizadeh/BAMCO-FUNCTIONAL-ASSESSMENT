@@ -206,6 +206,7 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     const options={opinions:[entry,other],alignmentPrompt:prompt};
     const sections=['overview','opinions','alignment','equipment','summary','details','trends','points','notes','technical','compare','fuel','routes'];
     find('[data-dashboard-pdf]').click();
+    find('[data-profile=custom]').click();find('[data-profile=full]').click();
     const fields=[...qa.w.document.querySelectorAll('[data-pdf-section]')].filter(e=>e.checked).map(e=>e.value);
     assert.deepEqual(fields.slice(1,1+sections.length),sections);
     find('[data-pdf-cancel]').click();

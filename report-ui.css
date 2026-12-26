@@ -986,7 +986,7 @@ dialog.rd-report-options{width:min(960px,94vw);max-width:96vw;color:#224c41}
 @media(prefers-reduced-motion:reduce){.rd-review-download,.rd-review-download[aria-busy=true]{transition:none!important;animation:none!important}}
 
 /* PDF studio. The chapter list, options and page remain independently usable. */
-dialog.rd-dialog.rd-report-options[open]{width:min(1240px,96vw);height:min(910px,94dvh);max-height:94dvh;box-sizing:border-box}
+dialog.rd-dialog.rd-report-options[open]{width:min(1040px,96vw);height:min(910px,94dvh);max-height:94dvh;box-sizing:border-box}
 dialog.rd-report-options>header{padding:7px 18px}
 dialog.rd-report-options>header .rd-art{width:42px;height:40px}
 .rd-report-options .rd-dialog-body{flex:1;display:flex;padding:0;overflow:hidden}
@@ -1004,7 +1004,7 @@ dialog.rd-report-options>header .rd-art{width:42px;height:40px}
 .rd-report-options .rd-art{width:32px;height:31px;flex:none}
 .rd-report-options .rds-total{background:#164f47;color:white;font-size:17px;padding:5px 13px;border-radius:12px}
 .rd-report-options .rds-total strong{font-size:22px;line-height:1.4;min-width:2em;text-align:center;border-radius:8px;color:#164f47;background:#fff}
-.rd-report-options .rds-workspace{display:grid;grid-template-columns:minmax(245px,28fr) minmax(230px,29fr) minmax(0,43fr);flex:1;min-height:0}
+.rd-report-options .rds-workspace{display:grid;grid-template-columns:minmax(300px,38fr) minmax(0,62fr);flex:1;min-height:0}
 .rd-report-options .rds-workspace>*{min-width:0;min-height:0;position:static;width:auto;box-sizing:border-box;margin:0;padding:12px;overflow:auto;scrollbar-width:thin;scrollbar-color:#97c8bb transparent;overscroll-behavior:contain}
 .rd-report-options .rds-nav{background:white;border-inline-end:1px solid #deebe7}
 .rd-report-options .rd-pdf-heading{margin:0 0 7px;gap:6px}
@@ -1018,9 +1018,9 @@ dialog.rd-report-options>header .rd-art{width:42px;height:40px}
 .rd-report-options .rds-card strong{flex:1;overflow-wrap:anywhere}
 .rd-report-options .rds-card span{font-size:14px;color:#336d65;white-space:nowrap}
 .rd-report-options .rds-workspace input{appearance:auto;accent-color:#196f58;width:17px;height:17px;flex:none}
-.rd-report-options .rds-settings{padding:18px 14px}
+
 .rd-report-options .rds-parts[hidden]{display:none}
-.rd-report-options .rds-parts h3{display:flex;align-items:center;gap:8px;margin:0;font-size:19px;color:#164b44;line-height:1.5}
+.rd-report-options .rds-parts h3{display:none}
 .rd-report-options .rds-scope{margin:5px 0 14px;font-size:16px;color:#3f736a;min-height:1.5em}
 .rd-report-options .rds-parts b,.rd-report-options .rds-parts p{display:block;padding:10px 12px;border-radius:11px;background:#edf3fa;color:#315b7a;font-size:16px;margin:0 0 10px}
 .rd-report-options .rds-parts label{padding:10px;gap:9px;min-height:55px;cursor:pointer;background:white;font-size:17px;border-color:#dbe7e3;margin-bottom:8px}
@@ -1038,7 +1038,7 @@ dialog.rd-report-options>header .rd-art{width:42px;height:40px}
 .rd-report-options footer{padding:9px 18px}
 .rd-report-options footer [role=status].rds-valid{color:#216858;font-weight:bold}
 @media(max-width:930px){
- .rd-report-options .rds-workspace{grid-template-columns:235px 1fr 1.15fr}
+ .rd-report-options .rds-workspace{grid-template-columns:minmax(255px,40%) 1fr}
  .rd-report-options .rds-presets button{padding:5px;font-size:15px}
  .rd-report-options .rds-toolbar{padding:6px;gap:6px}
  .rd-report-options .rd-pdf-language label{font-size:15px}
@@ -1046,8 +1046,8 @@ dialog.rd-report-options>header .rd-art{width:42px;height:40px}
  .rd-report-options .rds-workspace>*{padding:7px}
 }
 @media(max-width:740px){
- .rd-report-options .rds-workspace{grid-template-columns:42% 58%;grid-template-rows:minmax(140px,1fr) minmax(145px,1.1fr);overflow:auto}
- .rd-report-options .rds-nav{grid-row:1/3}
+ .rd-report-options .rds-workspace{grid-template-columns:1fr;grid-template-rows:1fr 1fr;overflow:auto}
+
  .rd-report-options .rds-presets{width:100%}
  .rd-report-options .rds-presets button{flex:1;justify-content:center}
  .rd-report-options .rds-total{font-size:14px;gap:4px;padding:3px 6px}
@@ -1067,7 +1067,35 @@ dialog.rd-report-options>header .rd-art{width:42px;height:40px}
 .rd-report-options .rds-preview-top [data-expand]{font:22px/1 Arial;background:white;color:#18554d;border:1px solid #c2dcd4;padding:4px 7px;border-radius:8px}
 .rd-report-options .rds-preview-top strong{min-width:0}
 .rd-report-options .rds-expanded .rds-workspace{grid-template:100%/100%}
-.rd-report-options .rds-expanded :is(.rds-nav,.rds-settings){display:none}
+.rd-report-options .rds-expanded .rds-nav{display:none}
 .rd-report-options .rds-expanded .rds-sheet{overflow:auto;overscroll-behavior:contain}
 .rd-report-options .rds-expanded [data-page-image]{position:static;display:block}
 .rd-report-options .rds-expanded [data-page-image] canvas{width:min(900px,100%);height:auto;margin:auto;max-height:none}
+
+/* The one-page summary opens directly. Detailed exports are opt-in. */
+dialog.rd-dialog.rd-report-options.rds-simple[open]{width:min(740px,96vw)}
+.rd-report-options .rds-choice{display:flex;align-items:center;background:#eef4f2;border-radius:12px;padding:4px;gap:2px}
+.rd-report-options .rds-choice button{border:0;background:transparent;font:inherit;font-weight:bold;color:#315b56;padding:6px 16px;line-height:1.45;border-radius:9px;min-height:36px}
+.rd-report-options .rds-choice button[aria-pressed=true]{color:white;background:#185d50;box-shadow:0 2px 6px #164c4224}
+.rd-report-options.rds-simple :is(.rds-presets,.rds-total,.rds-nav,.rds-pages){display:none}
+.rd-report-options.rds-simple .rds-workspace{grid-template:100%/100%}
+.rd-report-options.rds-simple .rds-preview{grid-template-rows:minmax(0,1fr);position:relative;padding:14px;background:#eff4f3}
+.rd-report-options.rds-simple .rds-preview-top{position:absolute;inset-inline-end:12px;top:10px;z-index:2}
+.rd-report-options.rds-simple [data-page-title]{display:none}
+.rd-report-options .rds-parts{margin:0 0 8px;padding:0 10px 6px;border-inline-start:2px solid #b5d5ca}
+.rd-report-options .rds-parts label{font-size:16px;margin:0;border:none;background:transparent;min-height:36px;padding:5px 8px}
+.rd-report-options .rds-parts label:has(input:checked){background:transparent}
+.rd-report-options .rds-parts label:hover{background:#f1f7f5}
+.rd-report-options .rds-parts .rd-art{display:none}
+.rd-report-options .rds-parts b,.rd-report-options .rds-parts p,.rd-report-options .rds-scope{font-size:15px;margin:4px 0;padding:4px 8px}
+.rd-report-options .rds-card button::after{content:'';border:solid currentColor;border-width:0 1.5px 1.5px 0;width:6px;height:6px;margin:0 4px;transform:rotate(45deg);flex:none}
+.rd-report-options .rds-card button[aria-expanded=true]::after{transform:rotate(225deg)}
+@media(max-width:740px){
+ .rd-report-options .rds-choice button{padding:4px 9px;font-size:15px}
+ .rd-report-options .rds-presets{order:3}
+ .rd-report-options .rd-pdf-language label{display:none}
+ .rd-report-options .rd-pdf-language{justify-content:flex-end}
+ .rd-report-options .rds-toolbar{gap:4px}
+ .rd-report-options.rds-simple .rds-preview{padding:36px 8px 8px}
+ .rd-report-options.rds-simple .rds-preview-top{top:3px}
+}

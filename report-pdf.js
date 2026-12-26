@@ -9,7 +9,7 @@ function pdfBlob(pages,width,height,chapters,title){
  const catalog=reserve(),root=reserve(),outline=reserve(),info=reserve();
  const refs=pages.map(p=>({page:reserve(),image:reserve(),content:reserve(),links:(p.links||[]).map(reserve)}));
  const items=chapters.map(reserve),pw=595.28,ph=841.89;
- set(catalog,`/Type /Catalog /Pages ${root} 0 R /Outlines ${outline} 0 R /PageMode /UseOutlines /PageLayout /SinglePage`);
+ set(catalog,`/Type /Catalog /Pages ${root} 0 R /Outlines ${outline} 0 R /PageMode /${pages.length===1?'UseNone':'UseOutlines'} /PageLayout /SinglePage`);
  set(root,`/Type /Pages /Count ${pages.length} /Kids [${refs.map(r=>r.page+' 0 R').join(' ')}]`);
  set(info,`/Title ${hex(title)} /Author ${hex('BAMCO')} /Creator ${hex('BAMCO Vehicle Assessment')}`);
  set(outline,`/Type /Outlines /Count ${chapters.length}`+(items.length?` /First ${items[0]} 0 R /Last ${items.at(-1)} 0 R`:''));
@@ -80,7 +80,7 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
  // Decode each illustration once, including for long reports.
  const roadImages=new Map(),roadScenes=new Map();
  async function decodeSvg(key,svg,cache){
-  if(measure||!svg)return;
+  if(measure||d.onePage||!svg)return;
   const img=new Image(),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
   try{img.src=url;await img.decode();cache.set(key,img)}finally{URL.revokeObjectURL(url)}
  }
@@ -627,6 +627,85 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
    text(number(chapter.page),pos(A-31),y+(rowH-8)/2,18,teal,'center',true,55);
    links.push({page:chapter.page,rect:[M,y,A,rowH-8]});y+=rowH;
   }await finish();
+ }
+ // A self-contained decision sheet has no separate cover or table of contents.
+ if(d.onePage){
+  const chapter={id:'executive',index:1,title:L.executiveSummary,page:1};
+  if(measure)return {total:1,chapters:[chapter],anchors:{}};
+  offset=0;begin(true);
+  const e=d.executive;
+  const sized=(s,x,y,max,size,color=ink,bold=false,align=start)=>{
+   const value=String(s||'—').replace(/\s+/g,' ').trim();
+   font(size,bold);
+   while(size>15&&ctx.measureText(value).width>max)font(--size,bold);
+   text(value,x,y,size,color,align,bold,max);
+  };
+  rect(0,0,W,184,gradient());
+  text(d.brand,pos(0),39,19,'#b7dfd8',start,true,438);
+  text(d.date,pos(A),39,17,'#d7eae5',end,false,300);
+  sized(d.title,pos(0),95,A,36,'#ffffff',true);
+  sized([L.executiveSummary,L.scope].filter(Boolean).join('   ·   '),pos(0),146,A,21,'#e1f4ef');
+  rect(M,208,A,142,resultTint,16);
+  const cx=pos(83);
+  ctx.save();ctx.lineWidth=8;ctx.lineCap='round';
+  for(const [color,fraction] of [['#fff',1],[resultInk,Math.min(1,Math.max(0,(d.rawScore||0)/100))]]){
+   if(!fraction)continue;
+   ctx.beginPath();ctx.arc(cx,282,54,Math.PI*.75,Math.PI*(.75+1.5*fraction));ctx.strokeStyle=color;ctx.stroke();
+  }
+  ctx.restore();
+  text(d.score,cx,276,32,resultInk,'center',true,88);
+  text(d.out,cx,309,14,muted,'center',false,80);
+  sized(d.result,pos(172),257,A-202,31,resultInk,true);
+  sized([d.provisional,L.pending].filter(Boolean).join('   ·   ')||d.answered,pos(172),305,A-202,19,ink);
+  const w=(A-24)/3;
+  e.metrics.forEach(([key,value],i)=>{
+   const x=pos(i*(w+12),w);
+   rect(x,372,w,105,'#f1f6f7',12);
+   sized(value,x+w/2,406,w-22,28,navy,true,'center');
+   sized(key,x+w/2,449,w-14,17,muted,false,'center');
+  });
+  text(L.distributionTitle,pos(0),516,22,navy,start,true);
+  const groups=e.groups,total=groups.reduce((sum,g)=>sum+g.count,0);
+  let edge=0;
+  rect(M,544,A,12,pale,5);
+  for(const [i,g] of groups.entries()){
+   const span=total?A*g.count/total:0;
+   if(span)rect(pos(edge,span),544,span,12,g.color);
+   edge+=span;
+   const at=i*(w+12);
+   rect(pos(at,11),580,11,11,g.color,3);
+   sized(g.label+'  ·  '+number(g.count),pos(at+21),586,w-21,17,ink,true);
+  }
+  function findings(rows,title,top,fg,wash){
+   const width=(A-18)/2;
+   rect(pos(top,width),630,width,375,'#f7f9fa',14);
+   rect(pos(top,width),630,width,54,wash,13);
+   sized(title,pos(top+17),657,width-34,21,fg,true);
+   if(!rows.length)sized(L.empty,pos(top+17),734,width-34,17,muted);
+   rows.slice(0,3).forEach(([criterion,sub,score],i)=>{
+    const y=701+i*100;
+    if(i)rect(pos(top+16,width-32),y-10,width-32,1,line);
+    sized(criterion,pos(top+17),y+11,width-94,15,muted);
+    rect(pos(top+width-73,58),y-3,58,32,wash,9);
+    text(score,pos(top+width-44),y+13,18,fg,'center',true,49);
+    const lines=wrap(sub,width-34,18,true);
+    if(lines.length<=2)lines.forEach((s,j)=>text(s,pos(top+17),y+46+j*24,18,ink,start,true,width-34));
+    else{
+     const mid=Math.ceil(lines.length/2);
+     [lines.slice(0,mid),lines.slice(mid)].forEach((a,j)=>sized(a.join(' '),pos(top+17),y+46+j*24,width-34,17,ink,true));
+    }
+   });
+  }
+  findings(e.attention,L.priorities,0,'#974827','#fcebdc');
+  findings(e.strengths,L.positive,(A+18)/2,'#18634c','#dff2e9');
+  rect(M,1030,A,122,navy,14);
+  text(L.nextStep,pos(22),1061,18,'#ade0d4',start,true);
+  const lines=wrap(L.action,A-44,21,true);
+  lines.slice(0,2).forEach((s,i)=>text(s,pos(22),1098+i*26,21,'#fff',start,true,A-44));
+  sized(d.weight,pos(0),1186,A-310,16,muted);
+  text(L.out10,pos(A),1186,16,muted,end,false,295);
+  await finish();
+  return pdfBlob(pages,canvas.width,canvas.height,[chapter],d.subtitle+' - '+d.title);
  }
  if(page===1){offset=0;await cover(layout.total)}
  if(page===2){offset=1;chapters.push(...layout.chapters);await contents()}

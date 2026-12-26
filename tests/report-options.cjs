@@ -91,7 +91,11 @@ const until = async check=>{
   const open=()=>{
     click('[data-dashboard-pdf]');assert(get(dialog));
     assert(!get('[data-pdf-toggle]'));
-    assert(all('[data-pdf-section]').every(field=>field.checked),'Every new dialog starts with all available sections selected');
+    assert(get(dialog).classList.contains('rds-simple'));
+    assert.equal(get('[data-profile=brief]').getAttribute('aria-pressed'),'true');
+    click('[data-profile=custom]');
+    assert(!get(dialog).classList.contains('rds-simple'));
+    click('[data-profile=full]');
   };
   const choose=(lang,sections)=>{
     get(locale).value=lang;get(locale).dispatchEvent(new w.Event('change',{bubbles:true}));
@@ -199,14 +203,23 @@ const until = async check=>{
     assert.equal(report.blocks.find(b=>b.kind==='opinions').items[0].body.match(/^• /gm)?.length,2);
     assert(!translations.includes('4WD'));
   }
-  open();
-  click('[data-profile=brief]');
-  assert(!get('[data-pdf-section][value=records]').checked);
-  assert(get('[data-pdf-section][value=fuel]').checked);
-  const brief=await submit();
-  assert(brief.executive);
-  assert.deepEqual(chapters(brief),['fuel','opinions','points','summary']);
-  assert(!brief.blocks.some(b=>b.kind==='fuelRange'||b.band||b.svg));
+  let brief;
+  for(const lang of ['fa','en','zh']){
+    click('[data-dashboard-pdf]');
+    assert(get(dialog).classList.contains('rds-simple'));
+    const reads=requests.length;
+    get(locale).value=lang;get(locale).dispatchEvent(new w.Event('change',{bubbles:true}));
+    brief=await submit();
+    assert.equal(brief.onePage,true);
+    assert.equal(brief.blocks.length,0);
+    assert.equal(brief.executive.metrics.length,3);
+    assert(brief.executive.attention.length<=3&&brief.executive.strengths.length<=3);
+    assert.equal(requests.length,reads);
+    assert(brief.reportLabels.action);
+    assert.equal(brief.lang,lang);
+    const forbidden={fa:/\p{Script=Han}/u,zh:/\p{Script=Arabic}/u,en:/[\p{Script=Arabic}\p{Script=Han}]/u}[lang];
+    assert(!forbidden.test(JSON.stringify(brief)),lang);
+  }
   open();click('[data-profile=standard]');
   const standard=await submit();
   assert(chapters(standard).includes('overview'));

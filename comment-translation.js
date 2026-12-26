@@ -158,7 +158,7 @@ async function translateReport(source){
  pictures(source.pictures);
  const executive=source.executive;
  if(executive){
-  for(const field of ['metrics','attention'])for(const row of executive[field]||[])cells(row);
+  for(const field of ['metrics','attention','strengths'])for(const row of executive[field]||[])cells(row);
   cells(executive.attentionHeads);
   for(const group of executive.groups||[])localize(group,'label');
  }

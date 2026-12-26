@@ -116,6 +116,9 @@ const until = async check=>{
   const chapters=source=>Array.from(source.blocks.filter(b=>b.section),b=>b.section).sort();
   open();
   assert.equal(get(locale).value,'fa');
+  assert.equal(get('[data-rdx-lang=zh]').textContent,'简体中文');
+  assert(get('.rd-report-options header svg.rp-pdf'));
+  assert(!get('.rp-paper'));
   assert.deepEqual(all('[data-rdx-lang]').map(el=>el.dataset.rdxLang).sort(),['en','fa','zh']);
   for(const key of ['bed','opinions','alignment','notes','summary','details','trends','records'])
     assert(get('[data-pdf-section][value="'+key+'"]').checked,key);

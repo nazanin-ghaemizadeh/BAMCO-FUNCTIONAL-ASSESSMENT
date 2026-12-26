@@ -1648,7 +1648,7 @@ function reportOptions(){
    <div class="rp-options">
     <div class="rp-language" role="group" aria-label="${t('reportLanguage')}">
      <strong>${t('reportLanguage')}</strong>
-     <div>${[['fa','فارسی'],['en','English'],['zh','中文']].map(([value,label])=>`<button type="button" lang="${value}" data-rdx-lang="${value}" aria-pressed="${value===locale}">${label}</button>`).join('')}</div>
+     <div>${[['fa','فارسی'],['en','English'],['zh','简体中文']].map(([value,label])=>`<button type="button" lang="${value}" data-rdx-lang="${value}" aria-pressed="${value===locale}">${label}</button>`).join('')}</div>
      <input type="hidden" id="rdReportLanguage" value="${locale}">
     </div>
    </div>
@@ -1671,7 +1671,6 @@ function reportOptions(){
   <section class="rds-preview" aria-label="${previewLabel}">
    <div class="rds-preview-top">
     <strong data-page-title>${previewLabel}</strong>
-    <span class="rp-paper">A4</span>
     <button type="button" data-expand aria-pressed="false" title="${zoomTitle}" aria-label="${zoomTitle}">${glyph('expand')}</button>
    </div>
    <div class="rds-sheet"><div data-page-image></div><div data-page-message aria-live="polite"></div></div>
@@ -1685,7 +1684,13 @@ function reportOptions(){
  const dialog=popup(t('reportOptions'),body,'rd-report-options','summaryNav');
  dialog.dataset.noTranslate='';
  const header=dialog.querySelector('header');
- header.querySelector('.rd-art').outerHTML='<span class="rp-pdf" aria-hidden="true">PDF</span>';
+ header.querySelector('.rd-art').outerHTML=`<svg class="rp-pdf" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+  <path d="M12 2h13l10 10v22a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4Z" fill="#fff5f4" stroke="#e16a61" stroke-width="1.5"/>
+  <path d="M25 2v7a3 3 0 0 0 3 3h7" fill="#ffcdc7" stroke="#e16a61" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M13 9h6m-6 4h9" stroke="#eb9c94" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="2" y="17" width="31" height="17" rx="4" fill="#d6323f"/>
+  <path d="M8 29v-7h3a2 2 0 0 1 0 4H8m8-4v7h2a3.5 3.5 0 0 0 0-7Zm9 7v-7h4m-4 3.5h3" stroke="#fff" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+ </svg>`;
  const vehicle=document.createElement('bdi');
  vehicle.textContent=title();vehicle.title=title();header.querySelector('h2').after(vehicle);
  const footer=document.createElement('footer');

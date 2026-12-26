@@ -972,7 +972,7 @@ dialog.rd-dialog.rd-report-options[open]{
 dialog.rd-report-options>header{background:#fff;align-items:center;padding:9px 20px;gap:12px;border-bottom:1px solid var(--rp-rule)}
 dialog.rd-report-options>header h2{color:var(--rp-ink);display:flex;align-items:center;min-height:40px;margin:0;padding:0;line-height:1.35;font-size:21px}
 .rd-report-options>header bdi{display:block;max-width:43%;min-width:0;color:#56706e;font-size:15px;line-height:1.45;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rd-report-options .rp-pdf{font:700 13px/1 Arial;letter-spacing:.4px;display:grid;place-items:center;flex:none;width:39px;height:40px;background:#ffe9e6;color:#ae3934;border-radius:6px;clip-path:polygon(0 0,76% 0,100% 24%,100% 100%,0 100%)}
+dialog.rd-report-options>header svg.rp-pdf{display:block;flex:none;width:40px;height:40px;filter:drop-shadow(0 2px 2px #8e221b18)}
 .rd-report-options .rd-dialog-body{min-height:0;flex:1;display:flex;padding:0;overflow:hidden}
 .rd-report-options #rdReportForm{display:grid;grid-template-columns:clamp(315px,36%,385px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);flex:1;min-width:0;margin:0;padding:0}
 .rd-report-options .rp-icon{flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -987,6 +987,8 @@ dialog.rd-report-options>header h2{color:var(--rp-ink);display:flex;align-items:
 .rd-report-options .rp-language{margin:0}
 .rd-report-options .rp-language>strong{display:block;text-align:start;margin:0 0 8px;line-height:1.45}
 .rd-report-options .rp-language button{flex:1;border-color:#dbe4e2;color:#435d59}
+dialog.rd-report-options .rp-language button[data-rdx-lang="zh"]{font-family:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif!important;font-size:14px;font-weight:500;line-height:1.5;letter-spacing:.06em;direction:ltr;white-space:nowrap;padding-inline:4px}
+dialog.rd-report-options .rp-language button[data-rdx-lang="zh"][aria-pressed=true]{font-weight:600}
 .rd-report-options .rp-language [aria-pressed=true]{border-color:#36957f;color:#126856;background:var(--rp-soft);font-weight:bold;box-shadow:inset 0 0 0 .5px #36957f}
 .rd-report-options .rp-language button:hover,.rd-report-options .rds-card:hover,.rd-report-options .rds-parts label:hover{background:#edf7f3}
 .rd-report-options .rp-custom{padding:0 17px 12px;border-bottom:1px solid var(--rp-rule)}
@@ -1011,7 +1013,6 @@ dialog.rd-report-options>header h2{color:var(--rp-ink);display:flex;align-items:
 .rd-report-options .rds-preview{display:grid;min-height:0;min-width:0;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;padding:11px 20px 16px;background:radial-gradient(#d5dfe0 .8px,transparent 1px) 0 0/14px 14px,#edf2f4}
 .rd-report-options .rds-preview-top,.rd-report-options .rds-pages{display:flex;align-items:center;gap:10px;justify-content:center}
 .rd-report-options .rds-preview-top strong{flex:1;font-size:17px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;text-align:start}
-.rd-report-options .rp-paper{font:600 12px Arial;color:#52716f;border:1px solid #c6d8d6;padding:4px 7px;border-radius:6px;background:#ffffffa8}
 .rd-report-options .rds-preview button{min-height:32px;width:33px;padding:4px;background:#fff;border:1px solid #d5e0e0}
 .rd-report-options .rds-sheet{position:relative;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 6px 12px}
 .rd-report-options [data-page-image]{display:block;cursor:zoom-in}

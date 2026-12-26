@@ -123,6 +123,12 @@ const until = async check=>{
     const input=get('[data-section-search]');input.value=value;
     input.dispatchEvent(new w.Event('input',{bubbles:true}));
   };
+  assert(!get('.rds-nav :is(.rds-scope,h3,b,.rds-parts p,.rds-card span,.rp-group>strong)'));
+  assert(all('.rds-parts > *').every(el=>el.matches('label')&&el.querySelector('input[type=checkbox]')));
+  const specs=get('[data-pdf-section][value=specs]');
+  click('[data-chapter=specs] button');assert(!specs.checked);
+  click('[data-chapter=specs] button');assert(specs.checked);
+  assert(get('#rds-specs').hidden);
   filter('سوخت');
   assert(!get('[data-chapter=fuel]').hidden);
   assert(get('[data-chapter=summary]').hidden);

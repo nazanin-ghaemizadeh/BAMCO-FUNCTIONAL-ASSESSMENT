@@ -1588,7 +1588,7 @@ function reportOptions(){
  const bands=['weakness','review','strength'];
  const labels={
   axes:local('جدول وزن و امتیاز زیرشاخص‌ها','Subcriterion weights and scores','子指标权重与得分'),
-  all:local('همهٔ نظرها به‌جای آخرین نظر','All opinions instead of the latest','全部意见（默认仅最新一条）'),
+  all:local('همهٔ نظرها','All opinions','全部意见'),
   claims:local('بندهای نظر و نتیجهٔ تطبیق','Claims and verdicts','逐条核对结果'),
   evidence:local('شواهد و نمرات روزانه','Daily scores and evidence','每日得分与依据'),
   omitted:local('موارد جامانده','Omissions','遗漏项'),proposals:local('سؤال‌های پیشنهادی','Suggested questions','建议问题'),
@@ -1613,8 +1613,7 @@ function reportOptions(){
   compare:['radar','difference','criterionComparison','vehicles'],fuel:['range','docFuel','log'],
   routes:['types','routes','days','mileageChart'],quality:bands,records:[...bands,'unrated'],photos:[...bands,'unrated']
  };
- const base={opinions:local('آخرین نظر','Latest opinion','最新意见'),alignment:local('آمار تطبیق','Verdict totals','核对统计'),
-  bed:t('bedFinal'),technical:t('opportunity'),compare:t('final'),fuel:t('consumption'),routes:t('totalDistance')};
+ const base=new Set(['opinions','alignment','bed','technical','compare','fuel','routes']);
  const presets=[
   ['standard','performance',local('استاندارد','Standard','标准'),local('شاخص‌ها و نمودارهای اصلی','Key metrics and charts','关键指标与图表')],
   ['full','dailyNotes',local('کامل','Complete','完整'),local('تمام جزئیات و پیوست‌ها','All details and appendices','所有明细和附录')]
@@ -1626,17 +1625,13 @@ function reportOptions(){
  const fields=cover=>choices.filter(([key])=>coverKeys.has(key)===cover).map(([key,label])=>
   `<div class="rds-card" data-chapter="${key}">
    <input type="checkbox" data-pdf-section aria-label="${esc(t(label))}" value="${key}" checked>
-   <button type="button" aria-expanded="false" aria-controls="rds-${key}">${art(label)}<strong>${esc(t(label))}</strong><span></span></button>
+   <button type="button" aria-expanded="false" aria-controls="rds-${key}">${art(label)}<strong>${esc(t(label))}</strong></button>
   </div>`).join('');
  const panels=choices.map(([key,label])=>{
-  const parts=options[key]||[];
-  const sub=parts.map(k=>`<label><input type="checkbox" data-part="${k}" checked>${art(({chart:'trends',table:'summary',axes:'summary',log:'fuel',range:'car1',days:'dailyNotes',types:'routes',evidence:'details',subRadar:'radar',bandChart:'distribution',claims:'alignment',proposals:'dailyNotes',correction:'technical',present:'equipment',required:'review'})[k]||k)}<span>${esc(labels[k]||t(k))}</span></label>`).join('');
-  return `<section class="rds-parts" id="rds-${key}" hidden>
-    <h3>${art(label)}${esc(t(label))}</h3>
-    <div class="rds-scope"></div>
-    ${base[key]?`<b>${esc(local('همیشه در این بخش','Always included','始终包含'))} · ${esc(base[key])}</b>`:''}
-    ${sub||`<p>${local('این بخش به‌صورت یکپارچه در گزارش می‌آید.','This section is included as a whole.','此章节整体导出。')}</p>`}
-   </section>`;
+  const sub=(options[key]||[]).map(k=>
+   `<label><input type="checkbox" data-part="${k}" checked><span>${esc(labels[k]||t(k))}</span></label>`
+  ).join('');
+  return `<section class="rds-parts" id="rds-${key}" aria-label="${esc(t(label))}" hidden>${sub}</section>`;
  }).join('');
  const glyphs={
   search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',
@@ -1665,10 +1660,10 @@ function reportOptions(){
     <label class="rp-search">${glyph('search')}<input type="search" data-section-search autocomplete="off" placeholder="${searchLabel}" aria-label="${searchLabel}"></label>
    </div>
    <div class="rds-nav">
-    <div class="rp-group"><strong id="rdReportSections">${t('reportSections')}</strong>
-     <div role="group" aria-labelledby="rdReportSections">${fields(false)}</div></div>
-    <div class="rp-group"><strong id="rdReportCover">${t('reportCover')}</strong>
-     <div role="group" aria-labelledby="rdReportCover">${fields(true)}</div></div>
+    <div class="rp-group">
+     <div role="group" aria-label="${esc(t('reportSections'))}">${fields(false)}</div></div>
+    <div class="rp-group">
+     <div role="group" aria-label="${esc(t('reportCover'))}">${fields(true)}</div></div>
     <p data-no-match hidden>${local('بخشی پیدا نشد.','No matching sections.','没有匹配的章节。')}</p>
    </div>
    <div hidden data-panels>${panels}</div>
@@ -1705,6 +1700,11 @@ function reportOptions(){
   const card=field.closest('[data-chapter]'),key=field.value;
   const pane=form.querySelector('#rds-'+key);
   card.after(pane);
+  if(!pane.children.length){
+   const toggle=card.querySelector('button');
+   toggle.removeAttribute('aria-controls');
+   toggle.removeAttribute('aria-expanded');
+  }
   return {key,field,pane,items:[...pane.querySelectorAll('[data-part]')],toggle:card.querySelector('button')};
  });
  form.querySelector('[data-panels]').remove();
@@ -1742,16 +1742,6 @@ function reportOptions(){
   image.replaceChildren();message.textContent=note;
   previous.disabled=next.disabled=true;position.textContent='—';titleNode.textContent=previewLabel;
  }
- function pageInfo(){
-  const {chapters,total}=ready.layout;
-  for(const card of cards){
-   const chapter=chapters.find(c=>c.id===card.key);
-   const from=chapter?.page,to=chapter?(chapters[chapter.index]?.page||total+1)-1:null;
-   const scope=card.pane.querySelector('.rds-scope');
-   scope.textContent=chapter?local('صفحه','Pages','页')+' '+(from===to?n(from):n(from)+' – '+n(to)):
-    card.field.checked&&coverKeys.has(card.key)?t('reportCover'):local('در گزارش انتخاب نشده','Not selected','未选择');
-  }
- }
  async function showPage(number){
   if(!ready||!active()||v.pdf)return;
   const {source,layout}=ready;
@@ -1784,12 +1774,13 @@ function reportOptions(){
  function focusCard(card){
   focused=card;focused.part=null;
   for(const c of cards){
-   c.pane.hidden=c!==card;
-   c.toggle.setAttribute('aria-expanded',String(c===card));
+   c.pane.hidden=c!==card||!c.items.length;
+   if(c.items.length)c.toggle.setAttribute('aria-expanded',String(c===card));
   }
 
  }
  for(const card of cards)card.toggle.onclick=()=>{
+  if(!card.items.length){card.field.click();return}
   const close=!card.pane.hidden;
   focusCard(card);
   if(close){card.pane.hidden=true;card.toggle.setAttribute('aria-expanded','false')}
@@ -1804,7 +1795,6 @@ function reportOptions(){
  function schedule(){
   invalidate();
   const id=ticket,valid=()=>id===ticket&&active()&&!v.pdf;
-  for(const c of cards)c.pane.querySelector('.rds-scope').textContent='';
   if(create.disabled){total.textContent=n(0);clearPage(t('selectOneChapter'));return}
   total.textContent='…';clearPage(waiting);
   timer=setTimeout(async()=>{
@@ -1815,7 +1805,7 @@ function reportOptions(){
     const layout=await engine.paginate(source,valid);
     if(!valid())return;
     ready={source,layout};total.textContent=n(layout.total);
-    pageInfo();showFocused();
+    showFocused();
    }catch(error){
     if(valid()){
      total.textContent='—';
@@ -1832,7 +1822,7 @@ function reportOptions(){
  const index=cards.map(({toggle,pane,field})=>({
   card:field.closest('[data-chapter]'),toggle,pane,
   name:clean(toggle.querySelector('strong').textContent),
-  details:clean([...pane.querySelectorAll('label,b')].map(el=>el.textContent).join(' '))
+  details:clean([...pane.querySelectorAll('label')].map(el=>el.textContent).join(' '))
  }));
  function filterSections(){
   const q=clean(search.value);
@@ -1840,7 +1830,7 @@ function reportOptions(){
    const {card,pane,toggle,name,details}=entry;
    card.hidden=!!q&&!name.includes(q)&&!details.includes(q);
    const reveal=!card.hidden&&!!q&&details.includes(q);
-   pane.hidden=!reveal;toggle.setAttribute('aria-expanded',String(reveal));
+   pane.hidden=!reveal;if(pane.children.length)toggle.setAttribute('aria-expanded',String(reveal));
   }
   for(const group of nav.querySelectorAll('.rp-group'))group.hidden=!group.querySelector('[data-chapter]:not([hidden])');
   nav.querySelector('[data-no-match]').hidden=index.some(row=>!row.card.hidden);
@@ -1860,10 +1850,6 @@ function reportOptions(){
   status.classList.toggle('rds-valid',!!count);
   status.textContent=count?local(n(count)+' بخش انتخاب شده',n(count)+' sections selected','已选择 '+n(count)+' 个章节'):t('selectOneChapter');
   profileButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.profile===profile)));
-  for(const {field,items,toggle,key} of cards)if(toggle){
-   const fixed=base[key]?1:0;
-   toggle.querySelector('span').textContent=items.length&&field.checked?ratio(items.filter(i=>i.checked).length+fixed,items.length+fixed):'';
-  }
   schedule();
  };
  const apply=profile=>{
@@ -1874,7 +1860,7 @@ function reportOptions(){
    for(const el of items)el.checked=profile==='full'||!!map?.[key]?.includes(el.dataset.part);
   }
   focusCard(cards.find(c=>c.field.checked)||cards[0]);
-  focused.pane.hidden=true;focused.toggle.setAttribute('aria-expanded','false');
+  focused.pane.hidden=true;if(focused.items.length)focused.toggle.setAttribute('aria-expanded','false');
   sync(profile);
  };
  for(const btn of profileButtons)btn.onclick=()=>apply(btn.dataset.profile);
@@ -1888,14 +1874,14 @@ function reportOptions(){
    focusCard(card);
    if(target===card.field){
     card.pane.hidden=true;
-    card.toggle.setAttribute('aria-expanded','false');
+    if(card.items.length)card.toggle.setAttribute('aria-expanded','false');
    }
   }
   const {field,items,key}=card;
   card.part=target.checked?target.dataset.part:null;
   if(field===target)items.forEach(el=>el.checked=field.checked);
   else{
-   field.checked=!!base[key]||items.some(el=>el.checked);
+   field.checked=base.has(key)||items.some(el=>el.checked);
    if(key==='points'||key==='alignment'){
     const owners=key==='points'?bands:['claims','omitted'];
     const evidence=items.find(i=>i.dataset.part==='evidence');
@@ -1903,7 +1889,7 @@ function reportOptions(){
      if(target===evidence&&target.checked)items.filter(i=>owners.includes(i.dataset.part)).forEach(i=>i.checked=true);
      else evidence.checked=false;
     }
-    field.checked=!!base[key]||items.some(el=>el.checked);
+    field.checked=base.has(key)||items.some(el=>el.checked);
    }
   }
   sync();

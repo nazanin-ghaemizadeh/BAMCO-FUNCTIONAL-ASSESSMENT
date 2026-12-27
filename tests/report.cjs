@@ -127,6 +127,28 @@ const names=band=>Array.from(grouped[band].flatMap(row=>row.subs));
 assert.deepEqual(names('review').sort(),['Repeated','Review']);
 assert.deepEqual(names('strength'),['Strong']);assert.deepEqual(names('weakness'),['Weak']);
 assert(!JSON.stringify(grouped).includes('INSPECTION NOTE'));
+// The score partition matches the histogram even at decimal boundaries,
+// including a nameless child, zero-weight rows, and empty or invalid inputs.
+{
+ const values=[1,3,3.8,4,7,7.99,8,10,0,null,'',11,'۳'];
+ const tests=values.map((v,i)=>sample('bound-'+i,i===0?'':'Same name',v));
+ tests.push({...sample('elsewhere','Same name',3),cat:R.criteria[1].name});
+ const configForTest={config,missions:{'drive:1':{customTests:tests}}};
+ const fixture=R.build(configForTest,{mode:'drive'});
+ const raw=R.pointDistribution(fixture),averages=R.pointDistribution(fixture,'subcriteria');
+ assert.deepEqual(Array.from(raw.groups,g=>g.count),[2,3,5]);
+ assert.equal(averages.total,2);
+ assert.equal(raw.groups[2].rows.length,2);
+ assert.equal(raw.total,fixture.histogram.reduce((a,b)=>a+b,0));
+ assert.equal(raw.total,new Set(raw.groups.flatMap(g=>g.rows.flatMap(row=>row.items.flatMap(item=>item.entries.map(e=>e.recordKey))))).size);
+ for(let grade=1;grade<=10;grade++)for(const e of R.qualityEntries(fixture,grade))
+  assert.equal(w.BAMCO_REVIEW_CONTRACT.band(e.score),w.BAMCO_REVIEW_CONTRACT.band(grade));
+ configForTest.missions['results:general']={weights:{[R.criteria[1].id]:0}};
+ const restricted=R.build(configForTest,{mode:'drive'});
+ assert.equal(R.pointDistribution(restricted).total,9);
+ assert.equal(R.pointDistribution(restricted,'subcriteria').total,1);
+ assert.equal(R.pointDistribution(R.build({})).total,0);
+}
 const twoDays=structuredClone(extremes);
 twoDays.records[`drive:${day2}:${drive.id}`].score=9;
 const repeated=R.build(twoDays,{mode:'drive'});
@@ -268,18 +290,30 @@ assert.equal(d.querySelectorAll('.report-criterion').length,detailRows.length);
 assert(!/سوابق تغییرات|PRIVATE CHANGE/.test(d.querySelector('.report-content').textContent));
 click('[data-report-tab="pointSummary"]');assert.equal(d.querySelectorAll('[data-point-band]').length,3);
 assert(!d.querySelector('[data-point-band]').textContent.includes('KEEP USER TEXT'));
-const shownSubs=[...d.querySelectorAll('.rd-bands li')].map(li=>li.closest('article').querySelector('b').textContent+'|'+li.textContent);
+const bandCount=()=>Array.from(d.querySelectorAll('.rd-band-chart div>b'),e=>R.num(e.textContent));
+assert.deepEqual(bandCount(),[4,3,0]);
+assert(d.querySelector('[data-point-basis=scores][aria-pressed=true]'));
+assert(!d.querySelector('.rd-low'));
+click('[data-point-basis=subcriteria]');
+const uniqueSubs=[...d.querySelectorAll('.rd-bands li')].map(li=>li.closest('article').querySelector('b button span').textContent+'|'+li.querySelector('button span').textContent);
+assert.equal(new Set(uniqueSubs).size,uniqueSubs.length);
+assert.equal(bandCount().reduce((a,b)=>a+b,0),uniqueSubs.length);
+assert.deepEqual(Array.from(w.BAMCO_DASHBOARD.pdfData({sections:new Set(['points'])}).blocks.find(b=>b.kind==='bandChart').groups,g=>g.count),bandCount());
+click('[data-point-basis=scores]');
+const shownSubs=[...d.querySelectorAll('.rd-bands li')].map(li=>li.closest('[data-point-band]').dataset.pointBand+'|'+li.closest('article').querySelector('b button span').textContent+'|'+li.querySelector('button span').textContent);
 assert(shownSubs.length>0);assert.equal(new Set(shownSubs).size,shownSubs.length);
 for(const excluded of ['KEEP USER TEXT','FORM NOTE','INSPECTION NOTE','USER ADDED'])assert(!d.querySelector('.rd-bands').textContent.includes(excluded));
 // All visible group and subcriterion buttons open their own recorded test evidence.
 const groupLinks=[...d.querySelectorAll('[data-point-group]')];
 for(const link of groupLinks){
  link.click();const modal=d.querySelector('.rd-point-dialog[open]');assert(modal);
- assert.equal(modal.getAttribute('aria-label'),link.textContent);
+ assert.equal(modal.getAttribute('aria-label'),link.querySelector('span').textContent);
+ assert.equal(modal.querySelectorAll('.rd-point-record').length,R.num(link.querySelector('bdi').textContent));
+ for(const item of modal.querySelectorAll('.rd-point-score'))assert(item.classList.contains(link.closest('[data-point-band]').dataset.pointBand));
  assert(modal.querySelector('.rd-point-record h3'));assert(modal.querySelector('.rd-point-score'));
  assert(!modal.textContent.includes('ARCHIVED MANAGER'));modal.remove();
 }
-const subLink=groupLinks.find(link=>link.closest('li')&&link.textContent===drive.sub);
+const subLink=groupLinks.find(link=>link.closest('li')&&link.closest('[data-point-band=strength]')&&link.querySelector('span').textContent===drive.sub);
 assert(subLink);subLink.click();assert(d.querySelector('.rd-point-dialog').textContent.includes('KEEP USER TEXT'));d.querySelector('.rd-point-dialog').remove();
 click('[data-report-tab="feedback"]');
 const dailyNotes=()=>d.querySelector('.dailyNotes').textContent,testNotes=()=>d.querySelector('.testNotes').textContent;
@@ -337,7 +371,7 @@ firstDay.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
 assert(d.querySelector('.rd-dialog[open] dl').textContent.includes('پیمایش ثبت‌شده'));
 d.querySelector('.rd-dialog[open]').remove();
 const exported=w.BAMCO_DASHBOARD.reportSheets();assert.equal(exported.find(s=>s.name==='Drive routes').rows.slice(1).reduce((sum,row)=>sum+(Number(row[3])||0),0),300,'Excel route totals include draft values instead of stale cached mileage');assert(exported.some(s=>s.name==='Drive routes'));assert(exported.find(s=>s.name==='Test records').rows.length===8);assert(api.buildExcelReport(exported).size>10000);
-w.Blob=Blob;const Excel=require('exceljs'),workbookBlob=await w.BAMCO_REPORT_EXPORT.build(Excel,JSON.parse(JSON.stringify(exported)),[],{rtl:true}),roundtrip=new Excel.Workbook();await roundtrip.xlsx.load(await workbookBlob.arrayBuffer());assert.equal(roundtrip.getWorksheet('Point groups').columnCount,3);
+w.Blob=Blob;const Excel=require('exceljs'),workbookBlob=await w.BAMCO_REPORT_EXPORT.build(Excel,JSON.parse(JSON.stringify(exported)),[],{rtl:true}),roundtrip=new Excel.Workbook();await roundtrip.xlsx.load(await workbookBlob.arrayBuffer());assert.equal(roundtrip.getWorksheet('Point groups').columnCount,5);
 assert.equal(roundtrip.getWorksheet('Point groups').rowCount,shownSubs.length+1);
 assert(!roundtrip.getWorksheet('Comments'));
 assert(JSON.stringify(roundtrip.getWorksheet('Daily notes').getSheetValues()).includes('INSPECTION NOTE'));
@@ -372,8 +406,8 @@ const chapters=Array.from(pdf.blocks).filter(b=>b.section).map(b=>b.section);
 assert.deepEqual(chapters,['overview','equipment','summary','details','trends','points','notes','technical','compare','fuel','routes','quality','records']);
 assert(!pdf.reportLabels.executiveSummary&&!pdf.executive);
 assert.equal(pdf.reportLabels.contents,'فهرست گزارش');
-const expectedGroups=R.pointSummary(w.BAMCO_DASHBOARD.model());
-assert.deepEqual(Array.from(pdf.blocks.find(b=>b.kind==='bandChart').groups,g=>g.count),Object.values(expectedGroups).map(rows=>rows.reduce((n,g)=>n+g.subs.length,0)));
+const expectedGroups=w.BAMCO_DASHBOARD.model().pointBands;
+assert.deepEqual(Array.from(pdf.blocks.find(b=>b.kind==='bandChart').groups,g=>g.count),Object.values(expectedGroups).map(entries=>entries.length));
 assert(pdf.blocks.find(b=>b.kind==='analysis').heads.length===6);
 assert(!pdf.blocks.some(b=>b.section==='prompt'));
 assert.deepEqual(Object.keys(pdf.roads).sort(),['hot','mountain','offroad','rural','urban']);

@@ -36,8 +36,34 @@ const ExcelJS = require('exceljs');
     const bytes=Buffer.from(await book.xlsx.writeBuffer());
     const loaded=new ExcelJS.Workbook();
     await loaded.xlsx.load(bytes);
-    const [main,subs,questions,occurrences]=loaded.worksheets;
-    if(language==='en')assert.deepEqual(loaded.worksheets.map(s=>s.name),['Summary','Subcriteria','Questions','Occurrences']);
+    const [main,subs,questions,occurrences,findings]=loaded.worksheets;
+    if(language==='en')assert.deepEqual(loaded.worksheets.map(s=>s.name),['Summary','Subcriteria','Questions','Occurrences','Assessment findings']);
+    const bands=['strength','review','weakness'];
+    const raw=R.pointDistribution(model,'scores'),means=R.pointDistribution(model,'subcriteria');
+    assert.equal(raw.total,model.histogram.reduce((a,b)=>a+b,0));
+    assert.equal(Boolean(findings.views[0].rightToLeft),language==='fa');
+    assert.equal(findings.views[0].ySplit,7);
+    assert.equal(findings.getColumn(7).hidden,true);
+    assert.equal(occurrences.getColumn(16).hidden,true);
+    bands.forEach((key,i)=>{
+      const expected=raw.groups.find(g=>g.key===key).count;
+      const grouped=means.groups.find(g=>g.key===key).count;
+      const summary=findings.getRow(2+i);
+      near(val(summary.getCell(3)),expected);
+      near(val(summary.getCell(4)),raw.total?expected/raw.total:0);
+      near(val(summary.getCell(5)),grouped);
+      near(val(summary.getCell(6)),means.total?grouped/means.total:0);
+      let n=0,m=0;
+      for(let r=8;r<=findings.rowCount;r++){
+        const row=findings.getRow(r);
+        assert(row.getCell(3+i).formula.includes('COUNTIFS'));
+        n+=val(row.getCell(3+i));
+        if(w.BAMCO_REVIEW_CONTRACT.band(val(row.getCell(6)))===key)m++;
+      }
+      near(n,expected);near(m,grouped);
+    });
+    near(val(findings.getCell('C5')),raw.total);
+    near(val(findings.getCell('E5')),means.total);
     for(const sheet of loaded.worksheets){
       assert(sheet.getRow(1).actualCellCount>1,'Expected column headers in '+sheet.name);
       sheet.eachRow(row=>row.eachCell(cell=>{
@@ -99,7 +125,7 @@ const ExcelJS = require('exceljs');
         near(val(exported.getCell('K')),0);
       }
     }
-    return {main,subs,questions,occurrences};
+    return {main,subs,questions,occurrences,findings};
   }
 
   // A has two driving days and three durability scores. The last checkpoint
@@ -117,7 +143,9 @@ const ExcelJS = require('exceljs');
   // Subcriteria means (6+2)/2 and 10 give 5.5. C2 is unrated, C3 has
   // zero weight. C1 and C11 contribute 80*.25 and 55*.75 respectively.
   const mixed=R.build(snapshot);
-  const {main,subs,questions,occurrences}=await audit(mixed,61.25);
+  const {main,subs,questions,occurrences,findings}=await audit(mixed,61.25);
+  assert.deepEqual([2,3,4].map(r=>val(findings.getCell('C'+r))),[5,1,2]);
+  assert.deepEqual([2,3,4].map(r=>val(findings.getCell('E'+r))),[2,1,0]);
   await audit(mixed,61.25,'fa');
   const row=find(questions,'A'),unrated=find(questions,'D');
   near(val(row.getCell('E')),6);
@@ -212,6 +240,16 @@ const ExcelJS = require('exceljs');
   assert.equal(single.columnCount,6+1+8);
   assert.equal(single.rowCount,2);
   near(val(find(single,'Long').getCell('G')),9);
+  // Unassigned questions contribute their raw scores without manufacturing
+  // additional named subcriteria in the alternate view.
+  bank.splice(0,bank.length,{...question('M1'),sub:''},{...question('M2'),sub:''});
+  const missing=(await audit(R.build({records:{
+    'supplementary:general:M1':{score:3},'supplementary:general:M2':{score:9}
+  }}),60)).findings;
+  assert.equal(missing.rowCount,8);
+  near(val(missing.getCell('C5')),2);near(val(missing.getCell('E5')),0);
+  near(val(missing.getCell('C8')),1);near(val(missing.getCell('E8')),1);
+  blank(val(missing.getCell('F8')));
   w.close();
   console.log('PASS dashboard Excel: real XLSX, repeated scores, active and fallback weights, blank slots, phase precedence, exclusions and wide columns.');
 })().catch(err=>{console.error(err);process.exit(1)});

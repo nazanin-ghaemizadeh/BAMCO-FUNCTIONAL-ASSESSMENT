@@ -35,6 +35,8 @@ async function openCase() {
     runScripts:'outside-only',pretendToBeVisual:true,virtualConsole}).window;
   const d=w.document,get=s=>d.querySelector(s),click=s=>{assert(get(s),s);get(s).click()};
   w.structuredClone=structuredClone;
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+  w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
   w.scrollTo=w.HTMLElement.prototype.scrollIntoView=()=>{};
   w.fetch=async()=>({ok:true,json:async()=>JSON.parse(read('release.json'))});
   w.BroadcastChannel=class extends w.EventTarget {
@@ -218,16 +220,29 @@ async function openCase() {
 
     // A score of 3 remains visible even when the subcriterion averages 6.
     click('[data-report-tab=pointSummary]');
-    const low='[data-point-band=weakness] [data-low-score]';
-    assert(get(low));
+    const low='[data-point-band=weakness] li [data-point-group]';
+    const distribution=()=>Array.from(d.querySelectorAll('.rd-band-chart div>b'),e=>w.BAMCO_REPORT.num(e.textContent));
+    assert.deepEqual(distribution(),[0,0,1]);
+    click(low);
+    const dialog='.rd-point-dialog[open]';
+    assert(get(dialog+' .rd-point-score.weakness').textContent.includes('۲'));
     row.snapshot.missions['drive:1'].customTests.push({...test(row.snapshot),id:'custom-other',name:'Other',score:9});
     update(3);focus();
-    await until(()=>get(low+' bdi')?.textContent==='۳');
+    await until(()=>get(dialog+' .rd-point-score.weakness')?.textContent.includes('۳'));
+    assert.equal(d.querySelectorAll(dialog+' .rd-point-record').length,1);
+    assert.deepEqual(distribution(),[1,0,1]);
     assert.equal(d.querySelectorAll(low).length,1);
-    assert(get('[data-point-band=review]').textContent.includes('ترمز'));
-    assert(!get('[data-point-band=weakness] [data-point-group]'));
+    assert(get('[data-point-band=strength]').textContent.includes('ترمز'));
+    assert(get('[data-point-band=weakness]').textContent.includes('ترمز'));
     update(4);focus();
     await until(()=>!get(low)&&board.model().entries.some(e=>e.score===4));
+    assert(!get(dialog),'A stale group must close when its last score changes band');
+    assert.deepEqual(distribution(),[1,1,0]);
+    click('[data-point-basis=subcriteria]');
+    assert.deepEqual(distribution(),[0,1,0]);
+    assert(get('[data-point-band=review]').textContent.includes('ترمز'));
+    click('[data-point-basis=scores]');
+    assert.deepEqual(distribution(),[1,1,0]);
     row.snapshot.missions['drive:1'].customTests.pop();
     click('[data-report-tab=summaryNav]');
     const opensBeforeDraft=calls.opens;

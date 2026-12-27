@@ -339,7 +339,7 @@ function reset(){
  if(analysisSession?.generation!==generation||analysisSession.caseId!==caseKey)
   analysisSession={generation,caseId:caseKey,alignment:new Map()};
  if(!analysisSession.alignment.has(mode))analysisSession.alignment.set(mode,{});
- view={analysis:analysisSession,session:api.editSession(),mode,tab:'overview',detail:'',filters:resetFilters(),selected:[],caseList:null,comparisons:[],compareStatus:'',radarMode:'overlap',aiStatus:'',saveStatus:'',prompts:{},promptErrors:{}};
+ view={analysis:analysisSession,session:api.editSession(),mode,tab:'overview',pointBasis:'scores',detail:'',filters:resetFilters(),selected:[],caseList:null,comparisons:[],compareStatus:'',radarMode:'overlap',aiStatus:'',saveStatus:'',prompts:{},promptErrors:{}};
 }
 const current=v=>!!v&&v===view&&stateKey()===caseKey&&api.editSession()===v.session&&sameCase(v.analysis);
 function sameCase(session){
@@ -418,6 +418,7 @@ function render(){
   bed:bedPanel,equipment:()=>card(t('equipment'),window.BAMCO_EQUIPMENT.dashboard()),summaryNav:()=>card(t('summary'),summaryTable(model)),details:()=>details()+evidence(),trends:trendView,pointSummary:pointsView,feedback:feedbackView,technical,compare:comparison,fuel:()=>roadView(true),routes:()=>roadView(false)};
  host.innerHTML=`<div class="rd-layout"><nav class="report-tabs" aria-label="${t('title')}">${nav}</nav><div class="report-content${view.tab==='feedback'?' rd-feedback':''}"><div class="rd-status" role="status">${esc(view.saveStatus||view.error||'')}${view.retry?button(t('retry'),'data-retry-save'):''}</div>${pages[view.tab]()}</div></div>`;
  host.querySelector('.report-tabs').scrollLeft=previousScroll;
+ refreshPointDialog();
  if(columnScroll&&view.tab==='overview')columns().scrollLeft=columnScroll;
  const opinions=host.querySelector('[data-expert-opinions]');
  if(opinions)window.BAMCO_EXPERT_OPINIONS.load(opinions);
@@ -543,10 +544,14 @@ function evidence(){
  for(const e of model.observations)if((!view.detail||R.categoryId(e.test)===view.detail)&&safeImage(e.photo))list.push([e.photo,testName(e.test)+' · '+period(e)]);
  return list.length?card(t('photos'),'<div class="rd-photos">'+list.map(([src,label])=>`<figure><button data-evidence type="button"><img loading="lazy" src="${src}" alt="${esc(label)}"></button><figcaption>${esc(label)}</figcaption></figure>`).join('')+'</div>','camera'):'';
 }
-function bandCounts(summary){
+function bandCounts(distribution){
  const palette={strength:['#218361','pass'],review:['#d69931','conditional'],weakness:['#c44c62','reject']};
- return Object.entries(summary).map(([key,rows])=>({key,label:t(key+'Band'),count:rows.reduce((sum,g)=>sum+g.subs.length,0),color:palette[key][0],path:icons[palette[key][1]]}));
+ return distribution.groups.map(({key,count})=>({key,label:t(key+'Band'),count,color:palette[key][0],path:icons[palette[key][1]]}));
 }
+const pointRange=key=>t(key==='strength'?'strengthRange':key==='review'?'reviewInterval':'weaknessInterval');
+const pointLabel=()=>t(view.pointBasis==='scores'?'scoreTotals':'scoredSubs');
+const pointUnit=count=>view.pointBasis==='scores'?(lang()==='en'&&count===1?'Score':t('scoreUnit')):(lang()==='en'&&count!==1?'Subcriteria':t('sub'));
+const subName=name=>name?tx(name):t('missingSub');
 function bandChart(groups){
  const total=groups.reduce((a,g)=>a+g.count,0);
  if(!total)return '';
@@ -555,34 +560,32 @@ function bandChart(groups){
   const value=100*g.count/total,from=offset;offset+=value;
   return value?`<circle cx="70" cy="70" r="58" fill="none" stroke="${g.color}" stroke-width="15" pathLength="100" stroke-dasharray="${value} 100" stroke-dashoffset="-${from}"/>`:'';
  }).join('');
- const rows=groups.map(g=>`<div style="--band:${g.color};--coverage:${100*g.count/total}%"><i style="background:${g.color}"></i>${g.label}<b>${n(g.count)}</b><bdi dir="ltr">${n(100*g.count/total,1)}${pct()}</bdi></div>`).join('');
- return `<div class="rd-band-chart"><div class="rd-ring"><svg aria-hidden="true" viewBox="0 0 140 140">${arcs}</svg><strong>${n(total)}</strong></div><div><h3>${t('scoredSubs')}</h3>${rows}</div></div>`;
-}
-const lowScoreTitle=()=>({fa:'نمرات ثبت‌شدهٔ ۱ تا ۳',en:'Individual scores 1–3',zh:'单项低分（1–3 分）'})[lang()];
-function lowScoreList(){
- const entries=model.pointBands.weakness;
- if(!entries.length)return '';
- const title=lowScoreTitle();
- const rows=entries.map((e,i)=>{
-  const context=[t(e.tab),period(e),e.quarter?n(e.quarter*25)+pct():''].filter(Boolean).join(' · ');
-  return `<button type="button" data-low-score="${i}" aria-haspopup="dialog"><span>${esc(testName(e.test))}<small>${esc(context)}</small></span><bdi>${n(e.score)}</bdi></button>`;
- }).join('');
- return `<article class="rd-low"><b>${title} · ${n(entries.length)}</b><div>${rows}</div></article>`;
+ const rows=groups.map(g=>`<div style="--band:${g.color};--coverage:${100*g.count/total}%"><i style="background:${g.color}"></i><span>${g.label} <small>${pointRange(g.key)}</small></span><b>${n(g.count)}</b><bdi dir="ltr">${n(100*g.count/total,1)}${pct()}</bdi></div>`).join('');
+ return `<div class="rd-band-chart"><div class="rd-ring"><svg aria-hidden="true" viewBox="0 0 140 140">${arcs}</svg><strong>${n(total)}</strong></div><div><h3>${pointLabel()}</h3>${rows}</div></div>`;
 }
 function pointsView(){
  view.pointGroups=[];
- const link=(r,subs,label)=>{const index=view.pointGroups.push({criterion:r.id,subs,label})-1;return button(label,'data-point-group="'+index+'" aria-haspopup="dialog"','rd-point-link')};
- const summary=R.pointSummary(model);
- const sections=Object.entries(summary).map(([k,rows])=>{
-  const count=rows.reduce((sum,r)=>sum+r.subs.length,0);
-  const items=rows.map(r=>`<article><b>${art(r.id)}${link(r,r.subs,tx(r.name))}</b>
-    <ul>${r.subs.map(sub=>'<li>'+link(r,[sub],tx(sub))+'</li>').join('')}</ul></article>`).join('');
-  return `<section class="${k}" data-point-band="${k}">
-   <h3>${art(k)}${t(k+'Band')}<span>${n(count)} ${lang()==='en'&&count!==1?'Subcriteria':t('sub')}</span></h3>
-   ${k==='weakness'?lowScoreList():''}
-   ${items||(k==='weakness'&&model.pointBands.weakness.length?'':empty('none'))}</section>`;
+ const distribution=R.pointDistribution(model,view.pointBasis),scores=distribution.basis==='scores';
+ const choices=[['scores','pointScores'],['subcriteria','pointMeans']].map(([value,label])=>
+  button(t(label),'data-point-basis="'+value+'" aria-pressed="'+(value===distribution.basis)+'"','rd-basis-choice')).join('');
+ const controls=`<div class="rd-basis"><div role="group" aria-label="${esc(t('pointBasis'))}">${choices}</div><small>${t(scores?'countNote':'meanNote')}</small></div>`;
+ const sections=distribution.groups.map(({key,rows,count})=>{
+  function link(row,item){
+   const label=item?subName(item.name):tx(row.name);
+   const id=JSON.stringify([distribution.basis,key,row.id,item?.name??null]);
+   const items=item?[item]:row.items,entries=items.flatMap(i=>i.entries);
+   const index=view.pointGroups.push({id,label,band:key,entries,average:item?.average})-1;
+   const badge=scores||!item?n(item?.count??row.count):n(item.average,2);
+   const hint=scores?t('scoreCount'):item?t('average'):t('scoredSubs');
+   return `<button type="button" class="rd-point-link" data-point-group="${index}" aria-haspopup="dialog"><span>${esc(label)}</span><bdi aria-label="${esc(hint)} ${badge}">${badge}</bdi></button>`;
+  }
+  const items=rows.map(row=>`<article><b>${art(row.id)}${link(row)}</b>
+    <ul>${row.items.map(item=>'<li>'+link(row,item)+'</li>').join('')}</ul></article>`).join('');
+  return `<section class="${key}" data-point-band="${key}">
+   <h3>${art(key)}${t(key+'Band')}<span>${n(count)} ${pointUnit(count)}</span></h3>
+   ${items||empty('none')}</section>`;
  });
- return card(t('pointSummary'),bandChart(bandCounts(summary))+'<div class="rd-bands">'+sections.join('')+'</div>');
+ return card(t('pointSummary'),controls+bandChart(bandCounts(distribution))+'<div class="rd-bands">'+sections.join('')+'</div>');
 }
 
 function matches(e,f){
@@ -624,7 +627,7 @@ function lineSvg(entries,offset=0){
    <polyline points="${line}" fill="none" stroke="#287c66" stroke-width="3" stroke-linejoin="round"/>`;
  }
  entries.forEach((e,i)=>{
-  const label=period(e)||t(e.tab),color=Charts.gradeColors[Math.round(e.score)-1];
+  const label=period(e)||t(e.tab),color=Charts.gradeColors[R.qualityGrade(e.score)-1];
   svg+=`<g role="button" class="rd-dot" tabindex="0" data-point="${offset+i}" aria-label="${esc(label+' · '+n(e.score))}" transform="translate(${x(i)} ${y(e.score)})"><circle r="10" opacity=".16" fill="${color}"/><circle r="6" fill="${color}" stroke="white" stroke-width="2"/><text y="-12" font-weight="bold">${n(e.score)}</text><circle r="15" fill="transparent"/></g><text direction="${lang()==='fa'?'rtl':'ltr'}" x="${x(i)}" y="191">${esc(label)}</text>`;
   if(e.quarter)svg+=`<text x="${x(i)}" y="208">${n(25*e.quarter)+pct()}</text>`;
  });
@@ -743,8 +746,31 @@ function observationCards(entries){
    ${safeImage(e.photo)?'<img loading="lazy" src="'+e.photo+'" alt="'+esc(testName(e.test))+'">':''}</article>`;
  }).join('');
 }
+function pointEvidence(group){
+ const average=Number.isFinite(group.average)?metric(t(view.pointBasis==='scores'?'bandMean':'average'),n(group.average,2)+' / '+n(10)):'';
+ return '<div class="report-metrics">'+metric(t('scoreCount'),n(group.entries.length))+average+'</div>'+observationCards(group.entries);
+}
+// A live revision may move a score to another band. Resolve by identity, not
+// screen position, so a dialog cannot retain old evidence or show another row.
+function refreshPointDialog(){
+ const dialog=document.querySelector('.rd-point-dialog[data-point-identity][open]');
+ if(!dialog)return;
+ const group=view.tab==='pointSummary'&&dialog.pointSession===view&&view.pointGroups.find(g=>g.id===dialog.dataset.pointIdentity);
+ if(!group){dialog.close();return}
+ const body=dialog.querySelector('.rd-dialog-body'),scroll=body.scrollTop;
+ body.innerHTML=pointEvidence(group);
+ body.scrollTop=scroll;
+ dialog.querySelector('h2').textContent=group.label;
+ dialog.setAttribute('aria-label',group.label);
+}
 function showPointGroup(index){
  const group=view.pointGroups?.[index];if(!group)return;
+ if(group.entries){
+  const dialog=popup(group.label,pointEvidence(group),'rd-point-dialog',group.band);
+  dialog.dataset.pointIdentity=group.id;
+  dialog.pointSession=view;
+  return;
+ }
  const result=R.pointDetails(model,group.criterion,group.subs);
  const extra=group.radar?metric(t('weight'),n(group.radar.weight*100,2)+pct())+metric(t('radarValue'),n(group.radar.visual,2)+' / '+n(100)):'';
  const summary=group.subs.length===1?'<div class="report-metrics">'+metric(t('average'),n(group.radar?.avg??result.average,2)+' / '+n(10))+extra+'</div>':'';
@@ -1087,9 +1113,10 @@ function reportSheets(){const m=model;let sheets=[{name:'Dashboard',rows:[[t('cr
  const comparison=view.comparisons.length?comparisonData():null;
  if(comparison){const {cases,metrics}=comparison;sheets.push({name:'Comparison',rows:[[t('criterion'),...cases.map(c=>c.title)],...R.criteria.map(c=>[tx(c.name),...metrics.map(m=>m.rows.find(r=>r.id===c.id)?.avg??'')])],widths:[40,...cases.map(()=>28)]})}
 
- const pointRows=Object.entries(R.pointSummary(m)).flatMap(([key,rows])=>
-  rows.flatMap(r=>r.subs.map(sub=>[t(key+'Band'),tx(r.name),tx(sub)])));
- sheets.push({name:'Point groups',rows:[[t('pointSummary'),t('criterion'),t('sub')],...pointRows],widths:[35,40,65]});
+ const distribution=R.pointDistribution(m,view.pointBasis);
+ const pointRows=distribution.groups.flatMap(({key,rows})=>rows.flatMap(row=>
+  row.items.map(item=>[t(key+'Band'),tx(row.name),subName(item.name),item.average,item.entries.length])));
+ sheets.push({name:'Point groups',rows:[[pointLabel(),t('criterion'),t('sub'),t(view.pointBasis==='scores'?'bandMean':'average'),t('scoreCount')],...pointRows],widths:[35,40,65,28,18]});
  if(comparison){const {cases,metrics}=comparison,units=new Map();metrics.forEach(m=>m.units.forEach(u=>units.set(u.key,u)));sheets.push({name:'Test comparison',rows:[[t('section'),t('criterion'),t('test'),...cases.map(c=>c.title)],...[...units].map(([key,u])=>[t(u.tab),tx(u.test.cat),testName(u.test),...metrics.map(m=>m.units.find(v=>v.key===key)?.avg??'')])],widths:[25,40,70,...cases.map(()=>28)]})}
  const equipment=window.BAMCO_EQUIPMENT.report();
  if(equipment.length)sheets.push({name:t('equipment'),rows:[[t('equipmentStatus'),...equipment[0].heads],...equipment.flatMap(group=>group.rows.map(row=>[group.label,...row]))],widths:[34,28,30,55]});
@@ -1437,34 +1464,25 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
   if(part('summary','leaders')&&leaders.length)blocks.push({kind:'highlights',items:leaders});
   if(part('summary','table'))grid([t('criterion'),t('average'),t('weight'),t('contribution'),t('completion')],model.rows.map(r=>[tx(r.name),n(r.avg,2),n(r.weight*100,3)+pct(),n(r.contribution,2),ratio(r.answered,r.total)]),[31,13,16,17,23],{kind:'criteria',meters:model.rows.map(answerProgress),criteria:model.rows.map(r=>criterionArt(r.id)),grades:model.rows.map(r=>Contract.band(r.avg)),gradeColumn:1});
  }
- const summary=R.pointSummary(model),groupsByBand=bandCounts(summary);
  if(include('points')){
+  const distribution=R.pointDistribution(model,view.pointBasis),groupsByBand=bandCounts(distribution);
   section('points',t('pointSummary'));
-  if(part('points','bandChart')&&groupsByBand.some(g=>g.count))blocks.push({kind:'bandChart',groups:groupsByBand});
-  for(const [band,groups] of Object.entries(summary)){
-   const count=groups.reduce((sum,g)=>sum+g.subs.length,0);
+  if(part('points','bandChart')&&distribution.total)blocks.push({kind:'bandChart',groups:groupsByBand});
+  for(const {key:band,rows:groups,count} of distribution.groups){
    if(!part('points',band))continue;
    const rows=[],criteria=[];
-   for(const g of groups)for(const sub of g.subs){
-    const detail=R.pointDetails(model,g.id,[sub]);
-    rows.push([tx(g.name),tx(sub),n(detail.average,2),n(detail.observations.length)]);
+   for(const g of groups)for(const item of g.items){
+    rows.push([tx(g.name),subName(item.name),n(item.average,2),n(item.entries.length)]);
     criteria.push(criterionArt(g.id));
    }
-   grid([t(band+'Band'),t('sub')+' · '+n(count),t('average'),t('recordCount')],rows,[32,40,13,15],{band,criteria});
-   if(band==='weakness'&&model.pointBands.weakness.length){
-    const low=model.pointBands.weakness;
-    heading(lowScoreTitle()+' · '+n(low.length),'weakness');
-    grid(['test','section','day','score'].map(t),low.map(e=>[
-     testName(e.test),t(e.tab),[period(e),e.quarter?n(e.quarter*25)+pct():''].filter(Boolean).join(' · ')||'—',n(e.score)
-    ]),[54,20,16,10],{band,grades:low.map(()=>band),gradeColumn:3,part:'weakness'});
-   }
+   grid([t(band+'Band'),t('sub')+' · '+n(count)+' '+pointUnit(count),t(view.pointBasis==='scores'?'bandMean':'average'),t('scoreCount')],rows,[30,37,18,15],{band,criteria,part:band});
    if(part('points','evidence'))for(const g of groups){
-    const observations=R.pointDetails(model,g.id,g.subs).observations.slice().sort(order);
+    const observations=g.items.flatMap(item=>item.entries).sort(order);
     if(!observations.length)continue;
     heading(t(band+'Band')+' · '+tx(g.name));
     grid(['sub','test','day','score','note'].map(t),observations.map(e=>[
-     tx(e.test.sub),testName(e.test),[noteContext(e),roadNames(e),e.routeLabel].filter(Boolean).join('\n'),n(e.score),e.note||'—'
-    ]),[18,28,20,10,24],{band,grades:observations.map(e=>Contract.band(e.score)),gradeColumn:3,proseColumn:4});
+     subName(e.test.sub),testName(e.test),[noteContext(e),roadNames(e),e.routeLabel].filter(Boolean).join('\n'),n(e.score),e.note||'—'
+    ]),[18,28,20,10,24],{band,grades:observations.map(e=>Contract.band(e.score)),gradeColumn:3,proseColumn:4,part:band});
    }
   }
  }
@@ -1583,6 +1601,7 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
  for(const key of [...chapterOrder,'quality','records','photos'])if(chapters.has(key))blocks.push(...chapters.get(key));
  const meter=answerProgress(model);
  const reportLabels=Object.fromEntries(['contents','completion','executiveEdition','reportDate','reportPages','backContents','priorityScores','classification','noData','scoredSubs'].map(k=>[k,t(k)]));
+ reportLabels.scoredSubs=pointLabel();
  const chapterIcons={opinions:'feedback',summary:'summaryNav',points:'pointSummary',notes:'feedback',records:'dailyNotes',quality:'distribution',photos:'camera'};
  const chapterArt=Object.fromEntries(blocks.filter(b=>b.section).map(b=>b.section).map(key=>{
   const {ink,wash}=Art.get(key==='opinions'?'feedback':key);
@@ -1616,8 +1635,8 @@ function reportOptions(){
  const bands=['weakness','review','strength'];
  const labels={
   axes:local('جدول وزن و امتیاز زیرشاخص‌ها','Subcriterion weights and scores','子指标权重与得分'),
-  all:local('همهٔ نظرها','All opinions','全部意见'),
-  claims:local('بندهای نظر و نتیجهٔ تطبیق','Claims and verdicts','逐条核对结果'),
+  all:local('همه نظرها','All opinions','全部意见'),
+  claims:local('بندهای نظر و نتیجه تطبیق','Claims and verdicts','逐条核对结果'),
   evidence:local('شواهد و نمرات روزانه','Daily scores and evidence','每日得分与依据'),
   omitted:local('موارد جامانده','Omissions','遗漏项'),proposals:local('سؤال‌های پیشنهادی','Suggested questions','建议问题'),
   present:local('امکانات موجود','Installed equipment','已有配置'),required:local('موارد الزامی ناموجود','Missing required items','缺失的必备配置'),
@@ -1626,7 +1645,7 @@ function reportOptions(){
   leaders:local('شاخص‌های برتر و ضعیف‌تر','Highest and lowest scores','最高与最低分指标'),
   table:local('جدول نمرات','Score table','评分表'),chart:local('نمودار هر آزمون','Chart per test','各测试趋势图'),
   missing:local('آزمون‌های بی‌پاسخ','Unanswered tests','未作答测试'),unrated:local('بدون نمره','Unrated','未评分'),
-  bandChart:local('نمودار توزیع نقاط','Strengths and weaknesses chart','优缺点分布图'),
+  bandChart:pointLabel(),
   vehicles:local('رادار هر خودرو','Radar per vehicle','各车型雷达图'),
   range:local('کیلومتر شروع و پایان','Odometer range','起止里程'),log:local('ریز سوخت‌گیری‌ها','Refuelling log','加油明细'),
   types:local('تفکیک نوع جاده','By road type','按道路类型'),routes:local('تفکیک مسیر','By route','按路线'),days:local('ریز روزانه','Day by day','每日明细')
@@ -1670,7 +1689,7 @@ function reportOptions(){
  };
  const glyph=k=>`<svg class="rp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${glyphs[k]}"/></svg>`;
  const searchLabel=local('جست‌وجوی بخش یا جزئیات','Search sections or details','搜索章节或明细');
- const zoomTitle=local('بزرگ‌نمایی','Enlarge','放大'),fitTitle=local('بازگشت به اندازهٔ عادی','Normal size','恢复默认大小');
+ const zoomTitle=local('بزرگ‌نمایی','Enlarge','放大'),fitTitle=local('بازگشت به اندازه عادی','Normal size','恢复默认大小');
  const body=`<form id="rdReportForm" data-no-translate>
   <div class="rp-controls">
    <div class="rp-options">
@@ -1703,9 +1722,9 @@ function reportOptions(){
    </div>
    <div class="rds-sheet"><div data-page-image></div><div data-page-message aria-live="polite"></div></div>
    <div class="rds-pages" dir="ltr">
-    <button type="button" data-prev disabled aria-label="${local('صفحهٔ قبل','Previous page','上一页')}">${glyph('prev')}</button>
+    <button type="button" data-prev disabled aria-label="${local('صفحه قبل','Previous page','上一页')}">${glyph('prev')}</button>
     <span data-page-position>—</span>
-    <button type="button" data-next disabled aria-label="${local('صفحهٔ بعد','Next page','下一页')}">${glyph('next')}</button>
+    <button type="button" data-next disabled aria-label="${local('صفحه بعد','Next page','下一页')}">${glyph('next')}</button>
    </div>
   </section>
  </form>`;
@@ -1847,7 +1866,7 @@ function reportOptions(){
    }catch(error){
     if(valid()){
      total.textContent='—';
-     clearPage(error.reportMessage?t(error.reportMessage):local('محاسبهٔ صفحات ممکن نشد.','Page count unavailable.','无法计算页数。'));
+     clearPage(error.reportMessage?t(error.reportMessage):local('محاسبه صفحات ممکن نشد.','Page count unavailable.','无法计算页数。'));
     }
    }
   },300);
@@ -2063,7 +2082,13 @@ document.addEventListener('click',async event=>{
  if('caseCompare' in d)return compareCases();
  if('compareBack' in d||d.compareDetail)return changeTab('compare',{detail:d.compareDetail||''});
  if(d.radarMode){view.radarMode=d.radarMode;render()}
- if('lowScore' in d)return showPoint(model.pointBands.weakness[Number(d.lowScore)]);
+ if(['scores','subcriteria'].includes(d.pointBasis)){
+  if(view.pointBasis===d.pointBasis)return;
+  view.pointBasis=d.pointBasis;
+  render();
+  $('assessmentDashboard').querySelector('[data-point-basis="'+d.pointBasis+'"]')?.focus({preventScroll:true});
+  return;
+ }
  if('pointGroup' in d)return showPointGroup(Number(d.pointGroup));
  if('point' in d)return showPoint(view.dots?.[Number(d.point)]);
  if('enlarge' in d||'evidence' in d){const img=b.querySelector('img');return popup(img.alt,img.outerHTML,'rd-photo-dialog','camera')}

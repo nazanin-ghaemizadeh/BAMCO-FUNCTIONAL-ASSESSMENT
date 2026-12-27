@@ -26,10 +26,11 @@ function mainWeightDefaults(targets=criteria,policy=window.BAMCO_WEIGHTING_POLIC
 // A question can recur at several checkpoints on one day and in several
 // modules. Each scored occurrence counts once in that question's mean.
 // Use the current phase records in preference to superseded daily scores.
-function questionValues(entries){
+function effectiveEntries(entries){
  const current=entries.filter(e=>!e.legacy);
- return (current.length?current:entries).map(e=>e.score);
+ return current.length?current:entries;
 }
+const questionValues=entries=>effectiveEntries(entries).map(e=>e.score);
 function questionMeans(rated){
  const questions=new Map();
  for(const unit of rated){
@@ -171,16 +172,35 @@ function build(snapshot={},filter={}){
  // contributions must sum to the same score, while policy weights stay visible.
  if(ratedWeight)for(const r of rated)r.contribution/=ratedWeight;
  const total=rows.reduce((s,r)=>s+r.total,0),answered=rows.reduce((s,r)=>s+r.answered,0),completion=total?answered/total:0;
- const histogram=Array(10).fill(0);for(const entry of selectedEntries)if(rows.find(r=>r.id===categoryId(entry.test))?.weight>0)histogram[Math.round(entry.score)-1]++;
- return {snapshot,filter,settings,observations:observations.filter(e=>!filter.category||categoryId(e.test)===filter.category),hasMainDefaults:!!defaults,weighting:policy,rows,units:allUnits,entries:selectedEntries,total,answered,completion,final,histogram,pointBands:pointBands(selectedEntries,rows),provisional:completion<1,decision:decision(final)};
+ // Derive both score charts and their drill-downs from the same eligible occurrences.
+ const active=new Set(rows.filter(r=>r.weight>0).map(r=>r.id));
+ const scoredEntries=selectedEntries.filter(e=>active.has(categoryId(e.test)));
+ const histogram=Array(10).fill(0);
+ for(const entry of scoredEntries)histogram[qualityGrade(entry.score)-1]++;
+ return {snapshot,filter,settings,observations:observations.filter(e=>!filter.category||categoryId(e.test)===filter.category),hasMainDefaults:!!defaults,weighting:policy,rows,units:allUnits,entries:selectedEntries,scoredEntries,total,answered,completion,final,histogram,pointBands:pointBands(scoredEntries),provisional:completion<1,decision:decision(final)};
+}
+// Nearest grade within the recorded band. Imported decimals such as 3.9
+// and 7.9 must not cross a threshold when drawn on a ten-bin chart.
+function qualityGrade(score){
+ const rounded=Math.round(score),band=window.BAMCO_REVIEW_CONTRACT.band;
+ return band(rounded)===band(score)?rounded:Math.floor(score);
 }
 // Use exactly the same scored occurrences and active weights as the histogram.
 function qualityEntries(model,grade){
  if(!Number.isInteger(grade)||grade<1||grade>10)return [];
- const active=new Set(model.rows.filter(row=>row.weight>0).map(row=>row.id));
- return model.entries.filter(e=>active.has(categoryId(e.test))&&Math.round(e.score)===grade);
+ return model.scoredEntries.filter(e=>qualityGrade(e.score)===grade);
 }
-function pointBands(entries,rows){const result={strength:[],review:[],weakness:[]};for(const e of entries){if(!(rows.find(r=>r.id===categoryId(e.test))?.weight>0))continue;const band=window.BAMCO_REVIEW_CONTRACT.band(e.score);if(band)result[band].push(e);}result.strength.sort((a,b)=>b.score-a.score);result.review.sort((a,b)=>a.score-b.score);result.weakness.sort((a,b)=>a.score-b.score);return result;}
+function pointBands(entries){
+ const result={strength:[],review:[],weakness:[]};
+ for(const e of entries){
+  const band=window.BAMCO_REVIEW_CONTRACT.band(e.score);
+  if(band)result[band].push(e);
+ }
+ result.strength.sort((a,b)=>b.score-a.score);
+ result.review.sort((a,b)=>a.score-b.score);
+ result.weakness.sort((a,b)=>a.score-b.score);
+ return result;
+}
 const grades=[
  ['rangeApproval','approval','A'],['rangePass','pass','B'],['rangeConditional','conditional','C'],
  ['rangeRevise','revise','D'],['rangeReject','reject','E']
@@ -198,29 +218,60 @@ function trends(model,unitKey,route='all'){
  const days=[...groups].map(([day,items])=>({day:day==='general'?null:String(day).startsWith('phase-')?Number(day.slice(6)):Number(day),phase:String(day).startsWith('phase-'),avg:mean(items.map(e=>e.score)),count:items.length,min:Math.min(...items.map(e=>e.score)),max:Math.max(...items.map(e=>e.score))})).sort((a,b)=>(a.day??0)-(b.day??0));
  const first=days[0]?.avg??null,last=days.at(-1)?.avg??null;return {unit,entries,days,first,last,delta:days.length>1?last-first:null};
 }
-// The summary assigns each subcriterion once. Observations and their
-// individual bands stay intact for the detailed records and technical review.
-function pointSummary(model){
- const groups={strength:[],review:[],weakness:[]};
- for(const row of model.rows){
-  if(!(row.weight>0))continue;
-  const bySub=new Map();
-  for(const q of questionMeans(row.units.filter(unit=>unit.avg!==null))){
-   const sub=canonical(q.sub);
-   if(!sub)continue;
-   if(!bySub.has(sub))bySub.set(sub,[]);
-   bySub.get(sub).push(q.value);
+// Scores count each observation once. Subcriteria count each named child once
+// within its parent, with equal shares for questions regardless of repeat count.
+function pointDistribution(model,basis='scores'){
+ if(!['scores','subcriteria'].includes(basis))throw new RangeError('Unknown point distribution basis');
+ const byScore=basis==='scores';
+ const groups=Object.keys(model.pointBands).map(key=>({key,count:0,rows:[]}));
+ const buckets=new Map(groups.map(g=>[g.key,new Map()]));
+ function bucket(key,id,name){
+  const byCriterion=buckets.get(key);
+  if(!byCriterion.has(id))byCriterion.set(id,new Map());
+  const subs=byCriterion.get(id);
+  if(!subs.has(name))subs.set(name,{name,count:0,average:null,entries:[]});
+  return subs.get(name);
+ }
+ if(byScore){
+  for(const {key} of groups)for(const e of model.pointBands[key]){
+   const item=bucket(key,categoryId(e.test),canonical(e.test.sub));
+   item.entries.push(e);
+   item.count++;
   }
-  const buckets={strength:[],review:[],weakness:[]};
-  for(const [sub,values] of bySub){
-   const band=window.BAMCO_REVIEW_CONTRACT.band(mean(values));
-   if(band)buckets[band].push(sub);
-  }
-  for(const [key,subs] of Object.entries(buckets)){
-   if(subs.length)groups[key].push({id:row.id,name:row.name,subs});
+ }else{
+  for(const row of model.rows){
+   if(!(row.weight>0))continue;
+   const units=row.units.filter(u=>u.avg!==null),subs=new Map();
+   for(const q of questionMeans(units)){
+    const name=canonical(q.sub);
+    if(!name)continue;
+    if(!subs.has(name))subs.set(name,{values:[],entries:[]});
+    subs.get(name).values.push(q.value);
+   }
+   for(const u of units)subs.get(canonical(u.test.sub))?.entries.push(...effectiveEntries(u.entries));
+   for(const [name,{values,entries}] of subs){
+    const average=mean(values),key=window.BAMCO_REVIEW_CONTRACT.band(average);
+    if(key)Object.assign(bucket(key,row.id,name),{average,entries,count:1});
+   }
   }
  }
- return groups;
+ for(const group of groups)for(const {id,name} of model.rows){
+  const subs=buckets.get(group.key).get(id);
+  if(!subs)continue;
+  const items=[...subs.values()];
+  if(byScore){
+   for(const item of items)item.average=mean(item.entries.map(e=>e.score));
+   items.sort((a,b)=>b.count-a.count);
+  }
+  const count=items.reduce((sum,item)=>sum+item.count,0);
+  group.rows.push({id,name,count,items});
+  group.count+=count;
+ }
+ return {basis,groups,total:groups.reduce((sum,g)=>sum+g.count,0)};
+}
+function pointSummary(model){
+ return Object.fromEntries(pointDistribution(model,'subcriteria').groups.map(({key,rows})=>
+  [key,rows.map(({id,name,items})=>({id,name,subs:items.map(item=>item.name)}))]));
 }
 function pointDetails(model,criterionId,subs){
  const names=new Set(subs.map(canonical));
@@ -351,5 +402,5 @@ function parseWeightRows(data,aliases={}){
  for(const values of data){let found=false;for(let i=0;i<values.length;i++){const id=names.get(norm(values[i]));if(!id)continue;const candidates=values.slice(i+1).filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='');const weight=candidates.find(x=>Number.isFinite(num(x)));rows.push({id,weight:weight??NaN});found=true;break}if(!found&&values.some(x=>/^C\d+$/i.test(String(x).trim())))rows.push({id:String(values.find(x=>/^C\d+$/i.test(String(x).trim()))),weight:NaN});}
  return validateWeights(rows);
 }
-window.BAMCO_REPORT={build,journey,dailyInfo,dailyDistance,databaseOnlyReadings,editedReadings,simulatedReadings,simulationLabel,fuelSummary,pointSummary,pointDetails,qualityEntries,radarSubcriteria,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,grades,routeKind,validateWeights,parseWeightRows,num,mean,valid};
+window.BAMCO_REPORT={build,journey,dailyInfo,dailyDistance,databaseOnlyReadings,editedReadings,simulatedReadings,simulationLabel,fuelSummary,pointDistribution,pointSummary,pointDetails,qualityGrade,qualityEntries,radarSubcriteria,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,grades,routeKind,validateWeights,parseWeightRows,num,mean,valid};
 })();

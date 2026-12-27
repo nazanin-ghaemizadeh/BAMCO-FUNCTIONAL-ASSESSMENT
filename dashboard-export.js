@@ -81,15 +81,15 @@
   const {criteria,subs,questions,final,repeats}=prepare(model);
   const book=new Excel.Workbook();
   book.creator='BAMCO';book.calcProperties.fullCalcOnLoad=true;
-  const names=t(['خلاصه','زیرشاخص‌ها','سوالات','تکرارها'],['Summary','Subcriteria','Questions','Occurrences'],['汇总','子指标','问题','评分明细']);
-  const palette=['17574F','305F88','584F85','426776'];
+  const names=t(['خلاصه','زیرشاخص‌ها','سوالات','تکرارها','جمع‌بندی نقاط ارزیابی'],['Summary','Subcriteria','Questions','Occurrences','Assessment findings'],['汇总','子指标','问题','评分明细','评估发现汇总']);
+  const palette=['17574F','305F88','584F85','426776','23695D'];
   const font=(bold=false,ink='173E45',size=fa?13:11)=>({
    name:t('B Nazanin','Times New Roman','Microsoft YaHei'),bold,size,color:color(ink)});
-  function sheet(i,headers,widths,freeze=1){
+  function sheet(i,headers,widths,freeze=1,top=1){
    const ws=book.addWorksheet(names[i],{
     properties:{tabColor:color(palette[i])},
-    views:[{state:'frozen',rightToLeft:fa,xSplit:freeze,ySplit:1,showGridLines:false,zoomScale:85}],
-    pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:i===2?2:1,fitToHeight:0,printTitlesRow:'1:1'}
+    views:[{state:'frozen',rightToLeft:fa,xSplit:freeze,ySplit:top,showGridLines:false,zoomScale:85}],
+    pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:i===2?2:1,fitToHeight:0,printTitlesRow:'1:'+top}
    });
    ws.columns=widths.map(width=>({width}));
    const head=ws.getRow(1);head.values=headers;head.height=46;
@@ -137,10 +137,14 @@
    ...Array.from({length:repeats},(_,i)=>score+' '+(i+1)),avg,t('میانگین زیرشاخص','Subcriterion mean','子指标均值'),t('میانگین شاخص','Criterion mean','指标均值'),
    subId,rated,rowId,criterionId,code],
    [30,34,47,22,14,14,...Array(repeats).fill(12),18,19,19,14,14,14,15,21],1);
+  // Keep the unassigned scores of each criterion together without making
+  // them an extra rated subcriterion. Use an ID outside the positive sub IDs.
+  const missingIds=new Map(criteria.map(({row},i)=>[row.id,-1-i]));
+  const pointId=q=>canonical(q.test.sub)?q.subId:missingIds.get(q.criterion.id);
   const trace=sheet(3,[criterion,sub,question,t('شماره تکرار','Repeat','次数'),score,moduleName,t('روز','Day','天'),t('نوع مسیر','Road type','道路类型'),
    t('تاریخ','Date','日期'),t('فاز','Phase','阶段'),t('ربع پیمایش','Quarter','里程阶段'),t('وضعیت هنگام خروجی','Status at export','导出时状态'),
-   t('کلید ثبت','Record key','记录编号'),rowId,code],
-   [30,34,47,15,14,23,14,25,16,12,14,30,52,14,21],1);
+   t('کلید ثبت','Record key','记录编号'),rowId,code,subId],
+   [30,34,47,15,14,23,14,25,16,12,14,30,52,14,21,14],1);
   // IDs are retained in hidden columns rather than deleted. This keeps
   // cross-sheet formulas unambiguous even for duplicate names/translations.
   const range=(ws,col,count)=>"'"+ws.name+"'!$"+col+'$2:$'+col+'$'+Math.max(2,1+count);
@@ -162,7 +166,7 @@
    const value=old?entry.score:fx('IF(ISBLANK('+ref+'),"",'+ref+')',entry?.score);
    const result=append(trace,[q.criterion.id?tx(q.criterion.name):t('بدون وزن','Unweighted','未加权'),tx(q.test.sub)||q.test.id,tx(q.test.name),
     old?null:index+1,value,label(tab),phase?t('فاز ','Phase ','阶段 ')+phase:day,road?label(road):null,entry?.date||null,
-    phase,quarter,status,entry?.recordKey||key,q.key,q.test.id],{focus:[5],left:[1,2,3],tall:40});
+    phase,quarter,status,entry?.recordKey||key,q.key,q.test.id,pointId(q)],{focus:[5],left:[1,2,3],tall:40});
    if(old){result.getCell(5).note=t('نمره جایگزین شده؛ در محاسبه اثر ندارد.','Superseded score; excluded from calculations.','已替代评分，不计入计算。');result.getCell(5).fill=fill('FFF2DF');}
   }
   for(const q of questions){
@@ -290,6 +294,72 @@
    summary.addConditionalFormatting({ref,rules:[{type:'expression',formulae:['AND(COUNT('+cell+')=1,ABS('+cell+')>0.0000001)'],
     style:{fill:fill('FFD8D0'),font:{bold:true,color:color('9B2420')}}}]});
   }
+  // Use the dashboard's two distributions for the saved numbers. The Excel
+  // formulas link the occurrence and subcriterion sheets independently so
+  // editing a score also recomputes both distributions offline.
+  function findings(){
+   const scores=window.BAMCO_REPORT.pointDistribution(model,'scores');
+   const means=window.BAMCO_REPORT.pointDistribution(model,'subcriteria');
+   const bands=[
+    ['strength',t('نقاط قوت','Strengths','优势'),t('۸ تا ۱۰','8 to 10','8 至 10'),'>=8','<=10','176245','E1F4EB'],
+    ['review',t('نیازمند بهبود','Needs improvement','需要改进'),t('۴ تا کمتر از ۸','4 to below 8','4 至不足 8'),'>=4','<8','855812','FFF3D9'],
+    ['weakness',t('نقاط ضعف','Weaknesses','弱项'),t('۱ تا کمتر از ۴','1 to below 4','1 至不足 4'),'>=1','<4','9E344B','FCE8EE']
+   ];
+   const ws=sheet(4,[t('دسته‌بندی','Classification','分类'),t('بازه نمره','Score range','得分范围'),
+    t('تعداد نمرات','Scores','评分次数'),t('سهم از نمرات','Share of scores','评分占比'),
+    t('تعداد زیرشاخص‌ها','Subcriteria','子指标数'),t('سهم از زیرشاخص‌ها','Share of subcriteria','子指标占比')],
+    [35,45,19,21,21,24,14,15],1,7);
+   const key=(id,name)=>id+'|'+canonical(name);
+   const data=new Map();
+   for(const q of questions){
+    if(!q.criterion.id)continue;
+    const name=canonical(q.test.sub),k=key(q.criterion.id,name);
+    if(!data.has(k))data.set(k,{id:pointId(q),row:q.criterion,name,counts:{},avg:null});
+   }
+   for(const dist of [scores,means])for(const group of dist.groups)for(const row of group.rows)for(const item of row.items){
+    const record=data.get(key(row.id,item.name));
+    if(!record)continue;
+    if(dist===scores)record.counts[group.key]=item.count;
+    else record.avg=item.average;
+   }
+   const end=Math.max(8,7+data.size),span=col=>'$'+col+'$8:$'+col+'$'+end;
+   const test=(range,lo,hi)=>range+',"'+lo+'",'+range+',"'+hi+'"';
+   const pct=(col,r,n,total)=>fx('IF('+col+'$5>0,'+col+r+'/'+col+'$5,0)',total?n/total:0);
+   const formats={4:'0.0%',6:'0.0%'};
+   bands.forEach(([id,label,interval,lo,hi,ink,bg],i)=>{
+    const r=i+2,n=scores.groups.find(g=>g.key===id).count,m=means.groups.find(g=>g.key===id).count;
+    const row=append(ws,[label,interval,fx('SUM('+span('CDE'[i])+')',n),pct('C',r,n,scores.total),
+     fx('COUNTIFS('+test(span('F'),lo,hi)+')',m),pct('E',r,m,means.total)],{formats,tall:34});
+    row.eachCell(c=>{c.font=font(true,ink);c.fill=fill(bg)});
+   });
+   append(ws,[t('مجموع','Total','合计'),null,fx('SUM(C2:C4)',scores.total),
+    fx('SUM(D2:D4)',scores.total?1:0),fx('SUM(E2:E4)',means.total),fx('SUM(F2:F4)',means.total?1:0)],
+    {formats,focus:[1,2,3,4,5,6],tall:32});
+   ws.addRow([]).height=9;
+   const head=append(ws,[criterion,sub,...bands.map(b=>b[1]),t('میانگین زیرشاخص','Subcriterion mean','子指标均值'),subId,criterionId],{tall:43});
+   head.eachCell((c,i)=>{c.fill=fill(bands[i-3]?.[5]||palette[4]);c.font=font(true,'FFFFFF')});
+   const tr=col=>range(trace,col,trace.rowCount-1);
+   for(const item of data.values()){
+    const r=ws.rowCount+1,active='SUMIF('+mr('M')+',H'+r+','+mr('D')+')>0';
+    const counts=bands.map(([id,,,lo,hi])=>fx('IF('+active+',COUNTIFS('+tr('P')+',G'+r+','+test(tr('E'),lo,hi)+'),0)',item.counts[id]||0));
+    const ref='INDEX('+sr('E')+',MATCH(G'+r+','+sr('K')+',0))';
+    const grouped=item.id>0?fx('IF(AND('+active+',ISNUMBER('+ref+')),'+ref+',"")',item.avg):null;
+    const row=append(ws,[tx(item.row.name),item.name?tx(item.name):t('بدون زیرشاخص','Unassigned','无子指标'),...counts,grouped,item.id,item.row.id],
+     {left:[1,2],formats:{6:scoreFormat},tall:34});
+    bands.forEach(([,,,lo,hi,ink,bg],i)=>{
+     const cell=row.getCell(i+3);
+     cell.font=font(true,ink);cell.fill=fill(bg);cell.numFmt='0;-0;"–"';
+    });
+   }
+   if(data.size){
+    ws.autoFilter={from:{row:7,column:1},to:{row:ws.rowCount,column:6}};
+    ws.addConditionalFormatting({ref:'F8:F'+end,rules:bands.map(([,,,lo,hi,ink,bg])=>({
+     type:'expression',formulae:['AND(ISNUMBER(F8),F8'+lo+',F8'+hi+')'],style:{fill:fill(bg),font:{bold:true,color:color(ink)}}
+    }))});
+   }
+   ws.getColumn(7).hidden=ws.getColumn(8).hidden=true;
+  }
+  if(window.BAMCO_REPORT?.pointDistribution)findings();
   return window.BAMCO_EXCEL_FONTS.apply(book,language);
  }
  window.BAMCO_DASHBOARD_EXPORT={build};

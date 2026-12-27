@@ -318,7 +318,9 @@ const until = async check=>{
   assert.match(xlsx.name,/\.xlsx$/);
   assert.match(xlsx.mime,/spreadsheetml.sheet/);
   await book.xlsx.load(Buffer.from(xlsx.blob));
-  assert.equal(book.worksheets.length,4);
+  assert.equal(book.worksheets.length,5);
+  assert.equal(book.worksheets[4].getCell('C3').result,1);
+  assert.equal(book.worksheets[4].getCell('C4').result,0);
   assert.equal(book.worksheets[0].lastRow.getCell('J').value,w.BAMCO_DASHBOARD.model().final);
   assert.equal(book.worksheets[0].getCell('A1').value,'شاخص');
   assert.equal(book.worksheets[2].getCell('C1').value,'آزمون');
@@ -338,7 +340,8 @@ const until = async check=>{
   assert.equal(fresh.rawScore,30);
   assert.equal(w.BAMCO_DASHBOARD.model().final,30);
   assert.equal(w.BAMCO_DASHBOARD.pointBands().weakness.length,1);
-  assert(fresh.blocks.some(b=>b.part==='weakness'&&b.rows?.some(r=>r[3]==='۳')));
+  assert(fresh.blocks.some(b=>b.band==='weakness'&&b.criteria&&b.rows.some(r=>r[2]==='۳'&&r[3]==='۱')));
+  assert.equal(fresh.blocks.find(b=>b.kind==='bandChart').groups.find(g=>g.key==='weakness').count,1);
   assert(fresh.blocks.some(b=>b.kind==='metrics'&&b.rows[0].join('|')==='۸۰|۱|۸|۱۰'));
   assert(fresh.blocks.some(b=>b.rows?.some(r=>r[5]==='۳'&&r[6]==='۸۰')));
   day.customTests[0].score=7;row.revision++;
@@ -348,6 +351,8 @@ const until = async check=>{
   const newerBook=new Excel.Workbook();
   await newerBook.xlsx.load(Buffer.from(files.at(-1).blob));
   assert.equal(newerBook.worksheets[0].lastRow.getCell('J').value,70);
+  assert.equal(newerBook.worksheets[4].getCell('C3').result,1);
+  assert.equal(newerBook.worksheets[4].getCell('C4').result,0);
   assert.equal(w.BAMCO_DASHBOARD.pointBands().weakness.length,0);
   // A new save while the PDF is being rendered must never release the old file.
   const generated=engine.create,prior=files.length;

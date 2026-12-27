@@ -160,10 +160,10 @@ function wireTimePickers(form){
 }
 function persianDate(value){
   const raw=String(value??'').trim();
-  if(raw&&/^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(toLatinDigits(raw))&&!raw.includes('-'))return toFaDigits(toLatinDigits(raw));
-  if(raw&&!/^\d{4}-\d{2}-\d{2}$/.test(raw))return raw;
-  let date=new Date();
-  if(/^\d{4}-\d{2}-\d{2}$/.test(raw))date=new Date(raw+'T12:00:00');
+  if(!raw)return '';
+  if(/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(toLatinDigits(raw)))return toFaDigits(toLatinDigits(raw));
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(raw))return raw;
+  const date=new Date(raw+'T12:00:00');
   const parts=Object.fromEntries(new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Tehran'}).formatToParts(date).filter(part=>part.type!=='literal').map(part=>[part.type,part.value]));
   return parts.year+'/'+parts.month+'/'+parts.day;
 }
@@ -184,11 +184,18 @@ function context(){
  return c&&['form','scores'].includes(c.section)?c:null;
 }
 
+function hasFill(values){
+  return window.BAMCO_REPORT?.dailyFuel?.(values).hasFill ??
+    Boolean(values.refueled||values.fuelType||values.fuelStation||values.fuelLiters>0||values.fuelOdometer!=='');
+}
 function normalize(meta={}){
   let passengers=[];
   if(Array.isArray(meta.passengers))passengers=meta.passengers;
   else if(meta.passengers)passengers=String(meta.passengers).split(/[،,]/);
   passengers=passengers.map(value=>String(value).trim()).filter(Boolean).slice(0,4);
+  const fuel={fuelType:meta.fuelType??meta.fuel??'',fuelStation:meta.fuelStation??meta.station??'',
+    fuelLiters:meta.fuelLiters??meta.liters??'',fuelOdometer:meta.fuelOdometer??''};
+  const distance=window.BAMCO_REPORT?.dailyDistance?window.BAMCO_REPORT.dailyDistance(meta):meta.distanceKm;
   return {
     ...meta,
     date:persianDate(meta.date),
@@ -196,16 +203,12 @@ function normalize(meta={}){
     endTime:persianTime(meta.endTime),
     startKm:meta.startKm??'',
     endKm:meta.endKm??'',
-    distanceKm:meta.distanceKm??'',
+    distanceKm:distance??'',
     driver:meta.driver||'',
     passengers,
     temperature:meta.temperature??'',
     weather:meta.weather||'',
-    refueled:Boolean(meta.refueled||meta.fuel||meta.fuelType||meta.station||meta.fuelStation||meta.liters||meta.fuelLiters),
-    fuelType:meta.fuelType||meta.fuel||'',
-    fuelStation:meta.fuelStation||meta.station||'',
-    fuelLiters:meta.fuelLiters??meta.liters??'',
-    fuelOdometer:meta.fuelOdometer??'',
+    ...fuel,refueled:hasFill({...fuel,refueled:meta.refueled}),
     breakdown:Boolean(meta.breakdown||meta.breakdownCause||meta.correctiveAction||meta.breakdownTime),
     breakdownCause:meta.breakdownCause||'',
     correctiveAction:meta.correctiveAction||'',
@@ -265,7 +268,7 @@ function formData(form) {
     ...mileage,...(fieldsByRoute.length?{legMileage}:{}),
     driver:text('driver'), passengers:[...form.querySelectorAll('[name^="passenger"]')].map(fieldText).filter(Boolean),
     temperature:fields.temperature.value===''?'':Number(fields.temperature.value), weather:text('weather'),
-    refueled:Boolean(fuelType || fuelStation || fuelLiters!=='' || fuelOdometer!==''), fuelType, fuelStation, fuelLiters, fuelOdometer,
+    refueled:hasFill({fuelType,fuelStation,fuelLiters,fuelOdometer}), fuelType, fuelStation, fuelLiters, fuelOdometer,
     breakdown, breakdownCause:breakdown?text('breakdownCause'):'', correctiveAction:breakdown?text('correctiveAction'):'',
     breakdownTime:breakdown?persianTime(text('breakdownTime')):'', otherNotes:text('otherNotes'),
     ...(fields.origin?{origin:text('origin'),destination:text('destination'),roadType:text('roadType')}:{preDrive:{reviewed, comments}})
@@ -292,7 +295,7 @@ function formMarkup(c,meta){
   const passengerCount=Math.max(1,meta.passengers.length);
   return '<div class="section-heading"><div><h2>گزارش پیمایش روز '+number(c.day)+'</h2><p>اطلاعات پیمایش، شرایط روز و رخدادهای خودرو را ثبت کنید.</p></div><span class="chip">فرم روزانه</span></div>'+
     program+'<form id="bamco-day-form" novalidate><div class="bamco-day-block"><h3>زمان و پیمایش</h3><div class="bamco-day-fields">'+
-    '<label>تاریخ شمسی<input name="date" type="text" inputmode="numeric" dir="ltr" required value="'+esc(meta.date)+'" placeholder="۱۴۰۵/۰۸/۱۹" aria-label="تاریخ شمسی"></label>'+
+    '<label>تاریخ شمسی<input name="date" type="text" inputmode="numeric" dir="ltr" required value="'+esc(meta.date)+'" placeholder="'+dailyText('انتخاب تاریخ','Select date','选择日期')+'" aria-label="تاریخ شمسی"></label>'+
     '<label>ساعت شروع پیمایش<input name="startTime" type="text" inputmode="numeric" dir="ltr" required value="'+esc(meta.startTime)+'" placeholder="۰۸:۳۰"></label>'+
     '<label>ساعت پایان پیمایش<input name="endTime" type="text" inputmode="numeric" dir="ltr" required value="'+esc(meta.endTime)+'" placeholder="۱۷:۳۰"></label>'+
     '<label><span>کیلومتر شروع پیمایش</span><input name="startKm" type="text" dir="ltr" data-numeric="mileage" inputmode="decimal" required value="'+esc(formatMileage(meta.startKm))+'"></label>'+
@@ -407,7 +410,6 @@ function paint(){
   const saved=app.mission(c.key);
   const meta=normalize(app.dailyFormValues(saved));
   const previous=previousEnd(c);
-  if(!app.isReadOnly()&&meta.startKm===''&&previous!==null)meta.startKm=previous;
   const section=document.createElement('section');
   section.id='bamco-day-workflow';
   section.className='bamco-day-workflow';
@@ -415,6 +417,8 @@ function paint(){
   host.insertAdjacentElement('afterbegin',section);
   const form=$('bamco-day-form');
   form.dataset.tab=c.tab;form.dataset.day=String(c.day);
+  // Keep suggestions out of the saved values, daily summary and workbooks.
+  if(!app.isReadOnly()&&meta.startKm===''&&previous!==null)form.elements.startKm.placeholder=formatMileage(previous);
   const feedback=document.createElement('p');feedback.className='daily-reading-feedback';feedback.setAttribute('role','status');feedback.id='daily-reading-feedback';
   form.querySelector('.bamco-day-block').append(feedback);
   for(const name of ['startKm','endKm','fuelOdometer'])form.elements[name].setAttribute('aria-describedby',feedback.id);
@@ -796,7 +800,8 @@ app.currentDayForm = () => {
   const c = context(), form = $('bamco-day-form');
   if (c?.section !== 'form' || !form) return null;
   const values=formData(form);
-  return {context:{...c}, values, simulated:readingFlags(app.mission(c.key),values), title:window.BAMCO_CASES?.current()?.title || $('assessmentName')?.textContent || 'BAMCO'};
+  const fillStatus=values.refueled?true:missingFields(form).length?null:false;
+  return {context:{...c}, values, fillStatus, simulated:readingFlags(app.mission(c.key),values), title:window.BAMCO_CASES?.current()?.title || $('assessmentName')?.textContent || 'BAMCO'};
 };
 app.customQuestionCards=()=>{const c=context();return c?.section==='scores'?visibleCustom(normalize(app.mission(c.key)),c.key).map(t=>({id:t.id,html:customCard(t,true)})):[]};
 window.BAMCO_DAILY_CALENDAR={valid:validPersianDate,days:jalaliDays};

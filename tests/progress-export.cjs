@@ -19,7 +19,8 @@ const Excel = require('exceljs');
   'drive:2':{dailyInfo:{startKm:1400,endKm:1700,fuelLiters:'۶۱'},dailyFormDraft:{
    endKm:'۱۶۰۰',fuelLiters:'۵۴',simulatedReadings:{startKm:1400,endKm:1700,fuelLiters:54}
   }},
-  'drive:3':{date:'1405/09/20',dailyFormDraft:{refueled:false}},
+  'drive:3':{date:'1405/09/20',dailyInfo:{fuel:'ordinary',station:'old',liters:22,fuelOdometer:1690,refueled:true},
+   dailyFormDraft:{refueled:false,fuelType:'',fuelStation:'',fuelLiters:'',fuelOdometer:''}},
   'durability:1':{startKm:0,endKm:150,fuelLiters:'۹٫۷۵'},
   'comprehensive:day-5':{origin:'تهران',destination:'قم',startKm:25,endKm:30}
  };

@@ -113,6 +113,11 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
     const before=writes;click('#dayFormExcel');const {bytes,name}=await next;assert.equal(writes,before);
     const book=new Excel.Workbook();await book.xlsx.load(bytes);return {book,name,bytes};
   }
+  const incomplete=(await exportBook()).book.worksheets[0];
+  const draftFields=Object.fromEntries(incomplete.getRows(3,incomplete.rowCount-2).map(r=>[r.getCell(3).value,r.getCell(4).text]));
+  assert.equal(draftFields['تاریخ شمسی'],'');
+  assert.equal(draftFields['سوخت‌گیری ثبت شده'],'نامشخص');
+  assert.equal(draftFields['کیلومتر طی‌شده'],'');
   form().elements.driver.value='Driver A';km('endKm','۱۳۰٫۵');form().elements.endTime.value='۱۰:۰۰';
   form().elements.temperature.value='0';form().elements.weather.value='آفتابی';form().elements.date.value='۱۴۰۵/۰۸/۲۳';
   const {book,name}=await exportBook();assert.equal(name,'Case A-driveability-day-1-daily-form.xlsx');
@@ -136,6 +141,7 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   assert.match(list.getCell('D3').value,/✓/);assert.match(list.getCell('D4').value,/×/);
   assert.notEqual(list.getCell('A3').fill.fgColor.argb,list.getCell('A13').fill.fgColor.argb);
   const values=Object.fromEntries(report.getRows(3,report.rowCount-2).map(r=>[r.getCell(3).value,r.getCell(4).value]));
+  assert.equal(values['سوخت‌گیری ثبت شده'],'خیر');
   assert.equal(values['کیلومتر شروع پیمایش'],120.5);assert.equal(values['کیلومتر پایان پیمایش'],130.5);
   assert(!Object.hasOwn(values,'توضیحات کلی چک‌لیست'));assert.equal(values['کیلومتر طی‌شده'],10);assert.equal(values['دمای هوا (درجه سانتی‌گراد)'],0);
   confirmed=false;await save();assert.match(id('bamco-live-state').textContent,/تأیید نشد/);

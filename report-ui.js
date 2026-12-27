@@ -65,7 +65,7 @@ function radarContent(){
   const hint=[name,t('average')+' '+n(r.avg,2)+' / '+n(10),t('weight')+' '+n(r.weight*100,2)+pct(),t('radarValue')+' '+n(r.visual,2)+' / '+n(100)].join(' · ');
   return {id:r.id,name,visual:r.visual,ink,hint};
  });
- if(selected)view.pointGroups=axes.map((r,i)=>({criterion:selected.id,subs:[r.name],label:rows[i].name,radar:r}));
+ if(selected)view.pointGroups=axes.map((r,i)=>({id:JSON.stringify(['radar',selected.id,r.name]),criterion:selected.id,subs:[r.name],label:rows[i].name,radar:r}));
  const heading=selected?t('subRadar')+' · '+tx(selected.name):t('allCriteria');
  const all=icon('overview')+esc(t('allCriteria'));
  const steps=main.length>1?`<div class="rd-radar-steps">
@@ -747,16 +747,34 @@ function observationCards(entries){
  }).join('');
 }
 function pointEvidence(group){
+ if(group.grade)return group.entries.length?observationCards(group.entries):empty('noData');
+ if(group.radar){
+  const {radar,criterion,subs}=group;
+  const summary=metric(t('average'),n(radar.avg,2)+' / '+n(10))+metric(t('weight'),n(radar.weight*100,2)+pct())+metric(t('radarValue'),n(radar.visual,2)+' / '+n(100));
+  return '<div class="report-metrics">'+summary+'</div>'+observationCards(R.pointDetails(model,criterion,subs).observations);
+ }
  const average=Number.isFinite(group.average)?metric(t(view.pointBasis==='scores'?'bandMean':'average'),n(group.average,2)+' / '+n(10)):'';
  return '<div class="report-metrics">'+metric(t('scoreCount'),n(group.entries.length))+average+'</div>'+observationCards(group.entries);
+}
+function qualityGroup(grade){
+ const entries=R.qualityEntries(model,grade);
+ return {id:'grade-'+grade,grade,entries,label:t('grade'+grade)+' · '+n(entries.length)};
+}
+function openPointDialog(group){
+ const dialog=popup(group.label,pointEvidence(group),group.grade?'rd-point-dialog rd-quality-dialog':'rd-point-dialog',group.grade?'performance':group.band||'focus');
+ dialog.dataset.pointIdentity=group.id;
+ dialog.pointGrade=group.grade;
+ dialog.pointSession=view;
+ dialog.pointTab=view.tab;
 }
 // A live revision may move a score to another band. Resolve by identity, not
 // screen position, so a dialog cannot retain old evidence or show another row.
 function refreshPointDialog(){
  const dialog=document.querySelector('.rd-point-dialog[data-point-identity][open]');
  if(!dialog)return;
- const group=view.tab==='pointSummary'&&dialog.pointSession===view&&view.pointGroups.find(g=>g.id===dialog.dataset.pointIdentity);
- if(!group){dialog.close();return}
+ if(dialog.pointSession!==view||dialog.pointTab!==view.tab){dialog.close();return}
+ const group=dialog.pointGrade?qualityGroup(dialog.pointGrade):view.pointGroups?.find(g=>g.id===dialog.dataset.pointIdentity);
+ if(!group||group.entries?.length===0){dialog.close();return}
  const body=dialog.querySelector('.rd-dialog-body'),scroll=body.scrollTop;
  body.innerHTML=pointEvidence(group);
  body.scrollTop=scroll;
@@ -764,22 +782,12 @@ function refreshPointDialog(){
  dialog.setAttribute('aria-label',group.label);
 }
 function showPointGroup(index){
- const group=view.pointGroups?.[index];if(!group)return;
- if(group.entries){
-  const dialog=popup(group.label,pointEvidence(group),'rd-point-dialog',group.band);
-  dialog.dataset.pointIdentity=group.id;
-  dialog.pointSession=view;
-  return;
- }
- const result=R.pointDetails(model,group.criterion,group.subs);
- const extra=group.radar?metric(t('weight'),n(group.radar.weight*100,2)+pct())+metric(t('radarValue'),n(group.radar.visual,2)+' / '+n(100)):'';
- const summary=group.subs.length===1?'<div class="report-metrics">'+metric(t('average'),n(group.radar?.avg??result.average,2)+' / '+n(10))+extra+'</div>':'';
- popup(group.label,summary+observationCards(result.observations),'rd-point-dialog','focus');
+ const group=view.pointGroups?.[index];
+ if(group)openPointDialog(group);
 }
 function showQuality(grade){
  if(!Number.isInteger(grade)||grade<1||grade>10)return;
- const entries=R.qualityEntries(model,grade);
- popup(t('grade'+grade)+' · '+n(entries.length),entries.length?observationCards(entries):empty('noData'),'rd-point-dialog rd-quality-dialog','performance');
+ openPointDialog(qualityGroup(grade));
 }
 function qualitySummaryRows(accept=()=>true){
  const rows=[];

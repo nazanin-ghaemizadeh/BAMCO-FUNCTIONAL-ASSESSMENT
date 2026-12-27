@@ -3,7 +3,7 @@ const app=window.BAMCO_ASSESSMENT,$=id=>document.getElementById(id);
 const copy={save:['ذخیره امتیازها','Save scores','保存评分'],saving:['در حال ذخیره…','Saving…','正在保存…'],saved:['امتیازها و یادداشت‌ها در سرور ذخیره شدند.','Scores and notes saved to server.','评分和备注已保存到服务器。'],local:['اطلاعات در این مرورگر ذخیره شد.','Saved in this browser.','已保存在此浏览器。'],failed:['ذخیره تأیید نشد. از صفحه خارج نشوید و دوباره ذخیره را بزنید.','Save was not confirmed. Stay on this page and retry.','保存未确认，请留在此页并重试。'],excel:['دانلود اکسل امتیازهای این روز','Download this day’s scores as Excel','下载当天评分Excel'],exportFailed:['ساخت اکسل انجام نشد؛ دوباره تلاش کنید.','Excel export failed. Please retry.','Excel导出失败，请重试。']};
 const lang=()=>window.BAMCO_I18N?.language||'fa',tr=k=>copy[k][lang()==='fa'?0:lang()==='zh'?2:1];
 let saving=false,exporting=false,library;
-function collect(){const c=(app.scoreContext||app.dayContext)?.();if(c?.section!=='scores')return null;const snap=app.snapshot(),meta=snap.missions?.[c.key]||{},items=app.currentTests().map(t=>({...t,...snap.records?.[c.key+':'+t.id],custom:false}));for(const t of (c.day?meta.customTests:[])||[])if(!app.excluded?.(c.key,t.id))items.push({...t,custom:true});return {context:{...c},title:window.BAMCO_CASES?.current()?.title||$('assessmentName')?.textContent||'BAMCO',date:meta.date||'',items:structuredClone(items)}}
+function collect(){const c=(app.scoreContext||app.dayContext)?.();if(c?.section!=='scores')return null;const snap=app.snapshot(),meta=snap.missions?.[c.key]||{},items=app.currentTests().map(t=>({...t,...snap.records?.[c.key+':'+t.id],custom:false}));for(const t of (c.day?meta.customTests:[])||[])if(!app.excluded?.(c.key,t.id))items.push({...t,custom:true});return {context:{...c},title:window.BAMCO_CASES?.current()?.title||$('assessmentName')?.textContent||'BAMCO',date:app.dailyFormValues(meta).date||'',items:structuredClone(items)}}
 function sync(){const c=(app.scoreContext||app.dayContext)?.(),active=c?.section==='scores',bar=$('assessmentPageActions');let icon=$('dayScoresExcel');if(!active){icon?.remove();$('dayScoresSave')?.remove();return}
  if(c.tab==='supplementary'){icon?.remove();icon=null}
  if(c.tab!=='supplementary'&&bar&&!icon){icon=document.createElement('button');icon.id='dayScoresExcel';icon.type='button';icon.className='secondary';icon.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l4 4v14H7zM17 3v5h4M3 8h11v11H3zM6 11l5 5m0-5-5 5"/></svg>';icon.onclick=download;const pdf=$('dayQuestionsPdf');if(pdf)pdf.insertAdjacentElement('afterend',icon);else bar.append(icon)}
@@ -186,14 +186,15 @@ async function build(Excel, data) {
   window.BAMCO_EXCEL_FONTS.apply(book,'fa');
   return new Blob([await book.xlsx.writeBuffer()], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
-function addFormSheets(book, info, values) {
+function addFormSheets(book, info, values, fillStatus = values.refueled) {
   const rows = [];
+  const fuelAnswer = fillStatus == null ? 'نامشخص' : fillStatus ? 'بله' : 'خیر';
   const fields = [
     ['زمان و پیمایش',[['تاریخ شمسی',reportDate(values.date)],['ساعت شروع پیمایش',values.startTime],['ساعت پایان پیمایش',values.endTime],['کیلومتر شروع پیمایش',values.startKm],['کیلومتر پایان پیمایش',values.endKm],['کیلومتر طی‌شده',values.distanceKm]]],
     ...(Object.hasOwn(values,'origin')?[['مسیر پیمایش',[['مبدا',values.origin],['مقصد',values.destination],['نوع جاده',({urban:'شهری',rural:'برون‌شهری',hot:'گرمسیری',mountain:'کوهستانی',offroad:'خارج‌جاده / خاکی'})[values.roadType]||'']]]]:[]),
     ['افراد حاضر در خودرو',[['نام و نام خانوادگی راننده',values.driver],['سرنشینان',values.passengers.join('، ')]]],
     ['شرایط محیطی',[['دمای هوا (درجه سانتی‌گراد)',values.temperature],['نوع آب‌وهوا',values.weather]]],
-    ['سوخت‌گیری',[['سوخت‌گیری ثبت شده',values.refueled?'بله':'خیر'],['نوع بنزین',values.fuelType],['جایگاه سوخت',values.fuelStation],['لیتر بنزین زده‌شده',values.fuelLiters],['کیلومتر خودرو هنگام سوخت‌گیری',values.fuelOdometer]]],
+    ['سوخت‌گیری',[['سوخت‌گیری ثبت شده',fuelAnswer],['نوع بنزین',values.fuelType],['جایگاه سوخت',values.fuelStation],['لیتر بنزین زده‌شده',values.fuelLiters],['کیلومتر خودرو هنگام سوخت‌گیری',values.fuelOdometer]]],
     ['خرابی خودرو',[['خرابی ثبت شده',values.breakdown?'بله':'خیر'],['علت خرابی',values.breakdownCause],['اقدام اصلاحی صورت‌گرفته',values.correctiveAction],['ساعت رخداد',values.breakdownTime]]],
     ['توضیحات',[['سایر توضیحات',values.otherNotes]]]
   ];
@@ -221,7 +222,7 @@ async function downloadForm() {
     const info = reportTitle(data,data.values.date);
     book.creator = 'BAMCO';
     book.title = info;
-    addFormSheets(book,info,data.values);
+    addFormSheets(book,info,data.values,data.fillStatus);
     window.BAMCO_EXCEL_FONTS.apply(book,'fa');
     const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     const blob = new Blob([await book.xlsx.writeBuffer()], {type:mime});

@@ -42,7 +42,17 @@ labelObserver.disconnect();
 assert(labelChanges<=10,'Entering scores repeatedly rewrote the save button');
 const first=api.currentTests()[0];click('[data-test="'+first.id+'"][data-score="8"]');checkProgress(1,dailyTotal);let note=d.querySelector('[data-note="'+first.id+'"]');note.value='typed before blur';note.dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal(snapshot,undefined);assert.equal(api.snapshot().records['drive:1:'+first.id].note,'typed before blur');
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
-api.setMission('drive:1',{date:'1405/8/23',customTests:[{id:'custom-export',cat:first.cat,sub:first.sub,name:'Custom test',score:7,note:'Evidence',photo:png}]});api.refresh();
+function checkDate(expected){
+  const rows=api.reviewContext().rows().filter(r=>r.key==='drive:1');
+  assert(rows.length&&rows.every(r=>r.date===expected));
+  assert.equal(feature.collect().date,expected);
+}
+const dailyInfo={date:'1405/8/20'},date='1405/8/21';
+api.setMission('drive:1',{dailyInfo});checkDate(dailyInfo.date);
+api.setMission('drive:1',{dailyInfo,date,dailyFormDraft:{driver:'driver'}});checkDate(date);
+api.setMission('drive:1',{dailyInfo,date,dailyFormDraft:{date:''}});checkDate('');
+api.setMission('drive:1',{dailyInfo,date,dailyFormDraft:{date:'1405/8/23'},customTests:[{id:'custom-export',cat:first.cat,sub:first.sub,name:'Custom test',score:7,note:'Evidence',photo:png}]});api.refresh();
+checkDate('1405/8/23');
 checkProgress(2,dailyTotal+1);
 click('[data-custom-score="7"]');checkProgress(1,dailyTotal+1);
 click('[data-custom-score="7"]');checkProgress(2,dailyTotal+1);
@@ -115,6 +125,16 @@ for(const mode of ['supplementary','comprehensive']){
   const target=api.currentTests()[0];click('[data-exclude-test="'+target.id+'"]');click('[data-fr-confirm]');await new Promise(r=>setTimeout(r,5));
   checkProgress(0,total-1);assert(!api.currentTests().some(t=>t.id===target.id));
   assert(api.excluded(mode+':general',target.id));assert(!api.dayQuestionCards().some(t=>t.html.includes('data-exclude-test')));
+  if(mode==='comprehensive'){
+    const headerCount=()=>d.querySelector('#questionsPanel .section-heading p').textContent.split(' ')[0];
+    assert.equal(headerCount(),fa(total-1));
+    click('[data-question-status="removed"]');
+    assert.equal(headerCount(),fa(total-1));
+    assert.equal(d.querySelector('[data-question-status="removed"] b').textContent,fa(1));
+    click('[data-restore-test="'+target.id+'"]');
+    assert.equal(headerCount(),fa(total));
+    checkProgress(1,total);
+  }
   api.openDashboard(mode);assert(road.hidden);
 }
 assert.deepEqual(errors,[]);w.close();console.log('PASS daily scores: immediate notes, save success/failure/reopen, full-day export with filters, custom tests, images, tables, colors and readonly.');

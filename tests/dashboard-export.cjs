@@ -220,9 +220,17 @@ const ExcelJS = require('exceljs');
   const days=Array.from({length:28},(_,i)=>i+1);
   bank.length=0;
   bank.push(question('Long',11,0,['drive'],days));
-  const drive=R.build({config:{driveDays:days.map(day=>({day}))},missions:{'excluded:general':{'drive:3:Long':true}},
+  const drive=R.build({config:{driveDays:days.map(day=>({day}))},missions:{'excluded:general':{'drive:3:Long':true},
+    'drive:1':{date:'old',dailyFormDraft:{date:'current'}},
+    'drive:2':{date:'old',dailyFormDraft:{date:'current'}},
+    'drive:4':{dailyInfo:{date:'old'},dailyFormDraft:{date:''}}},
     records:{'drive:1:Long':{score:4},'drive:3:Long':{score:1},'drive:28:Long':{score:10}}},{mode:'drive'});
-  const longSheet=(await audit(drive,70,'fa')).questions;
+  const {questions:longSheet,occurrences:daysSheet}=await audit(drive,70,'fa');
+  const byDay=day=>find(daysSheet,'drive:'+day+':Long',13);
+  assert.equal(byDay(1).getCell('I').text,'current');
+  assert.equal(byDay(2).getCell('I').text,'current');
+  blank(val(byDay(2).getCell('E')));
+  blank(byDay(4).getCell('I').value);
   assert.equal(longSheet.columnCount,6+27+8);
   assert(longSheet.views[0].rightToLeft);
   const longRow=find(longSheet,'Long');

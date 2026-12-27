@@ -14,10 +14,18 @@ const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('fs'),assert=require('n
  const click=s=>{require('./navigation.cjs')(d,s);assert(d.querySelector(s),s);d.querySelector(s).click()};
  const open=(missions={},readOnly=false,day=2)=>{app.open({setupComplete:true,missions},()=>{},readOnly);click('[data-open="drive"]');click('[data-day="'+day+'"]');click('[data-daysection="form"]');return d.getElementById('bamco-day-form')};
  let form=open({'drive:1':{endKm:200.5},'durability:1':{endKm:900}});
- assert.equal(form.elements.startKm.value,'۲۰۰٫۵');assert.equal(writes,0);assert.equal(app.mission('drive:2').startKm,undefined);
+ function checkSuggestion(value){
+  assert.equal(form.elements.startKm.placeholder,value);
+  assert.equal(form.elements.startKm.value,'');
+  const current=app.currentDayForm();
+  assert.equal(current.values.startKm,'');
+  assert.equal(current.values.date,'');
+  assert.equal(current.fillStatus,null);
+ }
+ checkSuggestion('۲۰۰٫۵');assert.equal(writes,0);assert.equal(app.mission('drive:2').startKm,undefined);
  const edit=(key,value)=>{const field=form.elements[key];field.value=value;field.dispatchEvent(new w.Event('input',{bubbles:true}));return field};
  const save=async()=>{d.getElementById('bamco-day-start').click();await new Promise(r=>setTimeout(r,0))};
- edit('endKm','250.5');edit('fuelOdometer','200.5');assert(!form.elements.fuelOdometer.validity.customError);
+ edit('startKm','200.5');edit('endKm','250.5');edit('fuelOdometer','200.5');assert(!form.elements.fuelOdometer.validity.customError);
  edit('fuelOdometer','۲۵۰٫۵');assert(!form.elements.fuelOdometer.validity.customError);
  for(const value of ['200.4','250.6']){edit('fuelOdometer',value);await save();assert(form.elements.fuelOdometer.validity.customError);assert.equal(writes,0)}
  edit('fuelOdometer','230');edit('startKm','199.9');await save();assert(form.elements.startKm.validity.customError);assert.equal(writes,0);
@@ -31,16 +39,40 @@ const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('fs'),assert=require('n
  click('[data-calendar-close]');assert.equal(form.elements.date.value,'۱۴۰۴/۱۲/۲۹');
  await save();assert.equal(writes,1);assert.equal(stored.missions['drive:2'].dailyFormDraft.startKm,201);assert.equal(stored.missions['drive:2'].dailyFormDraft.fuelOdometer,230);
  form=open({'drive:1':{endKm:200,dailyFormDraft:{endKm:210}},'drive:2':{startKm:220}});assert.equal(form.elements.startKm.value,'۲۲۰');
- form=open({'drive:1':{endKm:200,dailyFormDraft:{endKm:210}}});assert.equal(form.elements.startKm.value,'۲۱۰');
+ form=open({'drive:1':{endKm:200,dailyFormDraft:{endKm:210}}});checkSuggestion('۲۱۰');
  form=open({'drive:1':{endKm:200},'drive:2':{startKm:0}});assert.equal(form.elements.startKm.value,'۰');assert(form.elements.startKm.validity.customError);
  form=open({'drive:1':{endKm:200}},true);assert.equal(form.elements.startKm.value,'');assert(form.elements.date.disabled);assert(form.querySelector('.daily-calendar-open').disabled);
- form=open({'drive:1':{endKm:0}});assert.equal(form.elements.startKm.value,'۰');
- form=open({'drive:1':{endKm:'invalid'}});assert.equal(form.elements.startKm.value,'');
+ form=open({'drive:1':{endKm:0}});checkSuggestion('۰');
+ form=open({'drive:1':{endKm:'invalid'}});checkSuggestion('');
+ const nested={date:'1404/12/29',startKm:220,endKm:240,fuel:'معمولی',station:'Test',liters:5,fuelOdometer:230,refueled:true};
+ const clear={date:'',startKm:'',endKm:'',fuelType:'',fuelStation:'',fuelLiters:'',fuelOdometer:'',refueled:false};
+ const superseded={dailyInfo:nested,distanceKm:20,dailyFormDraft:clear};
+ form=open({'drive:1':{endKm:210},'drive:2':superseded});
+ checkSuggestion('۲۱۰');
+ const effective=app.currentDayForm().values;
+ assert.equal(effective.distanceKm,'');
+ assert.equal(effective.refueled,false);
+ for(const key of ['fuelType','fuelStation','fuelLiters','fuelOdometer'])assert.equal(effective[key],'');
+ const R=w.BAMCO_REPORT;
+ const test=app.eligibleTests('drive').find(t=>t.days.includes(2));
+ const snapshot={config:app.snapshot().config,missions:{'drive:2':superseded},records:{['drive:2:'+test.id]:{score:5}},mileage:{drive:{2:20}}};
+ const entry=R.build(snapshot,{mode:'drive'}).entries.find(e=>e.baseId===test.id);
+ assert.equal(entry.date,'');
+ assert.equal(entry.distance,null);
+ const original=JSON.stringify(snapshot);
+ assert.equal(R.journey(snapshot,'drive').fuel.length,0);
+ assert.equal(JSON.stringify(snapshot),original);
+ const old=R.dailyInfo({dailyInfo:nested,dailyFormDraft:{date:''}});
+ assert.equal(old.fuelType,nested.fuel);assert.equal(old.fuelStation,nested.station);assert.equal(old.fuelLiters,5);
+ assert.equal(R.dailyFuel(old).hasFill,true);
+ const newer=R.dailyInfo({dailyInfo:{fuelType:'other',fuelLiters:1},...nested});
+ assert.equal(newer.fuelType,nested.fuel);assert.equal(newer.fuelLiters,5);
+
   w.history.replaceState(null,'','/case.html#types/comprehensive/forms/2');
   app.open({setupComplete:true,missions:{'comprehensive:day-1':{endKm:900},'comprehensive:day-2':{},'drive:1':{endKm:200}}},()=>{},false,()=>true,'comprehensive');
-  form=d.getElementById('bamco-day-form');assert.equal(form.elements.startKm.value,'۹۰۰');
+  form=d.getElementById('bamco-day-form');checkSuggestion('۹۰۰');
   w.history.replaceState(null,'','/');app.open({setupComplete:true,missions:{'durability:1':{endKm:700},'drive:1':{endKm:200}}},()=>{},false);
-  click('[data-open="durability"]');click('[data-day="2"]');click('[data-daysection="form"]');form=d.getElementById('bamco-day-form');assert.equal(form.elements.startKm.value,'۷۰۰');
+  click('[data-open="durability"]');click('[data-day="2"]');click('[data-daysection="form"]');form=d.getElementById('bamco-day-form');checkSuggestion('۷۰۰');
  assert.equal(writes,1);assert.deepEqual(errors,[]);w.close();
- console.log('PASS daily integrity: leap calendar and picker, invalid dates, inclusive fuel range, missing bounds, previous-day autofill and lower bound, drafts, zero, existing readings and archives.');
+ console.log('PASS daily integrity: leap calendar and picker, invalid dates, inclusive fuel range, missing bounds, previous-day suggestions and lower bound, cleared aliases, drafts, zero, existing readings and archives.');
 })().catch(e=>{console.error(e);process.exit(1)});

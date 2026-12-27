@@ -8,6 +8,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  w.scrollTo=w.HTMLElement.prototype.scrollIntoView=()=>{};
  w.structuredClone=structuredClone;
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+ w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
  for(const file of ['translations-en','translations-zh','planning-translations','dashboard-translations','pre-drive-checklist',
   'i18n','data','durability-planner','legacy-planner','route-map','review-contract','catalog-banks','report-charts',
   'report-export','workbook-metadata','weighting-catalog','weighting-policy','report-model','app','dropdowns','polish',
@@ -131,12 +132,46 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  // A live update rebuilds the selected subchart and its values without changing the level.
  const firstValue=()=>card('.rd-axis-value').textContent;
  const previous=firstValue(),changed=structuredClone(snapshot);
+ const opened=()=>get('.rd-point-dialog[open]');
+ card('.rd-axis-key button').click();
+ const liveAxis=opened();
+ assert.equal(liveAxis.querySelector('.report-metric strong').textContent,'۵٫۵ / ۱۰');
  changed.missions['drive:1'].customTests[0].score=1;
  api.applyReconciledSnapshot(changed);
  checkMode('weighted-subcriteria-radar',3);
  assert.notEqual(firstValue(),previous);
  assert.equal(firstValue(),(35).toLocaleString('fa-IR'));
+ assert.equal(opened(),liveAxis);
+ assert.equal(liveAxis.querySelector('.report-metric strong').textContent,'۳٫۵ / ۱۰');
+ assert(liveAxis.querySelector('.rd-point-score.weakness'));
+ liveAxis.close();
+ // Removing an earlier axis shifts the index. Keep the correct evidence, then
+ // close when this axis itself disappears even if other axes are still scored.
+ card('.rd-axis-key button[data-point-group="2"]').click();
+ const trackedAxis=opened(),less=structuredClone(changed);
+ less.missions['drive:1'].customTests[2].score=null;
+ api.applyReconciledSnapshot(less);
+ assert.equal(opened(),trackedAxis);
+ assert.equal(trackedAxis.querySelector('.rd-point-record h3').textContent,'D');
+ const fewer=structuredClone(less);
+ fewer.missions['drive:1'].customTests[3].score=null;
+ api.applyReconciledSnapshot(fewer);
+ assert(!opened());
+ api.applyReconciledSnapshot(changed);
  back();checkMode('weighted-radar',3);
+ // Histogram detail and title follow the same grade while edits arrive.
+ get('[data-quality-grade="7"]').click();
+ const gradeDialog=opened();
+ assert.equal(gradeDialog.querySelectorAll('.rd-point-record').length,2);
+ api.applyReconciledSnapshot(less);
+ assert.equal(opened(),gradeDialog);
+ assert.equal(gradeDialog.querySelectorAll('.rd-point-record').length,1);
+ assert.equal(gradeDialog.querySelector('.rd-point-record h3').textContent,'G');
+ assert(gradeDialog.querySelector('h2').textContent.endsWith('۱'));
+ const noSeven=structuredClone(less);
+ noSeven.missions['drive:1'].customTests[6].score=8;
+ api.applyReconciledSnapshot(noSeven);
+ assert(!opened());
  assert.equal(writes,priorWrites);
  // Subsets with a single main criterion or only two still support the same navigation.
  for(const count of [1,2]){

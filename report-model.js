@@ -133,7 +133,7 @@ function build(snapshot={},filter={}){
   const days=dailyJourney(tab).days,recordedDay=days.find(d=>d.day===Number(day));
   const daily=recordedDay?.m||dailyInfo(snapshot.missions?.[tab+':'+day]),distance=recordedDay?.actual??null;
   const cumulative=distance===null?null:days.filter(d=>d.day<=Number(day)&&d.actual!==null).reduce((sum,d)=>sum+d.actual,0);
-  const entry={key,recordKey:tab+':'+day+':'+id,unitKey:unit.key,tab,day:day==='general'||phase?null:Number(day),phase,legacy:phaseMode&&tab==='durability'&&!phase,id,baseId:test.id,sourceId:test.sourceId||test.id,test,score:rated?num(record.score):null,note:record.note||'',photo:record.photo||'',routeId,quarter,distance,cumulative,date:daily.date||daily.dailyInfo?.date||'',updatedAt:record.updatedAt||daily.updatedAt||'',custom};
+  const entry={key,recordKey:tab+':'+day+':'+id,unitKey:unit.key,tab,day:day==='general'||phase?null:Number(day),phase,legacy:phaseMode&&tab==='durability'&&!phase,id,baseId:test.id,sourceId:test.sourceId||test.id,test,score:rated?num(record.score):null,note:record.note||'',photo:record.photo||'',routeId,quarter,distance,cumulative,date:daily.date||'',updatedAt:record.updatedAt||daily.updatedAt||'',custom};
   if(recordedDay?.simulated.distanceKm)entry.simulatedDistance=true;
   if(cumulative!==null&&days.some(d=>d.day<=Number(day)&&d.simulated.distanceKm))entry.simulatedCumulative=true;
   observations.push(entry);if(rated){entries.push(entry);unit.entries.push(entry)}
@@ -314,7 +314,24 @@ const simulationLabel=(language,mode)=>language==='en'?'Simulated':language==='z
  mode==='drive'||mode==='all'?'شبیه‌سازی':'نمایشی';
 // Saved drafts are the latest daily values, independent of form completion.
 // Never mutate stored missions or promote a draft to a completed form.
-function dailyInfo(raw={}){return {...raw.dailyInfo,...raw,...raw.dailyFormDraft}}
+const fuelAliases=[['fuelType','fuel'],['fuelStation','station'],['fuelLiters','liters']];
+function dailyInfo(raw={}){
+ const current={...raw.dailyInfo,...raw,...raw.dailyFormDraft};
+ // Resolve aliases within each version. A cleared field must also clear the
+ // old spelling, while a field absent from a partial draft retains its value.
+ for(const layer of [raw.dailyInfo,raw,raw.dailyFormDraft]){
+  if(!layer)continue;
+  for(const [key,alias] of fuelAliases){
+   if(Object.hasOwn(layer,key))current[key]=current[alias]=layer[key];
+   else if(Object.hasOwn(layer,alias))current[key]=current[alias]=layer[alias];
+  }
+ }
+ return current;
+}
+function dailyFuel(m){
+ const liters=num(m.fuelLiters),odo=reading(m.fuelOdometer);
+ return {liters,odo,hasFill:Boolean(m.refueled||m.fuelType||m.fuelStation||liters>0||odo!==null)};
+}
 function dailyDistance(raw={},cached){
  const m=dailyInfo(raw),start=reading(m.startKm),end=reading(m.endKm);
  if(start!==null&&end!==null)return end>=start?end-start:null;
@@ -381,8 +398,8 @@ function journey(snapshot,tab,plan=[]){
   const d={tab,day,km,actual:a,split,m,legs,kinds:routeIds(p),start:reading(m.startKm),end:reading(m.endKm),label:legs.map(l=>l.route||[l.origin,l.destination].filter(Boolean).join(' — ')||l.type||'—').join(' / ')};
   d.simulated=simulated;
   days.push(d);
-  const liters=num(m.fuelLiters??m.liters),odo=reading(m.fuelOdometer);
-  d.hasFill=Boolean(m.refueled||m.fuelType||m.fuel||m.fuelStation||m.station||liters>0||odo!==null);
+  const {liters,odo,hasFill}=dailyFuel(m);
+  d.hasFill=hasFill;
   if(d.hasFill)fuel.push({tab,day,m,liters,odo,simulated:simulated.fuelLiters});
  }
  const tank=fuelSummary([{tab,days,fuel}]);
@@ -402,5 +419,5 @@ function parseWeightRows(data,aliases={}){
  for(const values of data){let found=false;for(let i=0;i<values.length;i++){const id=names.get(norm(values[i]));if(!id)continue;const candidates=values.slice(i+1).filter(x=>x!==null&&x!==undefined&&String(x).trim()!=='');const weight=candidates.find(x=>Number.isFinite(num(x)));rows.push({id,weight:weight??NaN});found=true;break}if(!found&&values.some(x=>/^C\d+$/i.test(String(x).trim())))rows.push({id:String(values.find(x=>/^C\d+$/i.test(String(x).trim()))),weight:NaN});}
  return validateWeights(rows);
 }
-window.BAMCO_REPORT={build,journey,dailyInfo,dailyDistance,databaseOnlyReadings,editedReadings,simulatedReadings,simulationLabel,fuelSummary,pointDistribution,pointSummary,pointDetails,qualityGrade,qualityEntries,radarSubcriteria,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,grades,routeKind,validateWeights,parseWeightRows,num,mean,valid};
+window.BAMCO_REPORT={build,journey,dailyInfo,dailyDistance,dailyFuel,databaseOnlyReadings,editedReadings,simulatedReadings,simulationLabel,fuelSummary,pointDistribution,pointSummary,pointDetails,qualityGrade,qualityEntries,radarSubcriteria,routeIds,trends,criteria,mainWeightDefaults,categoryId,decision,grades,routeKind,validateWeights,parseWeightRows,num,mean,valid};
 })();

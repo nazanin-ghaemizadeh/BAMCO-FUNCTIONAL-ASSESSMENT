@@ -798,7 +798,7 @@ function renderComprehensiveNavigation(host){
  }else if(dayScreen==='forms'){
   const days=comprehensiveDays();
   host.innerHTML=days.length?'<div class="assessment-days-grid comprehensive-days">'+days.map(day=>{
-   const saved=mission('comprehensive:day-'+day),meta={...saved,...saved.dailyFormDraft},theme=dayRouteAppearance({routeId:meta.roadType});
+   const saved=mission('comprehensive:day-'+day),meta=dailyFormValues(saved),theme=dayRouteAppearance({routeId:meta.roadType});
    const icon=meta.roadType?theme.icon:sectionIcon('comprehensive');
    const status=saved.dailyFormDraft?'پیش‌نویس':saved.dailyInfoSavedAt?'ذخیره شده':'ثبت نشده';
    return '<article class="comprehensive-day-card"><button type="button" class="assessment-day-tile" data-route="'+esc(meta.roadType||'urban')+'" data-comprehensive-day="'+day+'"'+(deletingComprehensiveDay?' disabled':'')+'><span class="day-card-top"><strong>روز '+number(day)+'</strong></span><span class="day-route-icon">'+icon+'</span><span class="day-card-footer"><span class="day-route-label report-user-text">'+esc([meta.origin,meta.destination].filter(Boolean).join(' — '))+'</span><small>'+esc(meta.date||'')+'</small><span class="comprehensive-day-status">'+status+'</span></span></button>'+(readOnly?'':'<button type="button" class="comprehensive-day-delete" data-delete-comprehensive-day="'+day+'" aria-label="حذف روز '+number(day)+'"'+(addingComprehensiveDay||deletingComprehensiveDay?' disabled':'')+'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg><span>حذف روز</span></button>')+'</article>';
@@ -901,12 +901,12 @@ function reviewModes(view=state.tab){
 function reviewRows(tab){
  const tests=candidates(tab),rows=[];
  function append(key,items,day=null,phase=null,route='',custom=false){
-  const info=mission(key);
+  const info=dailyFormValues(mission(key));
   for(const test of items){
    const recordKey=key+':'+test.id;
    const rec=custom?test:draft?.records[recordKey]??state.records[recordKey]??{};
    const blocked=tab==='durability'&&day!==null&&!custom&&!Object.hasOwn(state.mileage.durability,day);
-   rows.push({key,recordKey,tab,day,phase,route,date:info.date||info.dailyInfo?.date||'',test,custom,blocked,
+   rows.push({key,recordKey,tab,day,phase,route,date:info.date||'',test,custom,blocked,
     excluded:excluded(key,test.id),score:num(rec.score)||null,note:rec.note||'',photo:rec.photo||''});
   }
  }
@@ -1189,9 +1189,11 @@ const q=fa(state.query).toLowerCase();
 const bank=window.BAMCO_QUESTION_BANK;
 const inCategory=t=>state.category==='همه'||t.cat===state.category;
 const found=all.filter(t=>!q||fa(searchText([t.id,t.cat,t.sub,t.name])).toLowerCase().includes(q));
-let matching=found,controls='';
+let matching=found,controls='',total=all.length;
 if(comprehensive){
  const key=scoreContext().key,rows=[];
+ // Keep removed questions available for restoration without counting them as active.
+ total=all.filter(t=>!excluded(key,t.id)).length;
  for(const test of found){
   if(bank&&!bank.matches(test,state.loadFilter,state.roadFilter))continue;
   const rec=record(test);
@@ -1206,7 +1208,7 @@ renderCategories(comprehensive?matching:all,all);
 const filtered=matching.filter(inCategory);
 const size=12,pages=Math.max(1,Math.ceil(filtered.length/size)),page=Math.min(state.page,pages-1);state.page=page;
 const select=filtered.slice(page*size,(page+1)*size);
-let html='<div class="section-heading"><div><h2>فهرست آزمون‌های '+(state.tab==='drive'?'قابلیت رانندگی':state.tab==='durability'?'دوام عملکردی':state.tab==='comprehensive'?'ارزیابی جامع خودرو':'استاتیک')+'</h2><p>'+number(all.length)+' آزمون در این بخش · '+number(filtered.length)+' مورد مطابق فیلتر</p></div><input class="search" id="questionSearch" placeholder="جست‌وجوی شاخص یا عنوان آزمون" value="'+esc(state.query)+'"></div>';
+let html='<div class="section-heading"><div><h2>فهرست آزمون‌های '+(state.tab==='drive'?'قابلیت رانندگی':state.tab==='durability'?'دوام عملکردی':state.tab==='comprehensive'?'ارزیابی جامع خودرو':'استاتیک')+'</h2><p>'+number(total)+' آزمون در این بخش · '+number(filtered.length)+' مورد مطابق فیلتر</p></div><input class="search" id="questionSearch" placeholder="جست‌وجوی شاخص یا عنوان آزمون" value="'+esc(state.query)+'"></div>';
 html+=controls;
 if(state.tab==='durability'&&dayScreen!=='phaseScores'&&!Object.hasOwn(state.mileage.durability,state.durDay))html+='<p class="notice">پیش‌نمایش آزمون‌ها بر اساس برنامه است؛ برای ثبت نمره ابتدا پیمایش واقعی روز را ذخیره کنید.</p>';
 if(!select.length)html+='<div class="empty">آزمونی مطابق فیلتر یا روز انتخاب‌شده پیدا نشد.</div>';

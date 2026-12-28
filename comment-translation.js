@@ -157,6 +157,8 @@ function needsReport(value,lang,identifier=false){
  let prose=value.replace(/\b(?:mm|cm|km|kmh|kph|rpm|bar|kPa|MPa|Nm|kW|kWh|dB|kg|mL|L|Hz|mph|psi|VIN|ECU|CAN|USB|Type-C|eCall|Apple CarPlay|Android Auto|Wi-Fi)\b/g,'');
  // Localized test names include the original drive mode or term for reference.
  if(/[\p{Script=Han}\p{Script=Arabic}]/u.test(value)){
+  // Keep the original technical terms in Persian assessment labels and opinions.
+  if(lang==='fa')prose=prose.replace(/\((?:Low Range|Crawl Ratio|Cross-Axle|Wheel Travel|Column Shifter|Water-to-Air)\)|\bSqueak\/Rattle\/Buzz\b/g,'');
   prose=prose.replace(/（(?:Low Range|Crawl Ratio|Wheel Travel)）/g,'').replace(/\b(?:Auto Hold|Eco|Normal \/ Comfort|Sport(?:\/Manual)?|Snow \/ Slippery|Terrain)\b/g,'')
    .replace(/\((?:Takeover Request|Intermittent|Coast-down|Start–Stop|Tip-in|Tip-out|Gear Hunting|Downhill Gear Holding|Thermal Derating|Squeak\/Rattle\/Buzz|Whine)\)/g,'');
  }

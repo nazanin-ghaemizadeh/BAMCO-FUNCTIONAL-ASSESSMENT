@@ -29,6 +29,15 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,10));
  assert.deepEqual(source.blocks[0].rows[0],['No vibration','No vibration\nhttps://example.test/']);
  assert.equal(source.blocks[1].rows[0][1],'No vibration');
  assert(!requests.some(r=>r.texts.some(t=>t.includes('https://'))));
+ const terms=['دنده کمک سنگین (Low Range)','نسبت خزشی (Crawl Ratio)','مانع متقاطع (Cross-Axle)',
+  'دامنه حرکت چرخ (Wheel Travel)','دسته‌دنده ستونی (Column Shifter)','اینترکولر آب به هوا (Water-to-Air)',
+  'بررسی صدای Squeak/Rattle/Buzz از داشبورد'];
+ const before=requests.length,standard={lang:'fa',blocks:[{rows:[terms.slice()]}]};
+ await w.BAMCO_COMMENTS.translateReport(standard);
+ assert.deepEqual(standard.blocks[0].rows[0],terms);
+ assert.equal(requests.length,before);
+ await w.BAMCO_COMMENTS.translateReport({lang:'en',blocks:[{rows:[[terms[0]]]}]});
+ assert.deepEqual(requests.at(-1),{lang:'en',texts:[terms[0]]});
  dom.window.close();
  if(require('node:module').stripTypeScriptTypes){
   let handler,allowed=false,called=0;

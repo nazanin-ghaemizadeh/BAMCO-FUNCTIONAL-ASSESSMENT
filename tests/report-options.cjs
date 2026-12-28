@@ -230,22 +230,42 @@ const until = async check=>{
     assert.equal(report.blocks.find(b=>b.kind==='opinions').items[0].body.match(/^• /gm)?.length,2);
     assert(!translations.includes('4WD'));
   }
+  // The standard report follows the same chapter order and detail levels in every language.
+  const standardChapters=['overview','opinions','equipment','bed','summary','details','points','fuel','routes'];
+  const standardParts={
+    overview:['performance','distribution','radar','subRadar','axes'],opinions:['all'],
+    equipment:['present','required'],bed:['views','alerts','measurements','limits'],
+    summary:['leaders','table'],details:['weakness','review','strength','unrated'],
+    points:['bandChart','weakness','review','strength'],fuel:['range','docFuel','log'],
+    routes:['types','days','mileageChart']
+  };
+  const checkStandard=()=>{
+    assert.equal(get('[data-profile=standard]').getAttribute('aria-pressed'),'true');
+    assert.deepEqual(all('[data-pdf-section]:checked').map(i=>i.value),[...standardChapters,'specs']);
+    for(const [key,parts] of Object.entries(standardParts)){
+      assert.deepEqual(all('#rds-'+key+' [data-part]:checked').map(i=>i.dataset.part),parts,key);
+    }
+  };
   for(const lang of ['fa','en','zh']){
     click('[data-dashboard-pdf]');
     click('[data-rdx-lang='+lang+']');
+    checkStandard();
     assert.equal(get('[data-rdx-lang='+lang+']').getAttribute('aria-pressed'),'true');
     assert.equal(get(locale).value,lang);
     const selectedReport=await submit();
     assert.equal(selectedReport.lang,lang);
     assert(!selectedReport.onePage&&!selectedReport.executive);
-    assert(!chapters(selectedReport).includes('executive'));
-    assert(chapters(selectedReport).includes('overview'));
+    assert.deepEqual(Array.from(selectedReport.blocks.filter(b=>b.section),b=>b.section),standardChapters);
+    assert(selectedReport.specs.length);
   }
   open();click('[data-profile=standard]');
+  checkStandard();
   const standard=await submit();
-  assert(chapters(standard).includes('overview'));
+  assert.deepEqual(chapters(standard),standardChapters.slice().sort());
   assert(standard.blocks.some(b=>b.kind==='fuelRange'));
-  assert(!standard.blocks.some(b=>b.group==='days'));
+  assert(standard.blocks.some(b=>b.part==='log'));
+  assert(standard.blocks.some(b=>b.group==='days'));
+  assert(!standard.blocks.some(b=>b.group==='routes'));
   assert(!standard.reportLabels.executiveSummary);
   open();click('[data-clear]');
   assert(get(create).disabled);

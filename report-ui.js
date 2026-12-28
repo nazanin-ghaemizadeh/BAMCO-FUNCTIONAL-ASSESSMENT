@@ -1680,11 +1680,14 @@ function reportOptions(){
  };
  const base=new Set(['opinions','alignment','bed','technical','compare','fuel','routes']);
  const presets=[
-  ['standard','performance',local('استاندارد','Standard','标准'),local('شاخص‌ها و نمودارهای اصلی','Key metrics and charts','关键指标与图表')],
+  ['standard','performance',local('استاندارد','Standard','标准'),local('نمای کلی، نظر نهایی، تجهیزات، ابعاد اتاق بار، شاخص‌ها، نتایج، سوخت و مسیرها','Overview, final opinions, equipment, cargo bed dimensions, criteria, results, fuel and routes','总览、最终意见、配置、货箱尺寸、指标、评估结果、油耗及路线')],
   ['full','dailyNotes',local('کامل','Complete','完整'),local('تمام جزئیات و پیوست‌ها','All details and appendices','所有明细和附录')]
  ];
- const standard={opinions:[],specs:[],vehiclePhoto:[],overview:['performance','distribution','radar'],summary:options.summary,alignment:['claims'],
-  equipment:['required'],bed:['alerts'],points:['bandChart',...bands],technical:['correction'],routes:['types','mileageChart'],fuel:['range','docFuel']};
+ const standard={
+  specs:[],vehiclePhoto:[],overview:options.overview,opinions:options.opinions,
+  equipment:options.equipment,bed:options.bed,summary:options.summary,details:options.details,
+  points:['bandChart',...bands],fuel:options.fuel,routes:['types','mileageChart','days']
+ };
  const profiles={standard,full:null};
  const previewLabel=local('پیش‌نمایش گزارش','Report preview','报告预览');
  const fields=cover=>choices.filter(([key])=>coverKeys.has(key)===cover).map(([key,label])=>

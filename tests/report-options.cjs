@@ -309,9 +309,16 @@ const until = async check=>{
   assert.equal(localized.blocks[0].items[0].body,'示例意见');
   assert.equal(localized.blocks[1].rows[0][0],'二挡发动机噪声');
   assert.equal(comments.reviewed('صدای موتور در دنده ۳','en'),null);
+  const bilingual='显示屏信号（Display Signal）';
+  comments.installCase(id,[['سیگنال نمایشگر','Display signal',bilingual]]);
+  const reviewedReport={lang:'zh',blocks:[{rows:[[bilingual,'12 · '+bilingual,'• '+bilingual]]}]};
+  await comments.translateReport(reviewedReport);
+  assert.deepEqual(reviewedReport.blocks[0].rows[0],[bilingual,'12 · '+bilingual,'• '+bilingual]);
   assert.equal(translations.length,requestsBefore);
   comments.installCase('different-case',[]);
   assert.equal(comments.reviewed('نظر نمونه','zh'),null);
+  await comments.translateReport({lang:'zh',blocks:[{rows:[[bilingual]]}]});
+  assert(translations.slice(requestsBefore).includes(bilingual));
   comments.installCase(id,[]);
   assert.equal(comments.reviewed('صدای موتور در دنده ۲','en'),null);
   await w.BAMCO_COMMENTS.translateReport(mixed);

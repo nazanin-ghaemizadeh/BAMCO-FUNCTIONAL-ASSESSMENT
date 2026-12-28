@@ -164,8 +164,21 @@ function needsReport(value,lang,identifier=false){
 }
 async function translateReport(source){
  const lang=source.lang,jobs=[],charts=[];
+ // Some report cells already contain the reviewed target, including an
+ // English diagnostic label in Chinese prose. Match complete lines only.
+ const translatedLines=new Set();
+ if(labels[lang]&&caseId&&caseId===window.BAMCO_CASES?.current?.()?.id){
+  for(const rows of [saved,opinions])for(const entry of rows.values()){
+   for(const line of entry[lang].split('\n')){
+    const text=line.replace(/^\s*•\s*/,'').trim();
+    if(text)translatedLines.add(text);
+   }
+  }
+ }
  const translateLine=async(line,identifier)=>{
   if(!line.trim())return line;
+  const content=line.replace(/^\s*(?:•\s*|[0-9]+\s*·\s*)?/,'').trim();
+  if(translatedLines.has(content))return line;
   const parts=line.split(/(https?:\/\/\S+)/i);
   if(parts.length>1)return (await Promise.all(parts.map((s,i)=>i%2?s:translateLine(s,identifier)))).join('');
   const prefix=line.match(/^\s*•\s*/)?.[0]||'';

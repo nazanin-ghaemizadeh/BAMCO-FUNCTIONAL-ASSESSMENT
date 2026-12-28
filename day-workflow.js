@@ -58,7 +58,7 @@ function openDatePicker(field){
   const today=jalaliToday,selected=parseJalali(field.value);
   let shown=selected||today();
   const dialog=document.createElement('dialog');dialog.id='bamco-date-picker';dialog.dir='rtl';
-  dialog.setAttribute('aria-label',dailyText('انتخاب تاریخ شمسی','Select a Jalali date','选择波斯历日期'));
+  dialog.setAttribute('aria-label',dailyText('انتخاب تاریخ شمسی','Select a Jalali date','选择伊朗历日期'));
   const close=()=>{dialog.close();dialog.remove();field.focus()};
   const choose=parts=>{
     const value=String(parts.year).padStart(4,'0')+'/'+String(parts.month).padStart(2,'0')+'/'+String(parts.day).padStart(2,'0');
@@ -71,7 +71,8 @@ function openDatePicker(field){
   const draw=()=>{
     const first=jalaliStart(shown.year)+((shown.month<=6?(shown.month-1)*31:186+(shown.month-7)*30)*86400000);
     const lead=(new Date(first).getUTCDay()+1)%7,days=jalaliDays(shown.year,shown.month);
-    const title=dailyText(months[shown.month-1],monthNames[shown.month-1],monthNames[shown.month-1])+' '+number(shown.year);
+    const year=toFaDigits(String(shown.year));
+    const title=dailyText(months[shown.month-1]+' '+year,monthNames[shown.month-1]+' '+year,'伊朗历'+year+'年第'+shown.month+'月');
     const weekdays=dailyText(['ش','ی','د','س','چ','پ','ج'],['Sa','Su','Mo','Tu','We','Th','Fr'],['六','日','一','二','三','四','五']);
     dialog.innerHTML='<div class="daily-calendar-head"><button type="button" data-calendar-prev aria-label="'+dailyText('ماه قبل','Previous month','上个月')+'">›</button><strong aria-live="polite">'+title+'</strong><button type="button" data-calendar-next aria-label="'+dailyText('ماه بعد','Next month','下个月')+'">‹</button></div><div class="daily-calendar-grid">'+weekdays.map(x=>'<span>'+x+'</span>').join('')+'<span></span>'.repeat(lead)+Array.from({length:days},(_,i)=>'<button type="button" data-calendar-day="'+(i+1)+'" aria-pressed="'+Boolean(selected&&selected.year===shown.year&&selected.month===shown.month&&selected.day===i+1)+'">'+number(i+1)+'</button>').join('')+'</div><div class="daily-calendar-foot"><button type="button" data-calendar-today>'+dailyText('امروز','Today','今天')+'</button><button type="button" data-calendar-close>'+dailyText('بستن','Close','关闭')+'</button></div>';
     const move=delta=>{const month=shown.month+delta,year=shown.year+(month<1?-1:month>12?1:0);if(year<1||year>9999)return;shown={year,month:month<1?12:month>12?1:month};draw()};

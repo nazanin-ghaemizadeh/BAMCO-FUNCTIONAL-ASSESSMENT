@@ -378,7 +378,7 @@ function data(){
   e.kinds=e.quarter?[e.routeId]:day?.kinds||[e.routeId];
   if(day){
    const form={...day.m,...day.m.dailyFormDraft};
-   e.routeLabel=day.label;e.driver=form.driver;e.date=form.date||e.date;e.distance=day.actual;
+   e.routeLabel=tx(day.label);e.driver=form.driver;e.date=form.date||e.date;e.distance=day.actual;
   }
   if(e.phase)e.kinds=[...new Set((snap.durabilitySchedule||[]).filter(p=>p.phase===e.phase).flatMap(R.routeIds))];
   if(!e.kinds.length)e.kinds=['unknown'];
@@ -867,7 +867,7 @@ function roadTables(j,print=false){
  const heads=[t('day'),t('plan'),t('actual'),t('remain'),t('coveragePct')];
  const summary=r=>[n(r.days.size),n(r.km),r.unknown?t('unassigned'):r.recorded?markedText(n(r.actual),print&&r.simulated):'—',r.unknown?'—':n(Math.max(0,r.km-r.actual)),r.unknown||!r.km?'—':n(100*r.actual/r.km)+pct()];
  return [
-  {name:t('tracking')+' '+t(j.tab),heads:[t('route'),...heads],rows:j.types.map(r=>[t(r.kind),...summary(r)])},
+  {name:t('tracking')+' · '+t(j.tab),heads:[t('route'),...heads],rows:j.types.map(r=>[t(r.kind),...summary(r)])},
   {name:t('program'),heads:[t('routeName'),t('route'),...heads],rows:j.routes.map(r=>[tx(r.label),t(r.kind),...summary(r)])},
   {name:t('byDay'),heads:[t('day'),t('date'),t('routeName'),t('route'),t('plan'),t('actual')],rows:j.days.map(d=>[n(d.day),window.BAMCO_I18N?.formatDigits(d.m.date||'—')||d.m.date||'—',tx(d.label),roadNames(d),n(d.km),markedText(n(d.actual),print&&d.simulated.distanceKm)])}
  ];
@@ -1459,7 +1459,7 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
   grid(pairHeads,pairValues,[16,17,17,20,30],{bedLevels:result.pairs.map(r=>r.level),bedColumn:4});
   }
   if(part('bed','limits')){
-  grid([t('bedThresholds')+' · '+t('bedUnit'),t('bedQuality')],[0,...api.bedLimits].map((low,i)=>{
+  grid([t('bedThresholds'),t('bedQuality')],[0,...api.bedLimits].map((low,i)=>{
    const high=api.bedLimits[i];
    return [[i?t('bedOver'):'',n(low),high?t('bedThrough'):'',high?n(high):''].filter(Boolean).join(' '),api.bedRating(i)];
   }),[65,35],{bedLevels:[0,1,2,3,4],bedColumn:1});
@@ -1609,6 +1609,14 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
  for(const key of [...chapterOrder,'quality','records','photos'])if(chapters.has(key))blocks.push(...chapters.get(key));
  const meter=answerProgress(model);
  const reportLabels=Object.fromEntries(['contents','completion','executiveEdition','reportDate','reportPages','backContents','priorityScores','classification','noData','scoredSubs'].map(k=>[k,t(k)]));
+ const coverTitle={
+  drive:['گزارش ارزیابی قابلیت رانندگی','Drivability assessment report','驾驶性能评估报告'],
+  durability:['گزارش آزمون دوام','Durability test report','耐久试验报告'],
+  supplementary:['گزارش بررسی استاتیک','Static inspection report','静态检查报告'],
+  comprehensive:['گزارش ارزیابی جامع خودرو','Comprehensive vehicle assessment report','车辆综合评估报告']
+ }[view.mode];
+ if(coverTitle)reportLabels.executiveEdition=coverTitle[lang()==='fa'?0:lang()==='zh'?2:1];
+ reportLabels.completion={fa:'درصد پاسخ‌گویی به پرسش‌ها',en:'Questions answered',zh:'问题作答率'}[lang()];
  reportLabels.scoredSubs=pointLabel();
  const chapterIcons={opinions:'feedback',summary:'summaryNav',points:'pointSummary',notes:'feedback',records:'dailyNotes',quality:'distribution',photos:'camera'};
  const chapterArt=Object.fromEntries(blocks.filter(b=>b.section).map(b=>b.section).map(key=>{

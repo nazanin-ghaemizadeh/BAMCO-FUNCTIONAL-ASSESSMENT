@@ -325,6 +325,18 @@ async function until(condition) {
   app.open(snapshot, () => {}, true);
   assert(app.eligibleTests('drive').some(test => test.id === added.id));
   assert.equal(app.snapshot().records['drive:1:' + original.id].score,8);
+  // A saved edit invalidates only the translation of the changed field.
+  const source = {...original, name:'آزمون نمونه', profile:'شرایط نمونه'};
+  const revision = (rows.get(original.id)?.revision || 0) + 10;
+  bank.mergeRow({id:original.id, definition:source, revision, translations:{
+    name:{en:'Sample test',zh:'示例试验'}, profile:{en:'Sample conditions',zh:'示例条件'}
+  }});
+  assert.equal(bank.translation(source.name,'zh'),'示例试验');
+  assert.equal(bank.translation(source.name,'en'),'Sample test');
+  bank.mergeRow({id:original.id, definition:{...source,name:'نام جدید'}, revision:revision+1});
+  assert.equal(bank.translation(source.name,'en'),undefined);
+  assert.equal(bank.translation('نام جدید','zh'),undefined);
+  assert.equal(bank.translation(source.profile,'zh'),'示例条件');
   dom.window.close();
   console.log('PASS question bank: complete cards, field filters, all matching rows exported, review and edit conflicts, persisted approvals, activation, retries, permissions, assigned days and preserved scores.');
 })().catch(error => {console.error(error); process.exit(1)});

@@ -191,6 +191,8 @@ const labels = {
   gpsWait:['در حال حاضر هیچ پرونده‌ای موقعیت مکانی خود را به اشتراک نگذاشته است.','No cases are currently sharing a location.','目前没有共享位置的档案。'],
   gpsError:['GPS در دسترس نیست. مجوز موقعیت و اتصال را بررسی کنید.','GPS is unavailable. Check location permissions and your connection.','定位不可用。请检查定位权限和网络。'],
   position:['آخرین موقعیت','Latest location','最新位置'],
+  zoomIn:['بزرگ‌نمایی','Zoom in','放大'],
+  zoomOut:['کوچک‌نمایی','Zoom out','缩小'],
   backup:['دریافت نسخه پشتیبان','Download backup','下载备份']
 };
 
@@ -671,7 +673,9 @@ function openCreate(){
       const {data,error}=await previewSettings();if(!dialog.isConnected||form.elements.assessmentType.value!=='drive')return;
       if(error)throw error;
       const days=data.drive.definition.days,total=days.reduce((sum,day)=>sum+day.km,0);
-      drivePreview.textContent=language==='fa'?days.length.toLocaleString('fa-IR')+' روز · جمع پیمایش '+total.toLocaleString('fa-IR')+' کیلومتر':days.length+' days · '+total.toLocaleString('en-US')+' km';
+      const count=days.length.toLocaleString(locale()),km=total.toLocaleString(locale());
+      drivePreview.textContent=language==='fa'?count+' روز · جمع پیمایش '+km+' کیلومتر':
+        language==='zh'?count+'天 · 总里程 '+km+' 公里':count+(days.length===1?' day · ':' days · ')+km+' km';
     }catch{drivePreview.textContent=tr('error')}
   };
   for(const type of types){
@@ -1064,7 +1068,9 @@ function addLocationCard(view,point,coords) {
   figure.append(panel,caption);
   view.grid.append(figure);
 
-  const map = L.map(panel).setView(coords,15);
+  const map = L.map(panel,{zoomControl:false}).setView(coords,15);
+  L.control.zoom({zoomInTitle:tr('zoomIn'),zoomOutTitle:tr('zoomOut')}).addTo(map);
+  map.on('popupopen',()=>panel.querySelector('.leaflet-popup-close-button')?.setAttribute('aria-label',tr('closeDialog')));
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
     maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
   }).addTo(map);

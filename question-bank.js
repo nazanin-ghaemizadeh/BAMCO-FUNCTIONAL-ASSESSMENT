@@ -124,7 +124,7 @@
     Hatchback: 'M3 16L4 12L13 10L20 5H37L45 11L46 16H45 M16 10L21 6.5H36L40 10Z M28 7V10'
   };
   const vehicleKey = key => key === 'vehicleDrive' ? 'drive' : key;
-  const englishVehicle = key => ['body','gear'].includes(key);
+  const englishVehicle = (key, language) => language !== 'zh' && ['body','gear'].includes(key);
   const loads = test => test.loadConditions ?? window.BAMCO_WORKBOOK?.tests[test.sourceId]?.loads ?? [];
   const roads = test => [...(test.routeIds || []), ...(test.stationary ? ['stationary'] : [])];
   const offroadOnly = test => window.BAMCO_ASSESSMENT_RULES?.offroadOnly?.(test)
@@ -174,7 +174,20 @@
   }
   const frequency = (test,phaseCount,language) => frequencyLabel(frequencyMode(test),phaseCount,language);
 
+  // Signed-in bank content stays out of the public dictionaries. Only match a
+  // whole field, never a phrase embedded in an evaluator's comments.
+  const localizedFields = new Map();
+  const translation = (source, language) => localizedFields.get(source)?.[language];
   function applyRows(rows) {
+    localizedFields.clear();
+    for (const {definition, translations} of rows) {
+      if (!translations) continue;
+      for (const field of ['name','profile','measure','freq']) {
+        const source = definition?.[field], pair = translations[field];
+        if (!source || !pair || typeof pair.en !== 'string' || typeof pair.zh !== 'string') continue;
+        localizedFields.set((window.BAMCO_PLAIN_HEH?.(source) ?? source).trim(), pair);
+      }
+    }
     revisions = new Map(rows.map(row => [row.id, row]));
     const bank = originals.map(test => ({...structuredClone(test), ...revisions.get(test.id)?.definition}));
     const existing = new Set(bank.map(test => test.id));
@@ -202,6 +215,14 @@
     if (!row?.id || !row.definition || !Number.isInteger(row.revision)) throw new Error('Invalid bank row');
     if ((revisions.get(row.id)?.revision||0) >= row.revision) return;
     const rows = new Map(revisions);
+    const previous = revisions.get(row.id);
+    // Save returns the edited definition without the list-only translations.
+    // Carry forward only fields whose Persian source is still identical.
+    if (!row.translations && previous?.translations) {
+      const pairs = Object.entries(previous.translations).filter(([field]) =>
+        previous.definition[field] === row.definition[field]);
+      row = {...row, translations: Object.fromEntries(pairs)};
+    }
     rows.set(row.id, row);
     applyRows([...rows.values()]);
   }
@@ -268,9 +289,9 @@
     const local = value => window.BAMCO_I18N?.text(value) || value;
     function caption(key, value, compact = false) {
       if (value === missing) return text(key === 'freq' ? 'notApplicable' : 'unspecified');
-      if (englishVehicle(key)) return captions[value]?.[1] || value;
+      if (englishVehicle(key, language)) return captions[value]?.[1] || value;
       if (key === 'roads') return text(value);
-      if (key === 'days') return text('day') + ' ' + number(value);
+      if (key === 'days') return language === 'zh' ? '第' + number(value) + '天' : text('day') + ' ' + number(value);
       if (key === 'freq') return compact ? text(value) : frequencyLabel(value,phaseCount,language);
       return captions[value]?.[languageIndex] || local(value);
     }
@@ -293,7 +314,7 @@
       const fact = element('div','','qb-condition qb-condition-'+key);
       const values = fieldValues(test,key);
       const value = element('dd');
-      if (englishVehicle(key) && values.length) { value.dataset.noTranslate='';value.classList.add('qb-english-values'); }
+      if (englishVehicle(key, language) && values.length) { value.dataset.noTranslate='';value.classList.add('qb-english-values'); }
       if (!values.length) value.classList.add('qb-missing');
       if (key === 'days' && values.length) value.classList.add('qb-day-list');
       for (const item of values.length ? values : [missing]) {
@@ -423,7 +444,7 @@
         if (key === 'category') { filters.sub = ''; renderFilters(); }
         renderResults();
       };
-      if (englishVehicle(key)) {
+      if (englishVehicle(key, language)) {
         const values=element('span','','qb-english-values');values.dataset.noTranslate='';
         values.append(control);wrapper.append(values);
       } else wrapper.append(control);
@@ -672,7 +693,7 @@
         const wrapper = element('label'); const control = element('input');
         control.type = 'checkbox'; control.name = key; control.value = value; control.checked = selected.includes(value);
         const captionNode=element('span',name);
-        if (englishVehicle(label)) {captionNode.dataset.noTranslate='';captionNode.classList.add('qb-english-values');captionNode.dir='ltr';}
+        if (englishVehicle(label, language)) {captionNode.dataset.noTranslate='';captionNode.classList.add('qb-english-values');captionNode.dir='ltr';}
         wrapper.append(control,captionNode); group.append(wrapper);
       }
       parent.append(group); return group;
@@ -880,5 +901,5 @@
     return dialog;
   }
 
-  window.BAMCO_QUESTION_BANK = {load, mergeRow, refreshAssigned, mount, preview, editProposal, loads, roads, matches, routeNames, label, criterionTheme, frequency};
+  window.BAMCO_QUESTION_BANK = {load, mergeRow, refreshAssigned, mount, preview, editProposal, loads, roads, matches, routeNames, label, criterionTheme, frequency, translation, words, captions};
 })();

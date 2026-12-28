@@ -46,9 +46,10 @@ function text(value,lang=language){
  const source=plainHeh(value);if(lang==='fa')return source;
  const {table,fragments}=indexFor(lang),trim=source.trim();
  if(!/[\u0600-\u06ff←]/.test(source)&&!Object.hasOwn(table,trim))return source;
- const translated=Object.hasOwn(table,trim)?source.replace(trim,()=>table[trim]):
+ const exact=window.BAMCO_QUESTION_BANK?.translation?.(trim,lang) ?? (Object.hasOwn(table,trim)?table[trim]:null);
+ const translated=exact!=null?source.replace(trim,()=>exact):
    message(source,lang).replace(fragments,match=>table[match]||match);
- return digits(translated).replace(/٫/g,'.').replace(/٬/g,',').replace(/،/g,lang==='zh'?'，':',').replace(/٪/g,'%').replace(/←/g,'→').replace(/。\./g,'。');
+ return digits(translated).replace(/٫/g,'.').replace(/٬/g,',').replace(/،/g,lang==='zh'?'，':',').replace(/٪/g,'%').replace(/؛/g,lang==='zh'?'；':';').replace(/←/g,'→').replace(/。\./g,'。');
 }
 const attributes=['placeholder','title','aria-label','alt','data-label','aria-description','aria-valuetext'];
 const attributeSelector=attributes.map(name=>'['+name+']').join(',');
@@ -119,7 +120,8 @@ function apply(rootNode=document.body){
   let state=nodeSources.get(node);if(!state||node.nodeValue!==state.last)state={source:plainHeh(canonical(node.nodeValue)),last:null};
   // Only localize built-in descriptions. Never replace fragments of a free-form route note.
   const exact=node.parentElement?.hasAttribute('data-translate-exact');
-  const local=exact&&!Object.hasOwn(catalogs[language]||{},state.source.trim())?state.source:text(state.source);
+  const local=exact&&!Object.hasOwn(catalogs[language]||{},state.source.trim())&&
+   !window.BAMCO_QUESTION_BANK?.translation?.(state.source.trim(),language)?state.source:text(state.source);
   const result=language==='fa'&&/[0-9٠-٩]/.test(local)&&node.parentElement.closest(localizedDigitScope)?
    displayDigits(local):localizeRemaining(node,state,local);
   if(node.nodeValue!==result)node.nodeValue=result;state.last=result;nodeSources.set(node,state);

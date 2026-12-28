@@ -62,6 +62,29 @@ async function roadDistance(origin,destination,{signal}={}){
  const km=Math.round(meters/1000*1000)/1000;distanceCache.set(path,km);return km;
 }
 function node(tag,text='',cls=''){const e=document.createElement(tag);e.textContent=text;e.className=cls;return e}
+// Leaflet creates the title and accessibility labels after the map is mounted.
+function labelControls(host,language){
+ const [zoomIn,zoomOut,close,credit]={
+  fa:['بزرگ‌نمایی','کوچک‌نمایی','بستن','کتابخانه جاوااسکریپت برای نقشه‌های تعاملی'],
+  en:['Zoom in','Zoom out','Close popup','A JavaScript library for interactive maps'],
+  zh:['放大','缩小','关闭弹窗','交互式地图 JavaScript 库']
+ }[language]||[];
+ if(!host||!zoomIn)return;
+ for(const [selector,label] of [['.leaflet-control-zoom-in',zoomIn],['.leaflet-control-zoom-out',zoomOut]]){
+  const control=host.querySelector(selector);
+  if(control){control.title=label;control.setAttribute('aria-label',label)}
+ }
+ host.querySelector('.leaflet-popup-close-button')?.setAttribute('aria-label',close);
+ const leaflet=host.querySelector('.leaflet-control-attribution a[href="https://leafletjs.com"]');
+ if(leaflet)leaflet.title=credit;
+}
+function localizeMap(map,language){
+ const update=()=>labelControls(map.getContainer(),root.BAMCO_I18N?.language||language);
+ update();map.on('popupopen',update);
+}
+root.document?.addEventListener('bamco:language',event=>{
+ root.document.querySelectorAll('.leaflet-container').forEach(host=>labelControls(host,event.detail.language));
+});
 function mountMap(host,records,{language='fa',enabledTypes=new Set(Object.keys(palette)),renderCard,onTypesChange=()=>{},fitRoutes=false}={}){
  const t=labels[language]||labels.fa,li=langIndex[language]??0,fmt=n=>n.toLocaleString(language==='fa'?'fa-IR':language);
  const ui={fa:{close:'بستن',previous:'قبلی',next:'بعدی',city:'مسیرهای',empty:'برای نمایش مسیرها، یک نوع مسیر را روشن کنید.',tiles:'نقشه زمینه در دسترس نیست؛ نمای ساده نمایش داده می‌شود.'},en:{close:'Close',previous:'Previous',next:'Next',city:'Routes at',empty:'Turn on a route type to display routes.',tiles:'Basemap unavailable; showing the simplified map.'},zh:{close:'关闭',previous:'上一条',next:'下一条',city:'路线：',empty:'请启用一种路线类型。',tiles:'底图不可用，正在显示简化地图。'}}[language]||{};
@@ -87,6 +110,7 @@ function mountMap(host,records,{language='fa',enabledTypes=new Set(Object.keys(p
    if(disposed||!host.isConnected)return;
    let coords={...reference};
    const L=root.L;map=L.map(canvas,{scrollWheelZoom:false,minZoom:3,maxZoom:14,zoomSnap:.5,attributionControl:true}).setView([32.4,53.7],5);
+   localizeMap(map,language);
    map.attributionControl.setPrefix(false);
    const country=L.geoJSON(boundary,{style:{color:'#598d7d',weight:1.7,fillColor:'#f5faf6',fillOpacity:.07},interactive:false}).addTo(map);
    map.attributionControl.addAttribution('<a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a>');
@@ -217,6 +241,7 @@ function mountRoute(host,d,{editable=false,onPoints=()=>{},language='fa',showDet
   if(!document.querySelector('[data-bank-leaflet]')){const css=node('link');css.rel='stylesheet';css.href=asset('./vendor/leaflet-1.9.4.css');css.dataset.bankLeaflet='';document.head.append(css)}
   await script('./vendor/leaflet-1.9.4.js',()=>root.L);if(disposed)return;
   map=root.L.map(canvas,{doubleClickZoom:!editable,zoomAnimation:!editable,markerZoomAnimation:!editable,maxBounds:[[24,44],[40,64]],maxBoundsViscosity:.8}).setView([32,54],5);root.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap · OSRM'}).addTo(map);
+  localizeMap(map,language);
   if(editable)canvas.addEventListener('pointerdown',()=>canvas.focus({preventScroll:true}),{capture:true});
   pathLayer=root.L.layerGroup().addTo(map);markersLayer=root.L.layerGroup().addTo(map);fit.disabled=false;
   if(editable)map.on('click',event=>{
@@ -303,5 +328,5 @@ async function downloadDriveExcel(days){
  const a=node('a');a.href=url;a.download='BAMCO-driving-program-'+new Date().toISOString().slice(0,10)+'.xlsx';
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
-const api={mountRoute,routeStops,roadDistance,resolveCity,knownPoint,resolveMapCoordinates,validPoint,palette,locate,mountMap,buildWorkbook,downloadExcel,buildDriveWorkbook,downloadDriveExcel};if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_ROUTE_BANK_TOOLS=api;
+const api={localizeMap,mountRoute,routeStops,roadDistance,resolveCity,knownPoint,resolveMapCoordinates,validPoint,palette,locate,mountMap,buildWorkbook,downloadExcel,buildDriveWorkbook,downloadDriveExcel};if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_ROUTE_BANK_TOOLS=api;
 })(typeof window!=='undefined'?window:globalThis);

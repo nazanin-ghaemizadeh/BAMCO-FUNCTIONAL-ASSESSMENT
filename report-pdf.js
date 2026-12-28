@@ -102,7 +102,10 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
  // Decode each illustration once, including for long reports.
  const roadImages=new Map(),roadScenes=new Map();
  async function decodeSvg(key,svg,cache){
-  if(measure||!svg)return;
+  if(!svg)return;
+  // Table widths depend on icon presence. Reserve the same space in the
+  // pagination pass without decoding images for the off-screen canvas.
+  if(measure){cache.set(key,null);return}
   const img=new Image(),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
   try{img.src=url;await img.decode();cache.set(key,img)}finally{URL.revokeObjectURL(url)}
  }
@@ -577,7 +580,7 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
   for(const r of [160,225,290,355]){ctx.beginPath();ctx.arc(rtl?80:W-80,80,r,0,Math.PI*2);ctx.stroke()}ctx.restore();
   text(d.brand,pos(0),77,26,'#fff',start,true,A-80);rect(pos(0,72),113,72,3,gold);
   text(d.subtitle,pos(0),179,43,'#fff',start,true,A-30);
-  text(label('executiveEdition','Comprehensive vehicle assessment'),pos(0),230,19,'#badacf',start,false,A-30);
+  text(label('executiveEdition','Vehicle assessment'),pos(0),230,19,'#badacf',start,false,A-30);
   let size=31;while(size>20&&wrap(d.title,A-20,size,true).length>2)size--;
   paragraph(d.title,pos(0),290,A-20,size,'#fff',true);
   const photo=d.pictures?.[0]?.[1];
@@ -598,7 +601,14 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
   if(!d.specs?.length)return finish();
   y=1012;text(d.specTitle,pos(0),y,18,navy,start,true);y+=24;
   const specs=d.specs||[],sw=A/Math.max(1,specs.length);rect(M,y,A,138,pale,12);
-  specs.forEach(([name,value],i)=>{const center=pos(sw*(i+.5));symbol(d.specIcons?.[i],center,y+26,23,teal);text(name,center,y+56,14,muted,'center',false,sw-12);paragraph(value,center,y+87,sw-14,16,ink,true,'center')});
+  specs.forEach(([name,value],i)=>{
+   const center=pos(sw*(i+.5));
+   symbol(d.specIcons?.[i],center,y+26,23,teal);
+   text(name,center,y+56,14,muted,'center',false,sw-12);
+   let size=16;
+   if(d.lang==='zh')while(size>13&&wrap(value,sw-14,size,true).length>1)size--;
+   paragraph(value,center,y+87,sw-14,size,ink,true,'center');
+  });
   await finish();
  }
  async function contents(){

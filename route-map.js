@@ -2,6 +2,7 @@
 const coords={'تهران':[51.389,35.6892],'قم':[50.8764,34.6416],'کرج':[50.9916,35.84],'دیزین':[51.423,36.05],'ساری':[53.0586,36.5659],'فیروزکوه':[52.7751,35.7569],'قزوین':[50.0041,36.2688],'کاشان':[51.4272,33.985],'اصفهان':[51.666,32.6539],'یزد':[54.3675,31.8974],'کرمان':[57.0788,30.2839],'شهداد':[57.6969,30.4214],'کلوت شهداد':[57.84414,30.81978],'بم':[58.3568,29.106],'زاهدان':[60.8729,29.4963],'جیرفت':[57.7382,28.6751],'شیراز':[52.5311,29.5926],'مشهد':[59.6168,36.2605],'گرگان':[54.4342,36.8456],'رشت':[49.5887,37.2808],'شاهرود':[54.9763,36.4182],'اراک':[49.6892,34.0917],'ساوه':[50.3566,35.0213],'تبریز':[46.2919,38.08],'اهواز':[48.67,31.32],'بندرعباس':[56.28,27.18],'بوشهر':[50.84,28.92],'چالوس':[51.42,36.65],'یاسوج':[51.59,30.67],'گناوه':[50.52,29.58],'کنگان':[52.06,27.84],'شهرکرد':[50.86,32.33],'دزفول':[48.4,32.38],'خرم آباد':[48.36,33.49],'کرمانشاه':[47.07,34.31],'سنندج':[47.0,35.31],'اردبیل':[48.29,38.25],'زنجان':[48.48,36.67],'بیرجند':[59.22,32.86],'دامغان':[54.35,36.17],'طبس':[56.92,33.59],'بروجرد':[48.75,33.9],'آمل':[52.35,36.47],'سراب':[47.53,37.94],'ارومیه':[45.07,37.55],'جاسک':[57.77,25.65],'چابهار':[60.64,25.29],'نهبندان':[60.04,31.54],'سیرجان':[55.67,29.45],'حاجی آباد':[55.9,28.31],'مریوان':[46.18,35.53],'چلگرد':[50.12,32.46],'لواسان':[51.63,35.82],'وردیج':[51.13,35.8],'گرمسار':[52.34,35.22],'آران و بیدگل':[51.48,34.06],'آزادبر':[51.27,36.12],'طالقان':[50.77,36.17],'آبادان':[48.29,30.35],'بندر ماهشهر':[49.19,30.56]};
 const tehran=[{name:'میدان آزادی',coord:[51.338,35.6997]},{name:'میدان ونک',coord:[51.409,35.7575]},{name:'میدان تجریش',coord:[51.429,35.805]},{name:'میدان انقلاب',coord:[51.391,35.701]},{name:'میدان آزادی',coord:[51.338,35.6997]}];
 let request=0,map=null;const cache=new Map();
+class RouteNotice extends Error{}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number=x=>Number(x).toLocaleString((String(document.documentElement.lang||'').toLowerCase().startsWith('fa')||document.documentElement.dir==='rtl')?'fa-IR':'en-US',{maximumFractionDigits:1});
 function points(p){
@@ -43,14 +44,14 @@ async function mount(p){
  if(!host)return;
  let ps=points(p);
  try{
-  if(ps.length<2)throw Error('نقاط مسیر برای این روز تعریف نشده‌اند.');
+  if(ps.length<2)throw new RouteNotice('نقاط مسیر برای این روز تعریف نشده‌اند.');
   const getRoad=async list=>{
    const path=list.map(x=>x.coord.join(',')).join(';');
    if(cache.has(path))return cache.get(path);
    const response=await fetch('https://router.project-osrm.org/route/v1/driving/'+path+'?overview=full&geometries=geojson&steps=true',{signal:AbortSignal.timeout(20000)});
-   if(!response.ok)throw Error('مسیریاب جاده‌ای پاسخ نداد.');
+   if(!response.ok)throw new RouteNotice('مسیریاب جاده‌ای پاسخ نداد.');
    const body=await response.json(),road=body.routes?.[0];
-   if(body.code!=='Ok'||!road||!(road.distance>0))throw Error('مسیر جاده‌ای معتبر پیدا نشد.');
+   if(body.code!=='Ok'||!road||!(road.distance>0))throw new RouteNotice('مسیر جاده‌ای معتبر پیدا نشد.');
    cache.set(path,road);return road;
   };
   let road=await getRoad(ps);
@@ -63,19 +64,20 @@ async function mount(p){
   }
   if(token!==request||!host.isConnected)return;
   const routeKm=road.distance/1000;
-  if(routeKm+0.5<planned)throw Error('مسیر جاده‌ای انتخاب‌شده '+number(routeKm)+' کیلومتر است و برای هدف '+number(planned)+' کیلومتر کافی نیست؛ نقشه عمداً به‌عنوان مسیر تأییدشده نمایش داده نمی‌شود.');
+  if(routeKm+0.5<planned)throw new RouteNotice('مسیر جاده‌ای انتخاب‌شده '+number(routeKm)+' کیلومتر است و برای هدف '+number(planned)+' کیلومتر کافی نیست؛ نقشه عمداً به‌عنوان مسیر تأییدشده نمایش داده نمی‌شود.');
   await leaflet();if(token!==request||!host.isConnected)return;
   if(map){map.remove();map=null}
   map=L.map(host).setView(ps[0].coord.slice().reverse(),11);
+  window.BAMCO_ROUTE_BANK_TOOLS?.localizeMap?.(map,document.documentElement.lang);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map);
   const geo=road.geometry.coordinates;
   const geomKm=geo.slice(1).reduce((sum,b,i)=>sum+kmBetween(geo[i],b),0);
   const traveled=trim(geo,Math.min(geomKm,planned*(geomKm/routeKm)));
   const line=traveled.map(x=>[x[1],x[0]]);
-  if(line.length<2)throw Error('هندسه مسیر برای نمایش کافی نیست.');
+  if(line.length<2)throw new RouteNotice('هندسه مسیر برای نمایش کافی نیست.');
   L.polyline(line,{color:'#257461',weight:7,opacity:.9}).addTo(map);
   const startCoord=line[0],endCoord=line.at(-1);
-  L.marker(startCoord).addTo(map).bindPopup('شروع مسیر');
+  L.marker(startCoord,{alt:'شروع مسیر'}).addTo(map).bindPopup('شروع مسیر');
   L.circleMarker(endCoord,{radius:8,color:'#a575bd',fillOpacity:1}).addTo(map).bindPopup('پایان '+number(planned)+' کیلومتر');
   map.fitBounds(L.latLngBounds(line),{padding:[22,22]});map.invalidateSize();
   const info={roadKm:routeKm,plannedKm:planned,displayedKm:planned,points:ps,endCoordinate:endCoord.slice().reverse(),duration:road.duration};
@@ -95,7 +97,7 @@ async function mount(p){
   window.BAMCO_ROUTE_MAP.last=info;
  }catch(error){
   if(token===request&&status){
-   status.textContent=error.message||'طول مسیر تأیید نشد.';
+   status.textContent=error instanceof RouteNotice?error.message:'دریافت مسیر ممکن نشد.';
    host.textContent='مسیر با کیلومتر هدف تطبیق داده نشد؛ نمایش نقشه تأییدنشده متوقف شد.';
    window.BAMCO_ROUTE_MAP.last=null;
   }
@@ -202,6 +204,7 @@ async function mountDrive(p){
     if(!active()||Number(view.dataset.variant)!==index)return;
     if(map)map.remove();
     map=L.map(host);
+    window.BAMCO_ROUTE_BANK_TOOLS?.localizeMap?.(map,document.documentElement.lang);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Valhalla'}).addTo(map);
     for(const line of lines)L.polyline(line,{color:'#176c61',weight:5,opacity:.9}).addTo(map);
     stops.forEach((stop,i)=>{

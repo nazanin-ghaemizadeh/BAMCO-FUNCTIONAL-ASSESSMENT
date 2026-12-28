@@ -1,21 +1,46 @@
 (() => {
   'use strict';
-  const headers = [
+  const persianHeaders = [
     'شماره', 'شاخص', 'زیرشاخص', 'ردیف', 'آزمون', 'پروفایل یا شرایط آزمون', 'روش سنجش',
     'رده خودرو', 'نوع بدنه', 'قوای محرکه', 'گیربکس', 'سیستم محرک', 'حالت بار', 'نوع جاده',
     'محل نمایش', 'روزهای آزمون قابلیت رانندگی', 'تناوب اجرا در دوام'
   ];
-  const placements = {comprehensive:'ارزیابی جامع', drive:'قابلیت رانندگی', durability:'دوام عملکردی', supplementary:'استاتیک'};
+  const labels = {
+    fa: {title:'بانک سؤالات ارزیابی عملکرد خودرو', criteria:'Criteria', numbers:'Test Numbers', summary:'Summary',
+      row:'ردیف', subCount:'تعداد زیرشاخص', testCount:'تعداد آزمون', total:'جمع', separator:'، '},
+    en: {title:'Vehicle Performance Assessment Question Bank', criteria:'Criteria', numbers:'Test Numbers', summary:'Summary',
+      row:'Item', subCount:'Subcriteria', testCount:'Tests', total:'Total', separator:', ',
+      number:'No.', test:'Test', frequency:'Durability test frequency'},
+    zh: {title:'车辆性能评估题库', criteria:'评估指标', numbers:'测试数量', summary:'汇总',
+      row:'序号', subCount:'子指标数量', testCount:'测试数量', total:'合计', separator:'、',
+      number:'编号', test:'测试', frequency:'耐久性测试频次'}
+  };
+  function locale(language) {
+    const bank = window.BAMCO_QUESTION_BANK;
+    const index = ['fa','en','zh'].indexOf(language);
+    const rtl = language === 'fa';
+    const copy = labels[language];
+    const text = value => rtl || !value ? value : window.BAMCO_I18N.text(value,language);
+    const word = key => bank.words[key]?.[index] || text(key);
+    const caption = value => rtl ? value : bank.captions[value]?.[index] || text(value);
+    const route = key => bank.routeNames[key]?.[index] || text(key);
+    const headers = rtl ? persianHeaders : [
+      copy.number,word('category'),word('sub'),copy.row,copy.test,word('profile'),word('measure'),
+      word('cls'),word('body'),word('power'),word('gear'),word('vehicleDrive'),word('loads'),
+      word('roads'),word('placement'),word('days'),copy.frequency
+    ];
+    return {language,rtl,copy,text,word,caption,route,headers};
+  }
   const join = values => [...new Set(values || [])].join(' / ');
   const fill = argb => ({type:'pattern', pattern:'solid', fgColor:{argb}});
   const edge = (style, argb) => ({style, color:{argb}});
   const grid = edge('thin','FFD2DFE8');
   const formula = (formula, result) => ({formula, result});
 
-  function sheet(book, name, titles, widths, xSplit = 0) {
+  function sheet(book, name, titles, widths, rtl, xSplit = 0) {
     const ws = book.addWorksheet(name, {
-      views:[{rightToLeft:true, showGridLines:false, state:'frozen', xSplit, ySplit:1, zoomScale:85}],
-      pageSetup:{orientation:'landscape', fitToPage:true, fitToWidth:name === 'Criteria' ? 3 : 1,
+      views:[{rightToLeft:rtl, showGridLines:false, state:'frozen', xSplit, ySplit:1, zoomScale:85}],
+      pageSetup:{orientation:'landscape', fitToPage:true, fitToWidth:xSplit ? 3 : 1,
         fitToHeight:0, printTitlesRow:'1:1'}
     });
     ws.columns = widths.map(width => ({width}));
@@ -25,7 +50,9 @@
 
   function append(ws, values, {header, total, theme, startGroup, startSub, endGroup} = {}) {
     const row = ws.addRow(values);
-    const detail = ws.name === 'Criteria';
+    const {rightToLeft:rtl, xSplit} = ws.views[0];
+    const detail = xSplit > 0;
+    const summary = ws.name === labels.fa.summary || ws.name === labels.zh.summary;
     const ink = theme ? 'FF'+theme.ink : 'FF1F4E78';
     const outline = edge('medium',ink);
     const top = header || total || startGroup ? outline : startSub ? edge('thin',ink) : grid;
@@ -36,18 +63,22 @@
       const value = typeof v === 'string' ? v : '';
       const latin = /[a-z]/i.test(value) && !/[\u0600-\u06ff]/.test(value);
       const width = ws.getColumn(col).width;
-      const lineCount = value.split('\n').reduce((n,s) => n + Math.max(1, Math.ceil(s.length / (width * .80))), 0);
+      const display = rtl ? value : value.replace(/\p{Script=Han}/gu,'xx');
+      const lineCount = display.split('\n').reduce((n,s) => n + Math.max(1, Math.ceil(s.length / (width * .80))), 0);
       lines = Math.max(lines, lineCount);
-      const label = !header && !total && col <= (detail ? 3 : ws.name === 'Summary' ? 2 : 1);
+      const label = !header && !total && col <= (detail ? 3 : summary ? 2 : 1);
       const bg = header ? 'FF1F4E78' : total ? 'FFD9E9F7' : label ? 'FF'+theme.tint : row.number % 2 ? 'FFF5F8FB' : 'FFFFFFFF';
-      cell.font = {name:'B Nazanin', size:header ? 14 : 13, bold:!!(header || total || label),
+      // ExcelJS copies the font to merged children before the final font pass.
+      const family = rtl ? 'B Nazanin' : window.BAMCO_EXCEL_FONTS.name(value,'Times New Roman');
+      cell.font = {name:family, size:header ? 14 : 13, bold:!!(header || total || label),
         color:{argb:header ? 'FFFFFFFF' : label ? ink : 'FF173A53'}};
-      cell.alignment = {vertical:'middle', horizontal:!header && !label && width >= 40 && !latin ? 'right' : 'center',
-        readingOrder:latin ? 'ltr' : 'rtl', wrapText:true};
+      const longText = !header && !label && width >= 40;
+      cell.alignment = {vertical:'middle', horizontal:longText && !rtl ? 'left' : longText && !latin ? 'right' : 'center',
+        readingOrder:!rtl || latin ? 'ltr' : 'rtl', wrapText:true};
       cell.fill = fill(bg);
       cell.border = {top, bottom, right:col === 1 ? outline : grid, left:col === values.length ? outline : grid};
     });
-    row.height = header ? 44 : Math.min(409, Math.max(detail ? 46 : 30, lines * 22 + 8));
+    row.height = header && rtl ? 44 : Math.min(409, Math.max(header ? 44 : detail ? 46 : 30, lines * 22 + 8));
     return row;
   }
 
@@ -83,29 +114,33 @@
     }
   }
 
-  function questionRow(test, number, index, phaseCount) {
+  function questionRow(test, number, index, phaseCount, format) {
     const {cat, sub, vehicle = {}, scope = []} = test;
+    const {language,copy,text,word,caption,route} = format;
     const roads = [...(test.routeIds || []), ...(test.stationary ? ['stationary'] : [])];
-    const bank = window.BAMCO_QUESTION_BANK;
+    const list = values => join((values || []).map(caption));
     return [
-      number, cat, sub, index, test.name, test.profile, test.measure,
-      join(vehicle.cls), join(vehicle.body), join(vehicle.power), join(vehicle.gear), join(vehicle.drive),
-      join(test.loadConditions), join(roads.map(key => bank.routeNames[key]?.[0] || key)) || test.route || '',
-      test.alignmentOnly ? placements.drive + ' · فقط با تخصیص به پرونده' : join(['comprehensive', ...scope].map(key => placements[key] || key)), (test.days || []).join('، '),
-      bank.frequency(test, phaseCount, 'fa')
+      number, text(cat), text(sub), index, text(test.name), text(test.profile), text(test.measure),
+      list(vehicle.cls), list(vehicle.body), list(vehicle.power), list(vehicle.gear), list(vehicle.drive),
+      list(test.loadConditions), join(roads.map(route)) || text(test.route) || '',
+      test.alignmentOnly ? word('drive') + ' · ' + word('alignmentOnly') : join(['comprehensive', ...scope].map(word)),
+      (test.days || []).join(copy.separator),
+      window.BAMCO_QUESTION_BANK.frequency(test, phaseCount, language)
     ];
   }
 
-  function build(Excel, tests, {phaseCount} = {}) {
+  function build(Excel, tests, {phaseCount,language = 'fa'} = {}) {
     if (!tests.length) throw new Error('Empty question bank selection');
+    const format = locale(language);
+    const {rtl,copy,text,headers} = format;
     const book = new Excel.Workbook();
     book.creator = 'BAMCO';
-    book.title = 'بانک سؤالات ارزیابی عملکرد خودرو';
+    book.title = copy.title;
     book.calcProperties.fullCalcOnLoad = true;
-    const criteria = sheet(book, 'Criteria', headers,
-      [10,28,40,9,62,78,78,15,34,29,25,26,32,32,36,36,phaseCount > 40 ? 78 : 56], 4);
-    const numbers = sheet(book, 'Test Numbers', ['شاخص','تعداد زیرشاخص','تعداد آزمون'], [43,22,20]);
-    const summary = sheet(book, 'Summary', ['ردیف','شاخص','زیرشاخص','تعداد آزمون'], [11,35,58,18]);
+    const criteria = sheet(book, copy.criteria, headers,
+      [10,28,40,9,62,78,78,15,34,29,25,26,32,32,36,36,phaseCount > 40 ? 78 : 56], rtl, 4);
+    const numbers = sheet(book, copy.numbers, [headers[1],copy.subCount,copy.testCount], [43,22,20], rtl);
+    const summary = sheet(book, copy.summary, [copy.row,headers[1],headers[2],copy.testCount], [11,35,58,18], rtl);
     for (const [cat, {number,subs}] of groupTests(tests)) {
       const theme = window.BAMCO_QUESTION_BANK.criterionTheme(cat);
       const first = criteria.rowCount + 1, firstSub = summary.rowCount + 1;
@@ -114,7 +149,7 @@
         const start = criteria.rowCount + 1;
         const lastSub = ++subIndex === subs.size;
         items.forEach((test, i) => {
-          append(criteria, questionRow(test,number,i+1,phaseCount), {
+          append(criteria, questionRow(test,number,i+1,phaseCount,format), {
             theme, startGroup:start === first && i === 0, startSub:i === 0, endGroup:lastSub && i === items.length - 1
           });
         });
@@ -122,7 +157,7 @@
         mergeLabel(criteria,start,end,3);
         // Excel retains only the anchor of a merge. Count unmerged sequence
         // numbers in this exact subgroup instead of comparing merged labels.
-        append(summary, [number,cat,sub,formula(`COUNT(Criteria!D${start}:D${end})`,items.length)],
+        append(summary, [number,text(cat),text(sub),formula(`COUNT(${criteria.name}!D${start}:D${end})`,items.length)],
           {theme,startGroup:start === first,endGroup:lastSub});
       }
       const last = criteria.rowCount, lastSub = summary.rowCount;
@@ -130,15 +165,15 @@
         mergeLabel(criteria,first,last,col);
         mergeLabel(summary,firstSub,lastSub,col);
       }
-      append(numbers, [cat,formula(`COUNT(Summary!D${firstSub}:D${lastSub})`,subs.size),
-        formula(`SUM(Summary!D${firstSub}:D${lastSub})`,last-first+1)], {theme});
+      append(numbers, [text(cat),formula(`COUNT(${summary.name}!D${firstSub}:D${lastSub})`,subs.size),
+        formula(`SUM(${summary.name}!D${firstSub}:D${lastSub})`,last-first+1)], {theme});
     }
     const end = summary.rowCount;
-    append(numbers, ['جمع',formula(`SUM(B2:B${numbers.rowCount})`,end-1),
+    append(numbers, [copy.total,formula(`SUM(B2:B${numbers.rowCount})`,end-1),
       formula(`SUM(C2:C${numbers.rowCount})`,tests.length)], {total:true});
-    append(summary, ['جمع',null,null,formula(`SUM(D2:D${end})`,tests.length)], {total:true});
+    append(summary, [copy.total,null,null,formula(`SUM(D2:D${end})`,tests.length)], {total:true});
     summary.mergeCells(end+1,1,end+1,3);
-    return window.BAMCO_EXCEL_FONTS.apply(book,'fa');
+    return window.BAMCO_EXCEL_FONTS.apply(book,language);
   }
 
   async function download(tests, options = {}) {

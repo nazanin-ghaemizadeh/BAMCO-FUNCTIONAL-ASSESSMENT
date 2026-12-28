@@ -77,6 +77,18 @@ const cpArt=(()=>{
  return key=>art[key]||'';
 })();
 const digits=s=>window.BAMCO_I18N?.displayDigits?.(String(s??''))??s;
+const ordinal=(key,value)=>locale()==='zh'?'第'+n(value)+t(key):t(key)+' '+n(value);
+function subtitleText(value){
+ const source=String(value??''),i18n=window.BAMCO_I18N;
+ if(locale()==='fa'||!i18n?.text)return digits(source);
+ // Translate a known description or an itinerary of known stops. Leave free-form notes intact.
+ const table=window.BAMCO_TRANSLATIONS?.[locale()]||{};
+ const known=part=>Object.hasOwn(table,i18n.plainHeh?.(part.trim())??part.trim());
+ if(known(source)||/^[\d۰-۹٠-٩/ .-]+$/.test(source))return i18n.text(source);
+ const parts=source.split(/(\s*[-–—→←/]\s*)/);
+ return parts.length>1&&parts.every((part,i)=>i%2||known(part))?
+  parts.map(part=>i18n.text(part)).join(''):source;
+}
 let page,resume;
 const finished=s=>!s||!s.total||s.answered===s.total&&!s.draft;
 const ready=d=>d.report==='complete'&&finished(d.check)&&finished(d.scores);
@@ -107,14 +119,14 @@ function section(group){
     <span class="cp-info"><strong>${title}</strong>${content}</span>${accessible?arrow:''}</button>`;
  }
  const groups=scores.length?'<div class="cp-groups">'+scores.map(s=>{
-  const label=t('scoring')+(s.phase?' · '+t('phase')+' '+n(s.phase):'');
+  const label=t('scoring')+(s.phase?' · '+ordinal('phase',s.phase):'');
   return '<article data-done="'+finished(s)+'">'+target('group',s.phase||0,s.phase?'phase':'scores',label,progress(s))+'</article>';
  }).join('')+'</div>':'';
  const rows=days.map(d=>{
-  const day=t('day')+' '+n(d.day)+(d.phase?' · '+t('phase')+' '+n(d.phase):'');
-  const subtitle=[d.date,d.route].filter(Boolean).map(v=>'<small dir="auto">'+safe(digits(v))+'</small>').join('');
+  const day=ordinal('day',d.day)+(d.phase?' · '+ordinal('phase',d.phase):'');
+  const subtitle=[d.date,d.route].filter(Boolean).map(v=>'<small dir="auto">'+safe(subtitleText(v))+'</small>').join('');
   const left=d.report==='saved'&&d.missing?.length;
-  const detail=left?n(left)+' '+(left===1&&locale()==='en'?'required field left':t('missing')):'';
+  const detail=left?n(left)+(locale()==='zh'?'':' ')+(left===1&&locale()==='en'?'required field left':t('missing')):'';
   const report='<span class="cp-badge" data-state="'+d.report+'">'+t(d.report)+'</span>'+(detail?'<small>'+detail+'</small>':'');
   const reportLabel=[t(d.report),detail].filter(Boolean).join(' · ');
   const labels=[['report','report',report]];

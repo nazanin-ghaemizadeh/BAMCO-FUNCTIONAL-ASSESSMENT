@@ -216,6 +216,9 @@ const until = async check=>{
     choose(lang,available);
     const report=await submit();
     assert.equal(report.lang,lang);
+    assert.equal(report.reportLabels.executiveEdition,{
+      fa:'گزارش ارزیابی قابلیت رانندگی',en:'Drivability assessment report',zh:'驾驶性能评估报告'
+    }[lang]);
     assert(report.specs.length&&!report.executive);
     assert.deepEqual(chapters(report),available.filter(k=>!['specs','vehiclePhoto'].includes(k)).sort());
     const forbidden={fa:/\p{Script=Han}/u,zh:/\p{Script=Arabic}/u,en:/[\p{Script=Arabic}\p{Script=Han}]/u}[lang];

@@ -651,7 +651,9 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
   if(b.label){
    const next=d.blocks[index+1],bounds=b.svg?.match(/viewBox="([^"]+)"/)?.[1].split(/\s+/).map(Number);
    const chartHeight=bounds?Math.min(b.height,A*bounds[3]/bounds[2]):b.height;
-   await heading(b.label,b.svg?chartHeight+(next?.legend?120:current?.id==='trends'?215:68):b.pictures?380:next?.kind==='roadPanels'&&next.panels.length?tripPair(next,0).h+60:next?.heads?175:180,b.art);
+   // Keep the first score row with its subcriterion chart when an axis table follows.
+   const reserve=next?.legend?120:current?.id==='trends'?215:b.part==='subRadar'&&next?.part==='axes'?175:68;
+   await heading(b.label,b.svg?chartHeight+reserve:b.pictures?380:next?.kind==='roadPanels'&&next.panels.length?tripPair(next,0).h+60:next?.heads?175:180,b.art);
   }
   if(anchor)anchors[anchor]??=offset+pages.length+1;
   if(b.kind==='metrics')await metrics(b);

@@ -34,6 +34,15 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  assert.equal(axes.length,22);
  assert(axes.every(r=>Math.abs(r.weight-1/22)<1e-12&&r.visual>0&&r.visual<=100));
  const charts=w.BAMCO_REPORT_CHARTS,stage=d.createElement('div');
+ const printedLabels=name=>{
+  const rows=Array.from({length:11},(_,i)=>({id:'C'+(i+1),visual:70,name}));
+  stage.innerHTML=charts.columns(rows,{label:'Chart',tx:n=>n,n:String,dir:'ltr'});
+  return Array.from(stage.querySelectorAll('g[data-report-detail="C1"] tspan'),n=>n.textContent);
+ };
+ assert(printedLabels('Design for manufacturability').includes('manufacturability'));
+ const longLabel='车身设计人体工程学与总布置';
+ const wrapped=printedLabels(longLabel);
+ assert(wrapped.length>1&&wrapped.join('')===longLabel);
  const denseSizes=[3,4,5,8,9,10,15,20,21,22];
  let frame;
  const compact=s=>s.replace(/\s/g,'');
@@ -74,9 +83,27 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  const click=el=>el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
  const back=()=>card('button[data-radar-criterion=""]').click();
  const step=dir=>card('button[data-radar-step="'+dir+'"]').click();
+ const mainPdf=()=>board.pdfData({sections:new Set(['overview'])}).blocks.find(b=>b.part==='radar')?.svg;
+ const checkExport=chart=>{
+  const markup=mainPdf();
+  assert.equal(markup,board.exportCharts(false)[2].svg);
+  const parsed=new w.DOMParser().parseFromString(markup,'image/svg+xml');
+  assert(!parsed.querySelector('parsererror'));
+  const geometry=svg=>({
+   frame:svg.getAttribute('viewBox'),
+   trace:svg.querySelector('.rd-radar-trace')?.getAttribute('points'),
+   axes:Array.from(svg.querySelectorAll('.rd-axis-target'),axis=>[
+    axis.getAttribute('data-radar-criterion'),axis.querySelector('.rd-axis-name').textContent,
+    axis.querySelector('.rd-axis-value').textContent,axis.querySelector('.rd-axis-chip').getAttribute('fill'),
+    axis.querySelector('.rd-axis-link')?.getAttribute('d')
+   ])
+  });
+  assert.deepEqual(geometry(parsed.documentElement),geometry(chart));
+ };
  const checkMode=(kind,count)=>{
   const chart=card('[data-report-chart="'+kind+'"]');
   assert(chart,'Chart missing: '+kind);
+  if(kind==='weighted-radar')checkExport(chart);
   assert(!card('select'),'Radar does not use a dropdown');
   assert(!card('details'),'Mobile labels must not require expanding a list');
   const keys=d.querySelectorAll('.rd-radar-card .rd-axis-key li button');
@@ -121,6 +148,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  back();press(axis('C1'),'Enter');checkMode('weighted-subcriteria-radar',3);
  assert.equal(d.activeElement,card('button[data-radar-criterion=""]'),'Keyboard users should be able to return immediately');
  assert.equal(board.exportCharts(false)[2].svg,original);
+ assert.equal(mainPdf(),original,'Drill-down must not replace the main chart in exported reports');
  assert.equal(board.model().final,before);
  assert.equal(writes,priorWrites);
  get('[data-report-tab="summaryNav"]').click();get('[data-report-tab="overview"]').click();
@@ -128,6 +156,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
   w.BAMCO_I18N.setLanguage(lang);await tick();
   checkMode('weighted-subcriteria-radar',3);
   assert(card('.rd-axis-key').textContent.includes(catalog[0].items[0][i]));
+  back();checkMode('weighted-radar',3);
+  click(axis('C1'));
  }
  // A live update rebuilds the selected subchart and its values without changing the level.
  const firstValue=()=>card('.rd-axis-value').textContent;
@@ -189,6 +219,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  api.applyReconciledSnapshot({setupComplete:true});
  assert(!card('select'));
  assert(!card('.rd-axis-target'),'No scored data must not display the previous radar');
+ assert.equal(mainPdf(),undefined);
  assert(card('.report-empty'));
  assert.deepEqual(errors,[]);
  w.close();

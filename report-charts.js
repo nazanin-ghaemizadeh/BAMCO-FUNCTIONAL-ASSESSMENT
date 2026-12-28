@@ -23,9 +23,15 @@ function columns(rows,{label,n,tx,dir='rtl',screenWidth=0}){
  // The printable chart includes its own axis. On screen, only the plot scrolls.
  const width=screenWidth||Math.max(720,rows.length*100+80),gap=(width-(screenWidth?24:90))/Math.max(1,rows.length);
  const size=screenWidth?(dir==='rtl'?18:16):13,baseline=screenWidth?columnBase:328,plotHeight=screenWidth?columnHeight:280;
- // Nazanin's narrower Persian glyphs leave room for full words at the larger size.
- const names=rows.map(r=>screenWidth?axisLines(tx(r.name),(gap-12)/16):lines(tx(r.name),12));
- const height=screenWidth?baseline+48+(Math.max(1,...names.map(a=>a.length))-1)*size*1.5:510;
+ // Wrap by available width, allowing a long printed word to fit before splitting it.
+ const labels=rows.map(r=>{
+  const name=tx(r.name);
+  if(screenWidth)return {font:size,lines:axisLines(name,(gap-12)/16)};
+  const room=gap-9,longest=Math.max(1,...(name.match(/[a-z]+/gi)||[]).map(axisUnits));
+  const font=Math.min(size,Math.max(11,room/longest));
+  return {font,lines:axisLines(name,room/font+.001)};
+ });
+ const height=screenWidth?baseline+48+(Math.max(1,...labels.map(a=>a.lines.length))-1)*size*1.5:510;
  let body='';
  for(const v of columnTicks){
   const y=baseline-v/100*plotHeight;
@@ -38,7 +44,7 @@ function columns(rows,{label,n,tx,dir='rtl',screenWidth=0}){
   body+='<g data-report-detail="'+escape(r.id)+'" role="button" tabindex="0" aria-label="'+escape(accessibleName)+'" class="report-chart-target">';
   if(numeric(value))body+='<rect x="'+(x-19)+'" y="'+(baseline-value/100*plotHeight)+'" width="38" height="'+Math.max(1,value/100*plotHeight)+'" rx="7" fill="'+color+'"/><text x="'+x+'" y="'+(baseline-value/100*plotHeight-12)+'" text-anchor="middle" fill="'+color+'" font-size="'+(screenWidth?19:17)+'">'+n(value)+'</text>';
   else body+='<text x="'+x+'" y="'+(baseline-12)+'" text-anchor="middle" fill="#98a8b4">—</text>';
-  body+=textLines(names[i],x,baseline+28,{size,color,dir})+'</g>';
+  body+=textLines(labels[i].lines,x,baseline+28,{size:labels[i].font,color,dir})+'</g>';
  });
  const chart=svg(body,width,height,label,'weighted-columns');
  return screenWidth?chart.replace('role="img"','role="group"'):chart;

@@ -53,19 +53,26 @@ function histogram(){
 }
 function radar(rows,compare=false,titleText='',color){return chartFrame(Charts.radar(R.criteria,[{title:titleText,rows,color}],{...chartOptions(t('radar')),compare}),compare?'comparison-radar-separate':'weighted-radar')}
 const radarCriteria=()=>model.rows.filter(r=>r.visual>0);
+function radarRows(axes,subcriteria=false){
+ const locale={fa:0,en:1,zh:2}[lang()];
+ return axes.map((r,i)=>{
+  const name=subcriteria&&r.labels?.[locale]||tx(r.name);
+  const ink=Charts.radarColors[(subcriteria?i:Number(r.id.slice(1))-1)%Charts.radarColors.length];
+  const hint=[name,t('average')+' '+n(r.avg,2)+' / '+n(10),t('weight')+' '+n(r.weight*100,2)+pct(),t('radarValue')+' '+n(r.visual,2)+' / '+n(100)].join(' · ');
+  return {id:r.id,name,visual:r.visual,ink,hint};
+ });
+}
+// A report always shows all scored criteria, even when the dashboard is drilled into one.
+function mainRadar(rows=radarRows(radarCriteria())){
+ return Charts.subRadar(rows,{...chartOptions(t('radar')),overview:true});
+}
 function radarContent(){
  const main=radarCriteria(),selected=main.find(c=>c.id===view.radarCriterion);
  view.pointGroups=[];
  if(!selected)view.radarCriterion='';
  if(!main.length)return empty();
  const axes=selected?R.radarSubcriteria(model,selected.id):main;
- const locale={fa:0,en:1,zh:2}[lang()];
- const rows=axes.map((r,i)=>{
-  const name=selected&&r.labels?.[locale]||tx(r.name);
-  const ink=Charts.radarColors[(selected?i:Number(r.id.slice(1))-1)%Charts.radarColors.length];
-  const hint=[name,t('average')+' '+n(r.avg,2)+' / '+n(10),t('weight')+' '+n(r.weight*100,2)+pct(),t('radarValue')+' '+n(r.visual,2)+' / '+n(100)].join(' · ');
-  return {id:r.id,name,visual:r.visual,ink,hint};
- });
+ const rows=radarRows(axes,!!selected);
  if(selected)view.pointGroups=axes.map((r,i)=>({id:JSON.stringify(['radar',selected.id,r.name]),criterion:selected.id,subs:[r.name],label:rows[i].name,radar:r}));
  const heading=selected?t('subRadar')+' · '+tx(selected.name):t('allCriteria');
  const all=icon('overview')+esc(t('allCriteria'));
@@ -85,7 +92,7 @@ function radarContent(){
    <strong>${n(r.visual,1)}</strong>
    ${rows.length<3?'<i aria-hidden="true" style="--value:'+r.visual+'%"></i>':''}</button></li>`;
  }).join('');
- const svg=Charts.subRadar(rows,{...chartOptions(heading),overview:!selected});
+ const svg=selected?Charts.subRadar(rows,chartOptions(heading)):mainRadar(rows);
  return header+`<figure class="rd-radar-figure${rows.length<3?' is-sparse':''}">
    <div class="rd-radar-stage">${svg}</div>
    <ol class="rd-axis-key" aria-label="${esc(heading)}">${key}</ol>
@@ -1130,7 +1137,7 @@ function reportSheets(){const m=model;let sheets=[{name:'Dashboard',rows:[[t('cr
  const equipment=window.BAMCO_EQUIPMENT.report();
  if(equipment.length)sheets.push({name:t('equipment'),rows:[[t('equipmentStatus'),...equipment[0].heads],...equipment.flatMap(group=>group.rows.map(row=>[group.label,...row]))],widths:[34,28,30,55]});
  return sheets;}
-function exportCharts(includeComparison=true){const charts=[{name:t('performance'),svg:Charts.columns(model.rows,chartOptions(t('performance')))},{name:t('distribution'),svg:Charts.quality(model.histogram,gradeLabels(),chartOptions(t('distribution')))},{name:t('radar'),svg:Charts.radar(R.criteria,[{title:title(),rows:model.rows}],chartOptions(t('radar')))}];if(includeComparison&&view.comparisons.length){const {cases,metrics}=comparisonData();charts.push({name:t('overlap'),svg:Charts.radar(R.criteria,metrics.map((m,i)=>({title:cases[i].title,rows:m.rows})),{...chartOptions(t('overlap')),compare:true})});charts.push({name:t('criterionComparison'),svg:Charts.grouped(R.criteria.map(c=>({id:c.id,name:tx(c.name)})),metrics.map((m,i)=>({title:cases[i].title,values:Object.fromEntries(m.rows.map(r=>[r.id,r.avg]))})),chartOptions(t('criterionComparison')))});
+function exportCharts(includeComparison=true){const charts=[{name:t('performance'),svg:Charts.columns(model.rows,chartOptions(t('performance')))},{name:t('distribution'),svg:Charts.quality(model.histogram,gradeLabels(),chartOptions(t('distribution')))},{name:t('radar'),svg:mainRadar()}];if(includeComparison&&view.comparisons.length){const {cases,metrics}=comparisonData();charts.push({name:t('overlap'),svg:Charts.radar(R.criteria,metrics.map((m,i)=>({title:cases[i].title,rows:m.rows})),{...chartOptions(t('overlap')),compare:true})});charts.push({name:t('criterionComparison'),svg:Charts.grouped(R.criteria.map(c=>({id:c.id,name:tx(c.name)})),metrics.map((m,i)=>({title:cases[i].title,values:Object.fromEntries(m.rows.map(r=>[r.id,r.avg]))})),chartOptions(t('criterionComparison')))});
  cases.forEach((c,i)=>charts.push({name:t('radar')+' · '+c.title,svg:Charts.radar(R.criteria,[{title:c.title,rows:metrics[i].rows,color:Charts.seriesColors[i%Charts.seriesColors.length]}],{...chartOptions(t('radar')),compare:true})}));
  if(view.detail){const units=new Map();metrics.forEach(m=>m.units.filter(u=>u.categoryId===view.detail&&u.avg!==null).forEach(u=>units.set(u.key,u)));charts.push({name:t('testComparison'),svg:Charts.grouped([...units].map(([key,u])=>({id:key,name:t(u.tab)+' · '+testName(u.test)})),metrics.map((m,i)=>({title:cases[i].title,values:Object.fromEntries(m.units.map(u=>[u.key,u.avg]))})),{...chartOptions(t('testComparison')),detail:true})})}
  }return charts;}
@@ -1418,7 +1425,7 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
   section('overview',t('overview'));
   if(part('overview','performance'))chart(t('performance'),Charts.columns(model.rows,chartOptions(t('performance'))),473,'performance');
   if(part('overview','distribution'))chart(t('distribution'),Charts.quality(model.histogram,gradeLabels(),chartOptions(t('distribution'))),385,'distribution');
-  if(part('overview','radar')&&model.rows.some(r=>r.visual>0))chart(t('radar'),Charts.radar(R.criteria,[{title:title(),rows:model.rows}],chartOptions(t('radar'))),550,'radar');
+  if(part('overview','radar')&&radarCriteria().length)chart(t('radar'),mainRadar(),550,'radar');
   if(part('overview','subRadar')||part('overview','axes'))for(const r of radarCriteria()){
    const locale=lang()==='fa'?0:lang()==='zh'?2:1;
    const axes=R.radarSubcriteria(model,r.id).map(a=>({...a,name:a.labels?.[locale]||tx(a.name)}));

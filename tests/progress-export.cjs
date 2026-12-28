@@ -84,6 +84,18 @@ const Excel = require('exceljs');
  }));
  assert.equal(drive.getCell('G4').value,'نامشخص');
  assert.equal(drive.getCell('G5').value,'نامشخص');
+ const scoped=structuredClone(context);
+ scoped.snapshot.missions['readingPolicy:general']={caseId:'fixture',driveFuelStatus:'binary'};
+ w.BAMCO_CASES={current:()=>({id:'fixture'})};
+ for(const [language,yes,no] of [['fa','بله','خیر'],['en','Yes','No'],['zh','是','否']]){
+  const sheet=(await reload(build(w.ExcelJS,[groups[0]],scoped,{language}))).worksheets[0];
+  assert.deepEqual([2,3,4,5].map(i=>sheet.getCell('G'+i).value),[no,yes,no,no]);
+  assert.equal(sheet.getCell('G6').result,1);
+  assert.equal(sheet.getCell('H6').result,54);
+ }
+ w.BAMCO_CASES={current:()=>({id:'different'})};
+ assert.equal(build(w.ExcelJS,[groups[0]],scoped).worksheets[0].getCell('G4').value,'نامشخص');
+ delete w.BAMCO_CASES;
  assert.equal(drive.getCell('F5').value,null);
  assert.equal(drive.getCell('C6').result,625);
  for(const col of ['C','F','G','H'])assert(drive.getCell(col+'6').formula.includes(col+'2:'+col+'5'));

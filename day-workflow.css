@@ -23,6 +23,18 @@
   line-height: 1.8;
 }
 
+.daily-fuel-answer {
+  margin-inline: 12px auto;
+  padding: 2px 14px;
+  border-radius: 999px;
+  background: #edf2f5;
+  color: #435c6e;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.daily-fuel-answer[data-fuel-answer="yes"] {background: #e0f5eb; color: #176044}
+
 .bamco-day-block {
   background: rgba(255, 255, 255, .82);
   border: 1px solid #deebe4;

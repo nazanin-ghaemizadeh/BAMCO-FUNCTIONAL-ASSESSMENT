@@ -155,6 +155,28 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   app.open(stored,()=>{},true);enter('durability');assert(controls.hidden);assert(find('[data-inspection]').disabled);assert(!id('dayFormExcel').hidden);
   assert.equal((await exportBook()).name,'Case A-durability-day-1-daily-form.xlsx');
   click('#assessmentTabActions button');assert(id('dayFormExcel').hidden);assert(controls.hidden);
+  // An unrelated missing driver or date must not obscure a confirmed fuel status.
+  const fuelCase={setupComplete:true,missions:{
+    'readingPolicy:general':{caseId:'test',driveFuelStatus:'binary'},
+    'drive:1':{dailyFormDraft:{startKm:100,endKm:130,refueled:false}},
+    'drive:2':{dailyFormDraft:{startKm:130,endKm:160,refueled:true}}
+  }};
+  app.open(fuelCase,()=>{},false);enter();
+  const fuelBadge=()=>find('summary [data-fuel-answer]').textContent;
+  const fuelCell=async()=>{
+    const sheet=(await exportBook()).book.worksheets[0];
+    return sheet.getRows(3,sheet.rowCount-2).find(r=>r.getCell(3).value==='سوخت‌گیری ثبت شده').getCell(4).text;
+  };
+  assert.equal(fuelBadge(),'خیر');assert.equal(await fuelCell(),'خیر');
+  km('fuelLiters','۲۵');assert.equal(fuelBadge(),'بله');assert.equal(await fuelCell(),'بله');
+  w.BAMCO_I18N.setLanguage('zh');assert.equal(fuelBadge(),'是');
+  km('fuelLiters','');assert.equal(fuelBadge(),'否');
+  w.BAMCO_I18N.setLanguage('en');assert.equal(fuelBadge(),'No');
+  w.BAMCO_I18N.setLanguage('fa');assert.equal(fuelBadge(),'خیر');
+  app.open(fuelCase,()=>{},true);enter('drive',2);
+  assert.equal(fuelBadge(),'بله');assert.equal(await fuelCell(),'بله');
+  app.open(fuelCase,()=>{},true);enter('durability');
+  assert(!form().querySelector('[data-fuel-answer]'));
   const source={startKm:100,endKm:130,fuelLiters:25};
   const demo={...stored.missions['drive:1'],...source,distanceKm:30,simulatedReadings:{...source},
     date:'1405/08/23',startTime:'08:30',driver:'Driver A5',passengers:['نفر ٢'],otherNotes:'A5، 7.8 لیتر',

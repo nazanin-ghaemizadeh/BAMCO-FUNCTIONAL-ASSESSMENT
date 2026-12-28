@@ -11,10 +11,11 @@
   const fuel=trip.fuel.filter(d=>visible.has(d.day));
   const volumes=new Map(fuel.map(d=>[d.day,d.liters]));
   const tank=report().fuelSummary([{tab,days:entries,fuel}]);
+  const binary=report().binaryFuelStatus(tab,context.snapshot.missions?.['readingPolicy:general']);
   const rows=entries.map(d=>{
    const status=visible.get(d.day).report;
    const partial=status==='saved'||status==='draft'||(status!=='complete'&&Boolean(d.m.dailyFormDraft));
-   const noFill=!partial&&(status==='complete'||d.m.refueled===false);
+   const noFill=binary||(!partial&&(status==='complete'||d.m.refueled===false));
    const liters=volumes.get(d.day);
    return {
     ...d,partial,reference:d.km>0?d.km:null,

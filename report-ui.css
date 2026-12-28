@@ -988,7 +988,6 @@ dialog.rd-report-options>header svg.rp-pdf{display:block;flex:none;width:40px;he
 .rd-report-options .rp-language{margin:0}
 .rd-report-options .rp-language-heading{align-items:center;justify-content:space-between;margin-bottom:6px;line-height:1.45}
 .rd-report-options .rp-language-heading button{padding:2px 8px;min-height:29px;font-size:15px;color:var(--rp-accent);background:#f2f7f5}
-.rd-report-options .rp-language small{display:block;font-size:14px;color:#516d68;line-height:1.4;margin-top:5px}
 .rd-report-options .rp-languages button{flex:1;padding-inline:3px;gap:6px;border-color:#dbe4e2;color:#435d59}
 .rd-report-options .rp-languages .rp-icon{width:16px;height:16px;color:#95aba6}
 .rd-report-options .rp-languages .rp-icon path{stroke:none}
@@ -1055,7 +1054,6 @@ dialog.rd-report-options button[lang=fa]{font-family:var(--assessment-stack)!imp
  .rd-report-options .rp-controls{border:0}
  .rd-report-options .rp-options{padding:5px 12px 7px}
  .rd-report-options .rp-language-heading{margin-bottom:3px}
- .rd-report-options .rp-language small{margin-top:3px}
  .rd-report-options .rp-downloads{display:grid;grid-template-columns:100%;gap:5px;padding:7px 12px}
  .rd-report-options .rp-downloads [data-pdf-file]{flex:1;padding:3px}
  .rd-report-options .rp-downloads [role=status]{font-size:14px;line-height:1.35}

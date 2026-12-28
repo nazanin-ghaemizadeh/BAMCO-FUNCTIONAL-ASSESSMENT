@@ -167,7 +167,7 @@ Object.assign(text,{
  reportSections:['بخش‌های گزارش','Report sections','报告章节'],
  reportCover:['روی جلد','On the cover','封面内容'],
  selectOneChapter:['حداقل یک بخش گزارش را انتخاب کنید.','Select at least one report section.','请至少选择一个报告章节。'],
- createPDF:['دریافت گزارش PDF','Download PDF','下载 PDF'],
+ createPDF:['دریافت خروجی','Download','下载'],
  reportCancel:['انصراف','Cancel','取消'],
  reportOpinionsFailed:['نظرهای ارزیاب دریافت نشد. دوباره تلاش کنید.','Could not load evaluator opinions. Please try again.','无法加载评估员意见，请重试。'],
  reportTranslationFailed:['ترجمه گزارش کامل نشد. دوباره تلاش کنید.','The report could not be fully translated. Please try again.','报告翻译未完成，请重试。']

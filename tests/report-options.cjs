@@ -323,8 +323,11 @@ const until = async check=>{
   // Preview navigation and output selection are independent. All files share one set of options.
   const targetButton='[data-pdf-all-languages]',outputs='[data-pdf-file]';
   click('[data-dashboard-pdf]');
+  assert(!get('.rp-language small'));
+  assert.equal(get(create).textContent,'دریافت خروجی');
   assert(get('.rp-preview-languages').hidden);
   click(targetButton);checkStandard();
+  assert.equal(get(create).textContent,'دریافت خروجی');
   assert(!get('.rp-preview-languages').hidden);
   assert.equal(get(targetButton).getAttribute('aria-pressed'),'true');
   click(targetButton);
@@ -344,12 +347,14 @@ const until = async check=>{
   for(const s of sources.slice(-3))assert.deepEqual(chapters(s),standardChapters.slice().sort());
   assert.equal(w.BAMCO_I18N.language,'fa');
   assert.equal(all(outputs).length,3);
+  assert.equal(get(create).textContent,'دریافت خروجی');
   const created=sources.length;
   click('[data-preview-lang=fa]');
   click('[data-pdf-file=en]');
   assert.equal(sources.length,created);
   assert.strictEqual(files.at(-1).blob,files[countBefore+1].blob);
   chooseLanguages('en','zh');
+  assert.equal(get(create).textContent,'دریافت خروجی');
   assert(!get(outputs));
   assert(get('[data-preview-lang=fa]').hidden);
   click('[data-clear]');click('[data-pdf-section][value=fuel]');

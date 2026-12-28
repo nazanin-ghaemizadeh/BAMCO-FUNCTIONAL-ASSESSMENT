@@ -1656,7 +1656,6 @@ function reportOptions(){
  const needLanguage=local('حداقل یک زبان انتخاب کنید.','Select at least one language.','请至少选择一种语言。');
  const allLanguages=local('هر سه زبان','All languages','全部语言');
  const previewLanguage=local('زبان پیش‌نمایش','Preview language','预览语言');
- const fileHint=local('برای هر زبان یک فایل PDF جداگانه ساخته می‌شود.','A separate PDF is created for each language.','每种语言将生成一份独立的 PDF。');
  const bands=['weakness','review','strength'];
  const labels={
   axes:local('جدول وزن و امتیاز زیرشاخص‌ها','Subcriterion weights and scores','子指标权重与得分'),
@@ -1727,7 +1726,6 @@ function reportOptions(){
       <button type="button" data-pdf-all-languages>${allLanguages}</button>
      </div>
      <div class="rp-languages">${codes.map(k=>`<button type="button" lang="${k}" data-rdx-lang="${k}" data-report-locale="${k}"><svg class="rp-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="4"/><path d="m6 10 3 3 5-6"/></svg>${languages[k]}</button>`).join('')}</div>
-     <small>${fileHint}</small>
     </div>
    </div>
    <div class="rp-custom">
@@ -1776,12 +1774,9 @@ function reportOptions(){
  const vehicle=document.createElement('bdi');
  vehicle.textContent=title();vehicle.title=title();header.querySelector('h2').after(vehicle);
  const footer=document.createElement('footer');
- const downloadLabel=()=>{
-  const count=targets.size.toLocaleString(lang()==='fa'?'fa-IR':'en-US');
-  return glyph('download')+(targets.size<2?t('createPDF'):local('دریافت '+count+' فایل PDF','Download '+count+' PDFs','下载 '+count+' 份 PDF'));
- };
+ const downloadLabel=glyph('download')+t('createPDF');
  footer.innerHTML='<div class="rp-info"><strong aria-live="polite">'+t('reportPages')+' <span data-page-total>…</span></strong><span role="status" aria-live="polite"></span></div>'+button(t('reportCancel'),'data-pdf-cancel')+
-   '<button type="submit" form="rdReportForm" class="primary" data-pdf-create>'+downloadLabel()+'</button>';
+   '<button type="submit" form="rdReportForm" class="primary" data-pdf-create>'+downloadLabel+'</button>';
  const downloads=document.createElement('div');
  downloads.className='rp-downloads';downloads.hidden=true;
  dialog.append(downloads,footer);
@@ -1844,7 +1839,6 @@ function reportOptions(){
    node.dataset.reportLocale=preview;
    node.lang=preview;
   }
-  create.innerHTML=downloadLabel();
  };
  markLanguage();
  for(const button of previewButtons)button.onclick=()=>{
@@ -2104,7 +2098,7 @@ function reportOptions(){
    v.pdf=false;
    if(active()){
     controls.forEach(c=>c.disabled=false);
-    create.innerHTML=downloadLabel();schedule();
+    create.innerHTML=downloadLabel;schedule();
    }
    if(current(v)){
     const launch=document.querySelector('[data-dashboard-pdf]');

@@ -139,11 +139,12 @@ const Excel = require('exceljs');
   const localized=await reload(build(w.ExcelJS,[groups[0]],context,{language}));
   assertTableOnly(localized.worksheets[0],4,language);
   assert.equal(localized.worksheets[0].getCell('H7').result,9);
-  const only=build(w.ExcelJS,[groups[1]],context,{language});
+  const only=await reload(build(w.ExcelJS,[groups[1]],context,{language}));
   assert.equal(only.worksheets.length,1);
+  assert.equal(only.worksheets[0].getCell('A2').font.name,'Times New Roman');
   assert.equal(only.worksheets[0].views[0].rightToLeft,false);
   assert.equal(only.worksheets[0].getCell('G2').value,language==='en'?'Yes':'是');
-  assert.equal(only.worksheets[0].getCell('G2').font.name,language==='en'?'Times New Roman':'Microsoft YaHei');
+  assert.equal(only.worksheets[0].getCell('G2').font.name,language==='en'?'Times New Roman':'Ma Shan Zheng');
  }
  assert.deepEqual(context,source);
  for(const bad of [{startKm:1100,endKm:''},{startKm:1450,endKm:950},{startKm:1000,endKm:1000}]){

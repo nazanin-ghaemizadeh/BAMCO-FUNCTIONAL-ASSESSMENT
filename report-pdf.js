@@ -69,6 +69,7 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
  const chosen=page>2?layout.chapters.findLast(c=>c.page<=page):null;
  // An export can use a different font from the open dashboard. Preload the
  // glyphs used by this report before measuring lines and drawing the pages.
+ if(window.BAMCO_TYPE)d={...d,font:window.BAMCO_TYPE.family(d.lang)};
  if(document.fonts?.load){
   const glyphs=new Set();
   function collect(value){
@@ -78,7 +79,8 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
   }
   if(d.lang==='zh')collect([d.title,d.subtitle,d.reportLabels,d.specs,d.blocks,d.bands,d.weight,d.result]);
   const sample=d.lang==='zh'?'Vehicle 0123 车辆评估'+[...glyphs].join(''):d.lang==='en'?'Vehicle report 0123456789':'گزارش ارزیابی ۰۱۲۳۴۵۶۷۸۹ Vehicle 0123456789';
-  await Promise.all([400,700].map(weight=>document.fonts.load(weight+' 18px '+d.font,sample).catch(()=>{})));
+  if(window.BAMCO_TYPE)await window.BAMCO_TYPE.ready(d.lang,document,sample);
+  else await Promise.all([400,700].map(weight=>document.fonts.load(weight+' 18px '+d.font,sample).catch(()=>{})));
  }
  await document.fonts?.ready;
  const W=900,H=1273,M=48,B=H-72,A=W-M*2,scale=2;
@@ -477,6 +479,7 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
   const doc=new DOMParser().parseFromString(block.svg,'image/svg+xml'),root=doc.documentElement;if(doc.querySelector('parsererror'))throw Error('Chart encoding failed');
   await embedBedArt(root);
   const [,,w,h]=root.getAttribute('viewBox').split(' ').map(Number);root.setAttribute('width',w*2);root.setAttribute('height',h*2);root.style.fontFamily=d.font;root.style.minWidth='';
+  await window.BAMCO_TYPE?.embedChart(root,d.font);
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(root)],{type:'image/svg+xml'})),height=Math.min(block.height,A*h/w);
   await space(height+18);try{await image(url,M,y,A,height)}finally{URL.revokeObjectURL(url)}y+=height+22;
  }

@@ -84,7 +84,7 @@
   const names=t(['خلاصه','زیرشاخص‌ها','سوالات','تکرارها','جمع‌بندی نقاط ارزیابی'],['Summary','Subcriteria','Questions','Occurrences','Assessment findings'],['汇总','子指标','问题','评分明细','评估发现汇总']);
   const palette=['17574F','305F88','584F85','426776','23695D'];
   const font=(bold=false,ink='173E45',size=fa?13:11)=>({
-   name:t('B Nazanin','Times New Roman','Microsoft YaHei'),bold,size,color:color(ink)});
+   name:window.BAMCO_EXCEL_FONTS.faces[language],bold,size,color:color(ink)});
   function sheet(i,headers,widths,freeze=1,top=1){
    const ws=book.addWorksheet(names[i],{
     properties:{tabColor:color(palette[i])},

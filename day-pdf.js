@@ -29,7 +29,7 @@ async function makeStage(data){
  ]);
  const count=digits(data.cards.length,lang)+(lang==='zh'?'':' ')+tr('questions',lang);
  const pending=[];
- const root=document.createElement('div');root.className='day-pdf-stage';root.setAttribute('aria-hidden','true');root.dir=data.lang==='fa'?'rtl':'ltr';root.lang=data.lang;root.style.fontFamily=getComputedStyle(document.body).fontFamily;
+ const root=document.createElement('div');root.className='day-pdf-stage';root.setAttribute('aria-hidden','true');root.dir=data.lang==='fa'?'rtl':'ltr';root.lang=data.lang;root.style.fontFamily=window.BAMCO_TYPE?.family(data.lang)||getComputedStyle(document.body).fontFamily;
  const header=document.createElement('header');header.className='day-pdf-header';const brand=document.createElement('div');brand.className='day-pdf-brand';const logo=document.querySelector('.brand-logo');if(logo){const image=logo.cloneNode();image.removeAttribute('id');brand.append(image)}const brandText=document.createElement('div');brandText.append(textElement('strong',tx($('brandName')?.textContent||'BAMCO',lang)),textElement('small',tx($('brandTitle')?.textContent||'',lang)));brand.append(brandText);header.append(brand,textElement('h2',title,'day-pdf-identity'),textElement('p',[tr(data.context.tab,data.lang),dayLabel(data),count,route].filter(Boolean).join(' · '),'day-pdf-meta'));root.append(header);
  const nodes=data.cards.map(({id,html})=>{const holder=document.createElement('div');holder.innerHTML=html;const card=holder.firstElementChild;card.dataset.pdfTest=id;card.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));card.removeAttribute('id');
  const attachment=card.querySelector('.assessment-attachment'),note=attachment?.querySelector('textarea')?.value||'',image=attachment?.querySelector('img')?.cloneNode();attachment?.remove();card.querySelectorAll('[data-custom-delete],input').forEach(n=>n.remove());card.querySelectorAll('.score').forEach(n=>{n.removeAttribute('disabled');n.removeAttribute('tabindex')});
@@ -54,7 +54,9 @@ async function mountStage(root,data){
  const frame=document.createElement('iframe');frame.className='day-pdf-frame';frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;frame.style.cssText='position:absolute;left:-100000px;top:0;width:1200px;height:1700px;border:0;pointer-events:none';document.body.append(frame);
  try{const doc=frame.contentDocument;doc.open();doc.write('<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>');doc.close();doc.documentElement.lang=data.lang;doc.documentElement.dir=data.lang==='fa'?'rtl':'ltr';doc.body.className=document.body.className;doc.body.dataset.view=document.body.dataset.view||'';const base=doc.createElement('base');base.href=document.baseURI;doc.head.append(base);
  const ready=[...document.querySelectorAll('link[rel="stylesheet"]')].map(link=>new Promise((resolve,reject)=>{const clone=doc.createElement('link');clone.rel='stylesheet';clone.href=link.href;clone.onload=resolve;clone.onerror=()=>reject(Error('PDF stylesheet unavailable'));doc.head.append(clone)}));
- doc.body.append(doc.adoptNode(root));root.style.position='static';root.style.left='auto';await Promise.all(ready);await doc.fonts?.ready;return frame;
+ doc.body.append(doc.adoptNode(root));root.style.position='static';root.style.left='auto';await Promise.all(ready);
+ await window.BAMCO_TYPE?.ready(data.lang,doc,[...new Set(root.textContent)].join(''));
+ await doc.fonts?.ready;return frame;
  }catch(error){frame.remove();throw error}
 }
 async function create(data,{capture,PDF},progress=()=>{}){
@@ -75,7 +77,20 @@ async function create(data,{capture,PDF},progress=()=>{}){
   if(height>bottom-top){height=bottom-top;drawWidth=height*canvas.width/canvas.height}
   pdf.addImage(canvas.toDataURL('image/jpeg',.9),'JPEG',10+(width-drawWidth)/2,y,drawWidth,height,undefined,'FAST');y+=height+gap;canvas.width=canvas.height=1;
  }
- for(let i=1;i<=page;i++){pdf.setPage(i);pdf.setFont('helvetica','normal');pdf.setFontSize(9);pdf.setTextColor(95,125,113);pdf.text(i+' / '+page,105,292,{align:'center'})}
+ // jsPDF's built-in fonts do not share the document's web fonts.
+ const footer=document.createElement('canvas');footer.width=360;footer.height=54;
+ const ctx=window.CanvasRenderingContext2D&&footer.getContext('2d');
+ for(let i=1;i<=page;i++){
+  pdf.setPage(i);
+  if(ctx){
+   ctx.clearRect(0,0,footer.width,footer.height);
+   ctx.font='36px '+stage.root.style.fontFamily;ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.fillStyle='#5f7d71';ctx.fillText(i+' / '+page,180,27);
+   pdf.addImage(footer.toDataURL('image/png'),'PNG',89,288.6,32,4.8,'page-'+i,'FAST');
+  }else{
+   pdf.setFont('times','normal');pdf.setFontSize(9);pdf.setTextColor(95,125,113);pdf.text(i+' / '+page,105,292,{align:'center'});
+  }
+ }
  return pdf.output('blob');
  }finally{stage.root.remove();frame?.remove()}
 }

@@ -1620,7 +1620,7 @@ function excelReportSheets(){
 }
 function buildExcelReport(sheets){
  const reportLanguage=window.BAMCO_I18N?.language||'fa',rtl=reportLanguage==='fa';
- const reportFont=reportLanguage==='zh'?'Microsoft YaHei':rtl?'B Nazanin':'Times New Roman';
+ const typography=window.BAMCO_EXCEL_FONTS,reportFont=typography.faces[reportLanguage]||typography.faces.fa;
  if(window.BAMCO_I18N)sheets=sheets.map(sheet=>({...sheet,name:window.BAMCO_I18N.text(sheet.name),rows:sheet.rows.map(row=>row.map(value=>typeof value==='string'?window.BAMCO_I18N.text(value):value))}));
  const xml=s=>String(s??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
  const col=i=>{let out='';for(i++;i;i=Math.floor((i-1)/26))out=String.fromCharCode(65+(i-1)%26)+out;return out;};
@@ -1631,7 +1631,7 @@ function buildExcelReport(sheets){
  add('xl/workbook.xml','<workbook xmlns="'+ns+'" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map((s,i)=>'<sheet name="'+xml(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>');
  add('xl/_rels/workbook.xml.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
  // Both the default cell style and rich runs must retain the foreground on the header fill.
- const faces=[...new Set([reportFont,'B Nazanin','Times New Roman','Microsoft YaHei'])];
+ const faces=[...new Set([reportFont,...Object.values(typography.faces)])];
  const properties=(name,heading,run=false)=>'<'+(run?'rFont':'name')+' val="'+xml(name)+'"/>'+(heading?'<b/>':'')+
   '<color rgb="'+(heading?'FFFFFFFF':'FF25443B')+'"/><sz val="12"/>';
  const fonts=faces.flatMap(face=>[false,true].map(header=>'<font>'+properties(face,header)+'</font>'));
@@ -1639,8 +1639,8 @@ function buildExcelReport(sheets){
  const xf=(font,fill,align,number=0)=>'<xf numFmtId="'+number+'" fontId="'+font+'" fillId="'+fill+'" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"'+(number?' applyNumberFormat="1"':'')+'>'+
   '<alignment horizontal="'+align+'" vertical="center"'+(number?'':' wrapText="1"')+'/></xf>';
  faces.forEach((_,i)=>formats.push(xf(i*2,0,rtl?'right':'left'),xf(i*2+1,2,'center')));
- const numericStyle=formats.length;
- for(const format of [164,10,3])formats.push(xf(0,3,'center',format));
+ const numericStyle=formats.length,numberFont=2*faces.indexOf(typography.numeric(reportLanguage));
+ for(const format of [164,10,3])formats.push(xf(numberFont,3,'center',format));
  add('xl/styles.xml','<styleSheet xmlns="'+ns+'"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.0"/></numFmts>'+
   '<fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts>'+
   '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF226C54"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF0F7F2"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom style="hair"><color rgb="FFDCE7E1"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
@@ -1649,10 +1649,10 @@ function buildExcelReport(sheets){
  function cell(value,c,r,sheet){
   const start='<c r="'+col(c)+(r+1)+'" s="';
   if(typeof value==='number'&&Number.isFinite(value)){
-   const style=r===0?2:numericStyle+(sheet.percentCols?.includes(c)?1:Number.isInteger(value)?2:0);
+   const style=r===0?numberFont+2:numericStyle+(sheet.percentCols?.includes(c)?1:Number.isInteger(value)?2:0);
    return start+style+'"><v>'+value+'</v></c>';
   }
-  const heading=r===0, runs=window.BAMCO_EXCEL_FONTS.segments(String(value??''),reportFont);
+  const heading=r===0, runs=typography.segments(String(value??''),reportFont);
   const style=1+2*faces.indexOf(runs[0]?.name||reportFont)+Number(heading);
   const text=runs.length<2?literal(runs[0].text):runs.map(run=>'<r><rPr>'+properties(run.name,heading,true)+'</rPr>'+literal(run.text)+'</r>').join('');
   return start+style+'" t="inlineStr"><is>'+text+'</is></c>';

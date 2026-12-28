@@ -1,12 +1,15 @@
 // One type policy for ExcelJS workbooks and the lightweight OOXML writers.
 (function(root) {
  'use strict';
- const fa='B Nazanin', en='Times New Roman', zh='Microsoft YaHei';
- const faces={fa,en,zh};
+ const fa='B Nazanin', en='Times New Roman', zh='Ma Shan Zheng';
+ const faces=Object.freeze({fa,en,zh});
+ // Keep numeric cells and formulas numeric. Only Persian sheets use the Persian number face.
+ const numeric=language=>language==='fa'?fa:en;
  const plainHeh=root.BAMCO_PLAIN_HEH||(typeof module==='object'&&module.exports?require('./persian-text.js'):value=>root.BAMCO_I18N?.plainHeh?.(value)??value);
  const arabic=/[\p{Script=Arabic}\u0660-\u0669\u06f0-\u06f9]/u;
  const latin=/[\p{Script=Latin}0-9]/u;
- const han=/\p{Script=Han}/u;
+ // Full-width brackets and CJK punctuation must follow the Chinese face even beside ASCII.
+ const han=/[\p{Script=Han}\u3000-\u303f\uff01-\uff60\uffe0-\uffe6]/u;
  function face(ch) {
   return arabic.test(ch)?fa:latin.test(ch)?en:han.test(ch)?zh:null;
  }
@@ -47,10 +50,11 @@
    // Merged children delegate their value to the master. Never write it twice.
    if(cell.isMerged&&cell.master!==cell)return;
    const value=cell.value;
-   if(value==null&&!cell.font)return;
+   if(value==null&&!cell.font&&!cell.note)return;
    const plain=typeof value==='string';
    const text=plain?value:value?.richText?.map(run=>run.text).join('')??value?.text;
-   const base=font(cell.font,name(text,fallback));
+   const isNumber=typeof value==='number'||value?.formula!=null||value?.sharedFormula!=null;
+   const base=font(cell.font,isNumber?name(value?.result,numeric(language)):name(text,fallback));
    cell.style={...cell.style,font:base};
    if(plain){
     const runs=segments(text,fallback);
@@ -65,7 +69,7 @@
   })));
   return book;
  }
- const api={name,segments,apply};
+ const api={faces,numeric,name,segments,apply};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.BAMCO_EXCEL_FONTS=api;
 })(typeof window==='object'?window:globalThis);

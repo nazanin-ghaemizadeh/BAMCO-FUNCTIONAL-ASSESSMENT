@@ -33,7 +33,7 @@
   const book=new ExcelJS.Workbook();
   book.creator='BAMCO';
   const font=(ink,bold=false,size=fa?13:11)=>({
-   name:l('B Nazanin','Times New Roman','Microsoft YaHei'),size,bold,color:color(ink)
+   name:window.BAMCO_EXCEL_FONTS.faces[language],size,bold,color:color(ink)
   });
   const number=l('ردیف','No.','序号');
   const caseInfo=[data.title,data.section,data.at].filter(Boolean).map(plain).join('   ·   ');

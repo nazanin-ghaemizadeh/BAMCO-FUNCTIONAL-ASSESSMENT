@@ -148,7 +148,7 @@ function addDailyTable(book, language, name, tableName, headers, widths, rows, c
   colors ??= new Map([...new Set(rows.map(row => row[1]))].map((cat,i) => [cat,palette[i % palette.length]]));
 
   const primary = tableName !== 'DayEvidence';
-  const face = {fa:'B Nazanin',en:'Times New Roman',zh:'Microsoft YaHei'}[language];
+  const face = window.BAMCO_EXCEL_FONTS.faces[language];
   const headingFont = size => ({name:face, size, bold:true, color:{argb:'FFFFFFFF'}});
   const ws = book.addWorksheet(workbookText(name,language), {
     views:[{rightToLeft:rtl, state:'frozen', ySplit:headerRow}],

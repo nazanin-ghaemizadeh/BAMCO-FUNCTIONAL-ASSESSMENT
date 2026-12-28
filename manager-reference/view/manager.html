@@ -2177,9 +2177,10 @@ body[data-role="manager"] #appShell > main{
   unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF;
 }
 :root {
-  --assessment-fa:'B Nazanin','Assessment Latin',serif;
-  --assessment-en:'B Nazanin','Assessment Latin',serif;
-  --assessment-zh:'B Nazanin','Assessment Latin',"Ma Shan Zheng",KaiTi,STKaiti,"Noto Sans CJK SC",sans-serif;
+  --assessment-stack:'B Nazanin',"Times New Roman",'Assessment Latin',"Ma Shan Zheng",KaiTi,STKaiti,"Noto Sans CJK SC",serif;
+  --assessment-fa:var(--assessment-stack);
+  --assessment-en:var(--assessment-stack);
+  --assessment-zh:var(--assessment-stack);
 }
 :root{--primary:#216c56;--blue:#216c56;--navy:#254c3e;--ink:#254c3e;--accent:#216c56}
 body{background:#f5faf7;color:#254c3e;font-family:var(--assessment-fa)}
@@ -2312,6 +2313,7 @@ html body :is(#assessmentPageActions,.assessment-page-toolbar) button[data-text-
 }
 
 </style>
+<link rel="stylesheet" href="../../chinese-fonts.css?v=378209b89a9c279f">
 </head>
 <body data-page="app" data-role="manager">
 <section aria-label="ورود به سامانه" class="entryScreen" data-i18n-aria="entryAria" id="entryScreen">
@@ -2636,12 +2638,15 @@ html body :is(#assessmentPageActions,.assessment-page-toolbar) button[data-text-
 // One type policy for ExcelJS workbooks and the lightweight OOXML writers.
 (function(root) {
  'use strict';
- const fa='B Nazanin', en='Times New Roman', zh='Microsoft YaHei';
- const faces={fa,en,zh};
+ const fa='B Nazanin', en='Times New Roman', zh='Ma Shan Zheng';
+ const faces=Object.freeze({fa,en,zh});
+ // Keep numeric cells and formulas numeric. Only Persian sheets use the Persian number face.
+ const numeric=language=>language==='fa'?fa:en;
  const plainHeh=root.BAMCO_PLAIN_HEH||(typeof module==='object'&&module.exports?require('./persian-text.js'):value=>root.BAMCO_I18N?.plainHeh?.(value)??value);
  const arabic=/[\p{Script=Arabic}\u0660-\u0669\u06f0-\u06f9]/u;
  const latin=/[\p{Script=Latin}0-9]/u;
- const han=/\p{Script=Han}/u;
+ // Full-width brackets and CJK punctuation must follow the Chinese face even beside ASCII.
+ const han=/[\p{Script=Han}\u3000-\u303f\uff01-\uff60\uffe0-\uffe6]/u;
  function face(ch) {
   return arabic.test(ch)?fa:latin.test(ch)?en:han.test(ch)?zh:null;
  }
@@ -2682,10 +2687,11 @@ html body :is(#assessmentPageActions,.assessment-page-toolbar) button[data-text-
    // Merged children delegate their value to the master. Never write it twice.
    if(cell.isMerged&&cell.master!==cell)return;
    const value=cell.value;
-   if(value==null&&!cell.font)return;
+   if(value==null&&!cell.font&&!cell.note)return;
    const plain=typeof value==='string';
    const text=plain?value:value?.richText?.map(run=>run.text).join('')??value?.text;
-   const base=font(cell.font,name(text,fallback));
+   const isNumber=typeof value==='number'||value?.formula!=null||value?.sharedFormula!=null;
+   const base=font(cell.font,isNumber?name(value?.result,numeric(language)):name(text,fallback));
    cell.style={...cell.style,font:base};
    if(plain){
     const runs=segments(text,fallback);
@@ -2700,7 +2706,7 @@ html body :is(#assessmentPageActions,.assessment-page-toolbar) button[data-text-
   })));
   return book;
  }
- const api={name,segments,apply};
+ const api={faces,numeric,name,segments,apply};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.BAMCO_EXCEL_FONTS=api;
 })(typeof window==='object'?window:globalThis);

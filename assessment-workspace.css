@@ -1,6 +1,6 @@
 html[lang="fa"] body, html[lang="fa"] .leaflet-container, html[lang="fa"] button, html[lang="fa"] input, html[lang="fa"] select, html[lang="fa"] textarea {font-family:var(--assessment-fa)}
-html[lang="en"] body, html[lang="en"] button, html[lang="en"] input, html[lang="en"] select, html[lang="en"] textarea {font-family:var(--assessment-en)}
-html[lang="zh"] body, html[lang="zh"] button, html[lang="zh"] input, html[lang="zh"] select, html[lang="zh"] textarea {font-family:var(--assessment-zh)}
+html[lang="en"] body, html[lang="en"] .leaflet-container, html[lang="en"] button, html[lang="en"] input, html[lang="en"] select, html[lang="en"] textarea {font-family:var(--assessment-en)}
+html[lang="zh"] body, html[lang="zh"] .leaflet-container, html[lang="zh"] button, html[lang="zh"] input, html[lang="zh"] select, html[lang="zh"] textarea {font-family:var(--assessment-zh)}
 #assessmentEditorBar {display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}
 #assessmentEditorBar {background:#fff;border:1px solid #dceae3;border-radius:20px;padding:1rem;margin-block:.65rem;text-align:start}
 #assessmentGps {display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;width:100%}

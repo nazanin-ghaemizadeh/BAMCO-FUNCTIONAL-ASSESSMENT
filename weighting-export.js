@@ -82,7 +82,7 @@ function workbookName(value,used){
 
 // Use a cell font for single-script values. Mixed labels need explicit rich text runs,
 // including the original color and weight so headers stay legible on dark fills.
-const faces={fa:'B Nazanin',en:'Times New Roman',zh:'Microsoft YaHei'};
+const {faces,numeric,segments}=window.BAMCO_EXCEL_FONTS;
 const colors=['27473F','FFFFFF','145944','5A427C'];
 // Font variant, fill, and optional alignment to the leading edge of the sheet.
 const cellFormats=[
@@ -125,7 +125,7 @@ function columnName(index){
   return result;
 }
 function worksheet({rows,widths,profile,headers=1,freeze=0,merges=[],styleFor},scripts){
-  const language=scripts[0];
+  const language=scripts[0],numberFace=numeric(language);
   if(widths.length>16384)throw Error('Excel column limit exceeded');
   const letters=widths.map((_,i)=>columnName(i));
   const ref=(c,r)=>letters[c]+(r+1);
@@ -138,8 +138,9 @@ function worksheet({rows,widths,profile,headers=1,freeze=0,merges=[],styleFor},s
   const content=rows.map((row,r)=>{
     const cells=row.map((value,c)=>{
       const style=styleFor?styleFor(r,c):r===0?1:profile?(c?0:7):c===5?3:c===6?4:c===0||c===7?(r%2?5:6):(r%2?0:2);
-      const runs=value==null||value===''||typeof value==='number'?null:window.BAMCO_EXCEL_FONTS.segments(String(value),faces[language]);
-      const styleId=1+style+(runs?scripts.indexOf(scriptsByFace.get(runs[0].name))*cellFormats.length:0);
+      const runs=value==null||value===''||typeof value==='number'?null:segments(String(value),faces[language]);
+      const family=typeof value==='number'?numberFace:runs?.[0].name||faces[language];
+      const styleId=1+style+scripts.indexOf(scriptsByFace.get(family))*cellFormats.length;
       const start='<c r="'+ref(c,r)+'" s="'+styleId+'"';
       if(value==null||value==='')return start+'/>';
       if(typeof value==='number')return start+'><v>'+value+'</v></c>';

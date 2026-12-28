@@ -12,10 +12,24 @@ const ExcelJS = require('exceljs');
   const draftBook=new ExcelJS.Workbook(),testSheet=draftBook.addWorksheet('Test');
   testSheet.addRow(['نمونه\u0654 فارسی','برگه\u0654 ABS','اعاده\u0654 نظر']);
   testSheet.getCell('C1').note='نمره\u0654 آزمون';
+  const mixedText='A5（车速） آزمون ۱۲۳';
+  testSheet.getCell('D1').value=mixedText;
+  testSheet.getCell('D1').font={bold:true,scheme:'minor'};
+  testSheet.getCell('D1').note=mixedText;
   w.BAMCO_EXCEL_FONTS.apply(draftBook,'fa');
   assert.equal(testSheet.getCell('A1').value,'نمونه فارسی');
   assert.equal(testSheet.getCell('B1').text,'برگه ABS');
   assert.equal(testSheet.getCell('C1').note.texts[0].text,'نمره آزمون');
+  // Verify mixed scripts after ExcelJS has serialized the text and the comment separately.
+  const restored=new ExcelJS.Workbook();
+  await restored.xlsx.load(await draftBook.xlsx.writeBuffer());
+  const sample=restored.worksheets[0].getCell('D1');
+  for(const parts of [sample.value.richText,sample.note.texts]){
+    assert.equal(parts.map(part=>part.text).join(''),mixedText);
+    assert.deepEqual(parts.map(part=>part.font.name),['Times New Roman','Ma Shan Zheng','B Nazanin']);
+    assert.equal(parts[1].text.trim(),'（车速）');
+  }
+  assert(sample.value.richText.every(part=>part.font.bold&&!part.font.scheme));
   const R=w.BAMCO_REPORT,policy=w.BAMCO_WEIGHTING_POLICY,catalog=w.BAMCO_WEIGHTING_CATALOG;
   const bank=w.BAMCO_DATA.tests;
   const question=(id,c=11,s=0,scope=['supplementary'],days=[])=>({
@@ -86,10 +100,11 @@ const ExcelJS = require('exceljs');
         if(r===end||current!==key(sheet.getRow(r+1)))for(let col=1;col<=width;col++)assert.equal(row.getCell(col).border.bottom.style,'medium',sheet.name+' bottom '+r+','+col);
         for(let col=1;col<=width;col++){
           const cell=row.getCell(col);
-          if(typeof cell.value==='number'||cell.formula)assert.equal(cell.font.name,language==='fa'?'B Nazanin':language==='zh'?'Microsoft YaHei':'Times New Roman');
+          if(typeof cell.value==='number'||cell.formula)assert.equal(cell.font.name,language==='fa'?'B Nazanin':'Times New Roman');
           if(typeof cell.value==='string'||cell.value?.richText)for(const run of cell.value?.richText||[{text:cell.text,font:cell.font}]){
             if(/\p{Script=Arabic}/u.test(run.text))assert.equal(run.font.name,'B Nazanin');
-            if(/\p{Script=Latin}/u.test(run.text))assert.equal(run.font.name,'Times New Roman');
+            if(/[\p{Script=Latin}0-9]/u.test(run.text))assert.equal(run.font.name,'Times New Roman');
+            if(/\p{Script=Han}/u.test(run.text))assert.equal(run.font.name,'Ma Shan Zheng');
           }
         }
       }

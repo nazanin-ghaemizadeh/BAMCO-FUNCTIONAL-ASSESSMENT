@@ -1150,7 +1150,6 @@ let languageRequest=0;
 for (const control of languageButtons) control.onclick = async () => {
   const next = control.dataset.language;
   const request = ++languageRequest;
-  if (next==='zh') loadStyles('zh').catch(()=>{});
   // Do not discard unsaved mileage or route edits on a language change.
   const panel=hub?.querySelector('#functional-settings-form')?.closest('[data-localize]');
   if (current || panel || (hub && window.BAMCO_I18N)) {
@@ -1319,8 +1318,7 @@ window.BAMCO_CASES={
  },
  async prepareReportLanguage(locale){
   if(!['fa','en','zh'].includes(locale))throw Error('Unsupported report language');
-  const styles=locale==='zh'?loadStyles('zh').catch(()=>{}):null;
-  await Promise.all([loadDictionary(locale),styles]);
+  await Promise.all([loadDictionary(locale),window.BAMCO_TYPE?.ready(locale)]);
  },
  hasUnsaved(){return Boolean(pending||saving||window.BAMCO_EXPERT_OPINIONS?.hasDraft())},
  async confirmSave(){
@@ -1366,7 +1364,6 @@ $('brandIcon').href=document.querySelector('.brand-logo').src;
 render();
 portal.configureSections?.(Object.fromEntries(settingCards.filter(key=>key!=='users').map(key=>[key,labels[key]])));
 portal.start(()=>{
-if(language==='zh') loadStyles('zh').catch(()=>{});
 if (hub) {
   window.addEventListener('popstate',()=>navigate(listScreen(),false,urlCategory()));
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});

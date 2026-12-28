@@ -79,7 +79,7 @@
   };
   function style(cell,bg,fg,bold=false,size=fa?13:11,align='center'){
    cell.fill={type:'pattern',pattern:'solid',fgColor:color(bg)};
-   cell.font={name:t('B Nazanin','Times New Roman','Microsoft YaHei'),size,bold,color:color(fg)};
+   cell.font={name:window.BAMCO_EXCEL_FONTS.faces[language],size,bold,color:color(fg)};
    cell.alignment={horizontal:align,vertical:'middle',wrapText:true,readingOrder:fa?'rtl':'ltr'};
    const edge={style:'thin',color:color('DCE9E8')};
    cell.border={bottom:edge,left:edge,right:edge};

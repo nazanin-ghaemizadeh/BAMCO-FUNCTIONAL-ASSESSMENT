@@ -1361,19 +1361,19 @@ const chapterKey=tab=>({summaryNav:'summary',pointSummary:'points',feedback:'not
 const chapterOrder=tabs.map(chapterKey);
 function bedPrintViews(){
  const template=document.createElement('template');
- template.innerHTML=api.bedDiagram('print-bed-');
+ template.innerHTML=api.bedDiagram('print-bed-',true);
  const labels=[['نمای بالا','Top view','俯视图'],['نمای سمت چپ','Left side','左视图'],['نمای سمت راست','Right side','右视图']];
  return Array.from(template.content.querySelectorAll('.bed-sketch'),(pane,index)=>{
-  const svg=pane.querySelector('svg'),height=Number(svg.getAttribute('viewBox').split(' ')[3]);
-  svg.setAttribute('color','#126750');
+  const svg=pane.querySelector('svg'),[,,width,height]=svg.getAttribute('viewBox').split(' ').map(Number);
+  for(const truck of svg.querySelectorAll('.bed-truck'))truck.style.mixBlendMode='multiply';
   for(const pin of pane.querySelectorAll('[data-bed-pin]')){
-   const x=parseFloat(pin.style.left)*4.8,y=parseFloat(pin.style.top)*height/100;
+   const x=parseFloat(pin.style.left)*width/100,y=parseFloat(pin.style.top)*height/100;
    const badge=document.createElementNS(svg.namespaceURI,'g');
    badge.setAttribute('transform','translate('+x+' '+y+')');
-   badge.innerHTML='<circle r="12" fill="#125554" stroke="white" stroke-width="2"/><text y="5" text-anchor="middle" fill="white" font-size="15" font-weight="bold">'+n(Number(pin.dataset.bedPin))+'</text>';
+   badge.innerHTML='<circle r="15" fill="'+api.bedInk[pin.dataset.bedGroup]+'" stroke="white" stroke-width="2"/><text y="5.5" text-anchor="middle" fill="white" font-size="18" font-weight="bold">'+n(Number(pin.dataset.bedPin))+'</text>';
    svg.append(badge);
   }
-  return {label:labels[index][lang()==='fa'?0:lang()==='zh'?2:1],svg:new XMLSerializer().serializeToString(svg),height:index?205:252};
+  return {label:labels[index][lang()==='fa'?0:lang()==='zh'?2:1],svg:new XMLSerializer().serializeToString(svg),height:Math.round(height*1.1)};
  });
 }
 function appendTrends({heading,grid,blocks,show}){

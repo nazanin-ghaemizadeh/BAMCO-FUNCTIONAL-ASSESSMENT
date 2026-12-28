@@ -745,11 +745,23 @@ html[lang=zh] body :is([data-local-comment],.comment-preview>span,#rdPrompt){tex
 .bed-view{
  position:relative;display:grid;align-content:center;gap:7px;min-width:0;padding:10px 8px;
  border:1px solid #d6e8e5;border-radius:18px;
- background:radial-gradient(#477b8215 .85px,transparent 1px) 0 0/14px 14px,linear-gradient(145deg,#f9fcff,#f2faf7);
+ background:radial-gradient(ellipse at 50% 50%,#fff 0%,#ffffffed 46%,#fff5 88%),radial-gradient(#1777611e .85px,transparent 1px) 0 0/13px 13px,linear-gradient(135deg,#f5fcf9,#ebf7f4);
  box-shadow:inset 0 1px 0 white
 }
 .bed-view>span{display:flex;align-items:center;justify-content:center;gap:12px;color:#365f5c;font-size:16px;font-weight:bold;line-height:1.35}
 .bed-view>span::before,.bed-view>span::after{content:'';height:1px;width:13%;background:#c9e0db}
+.bed-truck{mix-blend-mode:multiply}
+.bed-whole,.bed-toggle[aria-pressed=true] .bed-eye-off,.bed-unmarked .bed-separated,
+:is(#vehicleForm,#assessmentDashboard) .bed-unmarked .bed-pin{display:none}
+.bed-unmarked .bed-whole{display:inline}
+:is(#vehicleForm,#assessmentDashboard) .bed-toggle{
+ position:absolute;inset-inline-end:8px;top:3px;z-index:1;display:grid;place-items:center;
+ background:transparent;color:#24675c;border:0;border-radius:50%;box-shadow:none;
+ width:32px;height:32px;min-width:0;min-height:0;margin:0;padding:6px;cursor:pointer
+}
+:is(#vehicleForm,#assessmentDashboard) .bed-toggle:is(:focus-visible,:hover){background:#deefe9;outline:1px solid #aacfc4}
+.bed-toggle svg{width:20px;height:20px}
+.bed-pin>span{position:relative;top:.055em}
 .bed-sketch{position:relative;width:min(100%,435px);margin:auto;direction:ltr}
 .bed-sketch svg{display:block;width:100%;height:auto}
 @container(min-width:821px){

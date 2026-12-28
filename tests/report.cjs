@@ -760,12 +760,26 @@ assert.deepEqual(pairKeys.map(key=>bedMm(bedPair(key))),['1.5','—','—']);
 assert.deepEqual(pairKeys.map(key=>bedLevel(bedPair(key))),['2','','']);
 assert.strictEqual(bedFinal(),'','Missing readings prevent a final classification');
 assert.equal(bedPoint(2).querySelector('.bed-old bdi').textContent,'14');
+const bedToggle=d.querySelector('.bed-report .bed-toggle');
+bedToggle.click();
+assert.equal(bedToggle.getAttribute('aria-pressed'),'false');
 const bedBlocks=w.BAMCO_DASHBOARD.pdfData().blocks;
+bedToggle.click();
 const bedIndex=bedBlocks.findIndex(b=>b.section==='bed');
 assert(bedIndex>=0);
 const bedEnd=bedBlocks.findIndex((b,i)=>i>bedIndex&&b.section);
 const bedChapter=bedBlocks.slice(bedIndex,bedEnd);
 assert.equal(bedChapter.filter(b=>b.svg).length,3);
+// Each detached diagram must resolve its own image, clips and paint servers.
+// The printable version always carries its arrows, including in photo mode.
+for(const block of bedChapter.filter(b=>b.svg)){
+ const xml=new w.DOMParser().parseFromString(block.svg,'image/svg+xml');
+ assert(!xml.querySelector('parsererror,.bed-whole'));
+ assert.match(xml.querySelector('image[data-bed-art]').getAttribute('href'),/rely-r8-bed\.webp/);
+ assert.equal(xml.querySelectorAll('.bed-dim').length,3);
+ for(const use of xml.querySelectorAll('use'))assert(xml.getElementById(use.getAttribute('href').slice(1)));
+ for(const [,id] of block.svg.matchAll(/url\(#([^)]+)\)/g))assert(xml.getElementById(id));
+}
 const diagramLabels=bedChapter.filter(b=>b.svg).flatMap(b=>Array.from(new w.DOMParser().parseFromString(b.svg,'image/svg+xml').querySelectorAll('text'),node=>node.textContent));
 assert.deepEqual([...new Set(diagramLabels)].sort(),['1','2','3','4','5','6','7']);
 assert(bedChapter.some(b=>b.heads?.includes(w.BAMCO_DASHBOARD_TEXT.bedAlerts[1])));

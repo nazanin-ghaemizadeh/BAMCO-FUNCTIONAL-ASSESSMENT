@@ -372,72 +372,61 @@ const bedMeasures=[
 const bedSides=[[1,2],[3,4],[5,6]];
 const bedCentre=7;
 const bedGroup=id=>['edge','gap','axis','centre'][Math.floor((id-1)/2)];
-function bedDiagram(prefix='bed-'){
- const [edgeRight,edgeLeft]=bedSides[0];
- const pin=(n,x,y,h)=>`<button type="button" class="bed-pin" data-bed-group="${bedGroup(n)}" data-bed-pin="${n}" style="left:${x/4.8}%;top:${y/h*100}%" aria-label="${bedMeasures[n-1][1]}" aria-controls="${prefix}${n}"><span data-no-translate style="pointer-events:none">${bedValue(n)}</span></button>`;
- const measure=(n,path,ticks,leader)=>`<g class="bed-dim" data-bed-group="${bedGroup(n)}" data-bed-dim="${n}" fill="none" stroke="currentColor">
-  <path d="${leader}" stroke-dasharray="4 3" stroke-width="1.6"/>
-  <path d="${path} ${ticks}" stroke-width="2.7" stroke-linecap="round"/></g>`;
- const top=`<div class="bed-view"><span>نمای بالا</span><div class="bed-sketch">
- <svg viewBox="0 0 480 210" aria-hidden="true">
-  <rect x="30" y="46" width="420" height="126" rx="26" fill="#204b50" opacity=".09"/>
-  <path d="M228 65h40v80h-40z" fill="#d9e5e6"/>
-  <g fill="#bcded5" stroke="#4d837c" stroke-width="2">
-   <path d="M233 50v110q0 7-8 7H79Q29 167 29 141V69q0-26 50-26h146q8 0 8 7Z"/>
-   <rect x="263" y="43" width="181" height="124" rx="7"/>
-   <path d="M124 45q-7-29 10-17l6 17M124 165q-7 29 10 17l6-17"/>
-  </g>
-  <path d="M54 61l40-5q-14 49 0 98l-40-5q-19-44 0-88Z" fill="#d9eee8" stroke="#8ebfb0"/>
-  <path d="M38 61v21m0 46v21" stroke="#ffe0a2" stroke-width="7" stroke-linecap="round"/>
-  <g fill="#365e69">
-   <path d="M111 53l28 12q-8 40 0 80l-28 12q-19-52 0-104Z"/>
-   <path d="M120 50h99l-13 12h-60zm0 110h99l-13-12h-60z"/>
-   <rect x="213" y="64" width="11" height="82" rx="4"/>
-  </g>
-  <path d="M114 64l16 8-2 17-21-9z" fill="#69949c"/>
-  <rect x="144" y="66" width="63" height="78" rx="10" fill="#d8eee8" stroke="#99c9bd"/>
-  <rect x="274" y="55" width="156" height="100" rx="5" fill="#e1f0eb" stroke="#73a99b" stroke-width="2"/>
-  ${Array.from({length:10},(_,i)=>`<path d="M282 ${65+i*9}h139" stroke="#bfded5" stroke-width="4" stroke-linecap="round"/>`).join('')}
-  <path d="M326 56v13q0 9 10 9h32q10 0 10-9V56M326 154v-13q0-9 10-9h32q10 0 10 9v13" fill="#a2cbbf" stroke="#659c8e"/>
-  <path d="M440 50v19m0 72v19" stroke="#d47063" stroke-width="7"/>
-  <path d="M230 79v52" stroke="#e1ac62" stroke-width="5"/>
-  ${measure(edgeLeft,'M233 157h30','M239 152l-6 5 6 5m18-10 6 5-6 5','M248 157v31')}
-  ${measure(edgeRight,'M233 53h30','M239 48l-6 5 6 5m18-10 6 5-6 5','M248 53V22')}
-  ${measure(bedCentre,'M233 105h30','M239 100l-6 5 6 5m18-10 6 5-6 5','M263 105h39')}
- </svg>${pin(edgeLeft,248,190,210)}${pin(edgeRight,248,20,210)}${pin(bedCentre,315,105,210)}</div></div>`;
- const wheel=x=>`<g transform="translate(${x} 119)">
-  <circle r="30" fill="#293e49"/><circle r="25" stroke="#57717b" stroke-width="2" fill="none"/>
-  <circle r="18" fill="#dbe8ec"/><path d="M-14 0h28M0-14v28M-10-10l20 20M10-10l-20 20" stroke="#7798a1" stroke-width="5"/><circle r="6" fill="#46646c"/></g>`;
- function side(right){
-  const [upper,middle,lower]=bedSides.map(pair=>pair[right?0:1]);
-  const across=(id,y,leader)=>measure(id,`M233 ${y}h30`,`M239 ${y-5}l-6 5 6 5m18-10 6 5-6 5`,leader);
-  return `<div class="bed-view"><span>${right?'نمای سمت راست':'نمای سمت چپ'}</span><div class="bed-sketch">
-  <svg viewBox="0 0 480 176" aria-hidden="true"><g transform="${right?'translate(480 0) scale(-1 1)':'translate(0 0)'}">
-   <ellipse cx="243" cy="147" rx="209" ry="5" fill="#d9e8e7"/>
-   <path d="M42 96h396v19H42z" fill="#435b64"/>
-   <g fill="#bcded5" stroke="#4d837c" stroke-width="2" stroke-linejoin="round">
-    <path d="M30 110V83L44 65l64-10 43-34q6-5 17-5h55q10 0 10 10v86H145a39 39 0 0 0-78 0z"/>
-    <path d="M263 49h180v70h-48a43 43 0 0 0-86 0h-46z"/>
-   </g>
-   <path d="M124 55l36-30h11v30zm56-30h42v30h-42z" fill="#365e69"/>
-   <path d="M183 27h19l-16 25h-3zm-21 0h7l-17 25h-18z" fill="#69949c"/>
-   <path d="M175 23v80m-32-37v36h82V62H118" fill="none" stroke="#6b9f97" stroke-width="1.6"/>
-   <path d="M153 70h11m41 0h11m48-21h179" stroke="#45666b" stroke-width="4" stroke-linecap="round"/>
-   <path d="M30 88h15v11H30" fill="#ffd698"/><path d="M430 59h14v22h-14z" fill="#d47063"/>
-   <path d="M25 107h35m95 7h76m178-5h39" stroke="#4e6871" stroke-linecap="round" stroke-width="8"/>
-   ${wheel(106)}${wheel(352)}
-   <rect x="234" y="49" width="28" height="62" fill="#f3fbf9"/>
-   <path d="M233 48v64m30-64v64" stroke="#487873" stroke-width="2"/>
-   <path d="M191 82h41" stroke="white" stroke-width="5"/>
-   ${across(upper,57,'M248 57V22')}
-   ${across(middle,82,'M233 82H181')}
-   ${across(lower,107,'M248 107v40')}
-  </g></svg>${pin(upper,right?232:248,22,176)}${pin(middle,right?299:181,82,176)}${pin(lower,right?232:248,146,176)}</div></div>`;
- }
- return top+side(false)+side(true);
+const bedInk={edge:'#147765',gap:'#346da4',axis:'#7953a0',centre:'#9b5b13'};
+function bedToggleLabel(){
+ return ({en:'Show measurement points',zh:'显示测量点'})[document.documentElement.lang]||'نمایش نقاط اندازه‌گیری';
 }
-function hasBed({body,driveType,twoDiff}){
- return body==='Off-road'||driveType==='4WD'||(body==='Pickup'&&twoDiff==='yes');
+function bedDiagram(prefix='bed-',print=false){
+ const path='./assets/rely-r8-bed.webp',src=esc(window.BAMCO_RELEASE?.asset(path)||path);
+ const pin=(n,x,y,h)=>`<button type="button" class="bed-pin" data-bed-group="${bedGroup(n)}" data-bed-pin="${n}" style="left:${x/4.8}%;top:${y/h*100}%" aria-label="${bedMeasures[n-1][1]}" aria-controls="${prefix}${n}"><span data-no-translate style="pointer-events:none">${bedValue(n)}</span></button>`;
+ const measure=(n,x1,x2,y,line)=>{
+  const arrow=`M${x1} ${y}H${x2}M${x1+6} ${y-5}L${x1} ${y}l6 5M${x2-6} ${y-5}L${x2} ${y}l-6 5`;
+  return `<g class="bed-dim" data-bed-group="${bedGroup(n)}" data-bed-dim="${n}" color="${bedInk[bedGroup(n)]}" fill="none" stroke-linecap="round" stroke-linejoin="round">
+   <path d="${line}" stroke="#fff" opacity=".92" stroke-width="3.1"/><path d="${line}" stroke="currentColor" stroke-width="1.45" stroke-dasharray="3.2 3.2"/>
+   <path d="${arrow}" stroke="#fff" stroke-width="4.3"/><path d="${arrow}" stroke="currentColor" stroke-width="2.55"/></g>`;
+ };
+ // Each view can be serialized independently for PDF. Keep clip IDs local to
+ // its surface and orientation, even when the form and report share a page.
+ function view(kind,title,reverse=false){
+  const top=kind==='top',h=top?210:176,id=prefix+kind+'-';
+  const [upper,middle,lower]=bedSides.map(pair=>pair[reverse?0:1]);
+  const mirror=x=>reverse?480-x:x;
+  const layer=(clip,x,y,scale)=>`<g transform="translate(${x} ${y}) scale(${scale})"><g clip-path="url(#${id}${clip})"><use href="#${id}truck"/></g></g>`;
+  // Source coordinates are in the 1402 x 1122 two-view illustration.
+  const clips=top?`
+   <clipPath id="${id}cab"><rect width="923.5" height="555"/></clipPath>
+   <clipPath id="${id}box"><rect x="924.5" width="477.5" height="555"/></clipPath>`:`
+   <clipPath id="${id}cab"><path d="M0 575H960V754L930 760 923 876 918 983 918 1040H0Z M0 1040H680V1122H0Z"/></clipPath>
+   <clipPath id="${id}box"><path d="M932 757H1402V1122H944V989H923L929 845Z"/></clipPath>
+   <linearGradient id="${id}frame" x1="0" x2="0" y1="0" y2="100%"><stop stop-color="#08191c"/><stop offset=".38" stop-color="#475357"/><stop offset="1" stop-color="#1f2c30"/></linearGradient>
+   <radialGradient id="${id}ground"><stop stop-color="#132f30" stop-opacity=".19"/><stop offset="1" stop-color="#355a54" stop-opacity="0"/></radialGradient>`;
+  const shadow=(x1,x2)=>`<g fill="url(#${id}ground)"><ellipse cx="240" cy="155" rx="221" ry="7"/><ellipse cx="${x1}" cy="155.3" rx="47" ry="3.8"/><ellipse cx="${x2}" cy="155.3" rx="47" ry="3.8"/></g>`;
+  const whole=print?'':`<g class="bed-whole">${top?'':shadow(109,349)}<g class="bed-truck">${top?layer('all',20.5,18.3,.314):layer('all',29.5,-175.3,.30)}</g></g>`;
+  const drawing=top?`
+   <rect x="287.4" y="50" width="37.5" height="110" rx="3" fill="#eaf3f1"/>
+   <g class="bed-truck">${layer('cab',13.1,22.2,.3)}${layer('box',45.8,22.2,.3)}</g>
+   <path d="M289.6 46v118M323.5 46v118" stroke="#28594f" opacity=".6"/>
+   ${measure(bedSides[0][0],291,322,52,'M306.5 52V20')}${measure(bedSides[0][1],291,322,158,'M306.5 158V190')}${measure(bedCentre,291,322,105,'M322 105H369')}`:`
+   ${shadow(93.1,364.4)}
+   <g class="bed-truck">${layer('cab',16.15,-168.7,.294)}${layer('box',49.2,-168.7,.294)}</g>
+   <path d="M284 120h44v5h-44z" fill="#111b20"/><path d="M284 124h44v6h-44z" fill="url(#${id}frame)"/>
+   <path d="M289.5 54L286.45 120M323.2 54L320.8 120" stroke="#28594f" opacity=".6"/>
+   ${measure(upper,291,322,61,'M306.5 61V24')}${measure(middle,290,321,86,'M290 86H235')}${measure(lower,289,320,111,'M306.5 111V151')}`;
+  const pins=top?pin(bedSides[0][0],306.5,19,h)+pin(bedSides[0][1],306.5,191,h)+pin(bedCentre,369,105,h):
+   pin(upper,mirror(306.5),24,h)+pin(middle,mirror(235),86,h)+pin(lower,mirror(306.5),151,h);
+  const toggle=top&&!print?`<button type="button" class="bed-toggle" data-no-translate aria-pressed="true" aria-label="${bedToggleLabel()}" title="${bedToggleLabel()}">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/><path class="bed-eye-off" d="M3 3l18 18"/></svg></button>`:'';
+  return `<div class="bed-view"><span>${title}</span>${toggle}<div class="bed-sketch">
+   <svg viewBox="0 0 480 ${h}" aria-hidden="true" data-no-translate>
+    <defs><image id="${id}truck" data-bed-art="" width="1402" height="1122" href="${src}"/>
+     ${clips}${print?'':`<clipPath id="${id}all"><rect y="${top?0:575}" width="1402" height="${top?555:547}"/></clipPath>`}</defs>
+    <g transform="${reverse?'translate(480 0) scale(-1 1)':'translate(0 0)'}">${whole}<g class="bed-separated">${drawing}</g></g>
+   </svg>${pins}</div></div>`;
+ }
+ return view('top','نمای بالا')+view('left','نمای سمت چپ')+view('right','نمای سمت راست',true);
+}
+function hasBed({body,driveType}){
+ return body==='Pickup'||body==='Off-road'||driveType==='4WD';
 }
 function bedChange(before,after){
  if(!Number.isFinite(before)||!Number.isFinite(after)||before===0)return null;
@@ -500,7 +489,7 @@ function bedValue(value,signed=false){
 }
 function showBedMeasurements(){
  const panel=byId('bedMeasurements');
- panel.hidden=!hasBed({body:byId('body').value,driveType:byId('driveType').value,twoDiff:driveProfile(byId('driveType').value)});
+ panel.hidden=!hasBed({body:byId('body').value,driveType:byId('driveType').value});
  for(const input of panel.querySelectorAll('input'))input.disabled=panel.hidden||readOnly;
 }
 function bedNumber(field){
@@ -593,6 +582,8 @@ function renderBedMeasurements(){
   panel.addEventListener('input',refresh);
   panel.addEventListener('change',refresh);
   new MutationObserver(()=>{
+   const toggle=panel.querySelector('.bed-toggle');
+   toggle.title=bedToggleLabel();toggle.setAttribute('aria-label',toggle.title);
    for(const node of panel.querySelectorAll('[data-bed-row]>b,[data-bed-pin]>span')){
     node.textContent=bedValue(Number(node.parentElement.dataset.bedRow||node.parentElement.dataset.bedPin));
    }
@@ -600,6 +591,10 @@ function renderBedMeasurements(){
   }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  }
  showBedMeasurements();
+ const toggle=panel.querySelector('.bed-toggle');
+ toggle.disabled=false;
+ toggle.setAttribute('aria-pressed','true');
+ panel.querySelector('.bed-views').classList.remove('bed-unmarked');
  highlightBed(panel,'');
  for(const {id,before,after,legacy} of bedRows(conf())){
   const a=byId('bed-'+id),b=byId('bed-after-'+id);
@@ -1793,6 +1788,10 @@ byId('vehicleForm').addEventListener('submit',async e=>{
 document.addEventListener('click',e=>{const el=e.target.closest('button');if(!el)return;if(el.dataset.moduleDashboard){
  changeTab(el.dataset.moduleDashboard+'Dashboard');return;
 }
+if(el.classList.contains('bed-toggle')){
+ const hidden=el.closest('.bed-views').classList.toggle('bed-unmarked');
+ el.setAttribute('aria-pressed',String(!hidden));return;
+}
 if(el.dataset.open){
  if(isCaseTool(el.dataset.open)&&(el.hidden||el.disabled||(state.tab!=='modules'&&!(el.id==='backModulesBtn'&&backToProgress()))))return;
  changeTab(el.dataset.open);return;
@@ -1921,7 +1920,7 @@ window.BAMCO_ASSESSMENT={
   durabilityPlan(){return dayCategoryPlan()},
   phaseState(){return {settingsNotice:phaseSettingsNotice,origins:originOptions(),destinations:destinationOptions(),phaseCount:phaseCount(),active:state.tab==='durability'&&dayScreen==='phase',generation:caseGeneration,snapshot:workingSnapshot(),plan:dayCategoryPlan(),rows:targetRows(),phase:state.durPhase,tests:candidates('durability'),catalog:DB.roadCatalog,readOnly:readOnly||!hasPermission('durability')}},
   openPhase(phase,section='phase'){if(!phases||!Number.isInteger(phase)||phase<1||phase>phaseCount())return;state.durPhase=phase;dayScreen=section;state.category='همه';state.query='';state.page=0;finishNavigation()},
-  phaseIllustration:dayRouteAppearance,fuelIcon,hasBed,bedRows,bedAnalysis,bedFields,bedRating,bedLimits,bedDiagram,highlightBed,bedValue,bedPercent,
+  phaseIllustration:dayRouteAppearance,fuelIcon,hasBed,bedRows,bedAnalysis,bedFields,bedRating,bedLimits,bedDiagram,bedInk,highlightBed,bedValue,bedPercent,
   async savePhaseCircuit(program){
     if(readOnly||!cloudSave||!hasPermission('durability')||state.tab!=='durability'||dayScreen!=='phase')return false;
     const original=snapshot(),generation=caseGeneration,phase=program.phase;

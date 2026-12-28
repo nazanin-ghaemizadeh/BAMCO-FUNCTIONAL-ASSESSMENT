@@ -41,6 +41,28 @@ function pdfBlob(pages,width,height,chapters,title){
  write(`trailer\n<< /Size ${offsets.length} /Root ${catalog} 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
  return new Blob(parts,{type:'application/pdf'});
 }
+// An SVG decoded from a Blob URL cannot load a linked image. Embed the
+// versioned local truck once for all three views, previews and downloads.
+let truckSource,truckData;
+async function embedBedArt(root){
+ const art=root.querySelector('image[data-bed-art]');
+ if(!art)return;
+ const url=new URL(art.getAttribute('href'),document.baseURI);
+ if(url.origin!==location.origin)throw Error('Unexpected truck illustration URL');
+ if(!truckData||truckSource!==url.href){
+  truckSource=url.href;
+  truckData=fetch(truckSource).then(response=>{
+   if(!response.ok)throw Error('Truck illustration unavailable');
+   return response.blob();
+  }).then(blob=>new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(reader.result);
+   reader.onerror=()=>reject(reader.error);
+   reader.readAsDataURL(blob);
+  })).catch(error=>{truckData=null;throw error});
+ }
+ art.setAttribute('href',await truckData);
+}
 // Pagination, single-page preview and download share all text measurements,
  // section breaks, table splitting and cover/contents rules.
 async function render(d,valid,{measure=false,page=0,layout}={}){
@@ -450,6 +472,7 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
    if(!paint){y+=h+22;return}
   }
   const doc=new DOMParser().parseFromString(block.svg,'image/svg+xml'),root=doc.documentElement;if(doc.querySelector('parsererror'))throw Error('Chart encoding failed');
+  await embedBedArt(root);
   const [,,w,h]=root.getAttribute('viewBox').split(' ').map(Number);root.setAttribute('width',w*2);root.setAttribute('height',h*2);root.style.fontFamily=d.font;root.style.minWidth='';
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(root)],{type:'image/svg+xml'})),height=Math.min(block.height,A*h/w);
   await space(height+18);try{await image(url,M,y,A,height)}finally{URL.revokeObjectURL(url)}y+=height+22;

@@ -62,6 +62,23 @@ assert(d.getElementById('bedMeasurements').hidden);
 assert(!d.getElementById('twoDiff'));assert(!d.querySelector('#body option[value="Off-road"]'));
 set('driveType','4WD');assert(!d.getElementById('bedMeasurements').hidden);
 set('driveType','FWD');assert(d.getElementById('bedMeasurements').hidden);
+// Cargo bed diagrams belong to the body type even on a two-wheel-drive pickup.
+set('body','Pickup');
+for(const driveType of ['FWD','RWD','AWD','4WD']){
+ set('driveType',driveType);
+ assert(!d.getElementById('bedMeasurements').hidden);
+ assert(api.hasBed({body:'Pickup',driveType,twoDiff:'no'}));
+}
+const setupViews=d.querySelector('#bedMeasurements .bed-views');
+assert.equal(setupViews.querySelectorAll('svg image[data-bed-art]').length,3);
+const toggle=setupViews.querySelector('.bed-toggle');
+for(const hidden of [true,false]){
+ toggle.click();
+ assert.equal(toggle.getAttribute('aria-pressed'),String(!hidden));
+ assert.equal(setupViews.classList.contains('bed-unmarked'),hidden);
+ assert(!saved,'Changing the illustration must not submit the form');
+}
+set('body','Sedan');set('driveType','RWD');assert(d.getElementById('bedMeasurements').hidden);
 set('docFuel-urban','۹٫۲');set('docFuel-nonUrban','6.7');set('docFuel-combined','7,8');
 set('driveType','4WD');set('body','Pickup');
 assert(!d.querySelector('#bedMeasurements').hidden);

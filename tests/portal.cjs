@@ -164,6 +164,8 @@ async function testRestore(page,kind){
  assert(gate.hidden && workspace.hidden,'Neither screen should paint before session selection');
  w.sessionStorage.setItem('bamco-functional.auth.v1',JSON.stringify({access_token:'fixture',refresh_token:'fixture-refresh',until:Date.now()+3600000}));
  let respond,opened=0;
+ const defer=w.setTimeout.bind(w);
+ w.setTimeout=(fn,ms,...args)=>defer(fn,ms===750?0:ms,...args);
  w.fetch=()=>new Promise(r=>respond=(data,status=200)=>r({ok:status===200,status,json:async()=>data}));
  w.eval(d.getElementById('portal-runtime').textContent);
  const boot=w.BAMCO_PORTAL.start(()=>opened++,'fa');
@@ -175,6 +177,9 @@ async function testRestore(page,kind){
   assert(!gate.hidden && workspace.hidden && state.hidden);assert.equal(opened,0);
  }else{
   if(kind==='retry'){
+   const first=respond;respond=null;
+   first({},503);await until(()=>respond);
+   assert(gate.hidden && workspace.hidden && !state.hidden && d.getElementById('portalSessionRetry').hidden);
    respond({},503);await boot;
    assert(gate.hidden && workspace.hidden && !state.hidden);
    respond=null;d.getElementById('portalSessionRetry').click();await until(()=>respond);
@@ -183,6 +188,67 @@ async function testRestore(page,kind){
   assert(gate.hidden && !workspace.hidden && state.hidden);
  }
  w.close();
+}
+async function testConnection(page,scenario){
+ const w=new JSDOM(fs.readFileSync(page,'utf8'),{url:'https://example.test/'+page,runScripts:'outside-only'}).window;
+ try{
+  const d=w.document,get=id=>d.getElementById(id),key='bamco-functional.auth.v1';
+  const form=get('portalLogin'),gate=get('portalGate'),workspace=get('workspaceMain'),state=get('portalSessionState');
+  const response=(data,status=200)=>({ok:status<300,status,json:async()=>data});
+  const defer=w.setTimeout.bind(w);
+  w.setTimeout=(fn,ms,...args)=>defer(fn,ms===750?0:ms===15000?8:ms,...args);
+  let logins=0,reads=0,opened=0,logouts=0;
+  w.fetch=async(url,opts)=>{
+   if(url.includes('assessment-staff-login')){
+    logins++;
+    if(scenario==='throttled')return response({},429);
+    if(scenario==='timeout'&&logins===1)return new Promise((resolve,reject)=>{
+     opts.signal.addEventListener('abort',()=>reject(opts.signal.reason));
+    });
+    if(scenario==='incomplete')return response({});
+    return response({access_token:'access',refresh_token:'refresh',expires_in:3600});
+   }
+   assert.equal(opts.headers.Authorization,'Bearer access');
+   if(url.includes('bamco_access_profile')){
+    reads++;
+    if(scenario==='denied')return response(null);
+    if(scenario==='drop'&&reads===1)throw new TypeError('Network interrupted');
+    if(scenario==='truncated'&&reads===1)return {ok:true,status:200,json:async()=>{throw SyntaxError()}};
+    if(['retry','online','back'].includes(scenario)&&reads<=2)return response({},503);
+    return response({id:'fixture',grants:['active']});
+   }
+   if(url.includes('/logout'))logouts++;
+   if(url.includes('bamco_functional_activity'))return new Promise(()=>{});
+   return response({});
+  };
+  w.eval(get('portal-runtime').textContent);
+  await w.BAMCO_PORTAL.start(()=>opened++,'fa');
+  get('portalEmail').value='fixture';get('portalPassword').value='fixture-only';
+  await form.onsubmit(new w.Event('submit'));
+  assert.equal(logins,['timeout','incomplete'].includes(scenario)?2:1);
+  assert(!form.querySelector('[type=submit]').disabled);
+  if(['denied','throttled','incomplete'].includes(scenario)){
+   assert.equal(reads,scenario==='denied'?1:0);
+   assert.equal(opened,0);assert(!gate.hidden&&workspace.hidden&&state.hidden);
+   assert.equal(w.sessionStorage.getItem(key),null);return;
+  }
+  assert.equal(get('portalPassword').value,'');
+  if(['retry','online','back'].includes(scenario)){
+   assert.equal(reads,2);assert.equal(opened,0);assert(gate.hidden && workspace.hidden && !state.hidden);
+   assert(!get('portalSessionRetry').hidden&&!get('portalSessionBack').hidden);
+   if(scenario==='back'){
+    get('portalSessionBack').click();w.dispatchEvent(new w.Event('online'));await tick();
+    assert(!gate.hidden&&workspace.hidden&&state.hidden);
+    assert.equal(w.sessionStorage.getItem(key),null);assert.equal(logouts,1);assert.equal(reads,2);return;
+   }
+   if(scenario==='online')w.dispatchEvent(new w.Event('online'));else get('portalSessionRetry').click();
+   get('portalSessionRetry').click();
+   await until(()=>opened===1);
+   assert.equal(reads,3);assert.equal(logins,1);
+  }
+  assert.equal(opened,1);assert(gate.hidden && !workspace.hidden && state.hidden);
+  assert(w.BAMCO_PORTAL.can('active'));
+ }finally{w.close()}
 }
 async function testLimit(page,scenario){
  const w=new JSDOM(fs.readFileSync(page,'utf8'),{url:'https://example.test/'+page,runScripts:'outside-only',virtualConsole:new VirtualConsole()}).window;
@@ -235,6 +301,7 @@ async function testLimit(page,scenario){
 }
 (async()=>{
  for(const page of ['index.html','case.html'])for(const kind of ['valid','retry','rejected'])await testRestore(page,kind);
+ for(const kind of ['timeout','drop','truncated','retry','online','back','denied','throttled','incomplete'])await testConnection('index.html',kind);
  for(const kind of ['past','server','timer','race'])await testLimit('case.html',kind);
  await visit(false);await visit(true);await visit(false,true);await visit(false,true,true);
  await visit(false,true,false,['active','drive','equipment','equipment-custom']);

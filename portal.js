@@ -14,6 +14,13 @@ const words={
  savedPass:['رمز ذخیره شد. اکنون وارد شوید.','Password saved. You can now sign in.','密码已保存，请登录。'],
  loginFailed:['نام کاربری یا رمز عبور صحیح نیست.','Incorrect username or password.','用户名或密码有误。'],forbidden:['این حساب مجوز ورود به سامانه را ندارد.','This account has no portal access.','此账户无权访问此系统。'],
  network:['اتصال به سرویس برقرار نشد. دوباره تلاش کنید.','Could not reach the service. Try again.','无法连接服务，请重试。'],
+ reconnect:['ارتباط قطع شد. در حال تلاش دوباره…','Connection interrupted. Retrying…','连接中断，正在重试…'],
+ offline:['اتصال اینترنت قطع است. پس از برقراری اتصال دوباره تلاش کنید.','You are offline. Reconnect and try again.','网络已断开，请联网后重试。'],
+ signInUnavailable:['سرویس ورود پاسخ نداد. اتصال شبکه را بررسی کنید و دوباره وارد شوید.','The sign-in service did not respond. Check your connection and sign in again.','登录服务未响应，请检查网络连接后重新登录。'],
+ accessUnavailable:['دریافت سطح دسترسی انجام نشد. برای ادامه با همین حساب، «تلاش دوباره» را بزنید.','Could not load permissions. Select Retry to continue with this account.','未能获取访问权限。请选择“重试”以继续使用此账户。'],
+ sessionEnded:['نشست شما پایان یافته است. دوباره وارد شوید.','Your session has ended. Please sign in again.','会话已结束，请重新登录。'],
+ backToLogin:['بازگشت به صفحه ورود','Back to sign-in','返回登录页'],
+ openFailed:['سامانه باز نشد. صفحه را دوباره بارگذاری کنید.','Could not open the workspace. Reload the page.','无法打开工作区，请重新加载页面。'],
  limited:['تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید.','Too many attempts. Try again shortly.','请求过多，请稍后重试。'],
  out:['خروج','Sign out','退出'],users:['مدیریت کاربران','User management','用户管理'],add:['تعریف کاربر','Add user','添加用户'],edit:['ویرایش','Edit','编辑'],
  editUser:['ویرایش کاربر','Edit user','编辑用户'],account:['اطلاعات حساب','Account details','账户信息'],permissions:['سطح دسترسی','Permissions','访问权限'],
@@ -50,9 +57,9 @@ function clearLegacyLogin(){
 }
 function signIn(input,password){
  const username=input.trim().toLowerCase();
- if(isHandle(username))return request('/functions/v1/assessment-staff-login',{username,password});
+ if(isHandle(username))return accessRequest('/functions/v1/assessment-staff-login',{username,password});
  if(!username.includes('@')||username.endsWith('@'+staffDomain))throw Object.assign(Error(),{ui:'loginFailed'});
- return request('/auth/v1/token?grant_type=password',{email:username,password});
+ return accessRequest('/auth/v1/token?grant_type=password',{email:username,password});
 }
 const groups={main:['active','history','weighting','observer'],inside:['setup','drive','durability','static','comprehensive','results','equipment']};
 function granted(person,id){
@@ -82,7 +89,11 @@ const t=id=>words[id][['fa','en','zh'].indexOf(lang)]||words[id][0];
 const can=id=>Boolean(profile&&(profile.admin||profile.grants.includes(id)));
 function element(tag,text,cls){const el=document.createElement(tag);if(text)el.textContent=text;if(cls)el.className=cls;return el}
 function button(label,fn,cls='portal-secondary'){const b=element('button',t(label),cls);b.type='button';b.onclick=fn;return b}
-function notice(id=''){ $('portalNotice').textContent=id?t(id):''; }
+function notice(id=''){
+ const node=$('portalNotice');
+ if(id)node.dataset.pt=id;else delete node.dataset.pt;
+ node.textContent=id?t(id):'';
+}
 const maxSessionMs=3*60*60*1000,warningMs=5*60*1000;
 let expiryTimer,noticeTimer;
 function storeSession(){
@@ -128,17 +139,45 @@ function applyLimit(p,since){
  if(expired())return false;
  schedule();return true;
 }
-async function request(path,body,token,method='POST',signal){
+async function request(path,body,token,method='POST',signal,requireJson=false){
  const response=await fetch(root+path,{method,signal,cache:'no-store',headers:{apikey:apiKey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
- const data=await response.json().catch(()=>null);
+ const data=await response.json().catch(()=>{if(requireJson&&response.ok)throw Object.assign(Error('Incomplete response'),{unavailable:true});return null});
  if(!response.ok){const e=new Error('Request failed');e.status=response.status;e.code=data?.error||data?.code;throw e}
  return data;
+}
+// Only the sign-in exchange, session refresh and permission check use this policy.
+// Never replay a business write or an explicit credential/permission rejection.
+const profilePath='/rest/v1/rpc/bamco_access_profile';
+async function accessRequest(path,body,access){
+ const owner=session,startedAt=Date.now();
+ for(let attempt=0;;attempt++){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),15000);
+  try{
+   const data=await request(path,body,access,'POST',controller.signal,true);
+   if(path!==profilePath && (!data || typeof data.access_token!=='string'||!data.access_token||
+     typeof data.refresh_token!=='string'||!data.refresh_token))throw Object.assign(Error('Incomplete session'),{unavailable:true});
+   return data;
+  }catch(e){
+   // A definite HTTP rejection takes precedence even if its body timed out.
+   const transient=e.status ? [408,500,502,503,504,520,521,522,523,524].includes(e.status) :
+    controller.signal.aborted||e.name==='TypeError'||e.name==='NetworkError'||e.name==='TimeoutError'||e.unavailable;
+   if(!transient)throw e;
+   e.unavailable=true;
+   // A delayed refresh may have rotated the previous token already.
+   if(attempt||navigator.onLine===false||(path.includes('refresh_token')&&Date.now()-startedAt>8000))throw e;
+  }finally{clearTimeout(timer)}
+  if(!owner)notice('reconnect');
+  else if(!$('portalSessionState').hidden)sessionStatus('reconnect');
+  await new Promise(resolve=>setTimeout(resolve,750));
+  if(session!==owner||expired())throw Error('Session changed');
+ }
 }
 function lock(){remember(null);profile=null;$('portalSessionState').hidden=true;$('workspaceMain').hidden=true;$('portalGate').hidden=false;$('portalTools').hidden=true;if($('portalDialog').open)$('portalDialog').close()}
 async function token(){
  if(!session||expired())throw Error('No session');
  if(Date.now()+60000<session.until)return session.access_token;
- if(!refreshing){const old=session;refreshing=request('/auth/v1/token?grant_type=refresh_token',{refresh_token:old.refresh_token}).then(s=>{if(session!==old||expired())throw Error('Session changed');remember(s,old.deadline);return session.access_token}).catch(e=>{if(session===old&&[400,401,403].includes(e.status)){lock();location.reload()}throw e}).finally(()=>refreshing=null)}
+ if(!refreshing){const old=session;refreshing=accessRequest('/auth/v1/token?grant_type=refresh_token',{refresh_token:old.refresh_token}).then(s=>{if(session!==old||expired())throw Error('Session changed');remember(s,old.deadline);return session.access_token}).catch(e=>{if(session===old&&[400,401,403].includes(e.status)){lock();location.reload()}throw e}).finally(()=>refreshing=null)}
  return refreshing;
 }
 async function rpc(name,args={},signal){try{return {data:await request('/rest/v1/rpc/'+name,args,await token(),'POST',signal),error:null}}catch(error){return {data:null,error}}}
@@ -265,11 +304,12 @@ function visit(section,assessmentId){
  activity('visit',section,assessmentId).then(saved=>{if(!saved&&lastVisit===key)lastVisit=''});
 }
 async function authenticate(interactive=false){
- const access=await token(),since=Date.now();
- const p=await request('/rest/v1/rpc/bamco_access_profile',{},access);
+ const access=await token(),owner=session,since=Date.now();
+ const p=await accessRequest(profilePath,{},access);
+ if(owner!==session||expired())return;
  if(!applyLimit(p,since))throw Error('Session ended');
  if(!p||!Array.isArray(p.grants)){lock();throw Object.assign(Error('No portal access'),{accessDenied:true})}
- profile=p;schedule();if(interactive)await activity('login');
+ profile=p;schedule();if(interactive)void activity('login');
  if(profile!==p||expired())return;
  $('portalSessionState').hidden=true;$('portalGate').hidden=true;$('workspaceMain').hidden=false;toolsBar();startWorkspace();
 }
@@ -280,7 +320,7 @@ async function recheck(){
  checking=true;
  try{
   const access=await token(),since=Date.now();
-  const current=await request('/rest/v1/rpc/bamco_access_profile',{},access);
+  const current=await accessRequest(profilePath,{},access);
   if(!profile||!applyLimit(current,since))return;
   if(!current){lock();location.reload();return}
   if(current.admin!==profile.admin||JSON.stringify(current.grants)!==JSON.stringify(profile.grants)){
@@ -473,6 +513,10 @@ function editUser(person){
  }
  loadPassword();
 }
+function sessionStatus(id){
+ const status=$('portalSessionState').querySelector('[role=status]');
+ status.dataset.pt=id;status.textContent=t(id);
+}
 let started=false;
 async function start(onReady,initialLanguage){
  startWorkspace=onReady;applyLanguage(initialLanguage);
@@ -486,11 +530,56 @@ async function start(onReady,initialLanguage){
  $('portalClose').onclick=()=>$('portalDialog').close();
  clearLegacyLogin();
  $('portalReveal').onclick=()=>{const f=$('portalPassword'),show=f.type==='password';f.type=show?'text':'password';$('portalReveal').setAttribute('aria-pressed',String(show));$('portalReveal').setAttribute('aria-label',t(show?'hide':'show'))};
- const form=$('portalLogin');form.onsubmit=async e=>{e.preventDefault();const submit=form.querySelector('[type=submit]');if(submit.disabled)return;submit.disabled=true;notice('wait');
- try{
- const s=await signIn($('portalEmail').value,$('portalPassword').value);
- remember(s);await authenticate(true);
- form.reset();$('portalPassword').type='password';$('portalReveal').setAttribute('aria-pressed','false');$('portalReveal').setAttribute('aria-label',t('show'));notice()}catch(err){notice(err.ui||messageFor(err,'loginFailed'))}finally{submit.disabled=false}};
+ const form=$('portalLogin'),submit=form.querySelector('[type=submit]');
+ const state=$('portalSessionState'),retry=$('portalSessionRetry'),back=$('portalSessionBack');
+ let opening=false,interactive=false,reconnect=false;
+ // A valid grant must not be discarded or requested again just because the
+ // subsequent profile read failed. Keep protected content hidden until verified.
+ async function resume(){
+  if(opening||!session||expired())return;
+  opening=true;reconnect=false;
+  retry.hidden=back.hidden=true;
+  $('portalGate').hidden=true;$('workspaceMain').hidden=true;
+  sessionStatus('resume');state.hidden=false;
+  try{
+   await authenticate(interactive);
+   interactive=false;
+  }catch(e){
+   if(e.accessDenied||[400,401,403].includes(e.status)){
+    lock();notice(e.accessDenied||e.status===403?'forbidden':'sessionEnded');return;
+   }
+   if(!session||expired())return;
+   if(!e.unavailable&&!e.status){lock();notice('openFailed');return}
+   reconnect=Boolean(e.unavailable);
+   sessionStatus(e.status===429?'limited':navigator.onLine===false?'offline':'accessUnavailable');
+   retry.hidden=back.hidden=false;
+  }finally{opening=false}
+ }
+ retry.onclick=resume;
+ back.onclick=()=>{
+  if(opening||state.hidden)return;
+  const access=session?.access_token;
+  interactive=reconnect=false;lock();notice();
+  if(access)request('/auth/v1/logout?scope=local',{},access).catch(()=>{});
+  $('portalEmail').focus();
+ };
+ window.addEventListener('online',()=>{if(reconnect&&!state.hidden&&!retry.hidden)resume()});
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(submit.disabled||opening||$('portalGate').hidden)return;
+  submit.disabled=true;notice('wait');
+  try{
+   const s=await signIn($('portalEmail').value,$('portalPassword').value);
+   remember(s);interactive=true;
+   form.reset();$('portalPassword').type='password';$('portalReveal').setAttribute('aria-pressed','false');
+   $('portalReveal').setAttribute('aria-label',t('show'));notice();
+   await resume();
+  }catch(err){
+   const unavailable=navigator.onLine===false?'offline':'signInUnavailable';
+   notice(err.ui||(err.status===429?'limited':[400,401,403,422].includes(err.status)?'loginFailed':
+    err.unavailable||err.status?unavailable:'openFailed'));
+  }finally{submit.disabled=false}
+ };
  if(recoveryLanding()){$('portalGate').hidden=false;return}
  try{session=JSON.parse(sessionStorage.getItem(key)||'null')}catch{}
  if(!session?.access_token||!session?.refresh_token){lock();return}
@@ -498,16 +587,6 @@ async function start(onReady,initialLanguage){
  session.deadline=Math.min(Number.isFinite(session.deadline)?session.deadline:Infinity,Date.now()+maxSessionMs);
  if(expired())return;
  schedule();
- const state=$('portalSessionState'),status=state.querySelector('[role=status]'),retry=$('portalSessionRetry');
- async function resume(){
-  retry.hidden=true;
-  status.dataset.pt='resume';status.textContent=t('resume');state.hidden=false;
-  try{await authenticate()}catch(e){
-   if(e.accessDenied||[400,401,403].includes(e.status)){lock();notice(messageFor(e,'loginFailed'));return}
-   status.dataset.pt=messageFor(e,'network');status.textContent=t(status.dataset.pt);retry.hidden=false;
-  }
- }
- retry.onclick=resume;
  await resume();
 }
 window.BAMCO_PORTAL={start,can,rpc,token,minuteFile,watchAssessment,applyLanguage,openUsers,configureSections,activity,visit,text:t,get user(){return profile}};

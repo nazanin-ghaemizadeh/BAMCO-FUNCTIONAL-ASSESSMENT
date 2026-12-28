@@ -19,7 +19,10 @@ function columnAxis(n){
   <path d="M51.5 ${columnBase-columnHeight}V${columnBase}" stroke="#c6dad4"/>${ticks}
  </svg>`;
 }
-function columns(rows,{label,n,tx,dir='rtl',screenWidth=0}){
+function columns(criteria,{label,n,tx,dir='rtl',screenWidth=0}){
+ // Rank the plotted values only. Keep the model's axis order and put unscored criteria last.
+ const rank=row=>numeric(row.visual)?Number(row.visual):-1;
+ const rows=criteria.slice().sort((a,b)=>rank(b)-rank(a));
  // The printable chart includes its own axis. On screen, only the plot scrolls.
  const width=screenWidth||Math.max(720,rows.length*100+80),gap=(width-(screenWidth?24:90))/Math.max(1,rows.length);
  const size=screenWidth?(dir==='rtl'?18:16):13,baseline=screenWidth?columnBase:328,plotHeight=screenWidth?columnHeight:280;

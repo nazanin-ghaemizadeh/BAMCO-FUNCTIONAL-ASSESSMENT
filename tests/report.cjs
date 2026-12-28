@@ -213,6 +213,23 @@ const chartWidth=Number(onScreen.getAttribute('viewBox').split(' ')[2]);
 assert.equal(columnsFrame().style.getPropertyValue('--column-width'),chartWidth+'px');
 assert(chartWidth>=onScreen.querySelectorAll('[data-report-detail]').length*110);
 const printColumns=w.BAMCO_DASHBOARD.exportCharts(false)[0].svg;
+{
+ const charts=w.BAMCO_REPORT_CHARTS;
+ const input=Object.freeze([null,26,80,0,80,26.01].map((visual,i)=>({id:'C'+(i+1),name:'Test '+i,visual})));
+ const order=el=>Array.from(el.querySelectorAll('g[data-report-detail]'),g=>g.getAttribute('data-report-detail'));
+ const parse=svg=>new w.DOMParser().parseFromString(svg,'image/svg+xml');
+ for(const screenWidth of [0,744]){
+  const plot=parse(charts.columns(input,{screenWidth,label:'Performance',n:String,tx:s=>s}));
+  assert.deepEqual(order(plot),['C3','C5','C6','C2','C4','C1']);
+  const first=plot.querySelector('g[data-report-detail]');
+  assert.equal(first.querySelector('rect').getAttribute('fill'),charts.colors[2]);
+  assert.equal(first.querySelector('tspan').textContent,'Test 2');
+  assert.equal(plot.querySelector('g[data-report-detail="C1"] rect'),null);
+ }
+ assert.deepEqual(order(onScreen),order(parse(printColumns)));
+ const pdfColumns=w.BAMCO_DASHBOARD.pdfData({sections:new Set(['overview'])}).blocks.find(b=>b.part==='performance');
+ assert.equal(pdfColumns.svg,printColumns);
+}
 assert.equal(Number(printColumns.match(/viewBox="0 0 (\d+)/)[1]),Math.max(720,100*w.BAMCO_DASHBOARD.model().rows.length+80));
 columnsFrame().scrollLeft=310;
 w.BAMCO_DASHBOARD.render();

@@ -983,12 +983,20 @@ dialog.rd-report-options>header svg.rp-pdf{display:block;flex:none;width:40px;he
 .rd-report-options button:disabled{opacity:.42;cursor:default}
 .rd-report-options .rp-controls{min-height:0;min-width:0;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;border-inline-end:1px solid var(--rp-rule);font-size:17px}
 .rd-report-options :is(.rp-controls,.rds-nav,.rds-sheet){scrollbar-width:thin;scrollbar-color:#97bdb3 transparent}
-.rd-report-options .rp-options{padding:18px 19px 16px}
+.rd-report-options .rp-options{padding:10px 17px 12px}
 .rd-report-options .rp-language>div{display:flex;gap:5px}
 .rd-report-options .rp-language{margin:0}
-.rd-report-options .rp-language>strong{display:block;text-align:start;margin:0 0 8px;line-height:1.45}
-.rd-report-options .rp-language button{flex:1;border-color:#dbe4e2;color:#435d59}
-dialog.rd-report-options .rp-language button[data-rdx-lang="zh"]{font-family:var(--assessment-zh)!important;font-size:17px;font-weight:400;line-height:1.25;letter-spacing:.08em;direction:ltr;white-space:nowrap;padding-inline:4px}
+.rd-report-options .rp-language-heading{align-items:center;justify-content:space-between;margin-bottom:6px;line-height:1.45}
+.rd-report-options .rp-language-heading button{padding:2px 8px;min-height:29px;font-size:15px;color:var(--rp-accent);background:#f2f7f5}
+.rd-report-options .rp-language small{display:block;font-size:14px;color:#516d68;line-height:1.4;margin-top:5px}
+.rd-report-options .rp-languages button{flex:1;padding-inline:3px;gap:6px;border-color:#dbe4e2;color:#435d59}
+.rd-report-options .rp-languages .rp-icon{width:16px;height:16px;color:#95aba6}
+.rd-report-options .rp-languages .rp-icon path{stroke:none}
+.rd-report-options .rp-languages [aria-pressed=true] rect{stroke:var(--rp-accent);fill:var(--rp-accent)}
+.rd-report-options .rp-languages [aria-pressed=true] path{stroke:#fff;stroke-linecap:round;stroke-linejoin:round}
+dialog.rd-report-options button[lang=zh]{font-family:var(--assessment-zh)!important;font-size:17px;font-weight:400;letter-spacing:.06em;direction:ltr}
+dialog.rd-report-options button[lang=en]{font-family:var(--assessment-en)!important;direction:ltr}
+dialog.rd-report-options button[lang=fa]{font-family:var(--assessment-stack)!important;direction:rtl}
 .rd-report-options .rp-language [aria-pressed=true]{border-color:#36957f;color:#126856;background:var(--rp-soft);font-weight:bold;box-shadow:inset 0 0 0 .5px #36957f}
 .rd-report-options .rp-language button:hover,.rd-report-options .rds-card:hover,.rd-report-options .rds-parts label:hover{background:#edf7f3}
 .rd-report-options .rp-custom{padding:0 17px 12px;border-bottom:1px solid var(--rp-rule)}
@@ -1014,6 +1022,9 @@ dialog.rd-report-options .rp-language button[data-rdx-lang="zh"]{font-family:var
 .rd-report-options .rds-preview-top,.rd-report-options .rds-pages{display:flex;align-items:center;gap:10px;justify-content:center}
 .rd-report-options .rds-preview-top strong{flex:1;font-size:17px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;text-align:start}
 .rd-report-options .rds-preview button{min-height:32px;width:33px;padding:4px;background:#fff;border:1px solid #d5e0e0}
+.rd-report-options .rp-preview-languages{display:flex;align-items:center;gap:2px;border-radius:10px;padding:2px;background:#fff;border:1px solid #d5e0e0}
+.rd-report-options .rp-preview-languages button{width:auto;border:0;border-radius:7px;min-height:28px;padding:2px 9px;white-space:nowrap;line-height:1.35;color:#44635c}
+.rd-report-options .rp-preview-languages button[aria-pressed=true]{color:white;background:var(--rp-accent)}
 .rd-report-options .rds-sheet{position:relative;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 6px 12px}
 .rd-report-options [data-page-image]{display:block;cursor:zoom-in}
 .rd-report-options [data-page-image] canvas{display:block;width:min(100%,620px);height:auto;max-height:none;max-width:none;margin-inline:auto;box-shadow:0 4px 16px #132f4129;background:white}
@@ -1023,6 +1034,11 @@ dialog.rd-report-options .rp-language button[data-rdx-lang="zh"]{font-family:var
 .rd-report-options.rds-expanded .rp-controls{display:none}
 .rd-report-options.rds-expanded [data-page-image]{cursor:zoom-out}
 .rd-report-options.rds-expanded [data-page-image] canvas{width:min(900px,100%)}
+.rd-report-options .rp-downloads{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 20px;border-top:1px solid #cde4dc;background:#f1faf6}
+.rd-report-options .rp-downloads>div{display:flex;gap:6px}
+.rd-report-options .rp-downloads [data-pdf-file]{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:4px 12px;line-height:1.4;font-size:16px;background:white;border-radius:9px;border:1px solid #a6cfc2;color:var(--rp-accent);cursor:pointer}
+.rd-report-options .rp-downloads [data-pdf-file]:hover{border-color:var(--rp-accent)}
+.rd-report-options .rp-downloads .rp-icon{width:16px;height:16px}
 .rd-report-options footer{display:flex;flex:none;align-items:center;gap:9px;border-top:1px solid var(--rp-rule);padding:13px 20px}
 .rd-report-options .rp-info{flex:1;display:flex;align-items:center;gap:12px;min-width:0;font-size:17px}
 .rd-report-options [data-page-total]{display:inline-block;padding:0 7px;background:var(--rp-soft);color:var(--rp-accent);border-radius:7px}
@@ -1037,14 +1053,19 @@ dialog.rd-report-options .rp-language button[data-rdx-lang="zh"]{font-family:var
  dialog.rd-dialog.rd-report-options[open]{height:96dvh;max-height:96dvh;border-radius:14px}
  .rd-report-options #rdReportForm{grid-template-columns:100%;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
  .rd-report-options .rp-controls{border:0}
- .rd-report-options .rp-language>strong{display:none}
- .rd-report-options .rp-options{padding:8px 12px}
- .rd-report-options .rp-language{margin:6px 0 0}
+ .rd-report-options .rp-options{padding:5px 12px 7px}
+ .rd-report-options .rp-language-heading{margin-bottom:3px}
+ .rd-report-options .rp-language small{margin-top:3px}
+ .rd-report-options .rp-downloads{display:grid;grid-template-columns:100%;gap:5px;padding:7px 12px}
+ .rd-report-options .rp-downloads [data-pdf-file]{flex:1;padding:3px}
+ .rd-report-options .rp-downloads [role=status]{font-size:14px;line-height:1.35}
  .rd-report-options .rp-custom{padding:0 12px 6px}
  .rd-report-options .rds-presets{margin-bottom:4px}
  .rd-report-options .rp-search input{height:30px}
  .rd-report-options .rds-nav{min-height:115px;padding-block:0}
  .rd-report-options .rds-preview{padding:5px 10px 9px;gap:5px}
+ .rd-report-options .rp-preview-languages button{padding-inline:6px}
+ .rd-report-options .rds-preview-top{gap:5px}
  .rd-report-options.rds-expanded #rdReportForm{grid-template:100%/100%}
  .rd-report-options.rds-expanded [data-page-image] canvas{width:650px;max-width:none}
  .rd-report-options footer{padding:8px 12px;gap:4px}

@@ -98,8 +98,13 @@ const until = async check=>{
     assert(!get(dialog+' header h2 bdi'));
     click('[data-profile=full]');
   };
+  const chooseLanguages=(...langs)=>{
+    for(const el of all('[data-rdx-lang]')){
+      if((el.getAttribute('aria-pressed')==='true')!==langs.includes(el.dataset.rdxLang))el.click();
+    }
+  };
   const choose=(lang,sections)=>{
-    get(locale).value=lang;get(locale).dispatchEvent(new w.Event('change',{bubbles:true}));
+    chooseLanguages(lang);
     for(const el of all('[data-pdf-section]'))if(!el.disabled&&el.checked!==sections.includes(el.value))el.click();
     assert(!get(create).disabled);
   };
@@ -248,7 +253,7 @@ const until = async check=>{
   };
   for(const lang of ['fa','en','zh']){
     click('[data-dashboard-pdf]');
-    click('[data-rdx-lang='+lang+']');
+    chooseLanguages(lang);
     checkStandard();
     assert.equal(get('[data-rdx-lang='+lang+']').getAttribute('aria-pressed'),'true');
     assert.equal(get(locale).value,lang);
@@ -312,9 +317,70 @@ const until = async check=>{
   click('[aria-controls=rds-fuel]');await until(()=>pageNumber()===4);
   assert(!get('#rds-fuel').hidden&&get('#rds-summary').hidden);
   click('#rds-fuel [data-part=log]');
-  get(locale).value='zh';get(locale).dispatchEvent(new w.Event('change',{bubbles:true}));
+  chooseLanguages('zh');
   await until(()=>pageNumber()===4&&previewSource.lang==='zh');
   assert.strictEqual(await submit(),previewSource);
+  // Preview navigation and output selection are independent. All files share one set of options.
+  const targetButton='[data-pdf-all-languages]',outputs='[data-pdf-file]';
+  click('[data-dashboard-pdf]');
+  assert(get('.rp-preview-languages').hidden);
+  click(targetButton);checkStandard();
+  assert(!get('.rp-preview-languages').hidden);
+  assert.equal(get(targetButton).getAttribute('aria-pressed'),'true');
+  click(targetButton);
+  assert(get(create).disabled);
+  assert.match(get('footer [role=status]').textContent,/زبان/);
+  click(targetButton);click('[data-preview-lang=en]');
+  await until(()=>previewSource.lang==='en');
+  assert.equal(get(locale).value,'en');
+  assert.equal(all('[data-rdx-lang][aria-pressed=true]').length,3);
+  const countBefore=files.length,opinionReads=requests.length;
+  click(create);
+  await until(()=>!get('[data-dashboard-pdf]').disabled);
+  assert.equal(requests.length,opinionReads+1,'One opinion read per batch');
+  assert.equal(files.length,countBefore+3);
+  assert.deepEqual(sources.slice(-3).map(s=>s.lang),['fa','en','zh']);
+  assert.deepEqual(files.slice(-3).map(f=>f.name.slice(-6)),['FA.pdf','EN.pdf','ZH.pdf']);
+  for(const s of sources.slice(-3))assert.deepEqual(chapters(s),standardChapters.slice().sort());
+  assert.equal(w.BAMCO_I18N.language,'fa');
+  assert.equal(all(outputs).length,3);
+  const created=sources.length;
+  click('[data-preview-lang=fa]');
+  click('[data-pdf-file=en]');
+  assert.equal(sources.length,created);
+  assert.strictEqual(files.at(-1).blob,files[countBefore+1].blob);
+  chooseLanguages('en','zh');
+  assert(!get(outputs));
+  assert(get('[data-preview-lang=fa]').hidden);
+  click('[data-clear]');click('[data-pdf-section][value=fuel]');
+  click(create);
+  await until(()=>!get('[data-dashboard-pdf]').disabled);
+  assert.equal(files.length,countBefore+6);
+  assert.deepEqual(sources.slice(-2).map(s=>s.lang),['en','zh']);
+  for(const s of sources.slice(-2))assert.deepEqual(chapters(s),['fuel']);
+  click('[data-pdf-section][value=summary]');
+  assert(!get(outputs));
+  // Failure or cancellation while rendering a later file must not release a partial batch.
+  const render=engine.create,priorBatch=files.length;
+  engine.create=async source=>{
+    if(source.lang==='zh')throw new Error('test failure');
+    return render(source);
+  };
+  click(create);
+  await until(()=>!get('[data-dashboard-pdf]').disabled);
+  assert(!get(create).disabled&&!get(outputs));
+  assert.equal(files.length,priorBatch);
+  assert.match(get('footer [role=status]').textContent,/中文/);
+  let resume;
+  engine.create=async source=>{
+    if(source.lang==='zh')await new Promise(resolve=>{resume=resolve});
+    return render(source);
+  };
+  click(create);await until(()=>resume);
+  click('[data-pdf-cancel]');resume();
+  await until(()=>!get('[data-dashboard-pdf]').disabled);
+  assert.equal(files.length,priorBatch);
+  engine.create=render;
   engine.paginate=originalLayout;engine.preview=originalPreview;
   const link='https://example.test/standards/R13',photo='data:image/png;base64,abc';
   const mixed={lang:'en',title:'A5 PRO',pictures:[['پشت',photo]],blocks:[
@@ -417,6 +483,21 @@ const until = async check=>{
   assert(get(dialog));assert.equal(files.length,prior);
   offline=false;
   assert.equal((await submit()).rawScore,80);
+  // A new revision during the last render invalidates the entire batch.
+  const beforeChange=files.length;
+  open();choose('fa',['summary']);click(targetButton);
+  engine.create=async source=>{
+    const pdf=await generated(source);
+    if(source.lang==='zh')row.revision++;
+    return pdf;
+  };
+  click(create);
+  await until(()=>!get('[data-dashboard-pdf]').disabled);
+  assert.equal(files.length,beforeChange);
+  assert(get(dialog)&&!get(outputs));
+  assert.match(get('footer [role=status]').textContent,/پرونده/);
+  click('[data-pdf-cancel]');
+  engine.create=generated;
   assert(requests.every(action=>['open','opinions'].includes(action)));
   assert.deepEqual(errors,[]);
   w.close();

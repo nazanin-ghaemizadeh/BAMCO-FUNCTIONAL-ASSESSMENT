@@ -1649,7 +1649,14 @@ function reportOptions(){
   ['specs','specs'],['vehiclePhoto','vehiclePhoto',!!coverPhoto(settings().photos)]
  ].filter(([, ,available=true])=>available);
  const locale=v.pdfLocale||lang();
+ const languages={fa:'فارسی',en:'English',zh:'中文'};
+ const codes=Object.keys(languages);
+ const targets=new Set(v.pdfLocales||[locale]);
  const local=(fa,en,zh)=>[fa,en,zh][lang()==='fa'?0:lang()==='zh'?2:1];
+ const needLanguage=local('حداقل یک زبان انتخاب کنید.','Select at least one language.','请至少选择一种语言。');
+ const allLanguages=local('هر سه زبان','All languages','全部语言');
+ const previewLanguage=local('زبان پیش‌نمایش','Preview language','预览语言');
+ const fileHint=local('برای هر زبان یک فایل PDF جداگانه ساخته می‌شود.','A separate PDF is created for each language.','每种语言将生成一份独立的 PDF。');
  const bands=['weakness','review','strength'];
  const labels={
   axes:local('جدول وزن و امتیاز زیرشاخص‌ها','Subcriterion weights and scores','子指标权重与得分'),
@@ -1715,9 +1722,12 @@ function reportOptions(){
   <div class="rp-controls">
    <div class="rp-options">
     <div class="rp-language" role="group" aria-label="${t('reportLanguage')}">
-     <strong>${t('reportLanguage')}</strong>
-     <div>${[['fa','فارسی'],['en','English'],['zh','中文']].map(([value,label])=>`<button type="button" lang="${value}" data-rdx-lang="${value}" aria-pressed="${value===locale}">${label}</button>`).join('')}</div>
-     <input type="hidden" id="rdReportLanguage" value="${locale}">
+     <div class="rp-language-heading">
+      <strong>${local('زبان‌های گزارش','Report languages','报告语言')}</strong>
+      <button type="button" data-pdf-all-languages>${allLanguages}</button>
+     </div>
+     <div class="rp-languages">${codes.map(k=>`<button type="button" lang="${k}" data-rdx-lang="${k}" data-report-locale="${k}"><svg class="rp-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="4"/><path d="m6 10 3 3 5-6"/></svg>${languages[k]}</button>`).join('')}</div>
+     <small>${fileHint}</small>
     </div>
    </div>
    <div class="rp-custom">
@@ -1739,6 +1749,10 @@ function reportOptions(){
   <section class="rds-preview" aria-label="${previewLabel}">
    <div class="rds-preview-top">
     <strong data-page-title>${previewLabel}</strong>
+    <div class="rp-preview-languages" role="group" aria-label="${previewLanguage}" hidden>
+     ${codes.map(k=>`<button type="button" data-preview-lang="${k}" lang="${k}" data-report-locale="${k}" title="${previewLanguage} · ${languages[k]}">${languages[k]}</button>`).join('')}
+    </div>
+    <input type="hidden" id="rdReportLanguage" value="${locale}">
     <button type="button" data-expand aria-pressed="false" title="${zoomTitle}" aria-label="${zoomTitle}">${glyph('expand')}</button>
    </div>
    <div class="rds-sheet"><div data-page-image></div><div data-page-message aria-live="polite"></div></div>
@@ -1762,10 +1776,19 @@ function reportOptions(){
  const vehicle=document.createElement('bdi');
  vehicle.textContent=title();vehicle.title=title();header.querySelector('h2').after(vehicle);
  const footer=document.createElement('footer');
- const downloadLabel=glyph('download')+t('createPDF');
+ const downloadLabel=()=>{
+  const count=targets.size.toLocaleString(lang()==='fa'?'fa-IR':'en-US');
+  return glyph('download')+(targets.size<2?t('createPDF'):local('دریافت '+count+' فایل PDF','Download '+count+' PDFs','下载 '+count+' 份 PDF'));
+ };
  footer.innerHTML='<div class="rp-info"><strong aria-live="polite">'+t('reportPages')+' <span data-page-total>…</span></strong><span role="status" aria-live="polite"></span></div>'+button(t('reportCancel'),'data-pdf-cancel')+
-   '<button type="submit" form="rdReportForm" class="primary" data-pdf-create>'+downloadLabel+'</button>';
- dialog.append(footer);
+   '<button type="submit" form="rdReportForm" class="primary" data-pdf-create>'+downloadLabel()+'</button>';
+ const downloads=document.createElement('div');
+ downloads.className='rp-downloads';downloads.hidden=true;
+ dialog.append(downloads,footer);
+ function clearDownloads(){
+  downloads.hidden=true;downloads.replaceChildren();
+  footer.querySelector('[data-pdf-cancel]').textContent=t('reportCancel');
+ }
  const form=dialog.querySelector('form'),fieldsList=[...form.querySelectorAll('[data-pdf-section]')];
  const create=footer.querySelector('[data-pdf-create]'),status=footer.querySelector('[role=status]');
  const selected=()=>new Set(fieldsList.filter(field=>field.checked).map(field=>field.value));
@@ -1804,19 +1827,45 @@ function reportOptions(){
   if(dialog.classList.contains('rds-expanded')&&!v.pdf){e.preventDefault();expand.click()}
  });
  const langButtons=[...form.querySelectorAll('[data-rdx-lang]')];
+ const selectAll=form.querySelector('[data-pdf-all-languages]');
+ const previewLanguages=form.querySelector('.rp-preview-languages');
+ const previewButtons=[...previewLanguages.querySelectorAll('button')];
  const markLanguage=()=>{
-  langButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.rdxLang===language.value)));
-  // The host's digit observers must leave the selected export locale intact.
-  for(const node of [total,position,image,titleNode,status]){
-   node.dataset.reportLocale=language.value;
-   node.lang=language.value;
+  const preview=language.value||locale;
+  langButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(targets.has(btn.dataset.rdxLang))));
+  selectAll.setAttribute('aria-pressed',String(targets.size===codes.length));
+  previewLanguages.hidden=targets.size<2;
+  for(const button of previewButtons){
+   button.hidden=!targets.has(button.dataset.previewLang);
+   button.setAttribute('aria-pressed',String(button.dataset.previewLang===preview));
   }
+  // Keep the preview locale separate from the dashboard and the other downloads.
+  for(const node of [total,position,image,titleNode]){
+   node.dataset.reportLocale=preview;
+   node.lang=preview;
+  }
+  create.innerHTML=downloadLabel();
  };
  markLanguage();
+ for(const button of previewButtons)button.onclick=()=>{
+  if(button.dataset.previewLang===language.value)return;
+  language.value=button.dataset.previewLang;
+  markLanguage();schedule();
+ };
+ function changeLanguages(preview){
+  language.value=targets.has(preview)?preview:([...targets].at(-1)||locale);
+  markLanguage();
+  sync(profileButtons.find(btn=>btn.getAttribute('aria-pressed')==='true')?.dataset.profile);
+ }
  for(const btn of langButtons)btn.onclick=()=>{
-  if(btn.dataset.rdxLang===language.value)return;
-  language.value=btn.dataset.rdxLang;
-  language.dispatchEvent(new Event('change',{bubbles:true}));
+  const code=btn.dataset.rdxLang;
+  if(targets.delete(code))changeLanguages(language.value);
+  else {targets.add(code);changeLanguages(code)}
+ };
+ selectAll.onclick=()=>{
+  if(targets.size===codes.length)targets.clear();
+  else codes.forEach(code=>targets.add(code));
+  changeLanguages(language.value);
  };
  const waiting=local('در حال صفحه‌بندی…','Paginating…','正在分页…');
  let focused=cards[0],ticket=0,paintId=0,timer,ready=null,page=1;
@@ -1876,14 +1925,14 @@ function reportOptions(){
  }
  let previewRevision=reportRevision();
  v.refreshPreview=()=>{
-  if(active()&&!v.pdf&&previewRevision!==reportRevision())schedule();
+  if(active()&&!v.pdf&&previewRevision!==reportRevision()){clearDownloads();schedule()}
  };
- dialog.addEventListener('close',()=>{invalidate();delete v.refreshPreview},{once:true});
+ dialog.addEventListener('close',()=>{invalidate();clearDownloads();delete v.refreshPreview},{once:true});
  function schedule(){
   invalidate();
   previewRevision=reportRevision();
   const id=ticket,valid=()=>id===ticket&&active()&&!v.pdf;
-  if(create.disabled){total.textContent=previewNumber(0);clearPage(t('selectOneChapter'));return}
+  if(create.disabled){total.textContent=previewNumber(0);clearPage(targets.size?t('selectOneChapter'):needLanguage);return}
   total.textContent='…';clearPage(waiting);
   timer=setTimeout(async()=>{
    if(!valid())return;
@@ -1934,10 +1983,11 @@ function reportOptions(){
  const profileButtons=[...form.querySelectorAll('.rds-presets [data-profile]')];
  const sync=(profile='')=>{
   const keys=selected(),count=[...keys].filter(key=>!coverKeys.has(key)).length;
-  create.disabled=!count;
-  status.classList.toggle('rds-valid',!!count);
-  const amount=previewNumber(count);
-  status.textContent=count?local(amount+' بخش انتخاب شده',amount+' sections selected','已选择 '+amount+' 个章节'):t('selectOneChapter');
+  clearDownloads();
+  create.disabled=!count||!targets.size;
+  status.classList.toggle('rds-valid',!create.disabled);
+  const amount=count.toLocaleString(lang()==='fa'?'fa-IR':'en-US');
+  status.textContent=!targets.size?needLanguage:!count?t('selectOneChapter'):local(amount+' بخش انتخاب شده',amount+' sections selected','已选择 '+amount+' 个章节');
   profileButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.profile===profile)));
   schedule();
  };
@@ -1957,7 +2007,6 @@ function reportOptions(){
  footer.querySelector('[data-pdf-cancel]').onclick=()=>dialog.close();
  form.onchange=({target})=>{
   const card=cards.find(c=>c.field===target||c.items.includes(target));
-  if(target===language){markLanguage();sync(profileButtons.find(btn=>btn.getAttribute('aria-pressed')==='true')?.dataset.profile);return}
   if(!card)return;
   if(card!==focused){
    focusCard(card);
@@ -1984,35 +2033,78 @@ function reportOptions(){
   sync();
  };
  apply('standard');
+ function savePDF(file){
+  window.BAMCO_I18N.withLanguage(file.code,()=>api.exportFile(file.blob,file.name,'application/pdf'));
+ }
+ function showDownloads(files,revision){
+  // Browsers may accept only the first automatic download. Keep each PDF available on click.
+  const hint=document.createElement('span');
+  hint.setAttribute('role','status');hint.className='rds-valid';
+  hint.textContent=local('فایل‌ها آماده‌اند. اگر فایلی دانلود نشد، زبان آن را انتخاب کنید.','PDFs ready. Select a language if its download was blocked.','PDF 已生成。如有文件未下载，请点击对应语言。');
+  const buttons=document.createElement('div');
+  for(const file of files){
+   const btn=document.createElement('button');
+   btn.type='button';btn.lang=file.code;btn.dataset.pdfFile=btn.dataset.reportLocale=file.code;
+   btn.title=file.name;btn.innerHTML=glyph('download')+languages[file.code];
+   btn.onclick=()=>{
+    if(!active()||v.pdf)return;
+    if(revision!==reportRevision()){clearDownloads();schedule();return}
+    savePDF(file);
+   };
+   buttons.append(btn);
+  }
+  downloads.replaceChildren(hint,buttons);downloads.hidden=false;
+  footer.querySelector('[data-pdf-cancel]').textContent=t('close');
+ }
  form.onsubmit=async event=>{
   event.preventDefault();
-  if(!current(v)||create.disabled||v.pdf)return;
-  const locale=form.querySelector('#rdReportLanguage').value,sections=selected();
-  v.pdfLocale=locale;
-  const prepared=ready;
-  invalidate();
-  const controls=[...form.elements,create];
+  if(!active()||create.disabled||v.pdf)return;
+  const locales=codes.filter(code=>targets.has(code)),sections=selected(),parts=readParts();
+  v.pdfLocale=language.value;v.pdfLocales=locales;
+  const prepared=ready,batch=locales.length>1;
+  invalidate();clearDownloads();
+  const controls=[...form.elements].filter(c=>!c.disabled);
   controls.forEach(c=>c.disabled=true);
-  v.pdf=true;v.error='';create.textContent=t('pdfWait');status.textContent='';
+  v.pdf=true;v.error='';create.textContent=t('pdfWait');status.textContent='';status.classList.add('rds-valid');
   const btn=document.querySelector('[data-dashboard-pdf]');
   if(btn)btn.disabled=true;
+  let generating;
   try{
    const revision=await verifyExport();
    if(!active())return;
-   const source=prepared&&prepared.revision===revision?prepared.source:await preparePDF(locale,sections,active,readParts());
-   if(!active())return;
-   const blob=await engine.create(source,active);
-   if(!active())return;
+   const files=[],inputs={};
+   // Render serially to limit canvas memory. Release only files from the same verified revision.
+   for(const code of locales){
+    if(reportRevision()!==revision)throw syncError();
+    generating=code;
+    if(batch)status.textContent=languages[code]+' · '+(files.length+1)+' / '+locales.length;
+    const reuse=!batch&&prepared?.source.lang===code&&prepared.revision===revision;
+    const source=reuse?prepared.source:await preparePDF(code,sections,active,parts,inputs);
+    if(!active())return;
+    const blob=await engine.create(source,active);
+    if(!active())return;
+    const name=source.subtitle+' - '+source.title.replace(/[\\/:*?"<>|]/g,'-').slice(0,60)+(batch?' - '+code.toUpperCase():'')+'.pdf';
+    files.push({blob,name,code});
+   }
+   generating=null;
    if(await verifyExport()!==revision)throw syncError();
-   if(active())api.exportFile(blob,source.subtitle+' - '+source.title.replace(/[\\/:*?"<>|]/g,'-').slice(0,60)+'.pdf','application/pdf');
-   if(active())dialog.close();
+   if(!active())return;
+   if(batch){
+    status.textContent='';
+    showDownloads(files,revision);
+   }
+   for(const file of files)savePDF(file);
+   if(!batch)dialog.close();
   }catch(error){
-   if(active()){status.classList.remove('rds-valid');status.textContent=error.syncMessage||t(error.reportMessage||'pdfError')}
+   if(active()){
+    status.classList.remove('rds-valid');
+    status.textContent=error.syncMessage||((batch&&generating?languages[generating]+' · ':'')+t(error.reportMessage||'pdfError'));
+   }
   }finally{
    v.pdf=false;
    if(active()){
     controls.forEach(c=>c.disabled=false);
-    create.innerHTML=downloadLabel;schedule();
+    create.innerHTML=downloadLabel();schedule();
    }
    if(current(v)){
     const launch=document.querySelector('[data-dashboard-pdf]');
@@ -2021,19 +2113,19 @@ function reportOptions(){
   }
  };
 }
-async function preparePDF(locale,sections,active,parts){
+async function preparePDF(locale,sections,active,parts,inputs={}){
  const id=stateKey();
  await Promise.all([api.waitForImages(),window.BAMCO_CASES?.prepareReportLanguage?.(locale)]);
  if(!active())return;
- let opinions,alignmentPrompt;
  const allowed=visibleReportTabs(),alignment=sections.has('alignment')&&allowed.includes('alignment');
  if((sections.has('opinions')&&allowed.includes('opinions'))||alignment){
-  try{opinions=await window.BAMCO_EXPERT_OPINIONS.forReport(id,{withRevision:alignment})}
+  try{inputs.opinions??=await window.BAMCO_EXPERT_OPINIONS.forReport(id,{withRevision:alignment})}
   catch{throw {reportMessage:'reportOpinionsFailed'}}
   if(!active())return;
  }
- if(alignment&&opinions.length){
-  try{alignmentPrompt=(await window.BAMCO_BANKS.activePrompt('expert_opinion'))?.definition?.content}
+ if(alignment&&inputs.opinions.length&&!('alignmentPrompt' in inputs)){
+  inputs.alignmentPrompt=null;
+  try{inputs.alignmentPrompt=(await window.BAMCO_BANKS.activePrompt('expert_opinion'))?.definition?.content}
   catch{/* Mark the review as unverified if the prompt is unavailable. */}
   if(!active())return;
  }
@@ -2041,7 +2133,7 @@ async function preparePDF(locale,sections,active,parts){
  const stale=!!(sections.has('technical')&&review()?.report&&review().fingerprint!==fingerprint());
  // Build the export in isolation. No language event or dashboard update is triggered.
  const source=window.BAMCO_I18N.withLanguage(locale,()=>{
-  try{data();return pdfData({sections,opinions,stale,alignmentPrompt,parts})}
+  try{data();return pdfData({sections,...inputs,stale,parts})}
   finally{({model,journeys,notes}=previous)}
  });
  if(!source.blocks.length)throw {reportMessage:'selectOneChapter'};

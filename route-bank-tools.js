@@ -290,26 +290,33 @@ async function downloadExcel(records,options){
  const book=buildWorkbook(root.ExcelJS,records,options),buffer=await book.xlsx.writeBuffer(),url=URL.createObjectURL(new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
  const a=node('a');a.href=url;a.download='BAMCO-routes-'+new Date().toISOString().slice(0,10)+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
-function buildDriveWorkbook(Excel,days,{now=new Date()}={}){
+function buildDriveWorkbook(Excel,days,{now=new Date(),language='fa'}={}){
+ const li=langIndex[language]??0,rtl=li===0,font=excelFonts().faces[language];
+ const t=(fa,en,zh)=>[fa,en,zh][li];
  const records=days.flatMap((day,index)=>(day.legs?.length?day.legs:[day]).map(leg=>({...leg,day:index+1})));
  if(!records.length||records.some(leg=>!leg.route||!Number.isFinite(leg.km)||leg.km<=0))throw Error('Invalid driving program');
  const book=new Excel.Workbook();book.creator='BAMCO';book.created=now;book.modified=now;book.calcProperties.fullCalcOnLoad=true;
- const sheet=book.addWorksheet('برنامه قابلیت رانندگی',{views:[{rightToLeft:true,state:'frozen',ySplit:2,showGridLines:false}],pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:2'}});
+ const sheet=book.addWorksheet(t('برنامه قابلیت رانندگی','Drivability plan','驾驶性试验计划'),{views:[{rightToLeft:rtl,state:'frozen',ySplit:2,showGridLines:false}],pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:2'}});
  const widths=[9,48,20,20,23];sheet.columns=widths.map(width=>({width}));
- const headers=['روز','مسیر','نوع جاده','نوع پیمایش','پیمایش (کیلومتر)'];
- const rows=records.map(leg=>[leg.day,String(leg.route).replace(/\s*[→←↔⟶⟵ـ–—]\s*/g,' - '),leg.type||names[leg.routeId]?.[0]||'',leg.roundTrip===true?'رفت‌وبرگشت':'یک‌طرفه',leg.km]);
- sheet.mergeCells('A1:E1');sheet.getCell('A1').value='برنامه آزمون قابلیت رانندگی';
+ const headers=t(['روز','مسیر','نوع جاده','نوع پیمایش','پیمایش (کیلومتر)'],
+   ['Day','Route','Road type','Trip type','Distance (km)'],['天数','路线','道路类型','行程类型','里程（公里）']);
+ const rows=records.map(leg=>[
+  leg.day,String(localized(leg.route,language)).replace(/\s*[→←↔⟶⟵ـ–—]\s*/g,' - '),
+  rtl?leg.type||names[leg.routeId]?.[0]||'':names[leg.routeId]?.[li]||localized(leg.type||'',language),
+  leg.roundTrip===true?t('رفت‌وبرگشت','Round trip','往返'):t('یک‌طرفه','One way','单程'),leg.km
+ ]);
+ sheet.mergeCells('A1:E1');sheet.getCell('A1').value=t('برنامه آزمون قابلیت رانندگی','Drivability test plan','驾驶性试验计划');
  sheet.addTable({name:'DrivingProgram',ref:'A2',headerRow:true,totalsRow:false,style:{theme:'TableStyleMedium4',showRowStripes:false},columns:headers.map(name=>({name,filterButton:true})),rows});
  function styleRow(row,{header=false,fill='FFFFFF'}={}){
   for(let col=1;col<=5;col++){
    const cell=row.getCell(col);
-   cell.font={name:'B Nazanin',size:header?15:14,bold:header,color:{argb:header?'FFFFFFFF':'FF254C3E'}};
-   cell.alignment={horizontal:'center',vertical:'middle',wrapText:true,readingOrder:'rtl'};
+   cell.font={name:font,size:header?15:14,bold:header,color:{argb:header?'FFFFFFFF':'FF254C3E'}};
+   cell.alignment={horizontal:'center',vertical:'middle',wrapText:true,readingOrder:rtl?'rtl':'ltr'};
    cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:header?'FF1D584A':'FF'+fill}};
    cell.border=Object.fromEntries(['top','bottom','left','right'].map(side=>[side,{style:'thin',color:{argb:'FFD5E4DC'}}]));
   }
  }
- styleRow(sheet.getRow(1),{header:true});sheet.getCell('A1').font={name:'B Nazanin',size:20,bold:true,color:{argb:'FFFFFFFF'}};sheet.getRow(1).height=40;
+ styleRow(sheet.getRow(1),{header:true});sheet.getCell('A1').font={name:font,size:20,bold:true,color:{argb:'FFFFFFFF'}};sheet.getRow(1).height=40;
  styleRow(sheet.getRow(2),{header:true});sheet.getRow(2).height=32;
  records.forEach((leg,index)=>{
   const row=sheet.getRow(index+3);styleRow(row,{fill:(palette[leg.routeId]||palette.rural).fill.slice(1)});
@@ -317,15 +324,16 @@ function buildDriveWorkbook(Excel,days,{now=new Date()}={}){
   row.getCell(1).numFmt='0';row.getCell(5).numFmt='#,##0.###';
  });
  const last=records.length+3,total=Math.round(records.reduce((sum,leg)=>sum+leg.km,0)*1000)/1000;
- sheet.mergeCells(last,1,last,4);sheet.getCell(last,1).value='جمع کل پیمایش';
+ sheet.mergeCells(last,1,last,4);sheet.getCell(last,1).value=t('جمع کل پیمایش','Total distance','总里程');
  sheet.getCell(last,5).value={formula:'SUM(E3:E'+(last-1)+')',result:total};
  styleRow(sheet.getRow(last),{header:true});sheet.getRow(last).height=34;sheet.getCell(last,5).numFmt='#,##0.###';
  sheet.pageSetup.printArea='A1:E'+last;
- return excelFonts().apply(book,'fa');
+ return excelFonts().apply(book,language);
 }
 async function downloadDriveExcel(days){
  await script('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',()=>root.ExcelJS);
- const book=buildDriveWorkbook(root.ExcelJS,days),buffer=await book.xlsx.writeBuffer();
+ const language=root.BAMCO_I18N?.language||document.documentElement.lang||'fa';
+ const book=buildDriveWorkbook(root.ExcelJS,days,{language}),buffer=await book.xlsx.writeBuffer();
  const url=URL.createObjectURL(new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
  const a=node('a');a.href=url;a.download='BAMCO-driving-program-'+new Date().toISOString().slice(0,10)+'.xlsx';
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);

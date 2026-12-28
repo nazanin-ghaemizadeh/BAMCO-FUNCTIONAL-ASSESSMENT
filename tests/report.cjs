@@ -681,8 +681,12 @@ click('#backModulesBtn');api.home();
  };
  checkPersian();
  change('reportDay',String(day1));checkPersian();change('reportDay','');
- w.BAMCO_I18N.setLanguage('en');await tick();
- assert(testNotes().includes(testText));assert(dailyNotes().includes(dailyText));
+ for(const locale of ['en','zh']){
+  w.BAMCO_I18N.setLanguage(locale);await tick();
+  assert(testNotes().includes('آزمون 4 در سرعت 80 و 1,000 دور'));
+  assert(dailyNotes().includes('مقدار 12.50 در 3 روز، قبلاً 2.4 بود.'));
+  assert(!/[۰-۹٠-٩]/.test(d.querySelector('.rd-comments').textContent));
+ }
  w.BAMCO_I18N.setLanguage('fa');await tick();checkPersian();
  const noteBlocks=dashboard.pdfData().blocks.filter(b=>b.kind==='notes');
  assert(noteBlocks.some(b=>b.rows.some(r=>r.at(-1).includes('آزمون ۴ در سرعت ۸۰'))));

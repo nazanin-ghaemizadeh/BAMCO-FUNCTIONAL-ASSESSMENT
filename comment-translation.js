@@ -52,7 +52,7 @@ async function drain(){
   try{
    const token=await window.BAMCO_PORTAL.token();
    if(!token)throw Error();
-   const res=await fetch(endpoint,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+   const res=await fetch(window.BAMCO_PORTAL.functionURL?.(endpoint)||endpoint,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
     body:JSON.stringify({lang,texts:batch.map(i=>i.text)}),signal:AbortSignal.timeout(65000)});
    if(!res.ok)throw Error();
    const {translations}=await res.json();

@@ -23,6 +23,17 @@ const Tools=require('../route-bank-tools.js');
  assert.equal(ms.getCell('B4').type,Excel.ValueType.String);assert.equal(ms.getCell('B4').value,changed[0].legs[1].route);
  assert.equal(ms.getCell('E6').value.result,457);assert.equal(ms.getCell('E6').formula,'SUM(E3:E5)');
  assert.throws(()=>Tools.buildDriveWorkbook(Excel,[{day:1,route:'مسیر',km:null}]));
+ for(const language of ['zh','en']){
+  const data=[{route:'R۸ - A٥',routeId:'urban',km:123.5,roundTrip:true}];
+  const translated=new Excel.Workbook();
+  await translated.xlsx.load(await Tools.buildDriveWorkbook(Excel,data,{language}).xlsx.writeBuffer());
+  const ws=translated.worksheets[0];
+  assert.equal(ws.views[0].rightToLeft,false);
+  assert.equal(ws.getCell('B3').text,'R8 - A5');
+  assert.equal(ws.getCell('D3').text,language==='zh'?'往返':'Round trip');
+  assert.deepEqual(ws.getCell('E4').value,{formula:'SUM(E3:E3)',result:123.5});
+  assert.equal(data[0].route,'R۸ - A٥');
+ }
  const w=new JSDOM('<main><div id="host"></div></main>',{runScripts:'outside-only',url:'https://example.test'}).window,d=w.document,host=d.getElementById('host');let exported,shown,removed=0;
  w.BAMCO_PORTAL={user:{admin:true},can:()=>true,rpc:async()=>({data:routes})};w.BAMCO_ROUTE_BANK_TOOLS={downloadExcel:async(rows,o)=>{exported={rows,o}},mountMap:(h,rows,o)=>{shown={rows,o};h.textContent='Map preview';return ()=>removed++}};w.eval(fs.readFileSync('catalog-banks.js','utf8'));
  const tick=()=>new Promise(r=>setTimeout(r,0)),button=text=>[...host.querySelectorAll('button')].find(b=>b.textContent===text);

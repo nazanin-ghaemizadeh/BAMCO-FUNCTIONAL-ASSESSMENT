@@ -30,6 +30,33 @@ const ExcelJS = require('exceljs');
     assert.equal(parts[1].text.trim(),'（车速）');
   }
   assert(sample.value.richText.every(part=>part.font.bold&&!part.font.scheme));
+  for(const lang of ['en','zh']){
+    const raw=new ExcelJS.Workbook(),page=raw.addWorksheet('R۸');
+    raw.title='A۵ ٤۰۲۷۰۴';
+    const label=lang==='zh'?'油耗':'Consumption';
+    page.getCell('A1').value={richText:[{text:label},{text:' ۹٫۵ / ١٠٠',font:{bold:true}}]};
+    page.getCell('A1').note='۲۶ / ٢٦';
+    page.getCell('B1').value='۵٬۷۰۰ / ۹۴٪';
+    page.getCell('C1').value=9.5;
+    page.getCell('C1').numFmt='[$-3020429]0.0" L/۱۰۰ km"';
+    page.getCell('D1').value={formula:'C1*2',result:19};
+    page.getCell('E1').value={text:'Day ۳',hyperlink:'https://example.test/۳'};
+    w.BAMCO_EXCEL_FONTS.apply(raw,lang);
+    const checked=new ExcelJS.Workbook();
+    await checked.xlsx.load(await raw.xlsx.writeBuffer());
+    const ws=checked.getWorksheet('R8');
+    assert.equal(checked.title,'A5 402704');
+    assert.equal(ws.getCell('A1').text,label+' 9.5 / 100');
+    const amount=ws.getCell('A1').value.richText.at(-1);
+    assert.equal(amount.font.name,'Times New Roman');assert(amount.font.bold);
+    assert.equal(ws.getCell('A1').note.texts.map(run=>run.text).join(''),'26 / 26');
+    assert.equal(ws.getCell('B1').text,'5,700 / 94%');
+    assert.equal(ws.getCell('C1').value,9.5);
+    assert.equal(ws.getCell('C1').numFmt,'0.0" L/100 km"');
+    assert.deepEqual(ws.getCell('D1').value,{formula:'C1*2',result:19});
+    assert.equal(ws.getCell('E1').text,'Day 3');
+    assert.equal(ws.getCell('E1').hyperlink,'https://example.test/۳');
+  }
   const R=w.BAMCO_REPORT,policy=w.BAMCO_WEIGHTING_POLICY,catalog=w.BAMCO_WEIGHTING_CATALOG;
   const bank=w.BAMCO_DATA.tests;
   const question=(id,c=11,s=0,scope=['supplementary'],days=[])=>({

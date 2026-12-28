@@ -166,7 +166,8 @@ async function testRestore(page,kind){
  let respond,opened=0;
  const defer=w.setTimeout.bind(w);
  w.setTimeout=(fn,ms,...args)=>defer(fn,ms===750?0:ms,...args);
- w.fetch=()=>new Promise(r=>respond=(data,status=200)=>r({ok:status===200,status,json:async()=>data}));
+ w.fetch=(url,options)=>options.method==='GET'?Promise.resolve({ok:false,status:503}):
+  new Promise(r=>respond=(data,status=200)=>r({ok:status===200,status,json:async()=>data}));
  w.eval(d.getElementById('portal-runtime').textContent);
  const boot=w.BAMCO_PORTAL.start(()=>opened++,'fa');
  await until(()=>respond);
@@ -197,10 +198,18 @@ async function testConnection(page,scenario){
   const response=(data,status=200)=>({ok:status<300,status,json:async()=>data});
   const defer=w.setTimeout.bind(w);
   w.setTimeout=(fn,ms,...args)=>defer(fn,ms===750?0:ms===15000?8:ms,...args);
-  let logins=0,reads=0,opened=0,logouts=0;
+  let logins=0,reads=0,opened=0,logouts=0,probes=0;
   w.fetch=async(url,opts)=>{
+   if(opts.method==='GET'){
+    probes++;
+    assert.equal(opts.headers.Authorization,undefined);assert.equal(opts.body,undefined);
+    assert.equal(opts.redirect,'error');
+    return response({ready:scenario==='alternate'});
+   }
+   if(scenario==='alternate'&&probes)assert(new URL(url).hostname.endsWith('.functions.supabase.co'));
    if(url.includes('assessment-staff-login')){
     logins++;
+    if(scenario==='alternate'&&logins===1)throw new TypeError('Network interrupted');
     if(scenario==='throttled')return response({},429);
     if(scenario==='timeout'&&logins===1)return new Promise((resolve,reject)=>{
      opts.signal.addEventListener('abort',()=>reject(opts.signal.reason));
@@ -225,7 +234,12 @@ async function testConnection(page,scenario){
   await w.BAMCO_PORTAL.start(()=>opened++,'fa');
   get('portalEmail').value='fixture';get('portalPassword').value='fixture-only';
   await form.onsubmit(new w.Event('submit'));
-  assert.equal(logins,['timeout','incomplete'].includes(scenario)?2:1);
+  assert.equal(logins,['timeout','incomplete','alternate'].includes(scenario)?2:1);
+  if(scenario==='alternate'){
+   assert.equal(probes,1);assert.equal(w.sessionStorage.getItem('bamco-functional.connection.v1'),'functions');
+   assert.equal(reads,1);
+  }
+  if(scenario==='denied'||scenario==='throttled')assert.equal(probes,0);
   assert(!form.querySelector('[type=submit]').disabled);
   if(['denied','throttled','incomplete'].includes(scenario)){
    assert.equal(reads,scenario==='denied'?1:0);
@@ -301,7 +315,7 @@ async function testLimit(page,scenario){
 }
 (async()=>{
  for(const page of ['index.html','case.html'])for(const kind of ['valid','retry','rejected'])await testRestore(page,kind);
- for(const kind of ['timeout','drop','truncated','retry','online','back','denied','throttled','incomplete'])await testConnection('index.html',kind);
+ for(const kind of ['timeout','drop','truncated','retry','online','back','denied','throttled','incomplete','alternate'])await testConnection('index.html',kind);
  for(const kind of ['past','server','timer','race'])await testLimit('case.html',kind);
  await visit(false);await visit(true);await visit(false,true);await visit(false,true,true);
  await visit(false,true,false,['active','drive','equipment','equipment-custom']);

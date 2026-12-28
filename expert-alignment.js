@@ -766,7 +766,7 @@
    try{
     const token=await window.BAMCO_PORTAL.token();
     if(!sameSession()||states.get(view)!==state)return;
-    const response=await fetch(endpoint,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    const response=await fetch(window.BAMCO_PORTAL.functionURL?.(endpoint)||endpoint,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
      body:payload,signal:AbortSignal.timeout(155000)});
     const data=await response.json();
     if(data.error==='invalid_model_response'){

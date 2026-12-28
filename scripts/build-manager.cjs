@@ -3,7 +3,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const dir = path.join(__dirname, '../manager-reference');
 const read = file => fs.readFileSync(path.join(dir, file), 'utf8');
+const fontVersion=require('node:crypto').createHash('sha256').update(read('../chinese-fonts.css')).digest('hex').slice(0,16);
 const html = read('manager.html')
+  .replace('</head>', '<link rel="stylesheet" href="../../chinese-fonts.css?v='+fontVersion+'">\n</head>')
   .replace(/<link\b[^>]*href="((?:\.\.\/)?[\w-]+\.css)(?:\?[^"]*)?"[^>]*>/g,
     (_, file) => '<style>\n' + (file === 'integration.css' ? read(file).replaceAll('../assets/fonts/','../../assets/fonts/') : read(file)) + '\n</style>')
   .replace(/<script src="((?:\.\.\/)?[\w-]+\.js)(?:\?[^"]*)?"><\/script>/g,

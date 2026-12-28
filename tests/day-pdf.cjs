@@ -10,17 +10,25 @@ await w.BAMCO_DAY_PDF.create(data,{PDF:FakePDF,capture:async(node,options)=>{if(
 for(const lang of ['en','zh']){
  const zh=lang==='zh',texts=[],calls=[];
  const translated={ 'نمونه عنوان':zh?'自定义标题':'Custom title','نمونه یادداشت':zh?'已审核的备注':'Reviewed note' };
+ const mixed='۰١۲٣۴٥۶٧۸٩ · ۹٫۵٪';
+ const latin='0123456789 · 9.5%';
+ translated['R8']=translated['نمونه یادداشت']+' '+mixed;
+ translated['نمونه یادداشت']+=' '+mixed;
  w.BAMCO_COMMENTS={reviewed:(value,l)=>translated[value]??null,translate:async(value,l)=>{calls.push(value);return zh?'自定义方法':'Custom method'}};
  const cards=data.cards.map(c=>({...c,html:c.html.replace('USER TITLE','نمونه عنوان').replace('USER METHOD','روش تازه کاربر').replace('USER NOTE','نمونه یادداشت')}));
  const fixture={...data,cards,lang,route:'شهری',title:'R8'};
- await w.BAMCO_DAY_PDF.create(fixture,{PDF:FakePDF,capture:async node=>{
+ class LocalizedPDF extends FakePDF{
+  setProperties(p){assert(p.title.includes(latin));assert(!/[۰-۹٠-٩]/.test(JSON.stringify(p)));super.setProperties(p)}
+ }
+ await w.BAMCO_DAY_PDF.create(fixture,{PDF:LocalizedPDF,capture:async node=>{
   texts.push(node.textContent);
   assert.equal(node.ownerDocument.documentElement.dir,'ltr');
   return {width:1120,height:node.matches('header')?210:540,toDataURL:()=>'data:image/jpeg;base64,QA'};
  }});
  assert.deepEqual(calls,['روش تازه کاربر']);
  assert(texts[0].includes(zh?'第1天':'Day 1'));
- assert(texts.at(-1).includes(translated['نمونه یادداشت']));
+ assert(texts[0].includes(latin));
+ assert(texts.at(-1).includes(translated['نمونه یادداشت'].replace(mixed,latin)));
  assert(texts.at(-1).includes(translated['نمونه عنوان']));
  assert(texts.at(-1).includes(zh?'自定义方法':'Custom method'));
  for(const text of texts)assert(!/\p{Script=Arabic}/u.test(text),text.slice(0,350));

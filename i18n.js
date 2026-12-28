@@ -5,6 +5,7 @@ const nodeSources=new WeakMap(),attributeSources=new WeakMap(),reverse=new Map()
 const indexes=new Map();
 let language='fa';try{const saved=localStorage.getItem('bamco-assessment-language');if(['en','zh'].includes(saved))language=saved}catch{}
 const digits=s=>String(s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const latinDigits=window.BAMCO_LATIN_DIGITS||(value=>digits(value??'').replace(/٫/g,'.').replace(/٬/g,',').replace(/٪/g,'%').replace(/\u061c/g,''));
 // Match older route descriptions before looking up their translations.
 // Only remove combining hamza attached to heh, never other Persian letters.
 const plainHeh=window.BAMCO_PLAIN_HEH||(value=>String(value??'').replace(/ه[\u0654\u0655]+|[\u0629\u06be\u06c0-\u06c3\u06d5\u06ff\ufba4-\ufbad\ufe93\ufe94\ufee9-\ufeec][\u0654\u0655]*/g,'ه'));
@@ -50,7 +51,7 @@ function text(value,lang=language){
  const checked=window.BAMCO_BANKS?.translation?.(trim,lang)??exact??window.BAMCO_COMMENTS?.reviewed?.(trim,lang);
  const translated=checked!=null?source.replace(trim,()=>checked):
    message(source,lang).replace(fragments,match=>table[match]||match);
- return digits(translated).replace(/٫/g,'.').replace(/٬/g,',').replace(/،/g,lang==='zh'?'，':',').replace(/٪/g,'%').replace(/؛/g,lang==='zh'?'；':';').replace(/←/g,'→').replace(/。\./g,'。');
+ return latinDigits(translated).replace(/،/g,lang==='zh'?'，':',').replace(/؛/g,lang==='zh'?'；':';').replace(/←/g,'→').replace(/。\./g,'。');
 }
 const attributes=['placeholder','title','aria-label','alt','data-label','aria-description','aria-valuetext'];
 const attributeSelector=attributes.map(name=>'['+name+']').join(',');
@@ -66,10 +67,11 @@ function formatDigits(value,lang=language,kind){
 }
 // Prose can contain model names, dates and existing Persian punctuation.
 // Only change the displayed digits and decimal points between digits.
-function displayDigits(value){
+function displayDigits(value,lang=language){
  const source=String(value??'');
- return language==='fa'?source.replace(/[0-9٠-٩]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d.charCodeAt(0)%16])
-  .replace(/([۰-۹])\.(?=[۰-۹])/g,'$1٫'):source;
+ const locale=['fa','en','zh'].includes(lang)?lang:language;
+ return locale!=='fa'?latinDigits(source):
+  source.replace(/[0-9٠-٩]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d.charCodeAt(0)%16]).replace(/([۰-۹])\.(?=[۰-۹])/g,'$1٫');
 }
 const localizedDigitScope='#bamco-day-workflow,#bamco-time-picker,.bamco-day-final,.rd-feedback';
 function localizeNumericInputs(){
@@ -91,9 +93,9 @@ function localizeRemaining(node,state,result){
  if(state.remote?.lang===lang)return state.remote.value;
  const request=state.remote={lang,value:lang==='zh'?'翻译中…':'Translating…'};
  service.translate(state.source,lang).catch(()=>lang==='zh'?'翻译暂不可用':'Translation unavailable').then(value=>{
-  request.value=value;
+  request.value=latinDigits(value);
   if(node.isConnected&&language===lang&&nodeSources.get(node)===state&&node.nodeValue===state.last&&state.remote===request){
-   state.last=value;node.nodeValue=value;
+   state.last=request.value;node.nodeValue=request.value;
   }
  });
  return request.value;
@@ -116,9 +118,14 @@ function apply(rootNode=document.body){
  select('select option').forEach(o=>{if(!o.hasAttribute('value'))o.setAttribute('value',canonical(o.textContent))});
  const walker=document.createTreeWalker(rootNode,NodeFilter.SHOW_TEXT);let node;
  while(node=walker.nextNode()){
+  if(node.parentElement?.closest('[data-report-locale],[contenteditable]'))continue;
   if(node.parentElement?.closest(excluded)){
-   const display=plainHeh(node.nodeValue);
-   if(display!==node.nodeValue&&!node.parentElement.closest('script,style,textarea,input,code,[contenteditable]'))node.nodeValue=display;
+   if(node.parentElement.closest('script,style,textarea,input,code,[contenteditable]'))continue;
+   const prev=nodeSources.get(node);
+   const source=prev?.last===node.nodeValue?prev.source:plainHeh(node.nodeValue);
+   const display=language==='fa'?source:latinDigits(source);
+   nodeSources.set(node,{source,last:display});
+   if(display!==node.nodeValue)node.nodeValue=display;
    continue;
   }
   let state=nodeSources.get(node);if(!state||node.nodeValue!==state.last)state={source:plainHeh(canonical(node.nodeValue)),last:null};
@@ -128,18 +135,23 @@ function apply(rootNode=document.body){
    !window.BAMCO_QUESTION_BANK?.translation?.(state.source.trim(),language)&&
    !window.BAMCO_BANKS?.translation?.(state.source,language)?state.source:text(state.source);
   const result=language==='fa'&&/[0-9٠-٩]/.test(local)&&node.parentElement.closest(localizedDigitScope)?
-   displayDigits(local):localizeRemaining(node,state,local);
+   displayDigits(local):localizeRemaining(node,state,language==='fa'?local:latinDigits(local));
   if(node.nodeValue!==result)node.nodeValue=result;state.last=result;nodeSources.set(node,state);
  }
  localizeNumericInputs();
  select('iframe.map-frame').forEach(frame=>{const url=new URL(frame.src);const target=language==='zh'?'zh-CN':language;if(url.searchParams.get('hl')!==target){url.searchParams.set('hl',target);frame.src=url.href}});
  select(attributeSelector).forEach(el=>{
-  if(el.closest('script,style'))return;
+  if(el.closest('script,style,[data-report-locale]'))return;
   if(el.closest('#assessmentName,.assessment-row-title,[data-no-translate],.report-user-text')){
+   const saved=attributeSources.get(el)||{};
    for(const name of attributes)if(el.hasAttribute(name)){
-    const value=el.getAttribute(name),display=plainHeh(value);
+    const value=el.getAttribute(name),prev=saved[name];
+    const source=prev?.last===value?prev.source:plainHeh(value);
+    const display=language==='fa'?source:latinDigits(source);
+    saved[name]={source,last:display};
     if(value!==display)el.setAttribute(name,display);
    }
+   attributeSources.set(el,saved);
    return;
   }
   let states=attributeSources.get(el)||{};

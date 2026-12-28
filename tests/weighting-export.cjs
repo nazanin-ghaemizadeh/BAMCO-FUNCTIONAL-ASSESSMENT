@@ -102,7 +102,7 @@ function checkFonts(book) {
     for (const {text,font} of runs) {
       if (/\p{Script=Arabic}/u.test(text)) assert.equal(font.name,'B Nazanin',text);
       if (/[0-9\p{Script=Latin}]/u.test(text)) assert.equal(font.name,'Times New Roman',text);
-      if (/\p{Script=Han}/u.test(text)) assert.equal(font.name,'Microsoft YaHei',text);
+      if (/\p{Script=Han}/u.test(text)) assert.equal(font.name,'Ma Shan Zheng',text);
       if (cell.value?.richText) {
         assert.equal(font.color.argb,cell.font.color.argb,'Preserve rich text foreground');
         assert.equal(!!font.bold,!!cell.font.bold,'Preserve rich text emphasis');
@@ -200,6 +200,7 @@ async function checkArchive(download,li=0) {
     for (const entry of Object.values(xlsx.files)) {
       if (entry.dir) continue;
       const xml = await entry.async('string');
+      if(li!==0)assert.doesNotMatch(xml,/[۰-۹٠-٩]/,'Unexpected localized digits in an international workbook');
       assert(!xml.includes(key) && !xml.includes(invite), 'credentials in workbook');
     }
     const book = new ExcelJS.Workbook();

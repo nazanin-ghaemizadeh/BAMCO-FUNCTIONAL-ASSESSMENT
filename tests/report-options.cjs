@@ -278,13 +278,15 @@ const until = async check=>{
   };
   const pageNumber=()=>Number(get('[data-page-image] canvas')?.dataset.previewPage);
   open();click('[data-clear]');
-  assert.equal(get('[data-page-total]').textContent,'۰');
+  assert.equal(get(locale).value,'zh');
+  assert.equal(get('[data-page-total]').textContent,'0');
   click('[data-pdf-section][value=summary]');
   await until(()=>lag);
   click('[data-pdf-section][value=fuel]');
   await until(()=>pageNumber()===4);
   lag();await new Promise(r=>setTimeout(r,20));
-  assert.equal(get('[data-page-total]').textContent,'۴');
+  assert.equal(get('[data-page-total]').textContent,'4');
+  assert(get('[data-page-position]').textContent.includes('4 / 4'));
   assert(get('[data-next]').disabled);
   click('[data-prev]');await until(()=>pageNumber()===3);
   click('[aria-controls=rds-fuel]');await until(()=>pageNumber()===4);

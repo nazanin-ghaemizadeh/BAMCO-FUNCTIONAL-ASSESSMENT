@@ -38,6 +38,22 @@ for(const lang of ['en','zh','fa']){
  assert.equal(draft.value,legacy,'Do not rewrite an in-progress draft');
 }
 exact.remove();custom.remove();draft.remove();
+{
+ const raw='R8 ۴۰۲۷۰۴ | ٦٬٢٨٥ | ۹٫۵ | ٩٤٪ | ۱۴۰۵/۰۸/۰۱';
+ const expected='R8 402704 | 6,285 | 9.5 | 94% | 1405/08/01';
+ const note=d.createElement('span'),preview=d.createElement('span');
+ note.className='report-user-text';note.textContent=note.title=raw;
+ preview.dataset.reportLocale='zh';preview.textContent='第 123 页';
+ d.body.append(note,preview);
+ for(const lang of ['zh','en','fa']){
+  w.BAMCO_I18N.setLanguage(lang);await tick();
+  assert.equal(note.textContent,lang==='fa'?raw:expected);
+  assert.equal(note.title,lang==='fa'?raw:expected);
+  assert.equal(w.BAMCO_I18N.withLanguage('zh',()=>w.BAMCO_I18N.displayDigits(raw)),expected);
+  assert.equal(preview.textContent,'第 123 页');
+ }
+ note.remove();preview.remove();
+}
 const fuel=d.getElementById('docFuel-urban');
 w.BAMCO_I18N.setLanguage('fa');
 for(const raw of ['9.5','۹٫۵','٩,٥']){

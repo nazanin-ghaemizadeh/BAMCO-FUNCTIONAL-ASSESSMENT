@@ -1,6 +1,51 @@
 (() => {
 'use strict';
 const root='https://cwpfzvcwuiawjtvsnpkq.supabase.co';
+const functionsRoot='https://cwpfzvcwuiawjtvsnpkq.functions.supabase.co';
+const connection=functionsRoot+'/assessment-connection';
+const routeKey='bamco-functional.connection.v1';
+let alternate=false;
+try{alternate=sessionStorage.getItem(routeKey)==='functions'}catch{}
+function selectRoute(value){
+ alternate=value;
+ try{if(value)sessionStorage.setItem(routeKey,'functions');else sessionStorage.removeItem(routeKey)}catch{}
+}
+function functionURL(url){
+ const prefix=root+'/functions/v1/';
+ return alternate&&url.startsWith(prefix)?functionsRoot+'/'+url.slice(prefix.length):url;
+}
+function endpoint(path,body){
+ if(!alternate)return root+path;
+ if(path.startsWith('/functions/v1/'))return functionURL(root+path);
+ const files='/storage/v1/object/';
+ if(path.startsWith(files)){
+  const file=body?.prefixes?.[0]||path.slice(files.length).replace(/^(?:authenticated\/)?bamco-assessment-minutes\//,'');
+  return connection+'?op=minutes&file='+encodeURIComponent(file);
+ }
+ const rpc='/rest/v1/rpc/';
+ const op=path.startsWith(rpc)?path.slice(rpc.length):({
+  '/auth/v1/token?grant_type=password':'password',
+  '/auth/v1/token?grant_type=refresh_token':'refresh',
+  '/auth/v1/user':'password-change',
+  '/auth/v1/logout?scope=local':'logout'
+ })[path];
+ if(!op)throw Error('Unsupported request');
+ return connection+'?op='+encodeURIComponent(op);
+}
+// A probe contains neither a password nor a bearer token. Only this project's
+// two hard-coded HTTPS origins can be selected. Never follow a redirect.
+async function reachable(useAlternate){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
+ try{
+  const r=await fetch(useAlternate?connection:root+'/auth/v1/health',{
+   method:'GET',headers:useAlternate?{}:{apikey:apiKey},cache:'no-store',
+   redirect:'error',credentials:'omit',signal:controller.signal
+  });
+  if(!r.ok)return false;
+  const result=await r.json();
+  return useAlternate?result?.ready===true:Boolean(result?.name||result?.version||result?.ready);
+ }catch{return false}finally{clearTimeout(timer)}
+}
 const apiKey='sb_publishable_EWHLDNy9MiO26ZqdRYvSxQ_UU9pe3GM';
 const key='bamco-functional.auth.v1';
 const $=id=>document.getElementById(id);
@@ -17,6 +62,8 @@ const words={
  reconnect:['ارتباط قطع شد. در حال تلاش دوباره…','Connection interrupted. Retrying…','连接中断，正在重试…'],
  offline:['اتصال اینترنت قطع است. پس از برقراری اتصال دوباره تلاش کنید.','You are offline. Reconnect and try again.','网络已断开，请联网后重试。'],
  signInUnavailable:['سرویس ورود پاسخ نداد. اتصال شبکه را بررسی کنید و دوباره وارد شوید.','The sign-in service did not respond. Check your connection and sign in again.','登录服务未响应，请检查网络连接后重新登录。'],
+ bothUnavailable:['هیچ‌کدام از دو مسیر ورود پاسخ نداد. با یک شبکه دیگر امتحان کنید.','Neither sign-in route responded. Try another network.','两条登录线路均未响应，请尝试切换网络。'],
+ switching:['در حال بررسی مسیر دوم اتصال…','Checking the alternate connection…','正在检查备用连接…'],
  accessUnavailable:['دریافت سطح دسترسی انجام نشد. برای ادامه با همین حساب، «تلاش دوباره» را بزنید.','Could not load permissions. Select Retry to continue with this account.','未能获取访问权限。请选择“重试”以继续使用此账户。'],
  sessionEnded:['نشست شما پایان یافته است. دوباره وارد شوید.','Your session has ended. Please sign in again.','会话已结束，请重新登录。'],
  backToLogin:['بازگشت به صفحه ورود','Back to sign-in','返回登录页'],
@@ -126,7 +173,7 @@ function expired(){
  // Remove access immediately, even when the network is down or a refresh races expiry.
  document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
  document.dispatchEvent(new Event('bamco:session-expired'));
- fetch(root+'/auth/v1/logout?scope=local',{method:'POST',keepalive:true,headers:{apikey:apiKey,Authorization:'Bearer '+access}}).catch(()=>{});
+ fetch(endpoint('/auth/v1/logout?scope=local'),{method:'POST',keepalive:true,redirect:'error',headers:{apikey:apiKey,Authorization:'Bearer '+access}}).catch(()=>{});
  location.replace('./');
  return true;
 }
@@ -140,7 +187,12 @@ function applyLimit(p,since){
  schedule();return true;
 }
 async function request(path,body,token,method='POST',signal,requireJson=false){
- const response=await fetch(root+path,{method,signal,cache:'no-store',headers:{apikey:apiKey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ // Both public sign-in functions parse JSON directly. Avoid a separate OPTIONS
+ // round-trip for those two paths. All protected calls retain their bearer.
+ const simple=path==='/functions/v1/assessment-staff-login'||(alternate&&path.startsWith('/auth/v1/token?'));
+ const headers=simple?{'Content-Type':'text/plain;charset=UTF-8'}:
+  {apikey:apiKey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})};
+ const response=await fetch(endpoint(path,body),{method,signal,cache:'no-store',redirect:'error',credentials:'omit',headers,...(body===undefined?{}:{body:JSON.stringify(body)})});
  const data=await response.json().catch(()=>{if(requireJson&&response.ok)throw Object.assign(Error('Incomplete response'),{unavailable:true});return null});
  if(!response.ok){const e=new Error('Request failed');e.status=response.status;e.code=data?.error||data?.code;throw e}
  return data;
@@ -150,7 +202,9 @@ async function request(path,body,token,method='POST',signal,requireJson=false){
 const profilePath='/rest/v1/rpc/bamco_access_profile';
 async function accessRequest(path,body,access){
  const owner=session,startedAt=Date.now();
+ let failedProbe=false;
  for(let attempt=0;;attempt++){
+  const onBackup=alternate;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),15000);
   try{
@@ -165,12 +219,19 @@ async function accessRequest(path,body,access){
    if(!transient)throw e;
    e.unavailable=true;
    // A delayed refresh may have rotated the previous token already.
-   if(attempt||navigator.onLine===false||(path.includes('refresh_token')&&Date.now()-startedAt>8000))throw e;
+   if(attempt||navigator.onLine===false||(path.includes('refresh_token')&&Date.now()-startedAt>8000)){
+    if(failedProbe&&!e.status)e.noRoute=true;
+    throw e;
+   }
   }finally{clearTimeout(timer)}
+  if(!owner)notice('switching');
+  else if(!$('portalSessionState').hidden)sessionStatus('switching');
+  const [available]=await Promise.all([reachable(!onBackup),new Promise(resolve=>setTimeout(resolve,750))]);
+  if(session!==owner||expired())throw Error('Session changed');
+  if(available)selectRoute(!onBackup);
+  else failedProbe=true;
   if(!owner)notice('reconnect');
   else if(!$('portalSessionState').hidden)sessionStatus('reconnect');
-  await new Promise(resolve=>setTimeout(resolve,750));
-  if(session!==owner||expired())throw Error('Session changed');
  }
 }
 function lock(){remember(null);profile=null;$('portalSessionState').hidden=true;$('workspaceMain').hidden=true;$('portalGate').hidden=false;$('portalTools').hidden=true;if($('portalDialog').open)$('portalDialog').close()}
@@ -193,15 +254,15 @@ async function minuteFile(path,{method='GET',file,signal}={}){
  const upload=method==='POST';
  const headers={apikey:apiKey,Authorization:'Bearer '+access};
  if(upload){headers['Content-Type']=file.type;headers['x-upsert']='false'}
- const response=await fetch(root+base+(upload?'':'authenticated/')+bucket+'/'+path,{
-  method,headers,cache:'no-store',signal,body:upload?file:undefined
+ const response=await fetch(endpoint(base+(upload?'':'authenticated/')+bucket+'/'+path),{
+  method,headers,cache:'no-store',redirect:'error',signal,body:upload?file:undefined
  });
  if(!response.ok){const e=new Error('Attachment request failed');e.status=response.status;throw e}
  return upload?true:response.blob();
 }
 // Realtime carries only a revision hint. Read the actual case through the normal, authorized RPC.
 function watchAssessment(id,onRevision,onConnection){
- if(typeof window.WebSocket!=='function'||!session||!profile||!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id))return ()=>{};
+ if(alternate||typeof window.WebSocket!=='function'||!session||!profile||!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id))return ()=>{};
  const topic='realtime:bamco-case:'+id.toLowerCase(),account=profile.id;
  const endpoint=root.replace(/^https:/,'wss:')+'/realtime/v1/websocket?apikey='+encodeURIComponent(apiKey)+'&vsn=1.0.0';
  let current,retry,stopped=false,delay=1000;
@@ -575,7 +636,7 @@ async function start(onReady,initialLanguage){
    $('portalReveal').setAttribute('aria-label',t('show'));notice();
    await resume();
   }catch(err){
-   const unavailable=navigator.onLine===false?'offline':'signInUnavailable';
+   const unavailable=navigator.onLine===false?'offline':err.noRoute?'bothUnavailable':'signInUnavailable';
    notice(err.ui||(err.status===429?'limited':[400,401,403,422].includes(err.status)?'loginFailed':
     err.unavailable||err.status?unavailable:'openFailed'));
   }finally{submit.disabled=false}
@@ -589,5 +650,5 @@ async function start(onReady,initialLanguage){
  schedule();
  await resume();
 }
-window.BAMCO_PORTAL={start,can,rpc,token,minuteFile,watchAssessment,applyLanguage,openUsers,configureSections,activity,visit,text:t,get user(){return profile}};
+window.BAMCO_PORTAL={start,can,rpc,token,minuteFile,watchAssessment,applyLanguage,openUsers,configureSections,activity,visit,functionURL,text:t,get user(){return profile}};
 })();

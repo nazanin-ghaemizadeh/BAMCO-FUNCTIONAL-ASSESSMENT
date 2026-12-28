@@ -84,6 +84,20 @@ const {JSDOM} = require('jsdom');
   assert.equal(scoped.getCell('O2').value,'قابلیت رانندگی · فقط با تخصیص به پرونده');
   assert.deepEqual(approval.scope,['drive']);
   assert.throws(()=>api.build(w.ExcelJS,[]),/Empty/);
+  w.BAMCO_I18N={text:value=>value};
+  for(const language of ['zh','en']){
+    const sample={...test,name:'A۵ ١٢',profile:'km/h ۸۰',days:['۱','٢']};
+    const exported=api.build(w.ExcelJS,[sample],{language,phaseCount:4});
+    const saved=new Excel.Workbook();
+    await saved.xlsx.load(Buffer.from(await exported.xlsx.writeBuffer()));
+    const ws=saved.worksheets[0];
+    assert.equal(ws.getCell('E2').text,'A5 12');
+    assert.equal(ws.getCell('F2').text,'km/h 80');
+    assert.equal(ws.getCell('P2').text,language==='zh'?'1、2':'1, 2');
+    assert.equal(ws.getCell('D2').value,1);
+    assert.equal(saved.worksheets[2].getCell('D2').result,1);
+    assert.equal(sample.name,'A۵ ١٢');
+  }
 
   w.BAMCO_EXCEL = {load:async () => { throw new Error('offline'); }};
   await assert.rejects(api.download(selected, options), /offline/);

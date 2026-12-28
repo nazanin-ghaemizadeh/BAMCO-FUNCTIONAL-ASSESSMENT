@@ -2,8 +2,9 @@
 // destinations provide a clickable contents page and native chapter bookmarks.
 (()=>{
 'use strict';
-const display=value=>(window.BAMCO_PLAIN_HEH||window.BAMCO_I18N?.plainHeh||String)(value);
-function pdfBlob(pages,width,height,chapters,title){
+const plain=value=>(window.BAMCO_PLAIN_HEH||window.BAMCO_I18N?.plainHeh||String)(value);
+const latin=value=>window.BAMCO_LATIN_DIGITS?.(value)??String(value).replace(/[۰-۹٠-٩]/g,d=>d.charCodeAt(0)%16).replace(/٫/g,'.').replace(/٬/g,',').replace(/٪/g,'%');
+function pdfBlob(pages,width,height,chapters,title,display){
  const objects=[];const reserve=()=>objects.push(null),set=(id,dict,stream)=>objects[id-1]={dict,stream};
  const hex=value=>'<FEFF'+Array.from(display(value),ch=>{const out=[];for(let i=0;i<ch.length;i++)out.push(ch.charCodeAt(i).toString(16).padStart(4,'0'));return out.join('')}).join('')+'>';
  const catalog=reserve(),root=reserve(),outline=reserve(),info=reserve();
@@ -66,10 +67,15 @@ async function embedBedArt(root){
 // Pagination, single-page preview and download share all text measurements,
  // section breaks, table splitting and cover/contents rules.
 async function render(d,valid,{measure=false,page=0,layout}={}){
+ // The selected export locale is independent of the current dashboard.
+ // Normalize before measuring as well as painting, including reviewed notes.
+ const useLatin=d.lang==='zh'||d.lang==='en';
+ const display=useLatin?value=>latin(plain(value)):plain;
  const chosen=page>2?layout.chapters.findLast(c=>c.page<=page):null;
  // An export can use a different font from the open dashboard. Preload the
  // glyphs used by this report before measuring lines and drawing the pages.
  if(window.BAMCO_TYPE)d={...d,font:window.BAMCO_TYPE.family(d.lang)};
+ if(useLatin&&!/^[\s'"]*Times New Roman/i.test(d.font))d={...d,font:'"Times New Roman","Assessment Latin",'+(d.font||'serif')};
  if(document.fonts?.load){
   const glyphs=new Set();
   function collect(value){
@@ -198,7 +204,7 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
  }
  async function section(title,id){
   if(current)await finish();
-  current={title,id,index:chapters.length+1,page:offset+pages.length+1};subsection=0;chapters.push({...current});begin();
+  current={title:display(title),id,index:chapters.length+1,page:offset+pages.length+1};subsection=0;chapters.push({...current});begin();
   const art=d.chapterArt?.[id];
   rect(M,y,A,88,art?.wash||pale,15);rect(pos(16,54),y+17,54,54,art?.ink||teal,12);
   if(art&&!illustrate(id,pos(A-51),y+44,86)){rect(pos(A-70,54),y+17,54,54,'#ffffffc0',15);symbol(art.path,pos(A-43),y+44,30,art.ink)}
@@ -477,9 +483,13 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
    if(!paint){y+=h+22;return}
   }
   const doc=new DOMParser().parseFromString(block.svg,'image/svg+xml'),root=doc.documentElement;if(doc.querySelector('parsererror'))throw Error('Chart encoding failed');
+  if(useLatin)for(const el of root.querySelectorAll('text,tspan,title,desc')){
+   // Preserve SVG geometry, image URLs and tspan positioning.
+   for(const node of el.childNodes)if(node.nodeType===3)node.data=latin(node.data);
+  }
   await embedBedArt(root);
   const [,,w,h]=root.getAttribute('viewBox').split(' ').map(Number);root.setAttribute('width',w*2);root.setAttribute('height',h*2);root.style.fontFamily=d.font;root.style.minWidth='';
-  await window.BAMCO_TYPE?.embedChart(root,d.font);
+  await window.BAMCO_TYPE?.embedChart(root,d.font,d.lang);
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(root)],{type:'image/svg+xml'})),height=Math.min(block.height,A*h/w);
   await space(height+18);try{await image(url,M,y,A,height)}finally{URL.revokeObjectURL(url)}y+=height+22;
  }
@@ -664,7 +674,7 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
  if(page)throw Error('Page unavailable');
  if(measure)return {total:bodyPages.length+2,chapters,anchors};
  pages=frontPages;offset=0;await cover(bodyPages.length+2);await contents();
- return pdfBlob([...frontPages,...bodyPages],canvas.width,canvas.height,chapters,d.subtitle+' - '+d.title);
+ return pdfBlob([...frontPages,...bodyPages],canvas.width,canvas.height,chapters,d.subtitle+' - '+d.title,display);
 }
 // End the traversal even inside a long table as soon as the requested page is painted.
 class PreviewReady{constructor(canvas){this.canvas=canvas}}

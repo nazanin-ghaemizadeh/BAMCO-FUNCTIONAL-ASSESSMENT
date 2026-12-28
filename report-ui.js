@@ -9,6 +9,7 @@ const markedText=(value,simulated,mode=view?.mode)=>simulated&&!databaseOnlyRead
 const dayLabel=day=>lang()==='zh'?'第'+n(day)+'天':t('day')+' '+n(day);
 const period=e=>e.phase?(lang()==='zh'?'第'+n(e.phase)+'阶段':(lang()==='fa'?'فاز ':'Phase ')+n(e.phase)):e.day?dayLabel(e.day):'';
 const displayDigits=value=>window.BAMCO_I18N?.displayDigits?.(value)??value;
+const printDigits=(value,locale)=>locale==='fa'?value:window.BAMCO_LATIN_DIGITS?.(value)??String(value??'').replace(/[۰-۹٠-٩]/g,d=>d.charCodeAt(0)%16).replace(/٫/g,'.').replace(/٬/g,',').replace(/٪/g,'%');
 const dateDigits=value=>value?window.BAMCO_I18N?.formatDigits(value)??value:value;
 const testName=test=>/^(CUSTOM-|custom-)/.test(test.id)?(window.BAMCO_COMMENTS?.reviewed?.(test.name,lang())??test.name):tx(test.name);
 const plainHeh=value=>window.BAMCO_I18N?.plainHeh?.(value)??String(value??'').replace(/[\u0629\u06c0]/g,'ه');
@@ -1336,7 +1337,7 @@ async function runAI(){
  if(new TextEncoder().encode(JSON.stringify(payload)).length>10000000||payload.photos.length>300){v.aiStatus=t('analysisLarge');render();return}
  session.running=true;v.aiStatus='';render();
  try{
-  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await window.BAMCO_PORTAL.token()},body:JSON.stringify(payload),signal:AbortSignal.timeout(145000)});
+  const response=await fetch(window.BAMCO_PORTAL.functionURL?.(endpoint)||endpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await window.BAMCO_PORTAL.token()},body:JSON.stringify(payload),signal:AbortSignal.timeout(145000)});
   const result=await response.json();
   if(!response.ok||!result.ok||!validReport(result.report))throw Error(result.openaiCode||result.error||'review');
   if(!sameCase(session))return;
@@ -1783,6 +1784,7 @@ function reportOptions(){
  const previous=form.querySelector('[data-prev]'),next=form.querySelector('[data-next]');
  const image=form.querySelector('[data-page-image]'),message=form.querySelector('[data-page-message]');
  const titleNode=form.querySelector('[data-page-title]'),language=form.querySelector('#rdReportLanguage');
+ const previewNumber=value=>Number(value).toLocaleString(language.value==='fa'?'fa-IR':language.value==='zh'?'zh-CN':'en-US');
  const expand=form.querySelector('[data-expand]');
  const sheet=form.querySelector('.rds-sheet');
  function zoom(large){
@@ -1799,7 +1801,15 @@ function reportOptions(){
   if(dialog.classList.contains('rds-expanded')&&!v.pdf){e.preventDefault();expand.click()}
  });
  const langButtons=[...form.querySelectorAll('[data-rdx-lang]')];
- const markLanguage=()=>langButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.rdxLang===language.value)));
+ const markLanguage=()=>{
+  langButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.rdxLang===language.value)));
+  // The host's digit observers must leave the selected export locale intact.
+  for(const node of [total,position,image,titleNode,status]){
+   node.dataset.reportLocale=language.value;
+   node.lang=language.value;
+  }
+ };
+ markLanguage();
  for(const btn of langButtons)btn.onclick=()=>{
   if(btn.dataset.rdxLang===language.value)return;
   language.value=btn.dataset.rdxLang;
@@ -1817,9 +1827,10 @@ function reportOptions(){
   const serial=++paintId,valid=()=>serial===paintId&&active()&&!v.pdf;
   page=Math.max(1,Math.min(number,layout.total));
   const chapter=layout.chapters.findLast(c=>c.page<=page);
-  titleNode.textContent=page===1?t('reportCover'):page===2?t('contents'):chapter?.title||previewLabel;
+  const previewText=key=>window.BAMCO_DASHBOARD_TEXT?.[key]?.[source.lang==='fa'?0:source.lang==='zh'?2:1]||t(key);
+  titleNode.textContent=printDigits(page===1?previewText('reportCover'):page===2?previewText('contents'):chapter?.title||previewLabel,source.lang);
   previous.disabled=page<=1;next.disabled=page>=layout.total;
-  position.textContent=ratio(page,layout.total);sheet.scrollTop=0;
+  position.textContent='\u2066'+previewNumber(page)+' / '+previewNumber(layout.total)+'\u2069';sheet.scrollTop=0;
   image.replaceChildren();message.textContent=local('در حال ترسیم…','Rendering…','绘制中…');
   try{
    const canvas=await engine.preview(source,layout,page,valid);
@@ -1869,7 +1880,7 @@ function reportOptions(){
   invalidate();
   previewRevision=reportRevision();
   const id=ticket,valid=()=>id===ticket&&active()&&!v.pdf;
-  if(create.disabled){total.textContent=n(0);clearPage(t('selectOneChapter'));return}
+  if(create.disabled){total.textContent=previewNumber(0);clearPage(t('selectOneChapter'));return}
   total.textContent='…';clearPage(waiting);
   timer=setTimeout(async()=>{
    if(!valid())return;
@@ -1878,7 +1889,7 @@ function reportOptions(){
     if(!valid())return;
     const layout=await engine.paginate(source,valid);
     if(!valid())return;
-    ready={source,layout,revision:previewRevision};total.textContent=n(layout.total);
+    ready={source,layout,revision:previewRevision};total.textContent=previewNumber(layout.total);
     showFocused();
    }catch(error){
     if(valid()){
@@ -1922,7 +1933,8 @@ function reportOptions(){
   const keys=selected(),count=[...keys].filter(key=>!coverKeys.has(key)).length;
   create.disabled=!count;
   status.classList.toggle('rds-valid',!!count);
-  status.textContent=count?local(n(count)+' بخش انتخاب شده',n(count)+' sections selected','已选择 '+n(count)+' 个章节'):t('selectOneChapter');
+  const amount=previewNumber(count);
+  status.textContent=count?local(amount+' بخش انتخاب شده',amount+' sections selected','已选择 '+amount+' 个章节'):t('selectOneChapter');
   profileButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.profile===profile)));
   schedule();
  };
@@ -1942,7 +1954,7 @@ function reportOptions(){
  footer.querySelector('[data-pdf-cancel]').onclick=()=>dialog.close();
  form.onchange=({target})=>{
   const card=cards.find(c=>c.field===target||c.items.includes(target));
-  if(target===language){markLanguage();schedule();return}
+  if(target===language){markLanguage();sync(profileButtons.find(btn=>btn.getAttribute('aria-pressed')==='true')?.dataset.profile);return}
   if(!card)return;
   if(card!==focused){
    focusCard(card);
@@ -2033,6 +2045,8 @@ async function preparePDF(locale,sections,active,parts){
  try{await window.BAMCO_COMMENTS.translateReport(source)}
  catch{throw {reportMessage:'reportTranslationFailed'}}
  if(!active())return;
+ // File names and preview labels also use the target language after review.
+ for(const field of ['title','subtitle','date'])source[field]=printDigits(source[field],locale);
  return source;
 }
 function excelButton(){

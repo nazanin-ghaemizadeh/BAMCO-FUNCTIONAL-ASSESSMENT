@@ -30,10 +30,12 @@
   unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF;
 }
 :root {
-  --assessment-fa:'B Nazanin','Assessment Latin',serif;
-  --assessment-en:'B Nazanin','Assessment Latin',serif;
-  --assessment-zh:'B Nazanin','Assessment Latin',"Ma Shan Zheng",KaiTi,STKaiti,"Noto Sans CJK SC",sans-serif;
+  --assessment-stack:'B Nazanin',"Times New Roman",'Assessment Latin',"Ma Shan Zheng",KaiTi,STKaiti,"Noto Sans CJK SC",serif;
+  --assessment-fa:var(--assessment-stack);
+  --assessment-en:"Times New Roman",'Assessment Latin',"Ma Shan Zheng",KaiTi,STKaiti,"Noto Sans CJK SC",serif;
+  --assessment-zh:var(--assessment-en);
 }
+html:lang(en) body,html:lang(zh) body{--assessment-fa:var(--assessment-en)}
 :root{--primary:#216c56;--blue:#216c56;--navy:#254c3e;--ink:#254c3e;--accent:#216c56}
 body{background:#f5faf7;color:#254c3e;font-family:var(--assessment-fa)}
 button,input,select,textarea{font-family:inherit}

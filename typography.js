@@ -2,11 +2,15 @@
 // Resolve the same CSS stack without changing the open assessment.
 (() => {
  'use strict';
+ const latinStack='"Times New Roman","Assessment Latin","Ma Shan Zheng",KaiTi,STKaiti,"Noto Sans CJK SC",serif';
  function family(lang,doc=document){
   const key=['en','zh'].includes(lang)?lang:'fa';
   const css=doc.defaultView.getComputedStyle(doc.documentElement);
-  return css.getPropertyValue('--assessment-'+key).trim()||
-   '"B Nazanin","Times New Roman","Assessment Latin","Ma Shan Zheng",KaiTi,STKaiti,"Noto Sans CJK SC",serif';
+  const stack=css.getPropertyValue('--assessment-'+key).trim();
+  // Installed B Nazanin also draws ASCII digits with Persian glyphs. Exported
+  // SVG images have their own font list and can ignore the page's unicode-range.
+  if(key!=='fa')return /^["']?Times New Roman["']?\s*,/i.test(stack)?stack:latinStack;
+  return stack||'"B Nazanin",'+latinStack;
  }
  async function ready(lang,doc=document,sample=''){
   if(!doc.fonts?.load)return;
@@ -45,7 +49,16 @@
   }
   return files.get(url);
  }
- async function embedChart(svg,stack){
+ async function embedChart(svg,stack,lang){
+  if(lang==='zh'||lang==='en'||(!lang&&!/B Nazanin/i.test(stack))){
+   if(!stack||/B Nazanin/i.test(stack))stack=latinStack;
+   for(const node of svg.querySelectorAll('text,tspan')){
+    node.style.fontFamily=stack;
+    for(const child of node.childNodes){
+     if(child.nodeType===3&&window.BAMCO_LATIN_DIGITS)child.data=window.BAMCO_LATIN_DIGITS(child.data);
+    }
+   }
+  }
   const text=Array.from(svg.querySelectorAll('text'),node=>node.textContent).join('');
   if(!text)return;
   const points=[...new Set(text)].map(c=>c.codePointAt(0));

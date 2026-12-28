@@ -30,10 +30,10 @@ const objects=new Map([...body.matchAll(/(\d+) 0 obj\n<< ([\s\S]*?)\nendobj/g)].
 const pages=[...objects].filter(([,v])=>/\/Type \/Page\b/.test(v)),pageIds=pages.map(([id])=>id);
 assert(pages.length>8,'Long comments and records need multiple pages');assert.equal(pages.length,encoded.length);
 const outlines=[...objects.values()].filter(v=>v.includes('/Title')&&v.includes('/Dest'));
-assert.equal(outlines.length,4,'The prompt appendix is excluded even for older report data');
+assert.equal(outlines.length,3,'Only notes, records and photos create chapters; the prompt appendix is excluded');
 const cover=encoded.at(-2),contents=encoded.at(-1),documentPages=[cover,contents,...encoded.slice(0,-2)];
 assert(cover.some(t=>t.value==='BAMCO'),'A missing photo uses a branded cover');
-assert(documentPages[2].some(t=>t.value===data.answered),'Numeric coverage is retained');
+assert(cover.some(t=>t.value===data.pct)&&cover.some(t=>t.value===data.score),'Persian coverage and score are retained on the cover');
 const tocAnnots=[...objects.values()].filter(v=>/\/Subtype \/Link/.test(v));
 assert.equal(tocAnnots.length,outlines.length+pages.length-2,'Contents entries and body footers have links');
 const decode=h=>Buffer.from(h.slice(4),'hex').swap16().toString('utf16le');
@@ -89,5 +89,37 @@ for(const [lang,rtl] of [['fa',true],['en',false],['zh',false]]){
 }
 await assert.rejects(create(data,()=>false),/Case changed/,'Changing cases cancels the download');
 for(const [lang,rtl] of [['en',false],['zh',false]]){const empty={...data,lang,rtl,blocks:[],pictures:[],title:lang==='zh'?'车辆评估':'Vehicle assessment',executive:{metrics:[],groups:[],attention:[]},score:'—',decision:'unrated',progress:0};const generated=await create(empty);assert(generated.size>0)}
+// Text from a reviewed translation may still include both Arabic digit sets.
+// Check the actual canvas, chart, preview, bookmark and document title paths.
+const browser=new (require('jsdom').JSDOM)('').window;
+Object.assign(env,{DOMParser:browser.DOMParser,XMLSerializer:browser.XMLSerializer});
+const mixed='۰١۲٣۴٥۶٧۸٩',digits='0123456789';
+for(const lang of ['en','zh']){
+ const at=encoded.length,chartLabels=[];
+ env.window.BAMCO_TYPE={family:()=>'"B Nazanin",serif',embedChart(root,font,locale){
+  assert.equal(locale,lang);assert(font.startsWith('"Times New Roman"'));
+  chartLabels.push(root.querySelector('text').textContent);
+  assert.equal(root.querySelector('tspan').getAttribute('x'),'20');
+ }};
+ const src={...data,lang,rtl:false,title:'R'+mixed,subtitle:'Report '+mixed,date:'۲۰۲۶/١۲/٢۸',blocks:[
+  {section:'summary',label:'Chapter '+mixed},
+  {heads:['Issue'],rows:[['Fuel ۹٫۵٪ '+mixed]]},
+  {height:140,svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 50"><text>۴۲ <tspan x="20">'+mixed+'</tspan></text></svg>'}
+ ]};
+ const before=JSON.stringify(src);
+ const layout=await env.window.BAMCO_REPORT_PDF.paginate(src);
+ assert.equal(layout.chapters[0].title,'Chapter '+digits);
+ await env.window.BAMCO_REPORT_PDF.preview(src,layout,3);
+ assert(drawn.some(x=>x.value.includes('Fuel 9.5% '+digits)));
+ const pdfText=await (await create(src)).text();
+ const labels=encoded.slice(at).flat().map(x=>x.value);
+ assert(labels.includes('2026/12/28'));
+ assert(!/[۰-۹٠-٩]/.test(labels.join('')));
+ assert(chartLabels.length&&chartLabels.every(label=>label==='42 '+digits));
+ const titles=Array.from(pdfText.matchAll(/\/Title <([a-fA-F0-9]+)>/g),m=>decode(m[1]));
+ assert(titles.includes('Chapter '+digits)&&titles.includes('Report '+digits+' - R'+digits));
+ assert.equal(JSON.stringify(src),before);
+}
+browser.close();
 console.log('PASS report PDF: clickable contents, Unicode bookmarks, exact page destinations, long-note pagination, all records, repeated headers, coverage, images, empty cases, cancellation and three languages.');
 })().catch(error=>{console.error(error);process.exit(1)});

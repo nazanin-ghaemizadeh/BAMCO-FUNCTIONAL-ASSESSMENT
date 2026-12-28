@@ -15,10 +15,11 @@ function sync(){
 function script(url){return new Promise((resolve,reject)=>{const element=document.createElement('script');element.src=url;element.onload=resolve;element.onerror=()=>{element.remove();reject(Error('PDF library unavailable'))};document.head.append(element)})}
 async function loadLibraries(){if(!libraries)libraries=Promise.all([window.html2canvas?null:script('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'),window.jspdf?.jsPDF?null:script('https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js')]).catch(error=>{libraries=null;throw error});await libraries;return {capture:window.html2canvas,PDF:window.jspdf.jsPDF}}
 const display=value=>(window.BAMCO_PLAIN_HEH||window.BAMCO_I18N?.plainHeh||String)(value??'');
+const latin=value=>window.BAMCO_LATIN_DIGITS?.(value)??String(value??'').replace(/[۰-۹٠-٩]/g,d=>d.charCodeAt(0)%16).replace(/٫/g,'.').replace(/٬/g,',').replace(/٪/g,'%');
 function textElement(tag,value,cls){const node=document.createElement(tag);node.textContent=display(value);if(cls)node.className=cls;return node}
 function collect(){const context=app.dayContext?.();if(context?.section!=='scores')return null;const snapshot=app.snapshot(),plan=context.tab==='drive'?app.drivePlan():app.durabilityPlan(),route=plan.find(p=>p.day===context.day);return {context:{...context},lang:language(),title:window.BAMCO_CASES?.current()?.title||$('assessmentName')?.textContent||'BAMCO',route:route?.route||route?.type||'',cards:[...app.dayQuestionCards(),...(app.customQuestionCards?.()||[])],mileage:window.BAMCO_REPORT.dailyDistance(snapshot.missions?.[context.tab+':'+context.day],snapshot.mileage?.[context.tab]?.[context.day])}}
 function dayLabel(data){
- const day=digits(data.context.day,data.lang);
+ const day=data.lang==='fa'?digits(data.context.day,data.lang):latin(data.context.day);
  return data.lang==='zh'?'第'+day+'天':tr('day',data.lang)+' '+day;
 }
 async function makeStage(data){
@@ -47,7 +48,14 @@ async function makeStage(data){
   pending.push(app.dayExportText(el.textContent,lang).then(value=>{el.textContent=value}));
  }
  await Promise.all(pending);
- return {root,header,nodes,title};
+ if(lang!=='fa'){
+  // Only process the final translated print copy, including existing reviewed
+  // notes and score labels. Keep question IDs and the live form unchanged.
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  while(walker.nextNode())walker.currentNode.data=latin(walker.currentNode.data);
+  if(!/^[\s'"]*Times New Roman/i.test(root.style.fontFamily))root.style.fontFamily='"Times New Roman","Assessment Latin",'+(root.style.fontFamily||'serif');
+ }
+ return {root,header,nodes,title:lang==='fa'?title:latin(title)};
 }
 async function imagesReady(root){await Promise.all([...root.querySelectorAll('img')].map(img=>img.decode?.().catch(()=>{})||Promise.resolve()))}
 async function mountStage(root,data){

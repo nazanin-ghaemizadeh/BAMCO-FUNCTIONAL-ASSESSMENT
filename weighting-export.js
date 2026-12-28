@@ -82,7 +82,7 @@ function workbookName(value,used){
 
 // Use a cell font for single-script values. Mixed labels need explicit rich text runs,
 // including the original color and weight so headers stay legible on dark fills.
-const {faces,numeric,segments}=window.BAMCO_EXCEL_FONTS;
+const {faces,numeric,segments,display}=window.BAMCO_EXCEL_FONTS;
 const colors=['27473F','FFFFFF','145944','5A427C'];
 // Font variant, fill, and optional alignment to the leading edge of the sheet.
 const cellFormats=[
@@ -168,7 +168,7 @@ async function workbook(sheets,language){
     part('workbook.xml','sheet.main')+part('styles.xml','styles')+sheets.map((_,i)=>part('worksheets/sheet'+(i+1)+'.xml','worksheet')).join('')+'</Types>');
   add('_rels/.rels','<Relationships xmlns="'+packageNS+'">'+relation(1,'officeDocument','xl/workbook.xml')+'</Relationships>');
   add('xl/workbook.xml','<workbook xmlns="'+mainNS+'" xmlns:r="'+relNS+'"><sheets>'+
-    sheets.map((s,i)=>'<sheet name="'+xml(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>');
+    sheets.map((s,i)=>'<sheet name="'+xml(display(s.name,language))+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>');
   add('xl/_rels/workbook.xml.rels','<Relationships xmlns="'+packageNS+'">'+
     sheets.map((_,i)=>relation(i+1,'worksheet','worksheets/sheet'+(i+1)+'.xml')).join('')+relation('Styles','styles','styles.xml')+'</Relationships>');
   const scripts=[language,...Object.keys(faces).filter(script=>script!==language)];
@@ -272,7 +272,7 @@ function create({language,groups}){
     async add(profile,forms,states){
       const main=answers(true,forms,states),sub=answers(false,forms,states);
       const book=await workbook([details(profile,states),main,sub],language);
-      files.push(await entry(workbookName(profile.name,used),new Uint8Array(await book.arrayBuffer())));
+      files.push(await entry(workbookName(display(profile.name,language),used),new Uint8Array(await book.arrayBuffer())));
       const heading=uniqueName(profile.name.normalize('NFC').trim(),headings);
       mainMatrix??=matrix(main);
       subMatrix??=matrix(sub);

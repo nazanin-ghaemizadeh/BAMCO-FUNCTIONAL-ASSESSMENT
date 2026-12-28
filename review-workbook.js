@@ -28,7 +28,8 @@
  function build(ExcelJS,data){
   const {language,report}=data,fa=language==='fa',zh=language==='zh';
   const l=(f,e,z)=>fa?f:zh?z:e;
-  const display=data.kind==='alignment'?window.BAMCO_ALIGNMENT_EVIDENCE.displayText(language,data.tests,data.tx):x=>x;
+  const checked=x=>fa?x:window.BAMCO_COMMENTS?.reviewed?.(x,language)??x;
+  const display=data.kind==='alignment'?window.BAMCO_ALIGNMENT_EVIDENCE.displayText(language,data.tests,data.tx):checked;
   const book=new ExcelJS.Workbook();
   book.creator='BAMCO';
   const font=(ink,bold=false,size=fa?13:11)=>({
@@ -57,7 +58,7 @@
    }
    banner(name,accent,'FFFFFF',fa?18:15,37);
    banner(caseInfo,'E6F3F0','164A45',fa?14:12,31);
-   if(data.author||data.opinionAt)banner([l('نظر ارزیاب','Evaluator opinion','评估员意见'),data.author,data.opinionAt].filter(Boolean).join('   ·   '),'F2F1FA','554779',fa?13:11,28);
+   if(data.author||data.opinionAt)banner([l('نظر ارزیاب','Evaluator opinion','评估员意见'),checked(data.author),data.opinionAt].filter(Boolean).join('   ·   '),'F2F1FA','554779',fa?13:11,28);
    if(summary)banner(summary,'F2F7FC','2F506D',fa?14:12,32);
    if(notices.length)banner(notices.join('   ·   '),'FFF3DA','85500B',fa?13:11,notices.length>1?55:33);
    const head=ws.addRow(headers);
@@ -99,9 +100,9 @@
     l('استانداردهای مرتبط','Related standards','相关标准'),l('منابع استانداردها','Standards sources','标准来源')
    ],[9,28,47,32,36,36,40,44]);
    report.suggestions.forEach((s,i)=>add([
-    i+1,s.improvementOpportunity,s.linkedResultsReasoning,s.probableCauses.map(c=>'• '+c).join('\n'),
+    i+1,s.improvementOpportunity,s.linkedResultsReasoning,s.probableCauses.map(c=>'• '+checked(c)).join('\n'),
     s.diagnosticTest,s.correctiveActionIfConfirmed,s.relatedStandards||l('نیازمند تطبیق با متن رسمی استاندارد','Requires verification against the official standard','需与官方标准核实'),
-    (s.standardSources||[]).map(a=>[a.title,a.url].filter(Boolean).join('\n')).join('\n\n')
+    (s.standardSources||[]).map(a=>[checked(a.title),a.url].filter(Boolean).join('\n')).join('\n\n')
    ]));
    return window.BAMCO_EXCEL_FONTS.apply(book,language);
   }
@@ -161,7 +162,7 @@
     l('تناوب اجرا در دوام','Durability frequency','耐久性测试频率')
    ],[9,14,42,18,25,30,44,35,55,48,25,25,15,32,28,21,21,50]);
    const bank=window.BAMCO_QUESTION_BANK;
-   const join=items=>(items||[]).join(fa?'، ':', ');
+   const join=items=>(items||[]).join(fa?'، ':zh?'、':', ');
    report.proposals.forEach((p,i)=>{
     const indices=p.claimIndexes||[];
     const quotes=indices.length?indices.map(n=>claims[n]?.quote).filter(Boolean):p.quotes||[p.quote];
@@ -169,11 +170,11 @@
     const vehicle=draft?.vehicle;
     const roads=[...(draft?.routeIds||p.roadIds||[])];
     if(draft?.stationary||p.stationary)roads.push('stationary');
-    write([i+1,join(indices.map(i=>i+1)),quotes.join('\n'),draft?l('سؤال جدید','New question','新问题'):l('بانک سؤالات','Question bank','题库'),
+    write([i+1,join(indices.map(i=>i+1)),quotes.map(checked).join('\n'),draft?l('سؤال جدید','New question','新问题'):l('بانک سؤالات','Question bank','题库'),
      tx(p.criterion||draft?.cat),tx(p.subcriterion||draft?.sub),tx(p.title||draft?.name),join((p.options||[]).map(o=>o.day).filter(Number.isInteger)),
-     draft?.profile||p.profile||'',draft?.measure||p.method||'',
-     join(roads.map(r=>bank?.routeNames?.[r]?.[fa?0:language==='zh'?2:1]||r)),join(draft?.loadConditions),
-     ...['cls','body','power','gear','drive'].map(k=>join(vehicle?.[k])),
+     tx(draft?.profile||p.profile||''),tx(draft?.measure||p.method||''),
+     join(roads.map(r=>bank?.routeNames?.[r]?.[fa?0:language==='zh'?2:1]||r)),join(draft?.loadConditions?.map(tx)),
+     ...['cls','body','power','gear','drive'].map(k=>join(vehicle?.[k]?.map(v=>zh?(bank?.captions?.[v]?.[2]||tx(v)):v))),
      draft?bank?.frequency({...draft,alignmentOnly:true},report.phaseCount,language)||'':'']);
    });
   }

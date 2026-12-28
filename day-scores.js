@@ -54,6 +54,28 @@ const headerGreen = 'FF216C56';
 const headerRow = 2;
 const firstDataRow = headerRow + 1;
 
+// Labels specific to the exported workbook. Use the same dictionaries as the
+// day form for shared fields, checklist items and the question bank.
+const workbookLabels = {
+  'امتیازها':['Scores','评分'], 'توضیحات و تصاویر':['Notes and photos','备注与照片'],
+  'ردیف':['No.','序号'], 'نمره از ۱۰':['Score out of 10','评分（满分10分）'],
+  'تصویر':['Photo','照片'], 'تصویر پیوست':['Attached photo','随附照片'],
+  'بخش':['Section','部分'], 'عنوان':['Field','项目'], 'مقدار':['Value','数值或内容'],
+  'دسته':['Group','类别'], 'مورد بازرسی':['Inspection item','检查项目'],
+  'وضعیت بررسی':['Review status','检查状态'], 'توضیحات دسته':['Group comments','本组备注'],
+  '✓ بررسی شده':['✓ Checked','✓ 已检查'], '× بررسی نشده':['× Not checked','× 未检查'],
+  'نامشخص':['Unknown','未知'], 'سوخت‌گیری ثبت شده':['Refueling recorded','是否记录加油'],
+  'خرابی ثبت شده':['Breakdown recorded','是否记录故障'],
+  'افراد حاضر در خودرو':['Vehicle occupants','车内人员'],
+  'نام و نام خانوادگی راننده':['Driver’s full name','驾驶员姓名'],
+  'جایگاه سوخت':['Fuel station','加油站'],
+  'کیلومتر خودرو هنگام سوخت‌گیری':['Odometer at refueling (km)','加油时里程表读数（公里）']
+};
+function workbookText(value,language) {
+  if(language==='fa'||typeof value!=='string'||!value)return value;
+  return workbookLabels[value]?.[language==='zh'?1:0] ?? window.BAMCO_I18N.text(value,language);
+}
+
 function reportDate(value) {
   const raw = String(value || '').trim();
   if (!raw) return '';
@@ -83,44 +105,59 @@ function groupByCategory(items) {
   return Array.from(categories.values()).flatMap(subcategories => Array.from(subcategories.values()).flat());
 }
 
-function exportName(data,kind='scores') {
+function exportName(data,kind,language) {
   const title = [...String(data.title || '')].map(c =>
     c.charCodeAt(0) < 32 || '/\\:*?"<>|'.includes(c) ? '-' : c
   ).join('').trim() || 'BAMCO';
+  if(language==='zh'){
+    const {tab,phase,day}=data.context;
+    return [title,{drive:'驾驶性能',durability:'耐久性',comprehensive:'综合评估'}[tab],
+      phase?'第'+phase+'阶段':day?'第'+day+'天':'',kind==='scores'?'评分':'每日表单']
+      .filter(Boolean).join('-')+'.xlsx';
+  }
   if(data.context.phase)return title+'-durability-phase-'+data.context.phase+'-'+kind+'.xlsx';
   if(data.context.tab==='comprehensive')return title+'-comprehensive-'+(data.context.day?'day-'+data.context.day+'-':'')+kind+'.xlsx';
   const module = data.context.tab === 'drive' ? 'driveability' : 'durability';
   return title + '-' + module + '-day-' + data.context.day + '-' + kind + '.xlsx';
 }
 
-function reportTitle(data,date) {
+function reportTitle(data,date,language) {
+  if(language!=='fa'){
+    const zh=language==='zh', {tab,phase,day}=data.context;
+    const mode=tab==='drive'?(zh?'驾驶性能':'Drivability'):tab==='comprehensive'?(zh?'车辆综合评估':'Comprehensive vehicle assessment'):(zh?'耐久性':'Durability');
+    const section=phase?(zh?'第'+phase+'阶段':'Phase '+phase):day?(zh?'第'+day+'天':'Day '+day):'';
+    const when=date?(zh?'伊朗历':'Solar Hijri ')+workbookText(reportDate(date),language):'';
+    return [data.title,mode,section,when].filter(Boolean).join(' | ');
+  }
   if(data.context.phase)return [data.title,'دوام','فاز '+data.context.phase,reportDate(date)].filter(Boolean).join(' | ');
   if(data.context.tab==='comprehensive')return [data.title,'ارزیابی جامع خودرو',data.context.day?'روز '+data.context.day:'',reportDate(date)].filter(Boolean).join(' | ');
   const moduleName = data.context.tab === 'drive' ? 'قابلیت رانندگی' : 'دوام';
   return [data.title, moduleName, 'روز ' + data.context.day, reportDate(date)].filter(Boolean).join(' | ');
 }
 
-function addDailyTable(book, info, name, tableName, headers, widths, rows, colors, redRows) {
+function addDailyTable(book, language, name, tableName, headers, widths, rows, colors, redRows) {
+  const rtl = language==='fa';
+  headers = headers.map(value=>workbookText(value,language));
   const edge = {style:'thin', color:{argb:'FFD2E2DA'}};
   const border = {top:edge, bottom:edge, left:edge, right:edge};
   const fill = color => ({type:'pattern', pattern:'solid', fgColor:{argb:color}});
-  const middle = {vertical:'middle', wrapText:true};
+  const middle = {vertical:'middle', wrapText:true, ...(!rtl && {readingOrder:'ltr'})};
   const centered = {...middle, horizontal:'center'};
-  const right = {...middle, horizontal:'right'};
+  const aligned = {...middle, horizontal:rtl?'right':'left'};
 
   colors ??= new Map([...new Set(rows.map(row => row[1]))].map((cat,i) => [cat,palette[i % palette.length]]));
 
   const primary = tableName !== 'DayEvidence';
-  const face = 'B Nazanin';
+  const face = {fa:'B Nazanin',en:'Times New Roman',zh:'Microsoft YaHei'}[language];
   const headingFont = size => ({name:face, size, bold:true, color:{argb:'FFFFFFFF'}});
-  const ws = book.addWorksheet(name, {
-    views:[{rightToLeft:true, state:'frozen', ySplit:headerRow}],
+  const ws = book.addWorksheet(workbookText(name,language), {
+    views:[{rightToLeft:rtl, state:'frozen', ySplit:headerRow}],
     properties:{defaultRowHeight:34.05}
   });
   ws.columns = widths.map(width => ({width, style:{font:{name:face, size:11}}}));
   ws.mergeCells(1, 1, 1, headers.length);
   const banner = ws.getCell('A1');
-  banner.value = info;
+  banner.value = book.title;
   banner.font = headingFont(primary ? 14 : 11);
   banner.fill = fill(headerGreen);
   banner.alignment = centered;
@@ -132,23 +169,23 @@ function addDailyTable(book, info, name, tableName, headers, widths, rows, color
     style:{theme:null, showRowStripes:false}, columns:headers.map(name => ({name, filterButton:true})), rows
   });
   const headings = ws.getRow(headerRow);
-  headings.height = 31.95;
+  headings.height = rtl ? 31.95 : 44;
   headings.eachCell(cell => {
     cell.font = headingFont(11);
     cell.fill = fill(headerGreen);
-    cell.alignment = primary ? centered : right;
+    cell.alignment = primary ? centered : aligned;
     cell.border = border;
   });
   rows.forEach((values,i) => {
     const row = ws.getRow(firstDataRow+i);
     const lines = Math.max(...values.map((v,col) => String(v ?? '').split('\n')
-      .reduce((n,line) => n + Math.max(1, Math.ceil(line.length / widths[col])), 0)));
-    row.height = Math.min(409, Math.max(54, lines*15+6));
+      .reduce((n,line) => n + Math.max(1, Math.ceil((rtl?line:line.replace(/\p{Script=Han}/gu,'xx')).length / widths[col])), 0)));
+    row.height = Math.min(409, Math.max(54, lines*(rtl?15:19)+6));
     headers.forEach((_,col) => {
       const cell = row.getCell(col+1);
       cell.font = {name:face, size:primary ? 12 : 11, color:{argb:redRows?.[i] ? 'FFFF0000' : 'FF214439'}};
       cell.fill = fill(colors.get(values[1]));
-      cell.alignment = primary ? (col === 0 || (tableName === 'DayScores' && col === 4) || (tableName === 'PreDriveChecklist' && col === 3) ? centered : middle) : right;
+      cell.alignment = primary ? (col === 0 || (tableName === 'DayScores' && col === 4) || (tableName === 'PreDriveChecklist' && col === 3) ? centered : middle) : aligned;
       cell.border = border;
     });
   });
@@ -156,19 +193,27 @@ function addDailyTable(book, info, name, tableName, headers, widths, rows, color
   return ws;
 }
 
-async function build(Excel, data) {
+async function build(Excel, data, language=lang()) {
   const book = new Excel.Workbook();
-  const info = reportTitle(data,data.date);
+  const text = value=>workbookText(value,language);
+  const title = await app.dayExportText(data.title,language,'name');
   book.creator = 'BAMCO';
-  book.title = info;
-  const items = groupByCategory(data.items);
+  book.title = reportTitle({...data,title},data.date,language);
+  // Group by original keys before rendering localized display values.
+  const items = await Promise.all(groupByCategory(data.items).map(async item=>{
+    const [name,note]=await Promise.all([
+      item.custom||item.id?.startsWith('CUSTOM-')?app.dayExportText(item.name,language):text(item.name),
+      app.dayExportText(item.note,language)
+    ]);
+    return {...item,name,note,cat:text(item.cat),sub:text(item.sub)};
+  }));
   const colors = new Map([...new Set(items.map(t => t.cat))].map((cat,i) => [cat,palette[i % palette.length]]));
   const rows = (tests,values) => tests.map((t,i) => [i+1,t.cat || '',t.sub || '',t.name || '',...values(t)]);
-  addDailyTable(book, info, 'امتیازها', 'DayScores', ['ردیف','شاخص','زیرشاخص','آزمون','نمره از ۱۰'], [8.88671875,32,38,80,16],
+  addDailyTable(book, language, 'امتیازها', 'DayScores', ['ردیف','شاخص','زیرشاخص','آزمون','نمره از ۱۰'], [8.88671875,32,38,80,16],
     rows(items,t => [Number(t.score)>=1 && Number(t.score)<=10 ? Number(t.score) : null]), colors, items.map(t=>t.custom));
   const evidence = items.filter(t => t.note || t.photo);
-  const attachments = addDailyTable(book, info, 'توضیحات و تصاویر', 'DayEvidence', ['ردیف','شاخص','زیرشاخص','آزمون','یادداشت ارزیاب','تصویر'],
-    [8.88671875,32,38,65,80,36], rows(evidence,t => [t.note || '', t.photo ? 'تصویر پیوست' : '']), colors, evidence.map(t=>t.custom));
+  const attachments = addDailyTable(book, language, 'توضیحات و تصاویر', 'DayEvidence', ['ردیف','شاخص','زیرشاخص','آزمون','یادداشت ارزیاب','تصویر'],
+    [8.88671875,32,38,65,80,36], rows(evidence,t => [t.note || '', t.photo ? text('تصویر پیوست') : '']), colors, evidence.map(t=>t.custom));
   evidence.forEach((test,i) => {
     if (!test.photo) return;
     const match = test.photo.match(/^data:image\/(png|jpe?g);base64,/i);
@@ -183,50 +228,64 @@ async function build(Excel, data) {
       editAs:'oneCell'
     });
   });
-  window.BAMCO_EXCEL_FONTS.apply(book,'fa');
+  window.BAMCO_EXCEL_FONTS.apply(book,language);
   return new Blob([await book.xlsx.writeBuffer()], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
-function addFormSheets(book, info, values, fillStatus = values.refueled) {
+async function addFormSheets(book, language, source, fillStatus = source.refueled) {
+  const text = value=>workbookText(value,language);
+  const values = {...source};
+  const comments = {...source.preDrive?.comments};
+  const fieldsToTranslate = ['driver','fuelStation','breakdownCause','correctiveAction','otherNotes'];
+  if(Object.hasOwn(source,'origin'))fieldsToTranslate.push('origin','destination');
+  await Promise.all([
+    ...fieldsToTranslate.map(async key=>{
+      const kind=['driver','fuelStation','origin','destination'].includes(key)?'name':'note';
+      values[key]=await app.dayExportText(source[key],language,kind);
+    }),
+    ...Object.keys(comments).map(async key=>{comments[key]=await app.dayExportText(comments[key],language)})
+  ]);
+  const passengers = await Promise.all(source.passengers.map(name=>app.dayExportText(name,language,'name')));
   const rows = [];
-  const fuelAnswer = fillStatus == null ? 'نامشخص' : fillStatus ? 'بله' : 'خیر';
+  const fuelAnswer = text(fillStatus == null ? 'نامشخص' : fillStatus ? 'بله' : 'خیر');
   const fields = [
-    ['زمان و پیمایش',[['تاریخ شمسی',reportDate(values.date)],['ساعت شروع پیمایش',values.startTime],['ساعت پایان پیمایش',values.endTime],['کیلومتر شروع پیمایش',values.startKm],['کیلومتر پایان پیمایش',values.endKm],['کیلومتر طی‌شده',values.distanceKm]]],
-    ...(Object.hasOwn(values,'origin')?[['مسیر پیمایش',[['مبدا',values.origin],['مقصد',values.destination],['نوع جاده',({urban:'شهری',rural:'برون‌شهری',hot:'گرمسیری',mountain:'کوهستانی',offroad:'خارج‌جاده / خاکی'})[values.roadType]||'']]]]:[]),
-    ['افراد حاضر در خودرو',[['نام و نام خانوادگی راننده',values.driver],['سرنشینان',values.passengers.join('، ')]]],
-    ['شرایط محیطی',[['دمای هوا (درجه سانتی‌گراد)',values.temperature],['نوع آب‌وهوا',values.weather]]],
-    ['سوخت‌گیری',[['سوخت‌گیری ثبت شده',fuelAnswer],['نوع بنزین',values.fuelType],['جایگاه سوخت',values.fuelStation],['لیتر بنزین زده‌شده',values.fuelLiters],['کیلومتر خودرو هنگام سوخت‌گیری',values.fuelOdometer]]],
-    ['خرابی خودرو',[['خرابی ثبت شده',values.breakdown?'بله':'خیر'],['علت خرابی',values.breakdownCause],['اقدام اصلاحی صورت‌گرفته',values.correctiveAction],['ساعت رخداد',values.breakdownTime]]],
+    ['زمان و پیمایش',[['تاریخ شمسی',text(reportDate(values.date))],['ساعت شروع پیمایش',text(values.startTime)],['ساعت پایان پیمایش',text(values.endTime)],['کیلومتر شروع پیمایش',values.startKm],['کیلومتر پایان پیمایش',values.endKm],['کیلومتر طی‌شده',values.distanceKm]]],
+    ...(Object.hasOwn(values,'origin')?[['مسیر پیمایش',[['مبدا',values.origin],['مقصد',values.destination],['نوع جاده',text(({urban:'شهری',rural:'برون‌شهری',hot:'گرمسیری',mountain:'کوهستانی',offroad:'خارج‌جاده / خاکی'})[values.roadType]||'')]]]]:[]),
+    ['افراد حاضر در خودرو',[['نام و نام خانوادگی راننده',values.driver],['سرنشینان',passengers.join({fa:'، ',en:', ',zh:'、'}[language])]]],
+    ['شرایط محیطی',[['دمای هوا (درجه سانتی‌گراد)',values.temperature],['نوع آب‌وهوا',text(values.weather)]]],
+    ['سوخت‌گیری',[['سوخت‌گیری ثبت شده',fuelAnswer],['نوع بنزین',text(values.fuelType)],['جایگاه سوخت',values.fuelStation],['لیتر بنزین زده‌شده',values.fuelLiters],['کیلومتر خودرو هنگام سوخت‌گیری',values.fuelOdometer]]],
+    ['خرابی خودرو',[['خرابی ثبت شده',text(values.breakdown?'بله':'خیر')],['علت خرابی',values.breakdownCause],['اقدام اصلاحی صورت‌گرفته',values.correctiveAction],['ساعت رخداد',text(values.breakdownTime)]]],
     ['توضیحات',[['سایر توضیحات',values.otherNotes]]]
   ];
   for (const [category,entries] of fields) for (const [field,value] of entries) {
-    rows.push([rows.length+1,category,field,value ?? '']);
+    rows.push([rows.length+1,text(category),text(field),value ?? '']);
   }
   const checklist = [];
   for (const group of values.preDrive?window.BAMCO_PRE_DRIVE:[]) {
     group.items.forEach((item,i) => {
       const checked = values.preDrive.reviewed[item.key] === true;
-      checklist.push([checklist.length+1,group.title,item.title,checked ? '✓ بررسی شده' : '× بررسی نشده',!i ? values.preDrive.comments[group.id] || '' : '']);
+      checklist.push([checklist.length+1,text(group.title),text(item.title),text(checked ? '✓ بررسی شده' : '× بررسی نشده'),!i ? comments[group.id] || '' : '']);
     });
   }
-  addDailyTable(book, info, 'فرم روزانه', 'DailyForm', ['ردیف','بخش','عنوان','مقدار'], [8.88671875,32,48,70], rows);
-  if(values.preDrive)addDailyTable(book, info, 'چک‌لیست پیش از پیمایش', 'PreDriveChecklist', ['ردیف','دسته','مورد بازرسی','وضعیت بررسی','توضیحات دسته'], [8.88671875,44,80,22,54], checklist);
+  addDailyTable(book, language, 'فرم روزانه', 'DailyForm', ['ردیف','بخش','عنوان','مقدار'], [8.88671875,32,48,70], rows);
+  if(values.preDrive)addDailyTable(book, language, 'چک‌لیست پیش از پیمایش', 'PreDriveChecklist', ['ردیف','دسته','مورد بازرسی','وضعیت بررسی','توضیحات دسته'], [8.88671875,44,80,22,54], checklist);
 }
 
 async function downloadForm() {
+  const language = lang();
   const data = app.currentDayForm?.();
   if (!data || this.disabled) return;
   this.disabled = true;
   try {
     const Excel = await excelLibrary();
     const book = new Excel.Workbook();
-    const info = reportTitle(data,data.values.date);
+    const title = await app.dayExportText(data.title,language,'name');
     book.creator = 'BAMCO';
-    book.title = info;
-    addFormSheets(book,info,data.values,data.fillStatus);
-    window.BAMCO_EXCEL_FONTS.apply(book,'fa');
+    book.title = reportTitle({...data,title},data.values.date,language);
+    await addFormSheets(book,language,data.values,data.fillStatus);
+    window.BAMCO_EXCEL_FONTS.apply(book,language);
     const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     const blob = new Blob([await book.xlsx.writeBuffer()], {type:mime});
-    app.exportFile(blob, exportName(data,'daily-form'), mime);
+    app.exportFile(blob, exportName({...data,title},'daily-form',language), mime);
   } catch(error) {
     console.error('Daily form Excel failed', error?.message);
     window.alert(tr('exportFailed'));
@@ -235,7 +294,24 @@ async function downloadForm() {
   }
 }
 
-async function download(){if(exporting)return;const data=collect();if(!data)return;exporting=true;sync();try{await app.waitForImages?.();const latest=collect();if(latest?.context.key!==data.context.key)throw Error('Page changed');const Excel=await excelLibrary(),blob=await build(Excel,latest);app.exportFile(blob,exportName(latest),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}catch(error){console.error('Day Excel failed',error?.message);window.alert(tr('exportFailed'))}finally{exporting=false;sync()}}
+async function download(){
+  if(exporting)return;
+  const data=collect(),language=lang();
+  if(!data)return;
+  exporting=true;sync();
+  try{
+    await app.waitForImages?.();
+    const latest=collect();
+    if(latest?.context.key!==data.context.key)throw Error('Page changed');
+    const Excel=await excelLibrary();
+    const blob=await build(Excel,latest,language);
+    const filename=exportName(latest,'scores',language);
+    app.exportFile(blob,filename,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  }catch(error){
+    console.error('Day Excel failed',error?.message);
+    window.alert(tr('exportFailed'));
+  }finally{exporting=false;sync()}
+}
 $('dayFormExcel').addEventListener('click',downloadForm);
 document.addEventListener('bamco:render',sync);new MutationObserver(sync).observe($('questionsPanel'),{childList:true});new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});window.BAMCO_DAY_SCORES={collect,build,save};sync();
 })();

@@ -114,6 +114,28 @@ const Excel = require('exceljs');
  assert.equal(comprehensive.getCell('H4').value,'—');
  assert.equal(build(w.ExcelJS,[groups[3]],context).worksheets.length,0);
  for(const language of ['en','zh']){
+  const zh=language==='zh',calls=[];
+  w.BAMCO_I18N={language:'fa',text:(value,locale)=>{
+   assert.equal(locale,language);
+   return ({'یزد':zh?'亚兹德':'Yazd','بم':zh?'巴姆':'Bam','کرمان':zh?'克尔曼':'Kerman'})[value]||value;
+  }};
+  w.BAMCO_COMMENTS={
+   reviewed:(value,locale)=>value==='تهران'?(zh?'德黑兰':'Tehran'):null,
+   translate:async(value,locale)=>{assert.equal(locale,language);calls.push(value);return zh?'库姆':'Qom'}
+  };
+  const output=await reload(await w.BAMCO_PROGRESS_EXPORT.buildLocalized(w.ExcelJS,groups,context,{language}));
+  assert.deepEqual(calls,['قم']);
+  const [drive,durability,comprehensive]=output.worksheets;
+  assert.equal(drive.getCell('B2').text,zh?'德黑兰\n库姆':'Tehran\nQom');
+  assert.equal(drive.getCell('B3').text,zh?'亚兹德':'Yazd');
+  assert.equal(durability.getCell('B2').text,zh?'巴姆':'Bam');
+  assert.equal(comprehensive.getCell('B2').text,zh?'德黑兰 — 库姆':'Tehran — Qom');
+  for(const sheet of output.worksheets)sheet.eachRow(row=>row.eachCell(cell=>assert.doesNotMatch(cell.text,/\p{Script=Arabic}/u)));
+  assert.deepEqual(context,source);
+  delete w.BAMCO_I18N;
+  delete w.BAMCO_COMMENTS;
+ }
+ for(const language of ['en','zh']){
   const localized=await reload(build(w.ExcelJS,[groups[0]],context,{language}));
   assertTableOnly(localized.worksheets[0],4,language);
   assert.equal(localized.worksheets[0].getCell('H7').result,9);

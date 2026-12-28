@@ -1020,7 +1020,7 @@ if(removed){
  const previous=validScore(rec.score)?'<span>نمره پیش از حذف</span> <b>'+numberFormats.fa.format(num(rec.score))+'</b>':'<span>بدون پاسخ</span>';
  const picture=typeof rec.photo==='string'&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(rec.photo);
  return html+'<div class="removed-answer"><div>'+previous+'</div>'+
-  (rec.note?'<p class="report-user-text" dir="auto">'+esc(fa(rec.note))+'</p>':'')+
+  (rec.note?'<p class="report-user-text" data-local-comment dir="auto">'+esc(fa(rec.note))+'</p>':'')+
   (picture?'<img loading="lazy" src="'+esc(rec.photo)+'" alt="تصویر آزمون">':'')+'</div></article>';
 }
 html+='<div class="scores" role="group" aria-label="نمره آزمون از ۱ تا ۱۰">';

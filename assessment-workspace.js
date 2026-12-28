@@ -785,6 +785,8 @@ async function openAssessment(id) {
     let requested;
     do {requested=language;await loadDictionary(requested)} while(requested!==language);
     current={...data,snapshot:structuredClone(data.snapshot)};
+    window.BAMCO_COMMENTS?.installCase?.(current.id,data.reviewedTexts);
+    delete current.reviewedTexts;
     syncState='';
     $('assessmentName').textContent=data.title;
     $('assessmentName').classList.toggle('assessment-name-latin',!/[\u0600-\u06ff]/.test(data.title));

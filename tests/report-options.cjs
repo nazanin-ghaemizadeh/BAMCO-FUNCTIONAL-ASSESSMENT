@@ -300,6 +300,20 @@ const until = async check=>{
     {svg:'<svg xmlns="http://www.w3.org/2000/svg" aria-label="نمودار"><text>خودرو</text></svg>'},
     {section:'technical',rows:[['آزمایش دوباره\n'+link]]}
   ]};
+  const comments=w.BAMCO_COMMENTS,requestsBefore=translations.length;
+  comments.installCase(id,[['صدای موتور در دنده ۲','Engine noise in second gear','二挡发动机噪声']]);
+  comments.installOpinions(id,[['نظر نمونه','Sample opinion','示例意见']]);
+  const localized={lang:'zh',blocks:[{kind:'opinions',items:[{body:'نظر نمونه'}]},
+    {rows:[['صدای موتور در دنده 2']]}]};
+  await comments.translateReport(localized);
+  assert.equal(localized.blocks[0].items[0].body,'示例意见');
+  assert.equal(localized.blocks[1].rows[0][0],'二挡发动机噪声');
+  assert.equal(comments.reviewed('صدای موتور در دنده ۳','en'),null);
+  assert.equal(translations.length,requestsBefore);
+  comments.installCase('different-case',[]);
+  assert.equal(comments.reviewed('نظر نمونه','zh'),null);
+  comments.installCase(id,[]);
+  assert.equal(comments.reviewed('صدای موتور در دنده ۲','en'),null);
   await w.BAMCO_COMMENTS.translateReport(mixed);
   assert(!/[\p{Script=Arabic}\p{Script=Han}]/u.test(JSON.stringify(mixed)));
   assert.equal(mixed.pictures[0][1],photo);

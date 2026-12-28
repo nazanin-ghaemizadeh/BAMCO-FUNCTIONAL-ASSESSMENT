@@ -90,6 +90,38 @@ const imageRange=evidence.getImages()[0].range;
 assert.equal(imageRange.br.nativeColOff-imageRange.tl.nativeColOff,200*9525);
 assert.equal(imageRange.br.nativeRowOff-imageRange.tl.nativeRowOff,135*9525);
 assert.equal(evidence.lastRow.height,112.05);
+// The language argument is a snapshot for the download. It must not change the
+// live UI, score values or user-authored text.
+const input={...data,items:[{...first,score:8,note:'یادداشت بررسی شده'},
+  {...data.items.at(-1),name:'آزمون کاربر',note:'توضیح جدید'}]};
+const saved=structuredClone(input);
+for(const language of ['en','zh']){
+  const zh=language==='zh',calls=[];
+  w.BAMCO_COMMENTS={
+    reviewed:(s,l)=>{assert.equal(l,language);return s==='یادداشت بررسی شده'?(zh?'已审核的备注':'Reviewed note'):null},
+    translate:async(s,l)=>{assert.equal(l,language);calls.push(s);return s==='آزمون کاربر'?(zh?'自定义测试':'Custom test'):(zh?'新备注':'New note')}
+  };
+  const localized=await feature.build(Excel,input,language);
+  const payload=await new Promise(resolve=>{const r=new w.FileReader();r.onload=()=>resolve(Buffer.from(r.result));r.readAsArrayBuffer(localized)});
+  const output=new Excel.Workbook();await output.xlsx.load(payload);
+  const [scores,notes]=output.worksheets;
+  assert.deepEqual(calls.sort(),['آزمون کاربر','توضیح جدید'].sort());
+  assert.equal(scores.name,zh?'评分':'Scores');
+  assert(scores.getCell('A1').text.includes(zh?'第1天':'Day 1'));
+  assert(scores.getCell('A1').text.includes('1405/08/23'));
+  assert.equal(scores.getCell('D3').text,w.BAMCO_I18N.text(first.name,language));
+  assert.equal(scores.getCell('D4').text,zh?'自定义测试':'Custom test');
+  assert.equal(scores.getCell('E3').value,8);assert.equal(scores.getCell('E4').value,7);
+  assert.equal(notes.getCell('E3').text,zh?'已审核的备注':'Reviewed note');
+  assert.equal(notes.getCell('E4').text,zh?'新备注':'New note');
+  assert.equal(notes.getImages().length,1);
+  for(const sheet of output.worksheets){
+    assert(!sheet.views[0].rightToLeft);
+    sheet.eachRow(row=>row.eachCell(cell=>assert(!/\p{Script=Arabic}/u.test(cell.text),cell.text)));
+  }
+  assert.deepEqual(structuredClone(input),saved);
+}
+delete w.BAMCO_COMMENTS;
 w.ExcelJS=Excel;w.BAMCO_CASES={current:()=>({id:'test',title:'Nazi'})};
 async function filename(){
   const exported=new Promise(resolve=>{api.exportFile=(_,name)=>resolve(name)});
@@ -137,5 +169,25 @@ for(const mode of ['supplementary','comprehensive']){
   }
   api.openDashboard(mode);assert(road.hidden);
 }
+// A completed day joins names, fuel information and comments for display.
+// Resolve each original field before composing the localized summary.
+const records=Object.fromEntries(data.items.filter(t=>!t.custom).map(t=>['drive:1:'+t.id,{score:8}]));
+const daily={driver:'راننده نمونه',fuelType:'معمولی',fuelStation:'جایگاه نمونه',refueled:true,
+  fuelLiters:12.5,fuelOdometer:107,passengers:[],startTime:'۰۸:۳۰',endTime:'۱۲:۰۰'};
+api.open({setupComplete:true,records,missions:{'drive:1':daily}},()=>{},true);
+click('[data-open="drive"]');click('[data-day="1"]');click('[data-daysection="scores"]');
+const people={'راننده نمونه':['Test driver','测试驾驶员'],'جایگاه نمونه':['Test station','测试加油站']};
+w.BAMCO_COMMENTS={reviewed:(value,language)=>people[value]?.[language==='en'?0:1],translate:async value=>value};
+for(const language of ['en','zh']){
+  w.BAMCO_I18N.setLanguage(language);
+  await new Promise(resolve=>setTimeout(resolve,0));
+  const summary=d.querySelector('.bamco-day-final').textContent;
+  assert(!/\p{Script=Arabic}/u.test(summary),summary);
+  assert(summary.includes(language==='en'?'No passengers':'无乘客'));
+  for(const pair of Object.values(people))assert(summary.includes(pair[language==='en'?0:1]));
+}
+delete w.BAMCO_COMMENTS;
+w.BAMCO_I18N.setLanguage('fa');
+assert(d.querySelector('.bamco-day-final').textContent.includes('جمع‌بندی روز ۱'));
 assert.deepEqual(errors,[]);w.close();console.log('PASS daily scores: immediate notes, save success/failure/reopen, full-day export with filters, custom tests, images, tables, colors and readonly.');
 })().catch(e=>{console.error(e);process.exit(1)});

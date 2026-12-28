@@ -1,7 +1,19 @@
 (() => {
 'use strict';
 const portal=window.BAMCO_PORTAL;
-const rpc=async(operation,args={})=>{const {data,error}=await portal.rpc('bamco_banks',{operation,args});if(error)throw error;return data};
+// Keep reviewed bank text separate from the editable record and API payload.
+const reviewed=new Map();
+const source=value=>(window.BAMCO_PLAIN_HEH?.(value)??String(value??'')).trim();
+const translation=(value,language)=>language==='fa'?null:reviewed.get(source(value))?.[language]??null;
+const local=(value,language)=>language==='fa'?value:translation(value,language)??window.BAMCO_I18N?.text?.(value,language)??value;
+document.addEventListener('bamco:session-expired',()=>reviewed.clear());
+const rpc=async(operation,args={})=>{
+ const {data,error}=await portal.rpc('bamco_banks',{operation,args});if(error)throw error;
+ for(const row of Array.isArray(data)?data:[data]){
+  for(const [text,en,zh] of row?.reviewedTexts||[])reviewed.set(source(text),{en,zh});
+ }
+ return data;
+};
 const routes={urban:['شهری','Urban','城市'],rural:['برون‌شهری','Interurban','城际'],hot:['گرمسیری','Hot climate','高温'],mountain:['کوهستانی','Mountain','山区'],offroad:['خارج‌جاده / خاکی','Off-road','越野']};
 const purposes={improvement:['تحلیل بهبود','Improvement analysis','改进分析'],expert_opinion:['تحلیل نظر خبره','Expert opinion analysis','专家意见分析']};
 const purposeOf=row=>row.definition.purpose||'improvement';
@@ -66,9 +78,9 @@ function routeCard(row,{language='fa',popup=false}={}){
  meta.append(el('span',routes[routeKind][li],'bank-type'));
  if(d.km)meta.append(el('span',number(d.km)+' '+(li===0?'کیلومتر':li===1?'km':'公里'),'bank-distance'));
  identity.append(mark,meta);top.append(identity,el('span',t(d.active?'active':'inactive'),'bank-badge'+(d.active?' active':'')));
- card.append(top,el('h2',d.name||d.title));
- const journey=el('div','','bank-journey');for(const k of ['origin','destination']){const part=el('div');part.append(el('small',t(k)),el('strong',d[k]));journey.append(part)}card.append(journey);
- if(d.notes&&!popup){const notes=el('p',d.notes,'bank-notes');notes.dataset.translateExact='';card.append(notes);}
+ card.append(top,el('h2',local(d.name||d.title,language)));
+ const journey=el('div','','bank-journey');for(const k of ['origin','destination']){const part=el('div');part.append(el('small',t(k)),el('strong',local(d[k],language)));journey.append(part)}card.append(journey);
+ if(d.notes&&!popup){const notes=el('p',translation(d.notes,language)??d.notes,'bank-notes');notes.dataset.translateExact='';card.append(notes);}
  return card;
 }
 function mount(host,{kind,language='fa',home}){
@@ -119,7 +131,7 @@ function mount(host,{kind,language='fa',home}){
  async function reload(note=''){message.textContent=t('loading');try{const data=await rpc('list',{kind});if(!Array.isArray(data))throw Error('invalid');records=data;message.textContent=note;draw()}catch{message.textContent=t('error');results.replaceChildren(button('retry',()=>reload()))}}
  async function toggle(row){if(busy)return;busy=true;try{const saved=await rpc('toggle',{kind,id:row.id,revision:row.revision,active:!row.definition.active});if(saved?.conflict)throw Error('conflict');await reload(t('saved'))}catch(e){message.textContent=t(e.message==='conflict'?'conflict':'error')}finally{busy=false}}
  const searchText=window.BAMCO_I18N?.searchable || (values=>values.join(' '));
- function filtered({mapTypes=true}={}){return records.filter(r=>{const d=r.definition;return (!query||searchText([d.name,d.title,d.origin,d.destination,d.notes,d.content,...(kind==='prompts'?purposes[purposeOf(r)]||[]:[])]).toLocaleLowerCase().includes(query))&&(!type||type===(kind==='prompts'?purposeOf(r):d.routeId))&&(!status||(status==='active')===d.active)&&(kind!=='routes'||!mapOpen||!mapTypes||mapKinds.has(d.routeId))}).sort((a,b)=>Number(b.definition.active)-Number(a.definition.active)||(a.definition.importOrder??Infinity)-(b.definition.importOrder??Infinity)||String(b.updated_at||'').localeCompare(String(a.updated_at||'')))}
+ function filtered({mapTypes=true}={}){return records.filter(r=>{const d=r.definition;return (!query||searchText([d.name,d.title,d.origin,d.destination,d.notes,d.content,translation(d.notes,language),translation(d.title,language),translation(d.content,language),...(kind==='prompts'?purposes[purposeOf(r)]||[]:[])]).toLocaleLowerCase().includes(query))&&(!type||type===(kind==='prompts'?purposeOf(r):d.routeId))&&(!status||(status==='active')===d.active)&&(kind!=='routes'||!mapOpen||!mapTypes||mapKinds.has(d.routeId))}).sort((a,b)=>Number(b.definition.active)-Number(a.definition.active)||(a.definition.importOrder??Infinity)-(b.definition.importOrder??Infinity)||String(b.updated_at||'').localeCompare(String(a.updated_at||'')))}
  function chosen(){return filtered()}
  async function exportRoutes(){
   const rows=chosen(),selected=false;if(exportBusy||!rows.length)return;exportBusy=true;excelButton.disabled=true;message.textContent=t('exporting');
@@ -152,8 +164,8 @@ function mount(host,{kind,language='fa',home}){
    else{
     const purpose=purposeOf(row);card=el('article','','bank-card pb-card'+(d.active?'':' is-inactive'));card.dataset.purpose=purpose;
     const top=el('div','','bank-card-top');top.append(promptArt(purpose),el('span',t(d.active?'active':'inactive'),'bank-badge'+(d.active?' active':'')));
-    const identity=el('div','','pb-card-identity');identity.append(el('span',(purposes[purpose]||purposes.improvement)[li],'bank-type bank-prompt-purpose'),el('h2',d.title),el('p',(purposeDescriptions[purpose]||purposeDescriptions.improvement)[li],'pb-card-description'));
-    const preview=el('div','','pb-preview');let excerpt=String(d.content||'').replace(/\s+/g,' ').trim();if(excerpt.length>210)excerpt=excerpt.slice(0,210)+'…';
+    const identity=el('div','','pb-card-identity');identity.append(el('span',(purposes[purpose]||purposes.improvement)[li],'bank-type bank-prompt-purpose'),el('h2',translation(d.title,language)??d.title),el('p',(purposeDescriptions[purpose]||purposeDescriptions.improvement)[li],'pb-card-description'));
+    const preview=el('div','','pb-preview');let excerpt=String(translation(d.content,language)??d.content??'').replace(/\s+/g,' ').trim();if(excerpt.length>210)excerpt=excerpt.slice(0,210)+'…';
     preview.append(el('span',t('promptPreview'),'pb-preview-label'),el('p',excerpt));card.append(top,identity,preview);
    }
    if(popup)return card;
@@ -164,9 +176,9 @@ function mount(host,{kind,language='fa',home}){
    }else if(kind==='prompts')footer.append(button('read',()=>readPrompt(row)));if(kind==='routes'&&editable()){const remove=button('remove',()=>removeRoute(row));remove.classList.add('bank-delete');footer.append(remove)}card.append(footer);return card;
  }
  function readPrompt(row){
-  const dialog=el('dialog','','portal-dialog bank-dialog pb-dialog pb-reader'),head=el('div','','portal-dialog-head'),heading=el('div','','portal-heading'),title=el('h2',row.definition.title),close=button('close',()=>dialog.close()),body=el('div','','portal-dialog-body');
+  const dialog=el('dialog','','portal-dialog bank-dialog pb-dialog pb-reader'),head=el('div','','portal-dialog-head'),heading=el('div','','portal-heading'),title=el('h2',translation(row.definition.title,language)??row.definition.title),close=button('close',()=>dialog.close()),body=el('div','','portal-dialog-body');
   dialog.dataset.purpose=purposeOf(row);title.id='bank-reader-title';dialog.setAttribute('aria-labelledby',title.id);heading.append(promptArt(purposeOf(row)),title);close.className='portal-dialog-close';close.textContent='×';close.setAttribute('aria-label',t('close'));head.append(heading,close);
-  body.append(el('div',row.definition.content,'pb-reader-text'));dialog.append(head,body);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();close.focus();
+  body.append(el('div',translation(row.definition.content,language)??row.definition.content,'pb-reader-text'));dialog.append(head,body);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();close.focus();
  }
  function showRoute(row){
   const dialog=el('dialog','','portal-dialog bank-dialog'),head=el('div','','portal-dialog-head'),heading=el('h2',row.definition.name,'portal-heading'),body=el('div','','portal-dialog-body'),close=button('close',()=>dialog.close());heading.id='bank-map-title';dialog.setAttribute('aria-labelledby',heading.id);close.className='portal-dialog-close';close.textContent='×';close.setAttribute('aria-label',t('close'));head.append(heading,close);dialog.append(head,body);document.body.append(dialog);dialog.showModal();let dispose;
@@ -265,5 +277,5 @@ function mount(host,{kind,language='fa',home}){
  }
  reload();
 }
-window.BAMCO_BANKS={mount,loadRoutes,activePrompt,promptText,loadTools,routeCard};
+window.BAMCO_BANKS={translation,mount,loadRoutes,activePrompt,promptText,loadTools,routeCard};
 })();

@@ -19,6 +19,23 @@ const formatMileage=value=>window.BAMCO_I18N?.formatDigits(value,undefined,'mile
 const formatLiters=value=>window.BAMCO_I18N?.formatDigits(value,undefined,'decimal')??formatMileage(value).replace(/[٬,]/g,'٫');
 const persianTime=value=>toFaDigits(String(value??'').trim().replace(/[٫.]/g,':'));
 const dailyText=(fa,en,zh)=>({fa,en,zh}[window.BAMCO_I18N?.language||'fa']);
+// Exports are built from the saved source, not a possibly still-translating
+// preview. Resolve complete free-text fields before falling back to the same
+// translation service used by the form. Never rewrite a person's name in Latin.
+app.dayExportText = async (value,language,kind='note') => {
+  if(language==='fa'||typeof value!=='string'||!value.trim())return value;
+  const service=window.BAMCO_COMMENTS;
+  const reviewed=service?.reviewed?.(value,language);
+  if(reviewed!=null)return reviewed;
+  if(kind==='name'&&!/[\p{Script=Arabic}\p{Script=Han}]/u.test(value))return value;
+  const local=window.BAMCO_I18N?.text(value,language)??value;
+  const unresolved=language==='zh'?/\p{Script=Arabic}/u:/[\p{Script=Arabic}\p{Script=Han}]/u;
+  const exact=Object.hasOwn(window.BAMCO_TRANSLATIONS?.[language]||{},value.trim()) ||
+    window.BAMCO_QUESTION_BANK?.translation?.(value.trim(),language);
+  if((exact||kind==='route')&&!unresolved.test(local))return local;
+  if(!service?.translate)return local;
+  return service.translate(value,language);
+};
 const jalaliFormat=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
 const jalaliStarts=new Map();
 function jalaliParts(date){
@@ -599,20 +616,6 @@ function taxonomy(){
 
 function customTests(meta){return Array.isArray(meta.customTests)?meta.customTests:[]}
 
-function summaryItems(meta){
-  const items=[
-    ['تاریخ',meta.date],['ساعت پیمایش',(meta.startTime||'—')+' تا '+(meta.endTime||'—')],
-    ['کیلومتر شروع',meta.startKm],['کیلومتر پایان',meta.endKm],['مسافت طی‌شده',meta.distanceKm!==''?number(meta.distanceKm)+' کیلومتر':''],
-    ['راننده',meta.driver],['سرنشینان',meta.passengers.length?meta.passengers.join('، '):'بدون سرنشین'],
-    ['دمای هوا',meta.temperature!==''?number(meta.temperature)+' درجه سانتی‌گراد':''],['نوع آب‌وهوا',meta.weather]
-  ];
-  const binary=binaryFuel(context()?.tab);
-  if(binary||meta.refueled)items.push(['سوخت‌گیری',[binary?fuelAnswer(meta.refueled):'',meta.fuelType,meta.fuelStation,meta.fuelLiters!==''?number(meta.fuelLiters)+' لیتر':'',meta.fuelOdometer!==''?'در کیلومتر '+number(meta.fuelOdometer):''].filter(Boolean).join(' · ')]);
-  if(meta.breakdown)items.push(['خرابی',[meta.breakdownCause,meta.correctiveAction,meta.breakdownTime?'ساعت '+meta.breakdownTime:''].filter(Boolean).join(' · ')]);
-  if(meta.otherNotes)items.push(['سایر توضیحات',meta.otherNotes]);
-  return items.filter(item=>item[1]!==''&&item[1]!==undefined&&item[1]!==null);
-}
-
 const visibleCustom=(meta,key)=>customTests(meta).filter(test=>!app.excluded(key,test.id));
 function customCard(test,print=false){
   const colors=scoreColors;
@@ -691,7 +694,57 @@ function renderRoad(c, scheduled) {
 }
 
 function summaryMarkup(meta){
-  return summaryItems(meta).map(([label,value])=>'<div class="bamco-summary-item"><span>'+esc(label)+'</span><strong'+(['خرابی','سایر توضیحات'].includes(label)?' class="report-user-text" data-local-comment':'')+(['تاریخ','ساعت پیمایش','کیلومتر شروع','کیلومتر پایان','مسافت طی‌شده','دمای هوا','نوع آب‌وهوا'].includes(label)?' data-i18n-static="true"':'')+'>'+esc(displayDigits(value))+'</strong></div>').join('');
+  const language=window.BAMCO_I18N?.language||'fa';
+  const display=value=>esc(displayDigits(value));
+  const local=value=>language==='fa'?display(value):esc(window.BAMCO_I18N?.text(value,language)??value);
+  // Keep the original field boundaries so reviewed names, stations and notes
+  // match even when a summary line also contains units or multiple passengers.
+  function entered(value,name=false){
+    if(!value)return '';
+    const checked=window.BAMCO_COMMENTS?.reviewed?.(value,language);
+    if(checked!=null)return esc(checked);
+    if(language==='fa'||(name&&!/[\p{Script=Arabic}\p{Script=Han}]/u.test(value)))return display(value);
+    return '<bdi data-local-comment class="report-user-text">'+display(value)+'</bdi>';
+  }
+  const timeRange=[meta.startTime||'—',meta.endTime||'—'].map(local).join(dailyText(' تا ',' to ',' 至 '));
+  const passengers=meta.passengers.length?meta.passengers.map(name=>entered(name,true)).join(dailyText('، ',', ','、')):
+    dailyText('بدون سرنشین','No passengers','无乘客');
+  const items=[
+    [local('تاریخ'),local(meta.date)],[dailyText('ساعت پیمایش','Trip times','行驶时段'),timeRange],
+    [local('کیلومتر شروع'),display(language==='fa'?meta.startKm:latinNumber(meta.startKm))],
+    [local('کیلومتر پایان'),display(language==='fa'?meta.endKm:latinNumber(meta.endKm))],
+    [local('مسافت طی‌شده'),meta.distanceKm!==''?number(meta.distanceKm)+dailyText(' کیلومتر',' km',' 公里'):''],
+    [local('راننده'),entered(meta.driver,true)],[local('سرنشینان'),passengers],
+    [local('دمای هوا'),meta.temperature!==''?number(meta.temperature)+dailyText(' درجه سانتی‌گراد',' °C',' °C'):''],
+    [local('نوع آب‌وهوا'),local(meta.weather)]
+  ];
+  const binary=binaryFuel(context()?.tab);
+  if(binary||meta.refueled){
+    const fuel=[
+      binary?fuelAnswer(meta.refueled):'',local(meta.fuelType),entered(meta.fuelStation,true),
+      meta.fuelLiters!==''?number(meta.fuelLiters)+dailyText(' لیتر',' L',' 升'):'',
+      meta.fuelOdometer!==''?dailyText('در کیلومتر ','Odometer (km) ','里程表读数（公里） ')+number(meta.fuelOdometer):''
+    ];
+    items.push([local('سوخت‌گیری'),fuel.filter(Boolean).join(' · ')]);
+  }
+  if(meta.breakdown)items.push([dailyText('خرابی','Breakdown','车辆故障'),[entered(meta.breakdownCause),entered(meta.correctiveAction),
+    meta.breakdownTime?dailyText('ساعت ','Time ','时间 ')+local(meta.breakdownTime):''].filter(Boolean).join(' · ')]);
+  if(meta.otherNotes)items.push([local('سایر توضیحات'),entered(meta.otherNotes)]);
+  return items.filter(([,value])=>value!=='').map(([label,value])=>
+    '<div class="bamco-summary-item" data-no-translate><span>'+label+'</span><strong data-i18n-static="true">'+value+'</strong></div>').join('');
+}
+
+function dayHeadings(day,progress){
+  const n=number(day),section=document.querySelector('.bamco-final-heading');
+  if(section&&progress?.complete){
+    const count=number(progress.total);
+    section.querySelector('h2').textContent=dailyText('جمع‌بندی روز '+n,'Day '+n+' summary','第'+n+'天总结');
+    section.querySelector('p').textContent=dailyText('تمام '+count+' آزمون برنامه این روز پاسخ داده شده‌اند.',
+      'All '+count+' scheduled tests for this day have been answered.','当日计划的'+count+'项测试均已作答。');
+    section.querySelector('.chip').textContent=dailyText('تکمیل آزمون‌ها','Tests complete','测试已完成');
+  }
+  const extra=document.querySelector('.bamco-extra-intro h2');
+  if(extra)extra.textContent=dailyText('آزمون تکمیلی روز '+n,'Additional test for day '+n,'第'+n+'天补充测试');
 }
 
 function renderFinal(c){
@@ -708,16 +761,17 @@ function renderFinal(c){
   if(progress?.complete){
     const finalPanel=document.createElement('section');
     finalPanel.className='surface panel bamco-day-final';
-    finalPanel.innerHTML='<div class="bamco-final-heading"><div><span class="bamco-final-check">✓</span><div><h2>جمع‌بندی روز '+number(c.day)+'</h2><p>تمام '+number(progress.total)+' آزمون برنامه این روز پاسخ داده شده‌اند.</p></div></div><span class="chip">تکمیل آزمون‌ها</span></div><div class="bamco-summary-grid">'+summaryMarkup(meta)+'</div>';
+    finalPanel.innerHTML='<div class="bamco-final-heading" data-no-translate><div><span class="bamco-final-check">✓</span><div><h2></h2><p></p></div></div><span class="chip"></span></div><div class="bamco-summary-grid">'+summaryMarkup(meta)+'</div>';
     questions.insertAdjacentElement('afterend',finalPanel);
     anchor=finalPanel;
   }
   const panel=document.createElement('section');
   panel.className='surface panel bamco-day-extra';
-  panel.innerHTML='<div class="bamco-extra-intro"><div><h2>آزمون تکمیلی روز '+number(c.day)+'</h2><p>این بخش مستقل است؛ حتی اگر همه آزمون‌های برنامه پاسخ داده نشده باشند، می‌توانید آزمون جدید اضافه کنید.</p></div><span class="chip">افزودن آزمون جدید</span></div>'+
+  panel.innerHTML='<div class="bamco-extra-intro"><div><h2 data-no-translate></h2><p>این بخش مستقل است؛ حتی اگر همه آزمون‌های برنامه پاسخ داده نشده باشند، می‌توانید آزمون جدید اضافه کنید.</p></div><span class="chip">افزودن آزمون جدید</span></div>'+
     '<form id="bamco-custom-builder" class="bamco-custom-builder"><label>موضوع مربوط به چه شاخصی است؟<select name="category" required><option value="">انتخاب شاخص</option>'+categories.map(cat=>'<option value="'+esc(cat)+'">'+esc(cat)+'</option>').join('')+'</select></label><label>زیرشاخص<select name="subcategory" required disabled><option value="">ابتدا شاخص را انتخاب کنید</option></select></label><label class="bamco-span-2">عنوان آزمون<input name="name" required placeholder="عنوان آزمون تکمیلی را وارد کنید"></label><label class="bamco-span-2">شرایط آزمون<textarea name="profile" required rows="3" placeholder="شرایط و روش اجرای آزمون را بنویسید"></textarea></label><div class="bamco-builder-action"><button type="submit" class="primary">+ افزودن آزمون تکمیلی</button></div></form>'+
     '<div class="bamco-custom-list">'+(tests.length?tests.map(test=>customCard(test)).join(''):'<div class="empty bamco-no-custom">آزمون تکمیلی دیگری برای این روز ثبت نشده است.</div>')+'</div>';
   anchor.insertAdjacentElement('afterend',panel);
+  dayHeadings(c.day,progress);
   const builder=$('bamco-custom-builder');
   builder?.elements.category.addEventListener('change',()=>fillSubcategories(builder,map));
   builder?.addEventListener('submit',event=>{event.preventDefault();addCustom(c,builder)});
@@ -785,7 +839,10 @@ document.addEventListener('bamco:language',()=>{
     if(badge)showFuelAnswer(form,badge.dataset.fuelAnswer==='yes');
   }
   const grid=document.querySelector('.bamco-day-final .bamco-summary-grid'),c=context();
-  if(grid&&c?.section==='scores')grid.innerHTML=summaryMarkup(normalize(app.dailyFormValues(app.mission(c.key))));
+  if(c?.section==='scores'){
+    if(grid)grid.innerHTML=summaryMarkup(normalize(app.dailyFormValues(app.mission(c.key))));
+    dayHeadings(c.day,app.dayProgress?.());
+  }
 });
 new MutationObserver(() => {
   renderRoad(roadContext());

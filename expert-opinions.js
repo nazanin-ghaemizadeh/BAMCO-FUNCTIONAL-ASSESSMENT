@@ -57,6 +57,9 @@
        typeof entry.author!=='string' || !Number.isFinite(Date.parse(entry.created_at)))) throw Error('Invalid opinion list');
     if (['add','update'].includes(operation) && !data.some(entry=>entry.id===args.request_id && entry.body===args.body)) throw Error('Unconfirmed opinion');
     if (operation==='delete' && data.some(entry=>entry.id===args.request_id)) throw Error('Unconfirmed deletion');
+    if(current()?.id===args.id&&data.every(row=>'reviewedTexts' in row)){
+      window.BAMCO_COMMENTS?.installOpinions?.(args.id,data.flatMap(row=>row.reviewedTexts||[]));
+    }
     return data;
   }
   function noteBody(value) {
@@ -143,6 +146,34 @@
     };
     standard();row.append(controls);
   }
+  // Keep the source and its revision separate from the displayed opinion.
+  const cards=new WeakMap();
+  function localizeCard(row){
+    const card=cards.get(row);
+    if(!card)return;
+    const {entry,author,note,display}=card,lang=language(),service=window.BAMCO_COMMENTS;
+    const token=card.token={};
+    const set=(node,original,isBody)=>{
+      const put=value=>{
+        if(card.token!==token)return;
+        if(!isBody)node.textContent=plainHeh(value);
+        else node.replaceChildren(...noteBody(value).childNodes);
+      };
+      const checked=service?.reviewed?.(original,lang);
+      if(checked!=null){put(checked);return}
+      if(lang==='fa'||!service?.translate||(!isBody&&!/[\u0600-\u06ff]/.test(original))){
+        put(display?.(original)??original);return;
+      }
+      put(t('loading'));
+      service.translate(original,lang).then(put,()=>{
+        if(card.token!==token)return;
+        const retry=element('button',t('retry'),'secondary');retry.type='button';
+        retry.onclick=()=>localizeCard(row);
+        node.replaceChildren(retry);
+      });
+    };
+    set(author,entry.author,false);set(note,entry.body,true);
+  }
   function showEntries(host,entries) {
     host.replaceChildren();
     if (!entries.length) {host.append(label(element('p','','expert-empty'),'empty'));return}
@@ -151,11 +182,13 @@
     for (const entry of entries) {
       const row=element('article'),meta=element('div','','expert-meta');
       row.dataset.expertEntry='';
-      const author=element('bdi',display?.(entry.author)??entry.author),at=element('time',dateFormat.format(new Date(entry.created_at)));
+      const author=element('bdi'),at=element('time',dateFormat.format(new Date(entry.created_at)));
       at.dateTime=entry.created_at;
       meta.append(author,at);
       // A localized feedback card must never change the editable opinion.
-      const note=noteBody(display?.(entry.body)??entry.body);
+      const note=noteBody('');
+      cards.set(row,{entry,author,note,display});
+      localizeCard(row);
       row.append(meta,note);host.append(row);
       if (page?.contains(host) && entry.can_edit===true && writable(current().id)) manageRow(host,row,note,entry,page);
     }
@@ -244,6 +277,7 @@
     if (page?.dataset.busy || (page?.dataset.editing && !confirm(t('discard')))) event.preventDefault();
   });
   document.addEventListener('bamco:language',()=>{
+    document.querySelectorAll('[data-expert-entry]').forEach(localizeCard);
     if (!page) return;
     // Keep unsaved inputs and in-flight requests intact while relabeling the page.
     const add=page.querySelector('form textarea');

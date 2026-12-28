@@ -10,7 +10,7 @@ const dayLabel=day=>lang()==='zh'?'第'+n(day)+'天':t('day')+' '+n(day);
 const period=e=>e.phase?(lang()==='zh'?'第'+n(e.phase)+'阶段':(lang()==='fa'?'فاز ':'Phase ')+n(e.phase)):e.day?dayLabel(e.day):'';
 const displayDigits=value=>window.BAMCO_I18N?.displayDigits?.(value)??value;
 const dateDigits=value=>value?window.BAMCO_I18N?.formatDigits(value)??value:value;
-const testName=test=>/^(CUSTOM-|custom-)/.test(test.id)?test.name:tx(test.name);
+const testName=test=>/^(CUSTOM-|custom-)/.test(test.id)?(window.BAMCO_COMMENTS?.reviewed?.(test.name,lang())??test.name):tx(test.name);
 const plainHeh=value=>window.BAMCO_I18N?.plainHeh?.(value)??String(value??'').replace(/[\u0629\u06c0]/g,'ه');
 const tx=value=>lang()==='fa'?plainHeh(value).replace(/\u064a/g,'ی').replace(/\u0643/g,'ک'):window.BAMCO_I18N?.text(value)||value,esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const n=(v,d=1)=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString(lang()==='fa'?'fa-IR':lang()==='zh'?'zh-CN':'en-US',{maximumFractionDigits:d});
@@ -729,18 +729,18 @@ function popup(label,body,extra='',symbol='trends'){
 }
 function showPoint(e){
  if(!e)return;
- const fields=[[t('criterion'),tx(e.test.cat)],[t('sub'),tx(e.test.sub)],[t('section'),t(e.tab)],[t('day'),period(e)],[t('date'),e.date],[t('driver'),e.driver],[t('route'),roadNames(e)],[t('routeName'),e.routeLabel],[t('checkpoint'),e.quarter?n(e.quarter*25)+pct():''],[t('distance'),n(e.distance)],[t('cumulative'),n(e.cumulative)],[t('score'),n(e.score)],[t('note'),e.note]];
+ const fields=[[t('criterion'),tx(e.test.cat)],[t('sub'),tx(e.test.sub)],[t('section'),t(e.tab)],[t('day'),period(e)],[t('date'),dateDigits(e.date)],[t('driver'),tx(e.driver)],[t('route'),roadNames(e)],[t('routeName'),e.routeLabel],[t('checkpoint'),e.quarter?n(e.quarter*25)+pct():''],[t('distance'),n(e.distance)],[t('cumulative'),n(e.cumulative)],[t('score'),n(e.score)],[t('note'),e.note]];
  const more=notes.filter(a=>a.category==='daily'&&a.tab===e.tab&&a.day===e.day);
  for(const a of more)fields.push([a.subject,a.note]);
  popup(testName(e.test),'<dl>'+fields.filter(([,v])=>v&&v!=='—').map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+(k===t('route')?roadTags(roadKeys(e)):k===t('note')||more.some(a=>a.subject===k)?comment(displayDigits(v)):user(v))+'</dd></div>').join('')+'</dl>'+(safeImage(e.photo)?'<img src="'+e.photo+'" alt="'+t('image')+'">':''));
 }
 function observationCards(entries){
  return entries.slice().sort(order).map(e=>{
-  const context=[t(e.tab),period(e),e.date,e.routeLabel,e.quarter?n(e.quarter*25)+pct():''].filter(Boolean).join(' · ');
+  const context=[t(e.tab),period(e),dateDigits(e.date),e.routeLabel,e.quarter?n(e.quarter*25)+pct():''].filter(Boolean).join(' · ');
   const daily=notes.filter(note=>note.category==='daily'&&note.tab===e.tab&&note.day===e.day);
   return `<article class="rd-point-record"><header><h3>${esc(testName(e.test))}</h3><b class="rd-point-score ${Contract.band(e.score)||''}">${n(e.score)} / ${n(10)}</b></header>
    <p>${user([tx(e.test.cat),tx(e.test.sub)].filter(Boolean).join(' · '))}</p>
-   <p>${roadTags(roadKeys(e))} ${user(context)}</p>${e.driver?'<p>'+esc(t('driver'))+' · '+user(displayDigits(e.driver))+'</p>':''}
+   <p>${roadTags(roadKeys(e))} ${user(context)}</p>${e.driver?'<p>'+esc(t('driver'))+' · '+user(displayDigits(tx(e.driver)))+'</p>':''}
    ${e.note?'<div class="rd-point-note"><strong>'+t('note')+'</strong>'+comment(displayDigits(e.note))+'</div>':''}
    ${daily.length?'<div class="rd-point-note"><strong>'+t('dailyNotes')+'</strong>'+daily.map(a=>'<p>'+esc(displayDigits(a.subject))+' · '+comment(displayDigits(a.note))+'</p>').join('')+'</div>':''}
    ${safeImage(e.photo)?'<img loading="lazy" src="'+e.photo+'" alt="'+esc(testName(e.test))+'">':''}</article>`;
@@ -838,7 +838,7 @@ function feedbackView(){
     <div class="rd-comment-title">${art(category)}<div>${e.test?'<small>'+esc(fields[0])+'</small>':''}<h3>${esc(subject)}</h3></div>
     ${score?`<bdi dir="ltr" class="rd-point-score ${band}">${score}</bdi>`:''}</div>
     <div class="rd-comment-meta"><span>${icon('calendar')}${esc([t(e.tab),period(e),dateDigits(e.date)].filter(Boolean).join(' · '))}</span>
-    ${e.driver?'<span>'+icon('driver')+user(displayDigits(e.driver))+'</span>':''}${roadTags(roadKeys(e))}</div>
+    ${e.driver?'<span>'+icon('driver')+user(displayDigits(tx(e.driver)))+'</span>':''}${roadTags(roadKeys(e))}</div>
     <blockquote>${icon('quote')}${comment(fields.at(-1))}</blockquote>
    </article>`;
   });
@@ -860,7 +860,7 @@ function fuelReadings(j){
 }
 function fuelLog(j,print=false){
  return {name:t('fuelLog'),heads:['day','date','fuelType','station','fuelVolume','fuelReading'].map(t),
-  rows:j.fuel.map(d=>[(j.tab==='all'?t(d.tab)+' · ':'')+dayLabel(d.day),dateDigits(d.m.date)||'—',tx(d.m.fuelType||d.m.fuel||'—'),d.m.fuelStation||d.m.station||'—',markedText(n(d.liters,2),print&&d.simulated),n(d.odo,2)]),
+  rows:j.fuel.map(d=>[(j.tab==='all'?t(d.tab)+' · ':'')+dayLabel(d.day),dateDigits(d.m.date)||'—',tx(d.m.fuelType||d.m.fuel||'—'),tx(d.m.fuelStation||d.m.station||'—'),markedText(n(d.liters,2),print&&d.simulated),n(d.odo,2)]),
   widths:[15,16,15,20,15,19]};
 }
 function roadTables(j,print=false){
@@ -1049,8 +1049,8 @@ function mileageCharts(j,interactive=false){
 function showMileage(tab,day){
  const entry=journeys.find(j=>j.tab===tab)?.days.find(d=>d.day===Number(day));
  if(!entry)return;
- const details=[['date',entry.m.date],['routeName',tx(entry.label)],['plan',n(entry.km)+' '+t('km')],['actual',entry.actual==null?t('missingMileage'):n(entry.actual)+' '+t('km')]];
- popup(t('day')+' '+n(entry.day),roadTags(roadKeys(entry))+'<dl>'+details.filter(([,v])=>v).map(([k,v])=>`<div><dt>${t(k)}</dt><dd>${esc(v)}</dd></div>`).join('')+'</dl>','','car1');
+ const details=[['date',dateDigits(entry.m.date)],['routeName',tx(entry.label)],['plan',n(entry.km)+' '+t('km')],['actual',entry.actual==null?t('missingMileage'):n(entry.actual)+' '+t('km')]];
+ popup(dayLabel(entry.day),roadTags(roadKeys(entry))+'<dl>'+details.filter(([,v])=>v).map(([k,v])=>`<div><dt>${t(k)}</dt><dd>${esc(v)}</dd></div>`).join('')+'</dl>','','car1');
 }
 function roadView(fuel){
  if(fuel)return roadReports(true).map(fuelPanel).join('')||card(t('fuel'),documentPanel());
@@ -1245,14 +1245,15 @@ function review(){
 }
 const getPrompt=(purpose='improvement')=>view.prompts[purpose]?.definition?.content||'';
 function promptField(purpose,id){
- const text=getPrompt(purpose),error=view.promptErrors[purpose];
+ const text=window.BAMCO_BANKS?.translation?.(getPrompt(purpose),lang())??getPrompt(purpose),error=view.promptErrors[purpose];
  const note=error?t('promptUnavailable'):!text?t('promptLoading'):'';
  const status=note?`<p class="rd-prompt-hint" role="status">${esc(note)} ${error?button(t('retry'),'data-prompt-reload="'+purpose+'"'):''}</p>`:'';
  return `<label class="field">${t('prompt')}<textarea id="${id}" dir="auto" rows="8" readonly>${esc(plainHeh(text))}</textarea></label>${status}`;
 }
 function suggestions(){
  const list=review()?.report?.suggestions||[];
- return {heads:['opportunity','reasoning','causes','diagnostic','correction','relatedStandards'].map(t),rows:list.map(s=>[s.improvementOpportunity,s.linkedResultsReasoning,s.probableCauses.join(' / '),s.diagnosticTest,s.correctiveActionIfConfirmed,[s.relatedStandards||t('standardUnverified'),...(s.standardSources||[]).map(a=>a.url)].join('\n')])};
+ const checked=value=>window.BAMCO_COMMENTS?.reviewed?.(value,lang())??value;
+ return {heads:['opportunity','reasoning','causes','diagnostic','correction','relatedStandards'].map(t),rows:list.map(s=>[checked(s.improvementOpportunity),checked(s.linkedResultsReasoning),s.probableCauses.map(checked).join(' / '),checked(s.diagnosticTest),checked(s.correctiveActionIfConfirmed),[checked(s.relatedStandards)||t('standardUnverified'),...(s.standardSources||[]).map(a=>a.url)].join('\n')])};
 }
 // Bind each download to the exact result on screen, even for an archived
 // assessment or when a later rerun fails. The workbook never requests inference.

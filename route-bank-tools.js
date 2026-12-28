@@ -1,5 +1,6 @@
 (function(root){
 'use strict';
+const localized=(s,lang)=>lang==='fa'?s:root.BAMCO_BANKS?.translation?.(s,lang)??root.BAMCO_I18N?.text?.(s,lang)??s;
 const palette={urban:{color:'#367f6a',fill:'#edf8f1'},rural:{color:'#476c96',fill:'#edf4fc'},hot:{color:'#b96b19',fill:'#fff3e2'},mountain:{color:'#8065a0',fill:'#f4eefb'},offroad:{color:'#926c44',fill:'#f8f1e8'}};
 const labels={fa:{title:'بانک مسیرها',routes:'همه مسیرها',summary:'خلاصه مسیرها',no:'ردیف',name:'نام مسیر',type:'نوع مسیر',origin:'مبدأ',destination:'مقصد',km:'مسافت مرجع (کیلومتر)',direction:'جهت حرکت',status:'وضعیت',notes:'مسیر عبوری',both:'دوطرفه',one:'یک‌طرفه',active:'فعال',inactive:'غیرفعال',all:'کل نتایج فیلترشده',selected:'مسیرهای انتخاب‌شده',count:'تعداد مسیر',cities:'شهرهای مبدأ و مقصد',map:'نقشه مسیرها',overview:'اتصال مستقیم مبدأ و مقصد مسیرها.',missing:'موقعیت مشخص نشده',unselected:'شهرهای خارج از انتخاب فعلی',fit:'نمای ایران',retry:'تلاش مجدد',mapError:'نقشه بارگیری نشد.',show:'مسیریابی در گوگل مپ'},en:{title:'Route bank',routes:'Routes',summary:'Route summary',no:'No.',name:'Route name',type:'Route type',origin:'Origin',destination:'Destination',km:'Reference distance (km)',direction:'Direction',status:'Status',notes:'Waypoints and notes',both:'Both directions',one:'One way',active:'Active',inactive:'Inactive',all:'All filtered routes',selected:'Selected routes',count:'Routes',cities:'Origin / destination cities',map:'Route map',overview:'Straight connections between route origins and destinations.',missing:'Location not defined',unselected:'Cities outside the current selection',fit:'Show Iran',retry:'Retry',mapError:'Map could not load.',show:'Directions in Google Maps'},zh:{title:'路线库',routes:'路线',summary:'路线汇总',no:'序号',name:'路线名称',type:'路线类型',origin:'起点',destination:'终点',km:'参考距离（公里）',direction:'方向',status:'状态',notes:'途经地点及备注',both:'双向',one:'单向',active:'启用',inactive:'停用',all:'全部筛选路线',selected:'所选路线',count:'路线数量',cities:'起点及终点城市',map:'路线地图',overview:'路线起点与终点的直线连接。',missing:'位置未定义',unselected:'当前选择以外的城市',fit:'查看伊朗',retry:'重试',mapError:'无法加载地图。',show:'在谷歌地图中查看路线'}};
 const names={urban:['شهری','Urban','城市'],rural:['برون‌شهری','Interurban','城际'],hot:['گرمسیری','Hot climate','高温'],mountain:['کوهستانی','Mountain','山区'],offroad:['خارج‌جاده / خاکی','Off-road','越野']};
@@ -79,8 +80,9 @@ function labelControls(host,language){
  if(leaflet)leaflet.title=credit;
 }
 function localizeMap(map,language){
+ if(typeof map?.getContainer!=='function')return;
  const update=()=>labelControls(map.getContainer(),root.BAMCO_I18N?.language||language);
- update();map.on('popupopen',update);
+ update();map.on?.('popupopen',update);
 }
 root.document?.addEventListener('bamco:language',event=>{
  root.document.querySelectorAll('.leaflet-container').forEach(host=>labelControls(host,event.detail.language));
@@ -140,18 +142,19 @@ function mountMap(host,records,{language='fa',enabledTypes=new Set(Object.keys(p
       const opacity=d.active ? .75 : .4;
       L.polyline(connection,{color:'#fff',weight:5.5,opacity:.8,interactive:false}).addTo(routeLayer);
       const line=L.polyline(connection,{color:p.color,weight:2.6,opacity,dashArray:d.routeId==='offroad'?'5 5':null}).addTo(routeLayer);
-      line.bindTooltip(node('span',d.name),{sticky:true});line.on('click',event=>openCards([row],null,event.latlng));routeLines.push({id:row.id,line,opacity});
+      line.bindTooltip(node('span',localized(d.name,language)),{sticky:true});line.on('click',event=>openCards([row],null,event.latlng));routeLines.push({id:row.id,line,opacity});
      }
      for(const [name,point]of [[d.origin,a],[d.destination,b]])if(point){const key=point.join(',');if(!endpoints.has(key))endpoints.set(key,{point,name,rows:new Map()});endpoints.get(key).rows.set(row.id,row)}
     }
-    for(const {point,name,rows}of endpoints.values()){
+    for(const {point,name:cityName,rows}of endpoints.values()){
+     const name=localized(cityName,language);
      const related=[...rows.values()],types=[...new Set(related.map(r=>r.definition.routeId))],color=types.length===1?(palette[types[0]]||palette.rural).color:'#286c54';
      const marker=L.marker([point[1],point[0]],{title:ui.city+' '+name,keyboard:true,icon:L.divIcon({className:'bank-map-pin',html:'<span style="--pin-color:'+color+'"></span>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(markerLayer);
      marker.getElement()?.setAttribute('role','button');marker.getElement()?.setAttribute('aria-label',ui.city+' '+name);
      marker.bindTooltip(node('span',name),{direction:'top',offset:[0,-8],className:'bank-city-label',permanent:visible.length<=10});marker.on('click',()=>openCards(related,name,[point[1],point[0]]));
     }
     const missing=located.filter(x=>x.missing.length);
-    if(missing.length){const details=node('details','','bank-map-missing');details.append(node('summary',t.missing+' · '+fmt(missing.length)));for(const x of missing){const item=node('button',x.row.definition.name,'assessment-action');item.type='button';item.onclick=()=>{const point=x.a||x.b;openCards([x.row],null,point?[point[1],point[0]]:map.getCenter())};details.append(item)}status.append(details)}
+    if(missing.length){const details=node('details','','bank-map-missing');details.append(node('summary',t.missing+' · '+fmt(missing.length)));for(const x of missing){const item=node('button',localized(x.row.definition.name,language),'assessment-action');item.type='button';item.onclick=()=>{const point=x.a||x.b;openCards([x.row],null,point?[point[1],point[0]]:map.getCenter())};details.append(item)}status.append(details)}
    };
    drawLayers();reset();
    if(locate(records,coords).some(item=>item.missing.length))resolveMapCoordinates(records,coords,{signal:mapController.signal}).then(resolved=>{if(!disposed){coords=resolved;drawLayers();if(fitRoutes)reset()}});
@@ -176,7 +179,7 @@ function mountRoute(host,d,{editable=false,onPoints=()=>{},language='fa',showDet
  const fa=language==='fa'||!!root.BAMCO_I18N,controller=new AbortController(),number=n=>Number(n).toLocaleString(fa?'fa-IR':'en');
  let disposed=false,map,revision=0,markersLayer,pathLayer,routeController,routeTimer,resize,selected=-1,roadLine,ignoreMapClickUntil=0;
  let points=(d.mapPoints||[]).map((p,i)=>validPoint(p)?{point:[...p],name:d.mapStops?.[i]||''}:null).filter(Boolean),history=[];
- const canvas=node('div','','bank-single-map'),status=node('p','','bank-route-status'),info=node('p',d.notes||'','bank-route-description');
+ const canvas=node('div','','bank-single-map'),status=node('p','','bank-route-status'),info=node('p',localized(d.notes||'',language),'bank-route-description');
  info.dataset.translateExact='';
  status.setAttribute('role','status');canvas.style.cssText='height:'+ (editable?420:320)+'px;width:100%;border-radius:14px;min-height:260px;';
  const heading=node('h3',fa?(editable?'رسم مسیر روی نقشه':'نقشه مسیر'):(editable?'Draw route on map':'Route map'));
@@ -192,7 +195,7 @@ function mountRoute(host,d,{editable=false,onPoints=()=>{},language='fa',showDet
  controls.append(counter);host.replaceChildren(heading,controls,canvas,...(showDetails?[status,...(d.notes?[info]:[])]:[]));
  const observer=new MutationObserver(()=>{if(!host.isConnected)cleanup()});observer.observe(document.body,{childList:true,subtree:true});
  function cleanup(){if(disposed)return;disposed=true;clearTimeout(routeTimer);routeController?.abort();controller.abort();observer.disconnect();resize?.disconnect();map?.remove();map=null;}
- cleanup.update=value=>{const previousKind=d.routeId;d={...d,...value};info.textContent=d.notes||'';if(!map)return;if(previousKind!==d.routeId)render();else{paintMarkers();if(!points.length)focusEndpoints()}};
+ cleanup.update=value=>{const previousKind=d.routeId;d={...d,...value};info.textContent=localized(d.notes||'',language);if(!map)return;if(previousKind!==d.routeId)render();else{paintMarkers();if(!points.length)focusEndpoints()}};
  function remember(){history.push(points.map(p=>({point:[...p.point],name:p.name})));if(history.length>64)history.shift()}
  function names(){return points.map((p,i)=>i===0?(d.origin||p.name||(fa?'مبدأ':'Start')):i===points.length-1?(d.destination||p.name||(fa?'مقصد':'End')):p.name||(fa?'نقطه ':'Point ')+number(i+1))}
  function updateControls(){if(editable){undo.disabled=!history.length;remove.disabled=selected<0;clear.disabled=!points.length}counter.textContent=number(points.length)+(fa?' نقطه':' points')}
@@ -269,14 +272,14 @@ function buildWorkbook(Excel,records,{language='fa',now=new Date()}={}){
  const title=(s,heading,last)=>{s.mergeCells(1,1,1,last);s.getCell(1,1).value=heading;s.getCell(1,1).font={name:font,size:22,bold:true,color:{argb:'FFFFFFFF'}};s.getCell(1,1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1D584A'}};s.getCell(1,1).alignment={horizontal:'center',vertical:'middle'};s.getRow(1).height=42};
  title(sheet,rtl?'بانک نهایی مسیرهای آزمون خودرو':t.title,9);
  const headers=['no','name','type','origin','destination','km','direction','status','notes'].map(k=>t[k]);
- const data=records.map((r,i)=>{const d=r.definition;return [i+1,d.name,names[d.routeId]?.[li]||d.routeId,d.origin,d.destination,typeof d.km==='number'?d.km:null,d.bidirectional?t.both:t.one,d.active?t.active:t.inactive,d.notes||'']});
+ const data=records.map((r,i)=>{const d=r.definition;return [i+1,localized(d.name,language),names[d.routeId]?.[li]||d.routeId,localized(d.origin,language),localized(d.destination,language),typeof d.km==='number'?d.km:null,d.bidirectional?t.both:t.one,d.active?t.active:t.inactive,localized(d.notes||'',language)]});
  sheet.addTable({name:'Routes',ref:'A2',headerRow:true,totalsRow:false,style:{theme:'TableStyleMedium4',showRowStripes:false},columns:headers.map(name=>({name,filterButton:true})),rows:data});
  function styleRow(row,{header=false,fill='FFFFFF',color='254C3E'}={}){row.eachCell({includeEmpty:true},cell=>{cell.font={name:font,size:12,bold:header,color:{argb:'FF'+(header?'FFFFFF':color)}};cell.alignment={horizontal:'center',vertical:'middle',wrapText:true,readingOrder:rtl?'rtl':'ltr'};cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+(header?'317A65':fill)}};cell.border=Object.fromEntries(['top','bottom','left','right'].map(k=>[k,{style:'thin',color:{argb:'FFD5E4DC'}}]))})}
  styleRow(sheet.getRow(2),{header:true});sheet.getRow(2).height=30;
  records.forEach((r,i)=>{const d=r.definition,row=sheet.getRow(i+3),p=palette[d.routeId]||palette.rural;styleRow(row,{fill:p.fill.slice(1),color:p.color.slice(1)});row.height=Math.min(409,Math.max(54,...data[i].map((v,j)=>Math.ceil(String(v??'').length/(widths[j]*1.15))*18+14)));row.getCell(3).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+p.fill.slice(1)}};row.getCell(3).font={name:font,size:12,bold:true,color:{argb:'FF'+p.color.slice(1)}};row.getCell(6).numFmt='#,##0.###';row.getCell(8).font={name:font,size:12,bold:true,color:{argb:d.active?'FF26704F':'FF886B8D'}};row.getCell(9).alignment={horizontal:rtl?'right':'left',vertical:'middle',wrapText:true}});
  sheet.autoFilter={from:'A2',to:'I'+Math.max(2,records.length+2)};sheet.pageSetup.printArea='A1:I'+Math.max(2,records.length+2);
  const summary=book.addWorksheet(t.summary,{views:[{rightToLeft:rtl}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:1}});summary.columns=[{width:40},{width:8.875},{width:8},{width:10},{width:17}];title(summary,t.summary,5);
- summary.addRow([t.type,t.count,t.active,t.inactive,rtl?'مجموع کیلومتر':'Total km']);styleRow(summary.getRow(2),{header:true});summary.getRow(2).height=30;
+ summary.addRow([t.type,t.count,t.active,t.inactive,rtl?'مجموع کیلومتر':language==='zh'?'总里程（公里）':'Total km']);styleRow(summary.getRow(2),{header:true});summary.getRow(2).height=30;
  for(const id of categoryOrder){const p=palette[id],rs=records.filter(r=>r.definition.routeId===id),row=summary.addRow([names[id][li],rs.length,rs.filter(r=>r.definition.active).length,rs.filter(r=>!r.definition.active).length,rs.reduce((sum,r)=>sum+Number(r.definition.km||0),0)]);styleRow(row,{fill:p.fill.slice(1),color:p.color.slice(1)});row.height=30}
  const total=summary.addRow([rtl?'تعداد کل مسیر':t.count,records.length,records.filter(r=>r.definition.active).length,records.filter(r=>!r.definition.active).length,records.reduce((sum,r)=>sum+Number(r.definition.km||0),0)]);styleRow(total,{header:true});total.height=30;
  const cityRow=summary.addRow([rtl?'تعداد نقاط یکتای مبدأ و مقصد':t.cities,new Set(records.flatMap(r=>[r.definition.origin,r.definition.destination]).map(normalize)).size]);summary.mergeCells('B9:E9');styleRow(cityRow);cityRow.height=34;

@@ -155,7 +155,7 @@ function exportAction(id,groups){
    const Excel=await window.BAMCO_EXCEL.load();
    if(!active())return;
    const title=window.BAMCO_CASES.current().title||document.getElementById('assessmentName')?.textContent||'BAMCO';
-   const book=window.BAMCO_PROGRESS_EXPORT.build(Excel,app.progressSections(),app.reportContext(),{title,language:locale()});
+   const book=await window.BAMCO_PROGRESS_EXPORT.buildLocalized(Excel,app.progressSections(),app.reportContext(),{title,language:locale()});
    if(!book.worksheets.length){status.textContent=t('none');status.hidden=false;return}
    const buffer=await book.xlsx.writeBuffer();
    if(active())app.exportFile(buffer,title.replace(/[\\/:*?"<>|]/g,'-').slice(0,100)+' - '+t('workbook')+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

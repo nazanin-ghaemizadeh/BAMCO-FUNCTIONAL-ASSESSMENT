@@ -25,7 +25,38 @@
   });
   return {rows,tank};
  }
+ function routeParts(leg){
+  if(leg.route||leg.name)return [leg.route||leg.name];
+  const places=[leg.origin,leg.destination].filter(Boolean);
+  return places.length?places:[leg.type||'—'];
+ }
+ function routeText(source,language){
+  if(language==='fa')return source;
+  return window.BAMCO_COMMENTS?.reviewed?.(source,language) ?? window.BAMCO_I18N?.text?.(source,language) ?? source;
+ }
+ const sections=(groups,context)=>eligible(groups).map(group=>({tab:group.tab,...dailyRows(group,context)}));
+ // Capture the same permitted rows used for the workbook before waiting on any
+ // unmatched place names. An itinerary can share endpoints with other days.
+ async function buildLocalized(Excel,groups,context,{language='fa'}={}){
+  const data=sections(groups,context);
+  const places=new Map();
+  if(language!=='fa'){
+   for(const {rows} of data)for(const {legs} of rows)for(const leg of legs){
+    for(const source of routeParts(leg))places.set(source,routeText(source,language));
+   }
+   await Promise.all([...places].map(async([source,label])=>{
+    const unresolved=language==='zh'?/\p{Script=Arabic}/u:/[\p{Script=Arabic}\p{Script=Han}]/u;
+    if(unresolved.test(label)&&window.BAMCO_COMMENTS?.translate){
+     places.set(source,await window.BAMCO_COMMENTS.translate(source,language));
+    }
+   }));
+  }
+  return workbook(Excel,data,language,places);
+ }
  function build(Excel,groups,context,{language='fa'}={}){
+  return workbook(Excel,sections(groups,context),language);
+ }
+ function workbook(Excel,data,language,places){
   const fa=language==='fa',zh=language==='zh';
   const t=(faLabel,en,cn)=>fa?faLabel:zh?cn:en;
   const book=new Excel.Workbook();
@@ -39,7 +70,7 @@
   const draft=t('پیش‌نویس','Draft','草稿');
   const headers=[
    t('روز','Day','天'),t('مسیر','Route','路线'),t('مسافت مرجع (کیلومتر)','Reference distance (km)','参考里程（公里）'),
-   t('کیلومتر شروع پیمایش','Start odometer (km)','起始里程（公里）'),t('کیلومتر پایان پیمایش','End odometer (km)','结束里程（公里）'),
+   t('کیلومتر شروع پیمایش','Start odometer (km)','起始里程表读数（公里）'),t('کیلومتر پایان پیمایش','End odometer (km)','结束时里程表读数（公里）'),
    t('اختلاف میزان پیمایش (کیلومتر)','Daily distance (km)','当日行驶里程（公里）'),t('سوخت‌گیری','Refueled','是否加油'),t('حجم سوخت‌گیری (لیتر)','Fuel added (L)','加油量（升）')
   ];
   const color=hex=>({argb:'FF'+hex});
@@ -55,8 +86,8 @@
    return cell;
   }
   const km='#,##0.0##',liters='#,##0.00';
-  for(const group of eligible(groups)){
-   const {rows,tank}=dailyRows(group,context);
+  for(const group of data){
+   const {rows,tank}=group;
    if(!rows.length)continue;
    const ws=book.addWorksheet(labels[group.tab],{
     properties:{tabColor:color('256E62')},
@@ -78,10 +109,8 @@
    for(const [i,d] of rows.entries()){
     const index=first+i,row=ws.getRow(index);
     indices.set(d.day,index);
-    const route=d.legs.map(leg=>{
-     const text=leg.route||leg.name||[leg.origin,leg.destination].filter(Boolean).join(' — ')||leg.type||'—';
-     return fa?text:window.BAMCO_I18N?.text?.(text)||text;
-    }).join('\n');
+    const route=d.legs.map(leg=>routeParts(leg).map(source=>
+     places?.get(source)??routeText(source,language)).join(' — ')).join('\n');
     const diff=d.start!==null&&d.end!==null&&d.actual!==null
      ?{formula:'IF(AND(COUNT(D'+index+':E'+index+')=2,E'+index+'>=D'+index+'),ROUND(E'+index+'-D'+index+',3),"")',result:d.actual}
      :d.actual;
@@ -137,5 +166,5 @@
   }
   return window.BAMCO_EXCEL_FONTS.apply(book,language);
  }
- window.BAMCO_PROGRESS_EXPORT={build};
+ window.BAMCO_PROGRESS_EXPORT={build,buildLocalized};
 })();

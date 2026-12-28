@@ -3,6 +3,14 @@ const coords={'تهران':[51.389,35.6892],'قم':[50.8764,34.6416],'کرج':[5
 const tehran=[{name:'میدان آزادی',coord:[51.338,35.6997]},{name:'میدان ونک',coord:[51.409,35.7575]},{name:'میدان تجریش',coord:[51.429,35.805]},{name:'میدان انقلاب',coord:[51.391,35.701]},{name:'میدان آزادی',coord:[51.338,35.6997]}];
 let request=0,map=null;const cache=new Map();
 class RouteNotice extends Error{}
+const local=value=>window.BAMCO_I18N?.text?.(value)??value;
+// Only the fallback road router needs this guard. Approved bank maps and
+// the stored drive itineraries use their own geometry.
+function unavailable(p,ps){
+ if(p.routeId==='offroad')return 'مسیر خارج‌جاده باید با مسیر مجاز و نقاط تأییدشده انتخاب شود؛ مسیریاب جاده‌ای آن را تأیید نمی‌کند.';
+ if(p.needsRoute||ps.length<2||new Set(ps.map(x=>x.coord?.join(','))).size<2)return 'نقاط مسیر برای این روز تعریف نشده‌اند.';
+ return '';
+}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number=x=>Number(x).toLocaleString((String(document.documentElement.lang||'').toLowerCase().startsWith('fa')||document.documentElement.dir==='rtl')?'fa-IR':'en-US',{maximumFractionDigits:1});
 function points(p){
@@ -21,8 +29,8 @@ function points(p){
  ];
  // A highway circuit via Qazvin and Karaj gives a real long-distance route
  // for the 250 km Tehran highway days.
- if(!p.driveBankRoute&&(day===5||day===25)&&city==='تهران')return [pt('تهران',[51.389,35.6892]),pt('دیزین',[51.423,36.05]),pt('تهران',[51.389,35.6892])];
- if(!p.driveBankRoute&&(day===4||day===24)&&city==='تهران')return [
+ if(!p.driveBankRoute&&p.routeId==='mountain'&&(day===5||day===25)&&city==='تهران'&&(!p.destination||p.destination===city))return [pt('تهران',[51.389,35.6892]),pt('دیزین',[51.423,36.05]),pt('تهران',[51.389,35.6892])];
+ if(!p.driveBankRoute&&p.routeId==='rural'&&(day===4||day===24)&&city==='تهران'&&(!p.destination||p.destination===city))return [
   pt('تهران',[51.389,35.6892]),pt('قزوین',[50.0041,36.2688]),
   pt('کرج',[50.9916,35.84]),pt('تهران',[51.389,35.6892])
  ];
@@ -33,7 +41,13 @@ function points(p){
  result.push(pt(destination,coords[destination]));
  return result.every(x=>x.coord)?result:[];
 }
-function html(p){const ps=points(p),url='https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(ps[0]?.coord.slice().reverse().join(',')||p.origin||'تهران')+'&destination='+encodeURIComponent(ps.at(-1)?.coord.slice().reverse().join(',')||p.destination||'تهران')+(ps.length>2?'&waypoints='+encodeURIComponent(ps.slice(1,-1).map(x=>x.coord.slice().reverse().join(',')).join('|')):'');
+function html(p){
+ const ps=points(p),notice=unavailable(p,ps);
+ if(notice){
+  request++;window.BAMCO_ROUTE_MAP.last=null;
+  return '<div class="route-info"><h3>'+esc(local(p.name||p.route||'مسیر روز'))+'</h3><div class="route-day-target"><span>'+esc(local('هدف پیمایش این روز'))+'</span><strong>'+number(p.km)+' <small>'+esc(local('کیلومتر'))+'</small></strong></div><p role="status">'+esc(local(notice))+'</p></div>';
+ }
+ const url='https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(ps[0]?.coord.slice().reverse().join(',')||p.origin||'تهران')+'&destination='+encodeURIComponent(ps.at(-1)?.coord.slice().reverse().join(',')||p.destination||'تهران')+(ps.length>2?'&waypoints='+encodeURIComponent(ps.slice(1,-1).map(x=>x.coord.slice().reverse().join(',')).join('|')):'');
  queueMicrotask(()=>mount(p));return '<div class="map-grid"><div id="roadMap" class="map-frame road-map" aria-label="نقشه مسیر جاده‌ای"></div><div class="route-info"><h3>'+esc(p.name||p.route||'مسیر روز')+'</h3><div class="route-day-target"><span>هدف پیمایش این روز</span><strong>'+number(p.km)+' <small>کیلومتر</small></strong></div>'+'<h3>توالی مسیر روز</h3><ol style="list-style:none;padding-inline-start:0;margin-inline:0">'+ps.map((x,i)=>'<li>'+number(i+1)+'. '+esc(x.name)+'</li>').join('')+'</ol><div id="roadStatus" role="status">در حال دریافت مسیر جاده‌ای…</div><a class="map-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">بازکردن مسیر با نقاط میانی در گوگل مپ</a></div></div>';
 }
 async function leaflet(){if(window.L)return;await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='./vendor/leaflet-1.9.4.js';script.onload=resolve;script.onerror=reject;document.head.append(script)})}
@@ -44,7 +58,8 @@ async function mount(p){
  if(!host)return;
  let ps=points(p);
  try{
-  if(ps.length<2)throw new RouteNotice('نقاط مسیر برای این روز تعریف نشده‌اند.');
+  const notice=unavailable(p,ps);
+  if(notice)throw new RouteNotice(notice);
   const getRoad=async list=>{
    const path=list.map(x=>x.coord.join(',')).join(';');
    if(cache.has(path))return cache.get(path);
@@ -77,8 +92,8 @@ async function mount(p){
   if(line.length<2)throw new RouteNotice('هندسه مسیر برای نمایش کافی نیست.');
   L.polyline(line,{color:'#257461',weight:7,opacity:.9}).addTo(map);
   const startCoord=line[0],endCoord=line.at(-1);
-  L.marker(startCoord,{alt:'شروع مسیر'}).addTo(map).bindPopup('شروع مسیر');
-  L.circleMarker(endCoord,{radius:8,color:'#a575bd',fillOpacity:1}).addTo(map).bindPopup('پایان '+number(planned)+' کیلومتر');
+  L.marker(startCoord,{alt:local('شروع مسیر')}).addTo(map).bindPopup(esc(local('شروع مسیر')));
+  L.circleMarker(endCoord,{radius:8,color:'#a575bd',fillOpacity:1}).addTo(map).bindPopup(esc(local('پایان '+number(planned)+' کیلومتر')));
   map.fitBounds(L.latLngBounds(line),{padding:[22,22]});map.invalidateSize();
   const info={roadKm:routeKm,plannedKm:planned,displayedKm:planned,points:ps,endCoordinate:endCoord.slice().reverse(),duration:road.duration};
   status.textContent='مسیر جاده‌ای بر اساس شبکه واقعی راه‌ها؛ طول پیمایش نمایش‌داده‌شده: '+number(planned)+' کیلومتر.';
@@ -97,8 +112,9 @@ async function mount(p){
   window.BAMCO_ROUTE_MAP.last=info;
  }catch(error){
   if(token===request&&status){
-   status.textContent=error instanceof RouteNotice?error.message:'دریافت مسیر ممکن نشد.';
-   host.textContent='مسیر با کیلومتر هدف تطبیق داده نشد؛ نمایش نقشه تأییدنشده متوقف شد.';
+   status.textContent=local(error instanceof RouteNotice?error.message:'دریافت مسیر ممکن نشد.');
+   host.parentElement.querySelector('a.map-link')?.remove();
+   host.textContent=local(unavailable(p,ps)?'طول مسیر تأیید نشد.':'مسیر با کیلومتر هدف تطبیق داده نشد؛ نمایش نقشه تأییدنشده متوقف شد.');
    window.BAMCO_ROUTE_MAP.last=null;
   }
  }

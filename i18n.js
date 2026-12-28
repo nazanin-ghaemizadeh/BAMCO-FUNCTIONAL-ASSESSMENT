@@ -47,7 +47,8 @@ function text(value,lang=language){
  const {table,fragments}=indexFor(lang),trim=source.trim();
  if(!/[\u0600-\u06ff←]/.test(source)&&!Object.hasOwn(table,trim))return source;
  const exact=window.BAMCO_QUESTION_BANK?.translation?.(trim,lang) ?? (Object.hasOwn(table,trim)?table[trim]:null);
- const translated=exact!=null?source.replace(trim,()=>exact):
+ const checked=window.BAMCO_BANKS?.translation?.(trim,lang)??exact??window.BAMCO_COMMENTS?.reviewed?.(trim,lang);
+ const translated=checked!=null?source.replace(trim,()=>checked):
    message(source,lang).replace(fragments,match=>table[match]||match);
  return digits(translated).replace(/٫/g,'.').replace(/٬/g,',').replace(/،/g,lang==='zh'?'，':',').replace(/٪/g,'%').replace(/؛/g,lang==='zh'?'；':';').replace(/←/g,'→').replace(/。\./g,'。');
 }
@@ -84,6 +85,9 @@ function localizeNumericInputs(){
 function localizeRemaining(node,state,result){
  const lang=language,service=window.BAMCO_COMMENTS;
  if(lang==='fa'||!service||!/[آ-غف-يهپچژکگ\u06c0ی]/.test(result)||!node.parentElement.closest('#assessmentDashboard,#workPanel,#frReview,.bamco-summary-grid,.report-dialog,#equipmentPanel,#vehicleForm'))return result;
+ // The dashboard redraws chart labels on a language switch. Split text
+ // fragments from the previous SVG are not independent translation requests.
+ if(node.parentElement.closest('[data-report-chart]'))return result;
  if(state.remote?.lang===lang)return state.remote.value;
  const request=state.remote={lang,value:lang==='zh'?'翻译中…':'Translating…'};
  service.translate(state.source,lang).catch(()=>lang==='zh'?'翻译暂不可用':'Translation unavailable').then(value=>{
@@ -121,7 +125,8 @@ function apply(rootNode=document.body){
   // Only localize built-in descriptions. Never replace fragments of a free-form route note.
   const exact=node.parentElement?.hasAttribute('data-translate-exact');
   const local=exact&&!Object.hasOwn(catalogs[language]||{},state.source.trim())&&
-   !window.BAMCO_QUESTION_BANK?.translation?.(state.source.trim(),language)?state.source:text(state.source);
+   !window.BAMCO_QUESTION_BANK?.translation?.(state.source.trim(),language)&&
+   !window.BAMCO_BANKS?.translation?.(state.source,language)?state.source:text(state.source);
   const result=language==='fa'&&/[0-9٠-٩]/.test(local)&&node.parentElement.closest(localizedDigitScope)?
    displayDigits(local):localizeRemaining(node,state,local);
   if(node.nodeValue!==result)node.nodeValue=result;state.last=result;nodeSources.set(node,state);

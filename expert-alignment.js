@@ -159,7 +159,7 @@
    (a.obs.phase||a.obs.day||0)-(b.obs.phase||b.obs.day||0)||(a.obs.checkpoint||0)-(b.obs.checkpoint||0));
   return groups;
  }
- function testEvidence(test,rows,{w,n,tx,t,display}){
+ function testEvidence(test,rows,{w,n,tx,t,display,language}){
   const box=el('section',null,'ea-test');
   const label=el('div',null,'ea-test-label');
   label.append(el('small',[t(test.section),tx(test.criterion),tx(test.subcriterion)].filter(Boolean).join(' · ')),
@@ -177,7 +177,7 @@
   const notes=el('div',null,'ea-notes');
   const badges=new Map();
   for(const {obs,side} of rows){
-   const time=[obs.day&&w('day')+' '+n(obs.day),obs.phase&&w('phase')+' '+n(obs.phase),
+   const time=[obs.day&&(language==='zh'?'第'+n(obs.day)+'天':w('day')+' '+n(obs.day)),obs.phase&&(language==='zh'?'第'+n(obs.phase)+'阶段':w('phase')+' '+n(obs.phase)),
     obs.checkpoint&&display(n(obs.checkpoint)+'%'),obs.road&&tx(obs.road)].filter(Boolean).join(' · ');
    if(!badges.has(side)){
     const line=el('div',null,'ea-line ea-'+side);
@@ -262,7 +262,7 @@
      const link=action('',()=>ctx.openProposal(position),'ea-claim-link');
      link.dataset.proposalLink=String(position);
      link.setAttribute('aria-controls','ea-proposal-'+position);
-     const title=el('bdi',display(item.newQuestion?.name||item.title));
+     const title=el('bdi',display(ctx.tx(item.newQuestion?.name||item.title)));
      link.append(el('span',w('suggested')),title);
      item.labels.push(title);
      links.append(link);
@@ -401,7 +401,7 @@
    heading.append(input,el('b',l('روز ','Day ','第 ')+n(option.day)+(zh?' 天':'')));
    if(occupied){label.classList.add('is-existing');heading.append(el('em',l('موجود','Existing','已有')))}
    label.append(heading);
-   if(planned.route)label.append(el('small',display(planned.route)));
+   if(planned.route)label.append(el('small',display(ctx.tx(planned.route))));
    label.append(roadTags(planned.roads||[planned.routeId],false,true,planned.road||planned.type));
    return {label,input,occupied};
   }
@@ -457,7 +457,7 @@
     const card=el(d?'section':'details',null,'ea-proposal');
     card.dataset.proposal=String(index);
     card.id='ea-proposal-'+index;card.tabIndex=-1;
-    for(const label of p.labels)label.textContent=display(d?.name||q?.title||p.title);
+    for(const label of p.labels)label.textContent=display(ctx.tx(d?.name||q?.title||p.title));
     const types=roadTags(d?.routeIds||q?.roadIds||p.roadIds,d?.stationary??q?.stationary??p.stationary);
     let preview,edit;
     if(d){
@@ -494,7 +494,7 @@
      card.addEventListener('toggle',()=>{if(card.isConnected)draft.expanded=card.open});
      const head=el('summary',null,'ea-proposal-head'),names=el('div');
      names.append(el('small',[q?.criterion||p.criterion,q?.subcriterion||p.subcriterion].filter(Boolean).map(display).join(' / ')),
-      el('h4',display(q?.title||p.title)));
+      el('h4',display(ctx.tx(q?.title||p.title))));
      if(p.claimIndexes.length)names.append(claimTags(p));
      names.append(types);
      head.append(el('span',n(index+1),'ea-proposal-number'),names);card.append(head);
@@ -580,7 +580,7 @@
   const facts=(label,rows)=>grid([label,l('شرح','Details','详情')],rows,[25,75],{proseColumn:1});
   if(!opinions.length)grid([t('opinions')],[[w('empty')]]);
   for(const [index,op] of opinions.entries()){
-   heading(join([n(index+1),op.author,date(op.created_at)]));
+   heading(join([n(index+1),tx(op.author),date(op.created_at)]));
    const previous=latestReview(op,evidence.mode,caseId,saved,state.temporary);
    if(!previous){
     grid([w('heading')],[[l('برای این نظر نتیجه معتبر تطبیق در دسترس نیست.','No verified review is available for this opinion.','此意见暂无有效核对结果。')]]);
@@ -601,7 +601,7 @@
      const stats=values.length>1?join([w('mean')+' '+n(values.reduce((a,b)=>a+b,0)/values.length,2),w('min')+' '+n(Math.min(...values)),w('max')+' '+n(Math.max(...values))]):'';
      grid([t('criterion'),t('test')],[[join([t(test.section),tx(test.criterion),tx(test.subcriterion)]),[tx(test.title),stats].filter(Boolean).join('\n')]],[33,67]);
      grid([w('evidence'),w('day')+' / '+w('phase'),w('score'),w('noteTitle')],rows.map(({obs,side})=>[
-      w(side),join([obs.day&&w('day')+' '+n(obs.day),obs.phase&&w('phase')+' '+n(obs.phase),obs.checkpoint&&show(n(obs.checkpoint)+'%'),obs.road&&tx(obs.road)])||'—',
+      w(side),join([obs.day&&(language==='zh'?'第'+n(obs.day)+'天':w('day')+' '+n(obs.day)),obs.phase&&(language==='zh'?'第'+n(obs.phase)+'阶段':w('phase')+' '+n(obs.phase)),obs.checkpoint&&show(n(obs.checkpoint)+'%'),obs.road&&tx(obs.road)])||'—',
       obs.score==null?w('note'):n(obs.score),obs.note?show(obs.note):'—'
      ]),[20,23,12,45],{proseColumn:3});
     }
@@ -628,13 +628,13 @@
     const days=(p.options?.length?p.options:p.days||[]).filter(o=>!o.answered&&!o.existing&&Number.isInteger(o.day));
     const rows=[[w('suggested'),tx(d?.name||p.title)],[statement,idx.length?idx.map(j=>n(j+1)+' · '+show(report.claims[j].quote)).join('\n'):show(p.quote)],
      [t('criterion'),join([tx(d?.cat||p.criterion),tx(d?.sub||p.subcriterion)])],
-     [l('روش آزمون','Test procedure','测试方法'),d?.profile||p.profile],[l('روش سنجش','Measurement','测量方法'),d?.measure||p.method],
+     [l('روش آزمون','Test procedure','测试方法'),tx(d?.profile||p.profile)],[l('روش سنجش','Measurement','测量方法'),tx(d?.measure||p.method)],
      [t('route'),join(roads.map(r=>bank?.routeNames?.[r]?.[locale]||r))],
      [l('روزهای قابل انتخاب در زمان تحلیل','Available days at review','核对时可选日期'),join(days.map(o=>n(o.day)))||'—']];
     if(d){
-     rows.push([l('حالت بار','Load','载荷'),join(d.loadConditions||[])]);
+     rows.push([l('حالت بار','Load','载荷'),join((d.loadConditions||[]).map(tx))]);
      const labels=[['رده','Class','车辆类别'],['بدنه','Body','车身'],['قوای محرکه','Powertrain','动力系统'],['گیربکس','Transmission','变速箱'],['سیستم محرک','Drive system','驱动系统']];
-     ['cls','body','power','gear','drive'].forEach((key,j)=>rows.push([l(...labels[j]),join(d.vehicle[key]||[])]));
+     ['cls','body','power','gear','drive'].forEach((key,j)=>rows.push([l(...labels[j]),join((d.vehicle[key]||[]).map(v=>language==='zh'?(bank?.captions?.[v]?.[2]||tx(v)):v))]));
      rows.push([l('تناوب در دوام','Durability frequency','耐久测试频率'),bank?.frequency?.({...d,alignmentOnly:true},report.phaseCount,language)]);
     }
     facts(n(i+1)+' · '+(d?l('سؤال جدید','New question','新问题'):l('بانک سؤالات','Question bank','题库')),rows.filter(r=>r[1]));
@@ -705,7 +705,7 @@
   const select=el('select'); select.setAttribute('aria-label',w('choose'));
   const date=new Intl.DateTimeFormat(language==='fa'?'fa-IR':language,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tehran'});
   entries.forEach((op,i)=>{
-   const label=op.author+' · '+date.format(new Date(op.created_at));
+   const label=ctx.tx(op.author)+' · '+date.format(new Date(op.created_at));
    const opt=el('option',label);opt.value=String(i);select.append(opt);
   });
   if(entries.length>1)commands.insertBefore(select,run);
@@ -731,7 +731,7 @@
     const issues=entry.report.issues;
     const notice=[issues?.claims&&w('verification'),issues?.omissions&&w('skippedWeakness')].filter(Boolean).join(' ');
     output.append(ctx.reviewCaption('alignment',entry,{
-     stale,notice,author:op.author,opinionAt:date.format(new Date(op.created_at))
+     stale,notice,author:ctx.tx(op.author),opinionAt:date.format(new Date(op.created_at))
     }));
     if(stale)output.append(el('p',stale,'ea-stale'));
     if(notice)output.append(el('p',notice,'ea-stale ea-verification'));

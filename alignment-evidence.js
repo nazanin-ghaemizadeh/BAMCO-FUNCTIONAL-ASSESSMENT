@@ -104,7 +104,8 @@
     }
     const fallback = fa ? 'آزمون مربوط' : language === 'zh' ? '相关测试' : 'the relevant test';
     return value => {
-      const result = String(value ?? '').replace(code, (id, offset, source) => {
+      const cached=fa?null:window.BAMCO_COMMENTS?.reviewed?.(value,language);
+      const result = String(cached ?? value ?? '').replace(code, (id, offset, source) => {
         const key = id.toUpperCase().replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)&15)).replace(/٫/g,'.');
         const name = names.get(key);
         if (!name) return fa && /(?:آزمون|تست|سؤال|سوال)\s*$/u.test(source.slice(0,offset)) ? 'مربوط' : fallback;

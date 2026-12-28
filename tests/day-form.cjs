@@ -143,6 +143,45 @@ const Excel=require('exceljs'), fs=require('node:fs'), assert=require('node:asse
   const values=Object.fromEntries(report.getRows(3,report.rowCount-2).map(r=>[r.getCell(3).value,r.getCell(4).value]));
   assert.equal(values['سوخت‌گیری ثبت شده'],'خیر');
   assert.equal(values['کیلومتر شروع پیمایش'],120.5);assert.equal(values['کیلومتر پایان پیمایش'],130.5);
+  const currentForm=app.currentDayForm;
+  const initial=currentForm();
+  for(const language of ['en','zh']){
+    const zh=language==='zh';
+    const source={...initial,values:{...initial.values,driver:'راننده نمونه',passengers:['مسافر نمونه','Guest'],
+      fuelType:'معمولی',fuelStation:'جایگاه نمونه',otherNotes:'متن تازه'}};
+    const original=structuredClone(source);
+    app.currentDayForm=()=>source;
+    const reviewed={
+      'راننده نمونه':zh?'测试驾驶员':'Test driver','مسافر نمونه':zh?'测试乘客':'Test passenger',
+      'جایگاه نمونه':zh?'测试加油站':'Test station','<با توضیح>':zh?'检查备注':'Inspection note'
+    };
+    const calls=[];
+    w.BAMCO_I18N.setLanguage(language);await tick();
+    w.BAMCO_COMMENTS={
+      reviewed:(value,locale)=>reviewed[value]||null,
+      translate:async(value,locale)=>{calls.push(value);return zh?'新备注':'New note'}
+    };
+    const [day,check]=(await exportBook()).book.worksheets;
+    for(const ws of [day,check]){
+      assert(!ws.views[0].rightToLeft);
+      ws.eachRow(row=>row.eachCell(cell=>assert.doesNotMatch(cell.text,/\p{Script=Arabic}/u)));
+    }
+    assert.equal(day.name,w.BAMCO_I18N.text('فرم روزانه',language));
+    assert.equal(day.getCell('D3').text,'1405/08/23');
+    assert.equal(day.getCell('D4').text,'08:30');
+    assert.equal(day.getCell('D6').value,120.5);
+    assert.equal(day.getCell('D9').text,reviewed[source.values.driver]);
+    assert.equal(day.getCell('D10').text,reviewed[source.values.passengers[0]]+(zh?'、':', ')+'Guest');
+    assert.equal(day.getCell('D15').text,reviewed[source.values.fuelStation]);
+    assert.equal(day.lastRow.getCell(4).text,zh?'新备注':'New note');
+    assert.equal(check.rowCount,73);
+    assert.equal(check.getCell('E3').text,reviewed['<با توضیح>']);
+    assert.deepEqual(calls,['متن تازه']);
+    assert.deepEqual(structuredClone(source),original);
+    delete w.BAMCO_COMMENTS;
+  }
+  app.currentDayForm=currentForm;
+  w.BAMCO_I18N.setLanguage('fa');await tick();
   assert(!Object.hasOwn(values,'توضیحات کلی چک‌لیست'));assert.equal(values['کیلومتر طی‌شده'],10);assert.equal(values['دمای هوا (درجه سانتی‌گراد)'],0);
   confirmed=false;await save();assert.match(id('bamco-live-state').textContent,/تأیید نشد/);
   confirmed=true;await save();assert.equal(stored.missions['drive:1'].dailyFormDraft,undefined);assert.equal(stored.mileage.drive[1],10);assert.equal(stored.missions['drive:1'].driver,'Driver A');

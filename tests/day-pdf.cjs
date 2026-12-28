@@ -7,6 +7,26 @@ let writes=0;const api=w.BAMCO_ASSESSMENT,click=s=>{require('./navigation.cjs')(
 const data=w.BAMCO_DAY_PDF.collect();assert.equal(data.cards.length,all.length+1);assert.equal(data.cards.at(-1).id,'custom-pdf');assert.equal(new Set(data.cards.map(c=>c.id)).size,data.cards.length);
 const captured=[];class FakePDF{constructor(){this.pages=1;this.images=[]}setProperties(p){this.props=p}addImage(...args){this.images.push(args)}addPage(){this.pages++}setPage(){}setFont(){}setFontSize(){}setTextColor(){}text(){}output(){assert.equal(this.images.length,data.cards.length+this.pages);assert(this.pages>1);return new w.Blob(['PDF'])}}
 await w.BAMCO_DAY_PDF.create(data,{PDF:FakePDF,capture:async(node,options)=>{if(node.dataset.pdfTest)captured.push({id:node.dataset.pdfTest,text:node.textContent});assert.equal(options.useCORS,true);return {width:1120,height:node.matches('header')?210:540,toDataURL:()=>"data:image/jpeg;base64,QA"}}});assert.equal(captured.length,data.cards.length);assert(captured.at(-1).text.includes('USER NOTE'));assert(!d.querySelector('.day-pdf-stage'));assert.equal(writes,0);assert.equal(JSON.stringify(api.snapshot()),before);
+for(const lang of ['en','zh']){
+ const zh=lang==='zh',texts=[],calls=[];
+ const translated={ 'نمونه عنوان':zh?'自定义标题':'Custom title','نمونه یادداشت':zh?'已审核的备注':'Reviewed note' };
+ w.BAMCO_COMMENTS={reviewed:(value,l)=>translated[value]??null,translate:async(value,l)=>{calls.push(value);return zh?'自定义方法':'Custom method'}};
+ const cards=data.cards.map(c=>({...c,html:c.html.replace('USER TITLE','نمونه عنوان').replace('USER METHOD','روش تازه کاربر').replace('USER NOTE','نمونه یادداشت')}));
+ const fixture={...data,cards,lang,route:'شهری',title:'R8'};
+ await w.BAMCO_DAY_PDF.create(fixture,{PDF:FakePDF,capture:async node=>{
+  texts.push(node.textContent);
+  assert.equal(node.ownerDocument.documentElement.dir,'ltr');
+  return {width:1120,height:node.matches('header')?210:540,toDataURL:()=>'data:image/jpeg;base64,QA'};
+ }});
+ assert.deepEqual(calls,['روش تازه کاربر']);
+ assert(texts[0].includes(zh?'第1天':'Day 1'));
+ assert(texts.at(-1).includes(translated['نمونه یادداشت']));
+ assert(texts.at(-1).includes(translated['نمونه عنوان']));
+ assert(texts.at(-1).includes(zh?'自定义方法':'Custom method'));
+ for(const text of texts)assert(!/\p{Script=Arabic}/u.test(text),text.slice(0,350));
+ assert.equal(JSON.stringify(api.snapshot()),before);
+ delete w.BAMCO_COMMENTS;
+}
 const downloads=[];api.exportFile=(blob,name)=>downloads.push(name);w.html2canvas=async()=>{await new Promise(r=>setTimeout(r,2));return {width:1120,height:600,toDataURL:()=>"data:image/jpeg;base64,QA"}};w.jspdf={jsPDF:FakePDF};click('#dayQuestionsPdf');for(let i=0;i<200&&!downloads.length;i++)await new Promise(r=>setTimeout(r,10));assert.equal(downloads.length,1);assert(!d.getElementById('dayQuestionsPdfStatus'));assert(!d.getElementById('dayQuestionsPdf').disabled);
 click('#assessmentTabActions button');assert(!d.getElementById('dayQuestionsPdf'));click('[data-daysection="form"]');assert(!d.getElementById('dayQuestionsPdf'));
 api.open({setupComplete:true},()=>{throw Error('readonly')},true);click('[data-open="durability"]');click('[data-day="1"]');click('[data-daysection="scores"]');assert(!d.getElementById('dayQuestionsPdf').disabled);assert.equal(w.BAMCO_DAY_PDF.collect().context.tab,'durability');for(const lang of ['en','zh']){w.BAMCO_I18N.setLanguage(lang);await new Promise(r=>setTimeout(r,10));assert(!/[\u0600-\u06ff]/.test(d.getElementById('dayQuestionsPdf').getAttribute('aria-label')))}clearInterval(cssLoader);assert.deepEqual(errors,[]);w.close();console.log('PASS day PDF: all pages and categories, daily custom tests, notes, multipage packing, cleanup, read-only, no assessment changes, both modules and translated controls.');

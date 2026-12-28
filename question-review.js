@@ -37,9 +37,9 @@ const t=k=>labels[k][['fa','en','zh'].indexOf(locale())]||labels[k][0];
 const number=x=>x.toLocaleString(locale()==='fa'?'fa-IR':'en-US');
 const tr=x=>window.BAMCO_I18N?.text(x)||x||'';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const name=r=>r.custom||r.test.id.startsWith('CUSTOM-')?r.test.name:tr(r.test.name);
-const period=r=>r.phase?t('phase')+' '+number(r.phase):r.day?(locale()==='zh'?'第'+number(r.day)+'天':t('day')+' '+number(r.day)):'';
-const digits=value=>window.BAMCO_I18N?.displayDigits?.(value)??value;
+const name=r=>r.custom||r.test.id.startsWith('CUSTOM-')?(window.BAMCO_COMMENTS?.reviewed?.(r.test.name,locale())??r.test.name):tr(r.test.name);
+const period=r=>r.phase?(locale()==='zh'?'第'+number(r.phase)+'阶段':t('phase')+' '+number(r.phase)):r.day?(locale()==='zh'?'第'+number(r.day)+'天':t('day')+' '+number(r.day)):'';
+const digits=value=>locale()==='fa'?(window.BAMCO_I18N?.displayDigits?.(value)??value):(window.BAMCO_I18N?.formatDigits?.(value)??value);
 const location=r=>[t(r.tab),period(r),digits(r.date),digits(tr(r.route))].filter(Boolean).join(' · ');
 const textKey=value=>String(value).toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/[\s\u200c]+/g,'');
 const card=document.getElementById('caseReview');
@@ -91,7 +91,7 @@ function historySection(records){
    <div class="fr-history-meta"><span>${esc(section)}</span><strong>${score>=1&&score<=10?t('score')+' '+number(score):t('open')}</strong></div>
    <bdi>${esc(r.name?tr(r.name):r.id)}</bdi>
    <div class="fr-history-reason"><b>${t('historyReason')}</b> ${t(reason)}</div>
-   ${r.note?`<p class="report-user-text" dir="auto">${esc(r.note)}</p>`:''}
+   ${r.note?`<p class="report-user-text" data-local-comment dir="auto">${esc(r.note)}</p>`:''}
   </li>`;
  }).join('');
  return `<details class="fr-history" hidden data-no-translate>
@@ -106,7 +106,7 @@ function openReview(){
  if(!ctx.tabs.length)return;
  context=ctx;
  const rows=ctx.rows(),size=20;
- const searchKey=r=>textKey([name(r),r.cat,r.sub,r.note,location(r)].join(' '));
+ const searchKey=r=>textKey([name(r),tr(r.cat),tr(r.sub),r.note,window.BAMCO_COMMENTS?.reviewed?.(r.note,locale()),location(r)].join(' '));
  rows.forEach((r,index)=>{
   r.index=index;r.cat=tr(r.test.cat);r.sub=tr(r.test.sub);r.period=period(r);r.section=t(r.tab);
   r.search=searchKey(r);
@@ -158,7 +158,7 @@ function openReview(){
   const action=ctx.readOnly?'':r.excluded?`<button type="button" class="secondary" data-fr-undo>${t('undo')}</button>`:
     `<button type="button" class="question-exclude" data-fr-remove title="${t('exclude')}" aria-label="${t('exclude')}">×</button>`;
   const conditions=app.questionConditions(r.test,r.tab).map(([label,value])=>
-   `<div><dt>${esc(tr(label))}</dt><dd>${esc(digits(r.custom||r.test.id.startsWith('CUSTOM-')?value:tr(value)))}</dd></div>`).join('');
+   `<div><dt>${esc(tr(label))}</dt><dd>${esc(digits(r.custom||r.test.id.startsWith('CUSTOM-')?(window.BAMCO_COMMENTS?.reviewed?.(value,locale())??value):tr(value)))}</dd></div>`).join('');
   const selected=app.scoreScale.find(choice=>choice.value===r.score);
   const rating=editable&&!r.blocked?`<div class="fr-scale scores" role="group" aria-label="${t('score')}">
    ${app.scoreScale.map(({value,label,style})=>`<button type="button" data-fr-score="${value}" class="score${r.score===value?' selected':''}" aria-pressed="${r.score===value}" style="${style}"><strong>${number(value)}</strong><small>${esc(tr(label))}</small></button>`).join('')}

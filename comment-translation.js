@@ -3,11 +3,42 @@
 const endpoint='https://cwpfzvcwuiawjtvsnpkq.supabase.co/functions/v1/assessment-comment-translation';
 const language=()=>window.BAMCO_I18N?.language||document.documentElement.lang;
 const pending=[],cache=new Map(),sources=new WeakMap(),previews=new WeakMap();
-const dailyFields='#bamco-day-form input:is([name=driver],[name^=passenger],[name=origin],[name=destination])';
+const dailyFields='#bamco-day-form input:is([name=driver],[name^=passenger],[name=origin],[name=destination],[name=fuelStation])';
 const fields=dailyFields+',#rdPrompt,textarea[data-fr-note],textarea[data-note],textarea[data-custom-note],textarea[data-inspection-comment],textarea[name="otherNotes"],textarea[name="breakdownCause"],textarea[name="correctiveAction"]';
 const labels={en:['Translating…','Translation unavailable · Retry','Edit original'],zh:['翻译中…','翻译失败，点击重试','编辑原文']};
 const invalidScript={fa:/\p{Script=Han}/u,en:/[\p{Script=Arabic}\p{Script=Han}]/u,zh:/\p{Script=Arabic}/u};
 const needs=(value,lang)=>!!labels[lang]&&(/[\u0600-\u06ff]/.test(value)||(lang==='zh'?/^(?!.*[\u3400-\u9fff]).*[a-z]{3}/is:/[\u3400-\u9fff]/).test(value));
+// Reviewed text belongs to one open case. Exact lookup precedes online translation.
+// These maps never enter snapshots, form values, shared dictionaries or local storage.
+let caseId=null;
+const saved=new Map(),opinions=new Map();
+const keyOf=value=>(window.BAMCO_PLAIN_HEH?.(value)??String(value??'')).trim()
+ .replace(/\r\n?/g,'\n').replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)&15))
+ .replace(/٫/g,'.').replace(/٬/g,',');
+function put(target,rows){
+ for(const row of rows||[]){
+  if(!Array.isArray(row)||row.length!==3||!row.every(x=>typeof x==='string'&&x.trim()))continue;
+  const [original,en,zh]=row;
+  if(invalidScript.en.test(en)||invalidScript.zh.test(zh))continue;
+  target.set(keyOf(original),{en,zh});
+ }
+}
+function reset(){caseId=null;saved.clear();opinions.clear();cache.clear()}
+function installCase(id,rows){
+ reset();caseId=id;
+ put(saved,rows);
+}
+function installOpinions(id,rows){
+ if(!id||caseId!==id)return;
+ opinions.clear();put(opinions,rows);
+}
+function reviewed(value,lang=language()){
+ if(!caseId||caseId!==window.BAMCO_CASES?.current?.()?.id||!labels[lang]||typeof value!=='string')return null;
+ const key=keyOf(value);
+ return opinions.get(key)?.[lang]??saved.get(key)?.[lang]??window.BAMCO_BANKS?.translation?.(value,lang)??null;
+}
+document.addEventListener('bamco:assessment-close',reset);
+document.addEventListener('bamco:session-expired',reset);
 let running=false;
 async function drain(){
  if(running)return;
@@ -40,6 +71,8 @@ function part(text,lang){
  return cache.get(key);
 }
 async function translate(value,lang=language()){
+ const checked=reviewed(value,lang);
+ if(checked!=null)return checked;
  if(!value||!needs(value,lang))return value;
  return translateText(value,lang);
 }
@@ -57,6 +90,8 @@ function show(node,original,lang){
  const last=sources.get(node);
  if(last?.lang===lang&&last.original===original)return;
  const state={original,lang};sources.set(node,state);
+ const checked=reviewed(original,lang);
+ if(checked!=null){node.textContent=checked;return}
  if(!needs(original,lang)){node.textContent=original;return}
  node.textContent=labels[lang][0];
  translate(original,lang).then(text=>{
@@ -122,7 +157,7 @@ function needsReport(value,lang,identifier=false){
  let prose=value.replace(/\b(?:mm|cm|km|kmh|kph|rpm|bar|kPa|MPa|Nm|kW|kWh|dB|kg|mL|L|Hz|mph|psi|VIN|ECU|CAN|USB|Type-C|eCall|Apple CarPlay|Android Auto|Wi-Fi)\b/g,'');
  // Localized test names include the original drive mode or term for reference.
  if(/[\p{Script=Han}\p{Script=Arabic}]/u.test(value)){
-  prose=prose.replace(/\b(?:Auto Hold|Eco|Normal \/ Comfort|Sport(?:\/Manual)?|Snow \/ Slippery|Terrain)\b/g,'')
+  prose=prose.replace(/（(?:Low Range|Crawl Ratio|Wheel Travel)）/g,'').replace(/\b(?:Auto Hold|Eco|Normal \/ Comfort|Sport(?:\/Manual)?|Snow \/ Slippery|Terrain)\b/g,'')
    .replace(/\((?:Takeover Request|Intermittent|Coast-down|Start–Stop|Tip-in|Tip-out|Gear Hunting|Downhill Gear Holding|Thermal Derating|Squeak\/Rattle\/Buzz|Whine)\)/g,'');
  }
  return /\b[a-zA-Z]*[a-z][a-zA-Z]{2,}\b/.test(prose)||/\b[A-Z][a-z]+\b/.test(prose)||/\b[A-Z]{5,}\s+[A-Z]{4,}\b/.test(prose);
@@ -134,6 +169,8 @@ async function translateReport(source){
   const parts=line.split(/(https?:\/\/\S+)/i);
   if(parts.length>1)return (await Promise.all(parts.map((s,i)=>i%2?s:translateLine(s,identifier)))).join('');
   const prefix=line.match(/^\s*•\s*/)?.[0]||'';
+  const checked=reviewed(line.slice(prefix.length),lang);
+  if(checked!=null)return prefix+checked;
   const value=reportText(line.slice(prefix.length),lang);
   if(!needsReport(value,lang,identifier))return prefix+value;
   const translated=reportText(await translateText(value.trim(),lang),lang).trim();
@@ -143,6 +180,8 @@ async function translateReport(source){
  function localize(obj,key,identifier=false){
   const value=obj?.[key];
   if(typeof value!=='string'||!value.trim())return;
+  const checked=reviewed(value,lang);
+  if(checked!=null){obj[key]=checked;return}
   const normalized=reportText(value,lang);
   if(!needsReport(normalized,lang,identifier)&&!value.includes('://')){obj[key]=normalized;return}
   jobs.push(Promise.all(value.split('\n').map(line=>translateLine(line,identifier)))
@@ -197,6 +236,6 @@ async function translateReport(source){
  await Promise.all(jobs);
  for(const [block,doc] of charts)block.svg=new XMLSerializer().serializeToString(doc.documentElement);
 }
-window.BAMCO_COMMENTS={translate,preview,translateReport};
+window.BAMCO_COMMENTS={translate,preview,translateReport,reviewed,installCase,installOpinions};
 scan(document);
 })();

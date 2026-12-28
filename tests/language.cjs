@@ -63,4 +63,22 @@ api.open({setupComplete:false},()=>{},false);d.querySelector('[data-open="setup"
 for(const tab of ['drive','durability']){click('[data-open="'+tab+'"]');await tick();check(lang+' calendar');click('[data-day="1"]');click('[data-daysection="route"]');await tick();check(lang+' route');api.open(api.snapshot(),()=>{},false);}
 click('[data-open="supplementary"]');await tick();check(lang+' supplementary');assert.equal(d.documentElement.dir,'ltr');
 }
-assert.deepEqual(residuals,[]);console.log('PASS English and Chinese interface, route controls, static tests and LTR.');assert.deepEqual(errors,[]);w.close();})();
+// Exercise the real dashboard cascade, including switches after the tabs mount.
+for(const link of d.querySelectorAll('link[data-shell-style],link[data-style="case"]')){
+ const sheet=d.createElement('style');
+ sheet.textContent=fs.readFileSync((link.dataset.href||link.getAttribute('href')).split('?')[0],'utf8');
+ d.head.append(sheet);
+}
+api.open({setupComplete:true},()=>{},false,()=>true,'drive');
+api.openDashboard('drive');
+for(const lang of ['fa','zh','en','zh']){
+ w.BAMCO_I18N.setLanguage(lang);await tick();
+ const family=w.getComputedStyle(d.querySelector('#assessmentDashboard .report-content')).fontFamily;
+ assert(family,lang+' dashboard font');
+ for(const state of ['page','false']){
+  const label=d.querySelector('#assessmentDashboard .report-tabs button[aria-current="'+state+'"] > span');
+  assert(label,lang+' dashboard tab '+state);
+  assert.equal(w.getComputedStyle(label).fontFamily,family,lang+' dashboard tab font '+state);
+ }
+}
+assert.deepEqual(residuals,[]);console.log('PASS English and Chinese interface, dashboard fonts, route controls, static tests and LTR.');assert.deepEqual(errors,[]);w.close();})();

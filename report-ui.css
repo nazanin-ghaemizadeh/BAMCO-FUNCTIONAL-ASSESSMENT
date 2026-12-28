@@ -14,7 +14,7 @@ body[data-view=results] #assessmentTabActions>:not([data-dashboard-pdf],[data-da
 .rd-layout{display:grid;grid-template-columns:215px minmax(0,1fr);align-items:start;gap:22px}
 .rd-icon{width:21px;height:21px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 #assessmentDashboard .report-tabs{position:sticky;top:14px;display:grid;gap:4px;padding:8px;border:var(--edge);background:#fff;border-radius:17px;box-shadow:0 6px 25px #19463608;max-height:calc(100dvh - 28px);overflow:auto}
-#assessmentDashboard .report-tabs button{font:inherit;font-family:var(--assessment-fa);font-size:16px;display:flex;align-items:center;text-align:start;gap:10px;min-height:47px;border:1px solid transparent;border-radius:11px;background:none;color:#36544f;padding:9px 10px;box-shadow:none;white-space:normal;transition:background .16s}
+#assessmentDashboard .report-tabs button{font:inherit;font-size:16px;display:flex;align-items:center;text-align:start;gap:10px;min-height:47px;border:1px solid transparent;border-radius:11px;background:none;color:#36544f;padding:9px 10px;box-shadow:none;white-space:normal;transition:background .16s}
 .report-tabs svg{color:#33816e}
 .report-tabs :is(.rd-nav-technical,.rd-nav-trends,.rd-nav-summaryNav) svg{color:#576fa5}
 .report-tabs :is(.rd-nav-pointSummary,.rd-nav-fuel) svg{color:#ab762f}

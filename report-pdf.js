@@ -64,6 +64,68 @@ async function embedBedArt(root){
  }
  art.setAttribute('href',await truckData);
 }
+// Labels specific to the standard PDF. Grade names, ranges and the decision
+// itself come from the same model as the dashboard and cover.
+const guideCopy={
+ fa:{
+  title:'رده‌بندی و تفسیر نتیجه',result:'نتیجه ارزیابی',score:'امتیاز نهایی',
+  within:'جایگاه خودرو در رده {grade}',gap:'{points} امتیاز تا رده {grade}',
+  above:'برای ورود به رده D امتیاز باید بیشتر از ۶۰ باشد',highest:'بالاترین رده ارزیابی',
+  key:'راهنمای رده‌های ارزیابی',range:'بازه امتیاز',current:'رده این خودرو',
+  missing:'برای تعیین رده، ابتدا باید امتیاز خودرو ثبت شود.',
+  hints:[
+   'خودرو بالاترین رده این ارزیابی را کسب کرده است.',
+   'عملکرد خودرو مطلوب است و ارزیابی با تأیید فنی ادامه می‌یابد.',
+   'پذیرش خودرو به رفع ایرادهای شناسایی‌شده بستگی دارد.',
+   'پس از رفع ایرادها، آزمون‌های مرتبط باید تکرار شوند.',
+   'خودرو به بازنگری فنی و ارزیابی دوباره نیاز دارد.'
+  ]
+ },
+ en:{
+  title:'Vehicle grade and interpretation',result:'Assessment result',score:'Final score',
+  within:'Score within grade {grade}',gap:'{points} points to grade {grade}',
+  above:'Grade D requires a score above 60',highest:'Highest grade',
+  key:'What each grade means',range:'Score range',current:'This vehicle',
+  missing:'A score is needed to assign a grade.',
+  hints:[
+   'The vehicle has earned the highest grade in this assessment.',
+   'Performance is satisfactory. Proceed after technical approval.',
+   'Acceptance depends on resolving the identified issues.',
+   'The relevant tests must be repeated after corrections are made.',
+   'The vehicle requires technical review and reassessment.'
+  ]
+ },
+ zh:{
+  title:'车辆等级与评估结果',result:'评估结果',score:'最终得分',
+  within:'本车在 {grade} 级内的得分位置',gap:'距 {grade} 级还差 {points} 分',
+  above:'得分须高于 60 分才能达到 D 级',highest:'最高等级',
+  key:'各等级含义',range:'得分区间',current:'本车等级',
+  missing:'请先记录得分，再评定等级。',
+  hints:[
+   '车辆已获得本次评估的最高等级。',
+   '表现良好，经技术确认后可继续评估。',
+   '有条件通过，须解决已发现的问题。',
+   '需要整改并重复相关试验。',
+   '需要技术整改并重新评估。'
+  ]
+ }
+};
+const guideColors=[
+ ['#09654f','#edf9f2','#e1f7ed','#c8ebdb','#b6ddce'],
+ ['#176283','#f1f9fe','#e6f4fd','#cce6f4','#bfddec'],
+ ['#8c4e05','#fff4d9','#fff1c9','#f6bf55','#e9c268'],
+ ['#a4481c','#fff7f1','#ffefe5','#f8ddcb','#ebc4ae'],
+ ['#a62946','#fff5f6','#ffe9ef','#f8d7e1','#efbfc9']
+];
+const guideArt=new Map();
+function guideImage(name){
+ if(!guideArt.has(name)){
+  const img=new Image();
+  img.src='./assets/report/'+name;
+  guideArt.set(name,img.decode().then(()=>img).catch(()=>{guideArt.delete(name);return null}));
+ }
+ return guideArt.get(name);
+}
 // Pagination, single-page preview and download share all text measurements,
  // section breaks, table splitting and cover/contents rules.
 async function render(d,valid,{measure=false,page=0,layout}={}){
@@ -71,6 +133,7 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
  // Normalize before measuring as well as painting, including reviewed notes.
  const useLatin=d.lang==='zh'||d.lang==='en';
  const display=useLatin?value=>latin(plain(value)):plain;
+ const guide=d.gradeGuide?guideCopy[d.lang]:null;
  const chosen=page>2?layout.chapters.findLast(c=>c.page<=page):null;
  // An export can use a different font from the open dashboard. Preload the
  // glyphs used by this report before measuring lines and drawing the pages.
@@ -83,7 +146,7 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
     if(!value.startsWith('data:'))for(const ch of value.match(/\p{Script=Han}/gu)||[])glyphs.add(ch);
    }else if(value&&typeof value==='object')Object.values(value).forEach(collect);
   }
-  if(d.lang==='zh')collect([d.title,d.subtitle,d.reportLabels,d.specs,d.blocks,d.bands,d.weight,d.result]);
+  if(d.lang==='zh')collect([guide,d.title,d.subtitle,d.reportLabels,d.specs,d.blocks,d.bands,d.weight,d.result]);
   const sample=d.lang==='zh'?'Vehicle 0123 车辆评估'+[...glyphs].join(''):d.lang==='en'?'Vehicle report 0123456789':'گزارش ارزیابی ۰۱۲۳۴۵۶۷۸۹ Vehicle 0123456789';
   if(window.BAMCO_TYPE)await window.BAMCO_TYPE.ready(d.lang,document,sample);
   else await Promise.all([400,700].map(weight=>document.fonts.load(weight+' 18px '+d.font,sample).catch(()=>{})));
@@ -587,6 +650,129 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
    await table({proseColumn:1,heads:['',row[0]],rows:block.heads.slice(1).map((name,j)=>[name,row[j+1]]),widths:[23,77]});
   }
  }
+ // One standalone chapter. It follows the same begin/finish path for the
+ // contents links, page count, preview, PDF bookmarks and printed folio.
+ async function gradePage(){
+  current={id:'gradeGuide',title:guide.title,index:chapters.length+1,page:offset+pages.length+1};
+  chapters.push({...current});
+  begin();
+  if(paint)await drawGuide();
+  await finish();
+  current=null;
+ }
+ async function drawGuide(){
+  const [scene,sheet]=await Promise.all([guideImage('landscape-50ce4b1cf5f4.webp'),guideImage('grades-7da0bad92af4.webp')]);
+  if(!valid())throw Error('Case changed');
+  const bands=d.bands,active=Number.isFinite(d.rawScore)?bands.findIndex(row=>row[2]===d.decision):-1;
+  // Keep a rounded value from looking like the next grade at an open edge.
+  const bounds=[100,90,80,70,60,0];
+  const raw=active<0?null:Number(d.rawScore.toFixed(10));
+  const limit=bounds[active],floor=bounds[active+1];
+  let shown=d.score;
+  if(active>=0){
+   const rounded=Number(raw.toLocaleString('en-US',{maximumFractionDigits:2}));
+   if(active>0&&active<4&&rounded===limit)shown='\u2066< '+number(limit)+'\u2069';
+   if(active===3&&rounded===floor)shown='\u2066> '+number(floor)+'\u2069';
+  }
+  const pin='M20 10C20 16 12 22 12 22S4 16 4 10A8 8 0 1 1 20 10ZM15 10A3 3 0 1 1 9 10A3 3 0 1 1 15 10Z';
+  const book='M2 5Q7 3 12 6Q17 3 22 5V20Q17 18 12 21Q7 18 2 20ZM12 6V21M5 9Q7 8.5 9 9.5M5 13Q7 12.5 9 13.5M15 9.5Q17 8.5 19 9M15 13.5Q17 12.5 19 13';
+  const speed='M3 19a10 10 0 1 1 18 0ZM12 14l5-6M13.5 15a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0M5.5 13h1M7.5 8.5l.8.8M12 6v1M18 13h.8';
+  const fa=d.lang==='fa',en=d.lang==='en';
+  const accent=active<0?muted:guideColors[active][0];
+  // The banner artwork always has its clear area on the right.
+  const top=107;
+  rect(M,top,A,268,'#fff9ee',22);
+  if(scene){
+   ctx.save();ctx.beginPath();ctx.roundRect(M,top,A,268,22);ctx.clip();
+   ctx.drawImage(scene,M,top,A,268);ctx.restore();
+  }
+  const badgeX=rtl?760:535,captionX=active<0?648:rtl?588:707;
+  if(active>=0){
+   // The five 220 x 220 illustrations are followed by a blank medal.
+   if(sheet)ctx.drawImage(sheet,1100,0,220,254,badgeX-55,top+24,110,127);
+   else rect(badgeX-42,top+31,84,84,'#ffda77',42);
+   text(bands[active][3],badgeX,top+74,51,'#83440c','center',true,65);
+  }
+  text(d.provisional||guide.result,captionX,top+60,en?18:20,'#655037','center',false,224);
+  const result=active<0?d.result:bands[active][4];
+  const max=active<0?330:221;
+  let size=fa?41:en?28:34;
+  while(size>20){font(size,true);if(ctx.measureText(result).width<=max)break;size--}
+  text(result,captionX,top+105,size,'#744211','center',true,max);
+  for(let x=471;x<822;x+=9)rect(x,top+164,5,1,'#dbc199');
+  symbol(speed,rtl?797:498,top+210,24,'#306861');
+  text(guide.score,rtl?776:519,top+210,fa?21:19,'#2c5352',start,true,117);
+  text(shown,rtl?563:676,top+210,fa?46:41,'#0c4647','center',true,115);
+  text(d.out,rtl?496:744,top+217,fa?18:16,'#3d5b57',start,false,rtl?53:74);
+  if(active>=0)drawScale(bands,active,pin,accent,floor,limit,raw,shown);
+  else text(guide.missing,W/2,475,21,muted,'center',false,A-40);
+  rect(M,557,A,1,line);
+  symbol(book,pos(13),590,25,'#18816e');
+  text(guide.key,pos(34),590,fa?25:23,navy,start,true,A-250);
+  text(guide.range,pos(A-99),590,fa?19:17,'#436759','center',true,184);
+  bands.forEach(([range,,key,code,name],i)=>{
+   const [fg,light,tint,outline,rule]=guideColors[i],selected=i===active;
+   const top=624+119*i,cy=top+51;
+   const background=ctx.createLinearGradient(M,top,M+A,top+102);
+   background.addColorStop(0,selected&&i===2?'#fff1bc':light);
+   background.addColorStop(1,selected&&i===2?'#fff8e4':tint);
+   const border=selected?2.5:1;
+   rect(M,top,A,102,selected?(i===2?'#efae36':fg):outline,19);
+   rect(M+border,top+border,A-2*border,102-2*border,background,19-border);
+   if(sheet)ctx.drawImage(sheet,i*220,0,220,220,pos(60)-46.5,cy-46.5,93,93);
+   else illustrate(['award','strength','dailyNotes','review','weakness'][i],pos(60),cy,87);
+   rect(pos(121,35),cy-34,35,34,fg,11);
+   text(code,pos(138.5),cy-16,20,'#fff','center',true,30);
+   text(name,pos(167),cy-16,fa?24:22,fg,start,true,420);
+   text(guide.hints[i],pos(121),cy+20,fa?19.5:en?17:18.5,'#284a4e',start,false,464);
+   rect(pos(A-198),cy-25,1,50,rule);
+   text(range,pos(A-99),cy,fa?19:18,fg,'center',true,183);
+   if(selected){
+    const center=pos(A-99);
+    rect(center-62,top-10,124,25,fg,12.5);
+    symbol(pin,center+(rtl?45:-45),top+2.5,15,'#fff');
+    text(guide.current,center+(rtl?-9:9),top+3,en?14:15,'#fff','center',true,88);
+   }
+  });
+ }
+ function drawScale(bands,i,pin,accent,low,high,raw,shown){
+  // Only the current grade is expanded. Keep numeric order left-to-right
+  // in every language and use the unrounded score for the marker.
+  const code=bands[i][3],x=M+28,w=A-56,fraction=Math.min(1,Math.max(0,(raw-low)/(high-low)));
+  const cursor=x+w*fraction,cy=496;
+  const flag='M5 22V3m0 1Q8 1 13 4t8 0v10q-3 3-8 0t-8 0M9 4v9M13 5v9M17 6v9M5 9q4-3 8 0t8 0';
+  const gap=Math.max(0,high-raw);
+  const distance=gap>0&&gap<.005?'\u2066< '+number(.01)+'\u2069':number(Number(gap.toFixed(2)));
+  // Exactly 60 belongs to E. Reaching the endpoint there does not imply D.
+  const next=i===0?guide.highest:i===4?guide.above:guide.gap.replace('{points}',distance).replace('{grade}',bands[i-1][3]);
+  symbol(pin,pos(13),419,25,'#18816e');
+  text(guide.within.replace('{grade}',code),pos(34),419,rtl?25:23,navy,start,true,367);
+  font(rtl?20:18,false);
+  const length=Math.min(353,ctx.measureText(display(next)).width);
+  text(next,pos(A),419,rtl?20:18,'#176453',end,false,353);
+  symbol(flag,pos(A-length-21),419,23,teal);
+  const color=i===2?'#ffb535':accent;
+  rect(x,cy-5.5,w,11,'#dfebe8',5.5);
+  if(cursor>x)rect(x,cy-5.5,cursor-x,11,color,5.5);
+  for(let k=0;k<=20;k++){
+   const tx=x+w*k/20;
+   if(k%4===0){
+    if(Math.abs(tx-cursor)>16){
+     rect(tx-8,cy-8,16,16,k===0?accent:k===20?teal:'#91b3a8',8);
+     rect(tx-5.7,cy-5.7,11.4,11.4,'#fff',5.7);
+    }
+    text(number(low+(high-low)*k/20),tx,525,17,'#416a63','center',true,54);
+   }else if(Math.abs(tx-cursor)>14)rect(tx-1,cy-2,1.5,4,tx<cursor?'#ffffffa0':'#9cb8b0',1);
+  }
+  rect(cursor-13,cy-13,26,26,color+'40',13);
+  rect(cursor-9,cy-9,18,18,accent,9);
+  rect(cursor-6.5,cy-6.5,13,13,color,6.5);
+  rect(cursor-3.5,cy-3.5,7,7,'#fff',3.5);
+  const center=Math.max(M+37,Math.min(W-M-37,cursor));
+  rect(center-36,cy-50,72,32,accent,11);
+  ctx.beginPath();ctx.moveTo(cursor-6,cy-19);ctx.lineTo(cursor+6,cy-19);ctx.lineTo(cursor,cy-12);ctx.fill();
+  text(shown,center,cy-33,rtl?22:20,'#fff','center',true,64);
+ }
  async function cover(total){
   current=null;begin(true);rect(0,0,W,385,gradient());
   ctx.save();ctx.strokeStyle='#ffffff12';ctx.lineWidth=1;
@@ -639,6 +825,7 @@ async function render(d,valid,{measure=false,page=0,layout}={}){
  }
  if(page===1){offset=0;await cover(layout.total)}
  if(page===2){offset=1;chapters.push(...layout.chapters);await contents()}
+ if(guide&&(!page||chosen?.id==='gradeGuide'))await gradePage();
  let omit=!!chosen;
  for(const [index,b] of d.blocks.entries()){
   if(b.section)omit=b.section==='prompt'||(chosen&&b.section!==chosen.id);

@@ -221,6 +221,7 @@ const until = async check=>{
     choose(lang,available);
     const report=await submit();
     assert.equal(report.lang,lang);
+    assert.equal(report.gradeGuide,false);
     assert.equal(report.reportLabels.executiveEdition,{
       fa:'گزارش ارزیابی قابلیت رانندگی',en:'Drivability assessment report',zh:'驾驶性能评估报告'
     }[lang]);
@@ -259,6 +260,10 @@ const until = async check=>{
     assert.equal(get(locale).value,lang);
     const selectedReport=await submit();
     assert.equal(selectedReport.lang,lang);
+    assert.equal(selectedReport.gradeGuide,true);
+    assert(selectedReport.chapterArt.gradeGuide&&selectedReport.artwork.gradeGuide);
+    assert.deepEqual(Array.from(selectedReport.bands,b=>b[3]),['A','B','C','D','E']);
+    assert.equal(selectedReport.bands[2][4],{fa:'عبور مشروط',en:'Conditional Pass',zh:'有条件通过'}[lang]);
     assert(!selectedReport.onePage&&!selectedReport.executive);
     assert.deepEqual(Array.from(selectedReport.blocks.filter(b=>b.section),b=>b.section),standardChapters);
     assert(selectedReport.specs.length);
@@ -266,6 +271,7 @@ const until = async check=>{
   open();click('[data-profile=standard]');
   checkStandard();
   const standard=await submit();
+  assert.equal(standard.gradeGuide,true);
   assert.deepEqual(chapters(standard),standardChapters.slice().sort());
   assert(standard.blocks.some(b=>b.kind==='fuelRange'));
   assert(standard.blocks.some(b=>b.part==='log'));
@@ -280,6 +286,7 @@ const until = async check=>{
   click('#rds-notes [data-part=dailyNotes]');
   click('#rds-records [data-part=weakness]');
   const custom=await submit();
+  assert.equal(custom.gradeGuide,false);
   assert.deepEqual(chapters(custom),['notes','overview','records']);
   assert.equal(custom.blocks.filter(b=>b.svg).length,1);
   assert.equal(custom.blocks.filter(b=>b.kind==='notes').length,1);
@@ -320,6 +327,7 @@ const until = async check=>{
   chooseLanguages('zh');
   await until(()=>pageNumber()===4&&previewSource.lang==='zh');
   assert.strictEqual(await submit(),previewSource);
+  assert.equal(previewSource.gradeGuide,false);
   // Preview navigation and output selection are independent. All files share one set of options.
   const targetButton='[data-pdf-all-languages]',outputs='[data-pdf-file]';
   click('[data-dashboard-pdf]');
@@ -335,6 +343,7 @@ const until = async check=>{
   assert.match(get('footer [role=status]').textContent,/زبان/);
   click(targetButton);click('[data-preview-lang=en]');
   await until(()=>previewSource.lang==='en');
+  assert.equal(previewSource.gradeGuide,true);
   assert.equal(get(locale).value,'en');
   assert.equal(all('[data-rdx-lang][aria-pressed=true]').length,3);
   const countBefore=files.length,opinionReads=requests.length;
@@ -343,6 +352,7 @@ const until = async check=>{
   assert.equal(requests.length,opinionReads+1,'One opinion read per batch');
   assert.equal(files.length,countBefore+3);
   assert.deepEqual(sources.slice(-3).map(s=>s.lang),['fa','en','zh']);
+  assert.deepEqual(sources.slice(-3).map(s=>s.gradeGuide),[true,true,true]);
   assert.deepEqual(files.slice(-3).map(f=>f.name.slice(-6)),['FA.pdf','EN.pdf','ZH.pdf']);
   for(const s of sources.slice(-3))assert.deepEqual(chapters(s),standardChapters.slice().sort());
   assert.equal(w.BAMCO_I18N.language,'fa');
@@ -362,6 +372,7 @@ const until = async check=>{
   await until(()=>!get('[data-dashboard-pdf]').disabled);
   assert.equal(files.length,countBefore+6);
   assert.deepEqual(sources.slice(-2).map(s=>s.lang),['en','zh']);
+  assert.deepEqual(sources.slice(-2).map(s=>s.gradeGuide),[false,false]);
   for(const s of sources.slice(-2))assert.deepEqual(chapters(s),['fuel']);
   click('[data-pdf-section][value=summary]');
   assert(!get(outputs));

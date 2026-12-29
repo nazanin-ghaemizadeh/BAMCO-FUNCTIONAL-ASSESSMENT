@@ -1409,7 +1409,7 @@ function appendTrends({heading,grid,blocks,show}){
  }
 }
 
-function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
+function pdfData({sections,opinions,stale,alignmentPrompt,parts={},gradeGuide=false}={}){
  const part=(chapter,key)=>!parts[chapter]||parts[chapter].has(key);
  const scoreGroup=score=>Contract.band(score)||'unrated';
  const allowed=visibleReportTabs();
@@ -1634,9 +1634,14 @@ function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
  }));
  const artKeys=new Set([...Object.keys(chapterArt),...R.criteria.map(r=>r.id),...fuelArt,'car3','award','focus','share','strength','review','weakness','dailyNotes']);
  const artwork=Object.fromEntries([...artKeys].map(key=>[key,Art.svg(key==='opinions'?'feedback':key)]));
+ if(gradeGuide){
+  const {ink,wash}=Art.get('award');
+  chapterArt.gradeGuide={ink,wash,path:icons.award};
+  artwork.gradeGuide=artwork.award;
+ }
  const brand={fa:'خودروسازان بم',en:'Bam Automobile Company',zh:'巴姆汽车公司'}[lang()];
  const font=window.BAMCO_TYPE?.family(lang())||getComputedStyle(document.body).fontFamily||'serif';
- return {meter,reportLabels,chapterArt,artwork,roads,specIcons:specIcons.map(k=>icons[k]),quoteIcon:icons.quote,lang:lang(),title:title(),font,rtl:lang()==='fa',brand,subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:dateDigits(s.date)||formatDate(new Date()),score:n(model.final,2),result:decisionLabel(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:meter.percent,specs:include('specs')?specs():[],bands:bands.map(([range,k])=>[t(range),decisionLabel(k),k]),pictures,blocks};
+ return {gradeGuide,meter,reportLabels,chapterArt,artwork,roads,specIcons:specIcons.map(k=>icons[k]),quoteIcon:icons.quote,lang:lang(),title:title(),font,rtl:lang()==='fa',brand,subtitle:t('pdf'),rawScore:model.final,decision:model.decision,specTitle:t('specs'),date:dateDigits(s.date)||formatDate(new Date()),score:n(model.final,2),result:decisionLabel(model.decision),final:t('final'),out:t('out100'),weight:weightTitle(),provisional:model.provisional&&model.final!==null?t('provisional'):'',progress:model.completion,answered:t('completion')+'    '+ratio(model.answered,model.total),pct:meter.percent,specs:include('specs')?specs():[],bands:bands.map(([range,k,code])=>[t(range),decisionLabel(k),k,code,t(k)]),pictures,blocks};
 }
 const coverKeys=new Set(['specs','vehiclePhoto']);
 const reportRevision=()=>window.BAMCO_CASES?.current?.()?.revision;
@@ -1693,7 +1698,7 @@ function reportOptions(){
  };
  const base=new Set(['opinions','alignment','bed','technical','compare','fuel','routes']);
  const presets=[
-  ['standard','performance',local('استاندارد','Standard','标准'),local('نمای کلی، نظر نهایی، تجهیزات، ابعاد اتاق بار، شاخص‌ها، نتایج، سوخت و مسیرها','Overview, final opinions, equipment, cargo bed dimensions, criteria, results, fuel and routes','总览、最终意见、配置、货箱尺寸、指标、评估结果、油耗及路线')],
+  ['standard','performance',local('استاندارد','Standard','标准'),local('راهنمای رده‌بندی، نمای کلی، نظر نهایی، تجهیزات، ابعاد اتاق بار، شاخص‌ها، نتایج، سوخت و مسیرها','Grading guide, overview, final opinions, equipment, cargo bed dimensions, criteria, results, fuel and routes','评级说明、总览、最终意见、配置、货箱尺寸、指标、评估结果、油耗及路线')],
   ['full','dailyNotes',local('کامل','Complete','完整'),local('تمام جزئیات و پیوست‌ها','All details and appendices','所有明细和附录')]
  ];
  const standard={
@@ -1702,6 +1707,7 @@ function reportOptions(){
   points:['bandChart',...bands],fuel:options.fuel,routes:['types','mileageChart','days']
  };
  const profiles={standard,full:null};
+ let activeProfile='';
  const previewLabel=local('پیش‌نمایش گزارش','Report preview','报告预览');
  const fields=cover=>choices.filter(([key])=>coverKeys.has(key)===cover).map(([key,label])=>
   `<div class="rds-card" data-chapter="${key}">
@@ -1856,7 +1862,7 @@ function reportOptions(){
  function changeLanguages(preview){
   language.value=targets.has(preview)?preview:([...targets].at(-1)||locale);
   markLanguage();
-  sync(profileButtons.find(btn=>btn.getAttribute('aria-pressed')==='true')?.dataset.profile);
+  sync(activeProfile);
  }
  for(const btn of langButtons)btn.onclick=()=>{
   const code=btn.dataset.rdxLang;
@@ -1938,7 +1944,7 @@ function reportOptions(){
   timer=setTimeout(async()=>{
    if(!valid())return;
    try{
-    const source=await preparePDF(language.value,selected(),valid,readParts());
+    const source=await preparePDF(language.value,selected(),valid,readParts(),{gradeGuide:activeProfile==='standard'});
     if(!valid())return;
     const layout=await engine.paginate(source,valid);
     if(!valid())return;
@@ -1983,6 +1989,7 @@ function reportOptions(){
  };
  const profileButtons=[...form.querySelectorAll('.rds-presets [data-profile]')];
  const sync=(profile='')=>{
+  activeProfile=profile;
   const keys=selected(),count=[...keys].filter(key=>!coverKeys.has(key)).length;
   clearDownloads();
   create.disabled=!count||!targets.size;
@@ -2062,7 +2069,7 @@ function reportOptions(){
   if(!active()||create.disabled||v.pdf)return;
   const locales=codes.filter(code=>targets.has(code)),sections=selected(),parts=readParts();
   v.pdfLocale=language.value;v.pdfLocales=locales;
-  const prepared=ready,batch=locales.length>1;
+  const prepared=ready,batch=locales.length>1,gradeGuide=activeProfile==='standard';
   invalidate();clearDownloads();
   const controls=[...form.elements].filter(c=>!c.disabled);
   controls.forEach(c=>c.disabled=true);
@@ -2073,13 +2080,13 @@ function reportOptions(){
   try{
    const revision=await verifyExport();
    if(!active())return;
-   const files=[],inputs={};
+   const files=[],inputs={gradeGuide};
    // Render serially to limit canvas memory. Release only files from the same verified revision.
    for(const code of locales){
     if(reportRevision()!==revision)throw syncError();
     generating=code;
     if(batch)status.textContent=languages[code]+' · '+(files.length+1)+' / '+locales.length;
-    const reuse=!batch&&prepared?.source.lang===code&&prepared.revision===revision;
+    const reuse=!batch&&prepared?.source.lang===code&&prepared.source.gradeGuide===gradeGuide&&prepared.revision===revision;
     const source=reuse?prepared.source:await preparePDF(code,sections,active,parts,inputs);
     if(!active())return;
     const blob=await engine.create(source,active);

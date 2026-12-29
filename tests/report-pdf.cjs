@@ -53,6 +53,46 @@ const start=pageIds.indexOf(+records.match(/\/Dest \[(\d+) 0 R/)[1]);
 let repeated=0;for(const p of documentPages.slice(start)){if(p.some(t=>t.value.startsWith('TEST_'))){assert(p.some(t=>t.value==='امتیاز'),'Every continued table page repeats its header');repeated++}}assert(repeated>=3);
 const xref=Number(body.match(/startxref\n(\d+)/)[1]);assert.equal(body.slice(xref,xref+4),'xref');
 for(const [id] of objects){const lines=body.slice(xref).split('\n'),offset=Number(lines[id+2].slice(0,10));assert(body.slice(offset).startsWith(id+' 0 obj'))}
+// Standard gets one independently previewable grade page before Overview.
+// The ordinary and full reports still go directly from contents to Overview.
+const engine=env.window.BAMCO_REPORT_PDF;
+const gradeRows=[
+ ['90–100','A · Final Approval','approval','A','Final Approval'],
+ ['80–<90','B · Preliminary Pass','pass','B','Preliminary Pass'],
+ ['70–<80','C · Conditional Pass','conditional','C','Conditional Pass'],
+ ['>60–<70','D · Revise and Reassess','revise','D','Revise and Reassess'],
+ ['≤60','E · Preliminary Rejection','reject','E','Preliminary Rejection']
+];
+const standard={...data,lang:'en',rtl:false,gradeGuide:true,score:'71.63',rawScore:71.63,
+ provisional:'',result:gradeRows[2][1],bands:gradeRows,blocks:[{section:'overview',label:'Overview'},{label:'Score chart',part:'chart'}]};
+const layout=await engine.paginate(standard),ordinary=await engine.paginate({...standard,gradeGuide:false});
+assert.equal(layout.total,ordinary.total+1);
+assert.equal(ordinary.chapters[0].page,3);
+assert.deepEqual(Array.from(layout.chapters,c=>[c.id,c.page]),[['gradeGuide',3],['overview',4]]);
+assert.equal(layout.anchors['overview.chart'],4);
+await engine.preview(standard,layout,3);
+assert(drawn.some(t=>t.value==='8.37 points to grade B'));
+assert.equal(drawn.filter(t=>t.value==='Conditional Pass').length,2);
+assert.equal(drawn.filter(t=>t.value==='This vehicle').length,1);
+const previewText=drawn.map(t=>t.value),firstGuide=encoded.length;
+await create(standard);
+assert.deepEqual(encoded[firstGuide].map(t=>t.value),previewText);
+assert(encoded.at(-1).some(t=>t.value===layout.chapters[0].title));
+await engine.preview(standard,layout,4);
+assert(drawn.some(t=>t.value==='Overview')&&!drawn.some(t=>t.value==='This vehicle'));
+for(const [rawScore,decision] of [[90,'approval'],[80,'pass'],[70,'conditional'],[60.01,'revise'],[60,'reject'],[null,'unrated']]){
+ const row=gradeRows.find(b=>b[2]===decision);
+ const d={...standard,rawScore,decision,score:row?String(rawScore):'—',result:row?.[1]||'Not assessed'};
+ await engine.preview(d,layout,3);
+ assert.equal(drawn.filter(t=>t.value==='This vehicle').length,row?1:0);
+ if(row)assert.equal(drawn.filter(t=>t.value===row[4]).length,2);
+ else assert(drawn.some(t=>t.value==='Not assessed'));
+ assert(!drawn.some(t=>/undefined|NaN/.test(t.value)));
+}
+for(const [rawScore,decision,score,shown] of [[79.999,'conditional','80','< 80'],[60.001,'revise','60','> 60']]){
+ await engine.preview({...standard,rawScore,decision,score},layout,3);
+ assert.equal(drawn.filter(t=>t.value.includes(shown) && t.value.startsWith('\u2066')).length,2,'Both guide markers respect the open boundary');
+}
 // Pair pagination must keep the mileage and the complete route name together.
 const routes=Array.from({length:27},(_,i)=>['TRIP_'+i+' '+('مسیر طولانی '.repeat(i%4)), 'شهری', '۲','۳۰۰','۴۹۵','۰','RATE_'+i]);
 const routeData={...data,roads:{urban:{ink:'#143f48',wash:'#eef6f4',svg:'<svg/>',scene:'<svg/>'}},blocks:[

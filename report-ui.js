@@ -1658,10 +1658,10 @@ function reportOptions(){
  const v=view;
  if(!v||v.pdf||!current(v)||document.querySelector('.rd-report-options'))return;
  const choices=[
+  ['vehiclePhoto','vehiclePhoto',!!coverPhoto(settings().photos)],['specs','specs'],
   ['gradeGuide','gradeGuide'],
   ...visibleReportTabs().map(tab=>[chapterKey(tab),tab]),
-  ['quality','qualityTests'],['records','records'],['photos','photos',model.observations.some(e=>safeImage(e.photo))],
-  ['specs','specs'],['vehiclePhoto','vehiclePhoto',!!coverPhoto(settings().photos)]
+  ['quality','qualityTests'],['records','records'],['photos','photos',model.observations.some(e=>safeImage(e.photo))]
  ].filter(([, ,available=true])=>available);
  const locale=v.pdfLocale||lang();
  const languages={fa:'فارسی',en:'English',zh:'中文'};
@@ -1753,9 +1753,9 @@ function reportOptions(){
    </div>
    <div class="rds-nav">
     <div class="rp-group">
-     <div role="group" aria-label="${esc(t('reportSections'))}">${fields(false)}</div></div>
-    <div class="rp-group">
      <div role="group" aria-label="${esc(t('reportCover'))}">${fields(true)}</div></div>
+    <div class="rp-group">
+     <div role="group" aria-label="${esc(t('reportSections'))}">${fields(false)}</div></div>
     <p data-no-match hidden>${local('بخشی پیدا نشد.','No matching sections.','没有匹配的章节。')}</p>
    </div>
    <div hidden data-panels>${panels}</div>
@@ -2010,7 +2010,8 @@ function reportOptions(){
    field.checked=profile==='full'?key!=='gradeGuide':!!map?.[key];
    for(const el of items)el.checked=profile==='full'||!!map?.[key]?.includes(el.dataset.part);
   }
-  focusCard(cards.find(c=>c.field.checked)||cards[0]);
+  // Keep the preview on the first selected chapter even though cover controls come first.
+  focusCard(cards.find(c=>c.field.checked&&!coverKeys.has(c.key))||cards[0]);
   focused.pane.hidden=true;if(focused.items.length)focused.toggle.setAttribute('aria-expanded','false');
   sync(profile);
  };

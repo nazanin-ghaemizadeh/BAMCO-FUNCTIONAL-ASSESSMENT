@@ -249,7 +249,7 @@ const until = async check=>{
   };
   const checkStandard=()=>{
     assert.equal(get('[data-profile=standard]').getAttribute('aria-pressed'),'true');
-    assert.deepEqual(all('[data-pdf-section]:checked').map(i=>i.value),['gradeGuide',...standardChapters,'specs']);
+    assert.deepEqual(all('[data-pdf-section]:checked').map(i=>i.value),['specs','gradeGuide',...standardChapters]);
     for(const [key,parts] of Object.entries(standardParts)){
       assert.deepEqual(all('#rds-'+key+' [data-part]:checked').map(i=>i.dataset.part),parts,key);
     }
@@ -489,6 +489,7 @@ const until = async check=>{
   open();choose('fa',['points','fuel','records']);
   await until(()=>previewSource);
   const old=previewSource,day=row.snapshot.missions['drive:1'];
+  row.snapshot.missions['results:general']={photos:{cover:photo}};
   day.customTests[0].score=3;
   day.endKm=180;day.fuelLiters=8;day.refueled=true;
   row.revision++;
@@ -501,6 +502,14 @@ const until = async check=>{
   assert.equal(fresh.blocks.find(b=>b.kind==='bandChart').groups.find(g=>g.key==='weakness').count,1);
   assert(fresh.blocks.some(b=>b.kind==='metrics'&&b.rows[0].join('|')==='۸۰|۱|۸|۱۰'));
   assert(fresh.blocks.some(b=>b.rows?.some(r=>r[5]==='۳'&&r[6]==='۸۰')));
+  // The cover group leads the list, but is not part of the chapter order.
+  click('[data-dashboard-pdf]');
+  assert.deepEqual(all('.rds-nav [data-chapter]').slice(0,4).map(el=>el.dataset.chapter),
+    ['vehiclePhoto','specs','gradeGuide','overview']);
+  const withCover=await submit();
+  assert.equal(withCover.pictures[0][1],photo);
+  assert(withCover.specs.length&&withCover.gradeGuide);
+  assert.equal(withCover.blocks.find(b=>b.section).section,'overview');
   day.customTests[0].score=7;row.revision++;
   const beforeExcel=files.length;
   click('[data-dashboard-excel]');

@@ -1409,7 +1409,9 @@ function appendTrends({heading,grid,blocks,show}){
  }
 }
 
-function pdfData({sections,opinions,stale,alignmentPrompt,parts={},gradeGuide=false}={}){
+function pdfData({sections,opinions,stale,alignmentPrompt,parts={}}={}){
+ // The preset initializes the checkboxes. Both preview and export use the selected chapters.
+ const gradeGuide=sections?.has('gradeGuide')??false;
  const part=(chapter,key)=>!parts[chapter]||parts[chapter].has(key);
  const scoreGroup=score=>Contract.band(score)||'unrated';
  const allowed=visibleReportTabs();
@@ -1656,6 +1658,7 @@ function reportOptions(){
  const v=view;
  if(!v||v.pdf||!current(v)||document.querySelector('.rd-report-options'))return;
  const choices=[
+  ['gradeGuide','gradeGuide'],
   ...visibleReportTabs().map(tab=>[chapterKey(tab),tab]),
   ['quality','qualityTests'],['records','records'],['photos','photos',model.observations.some(e=>safeImage(e.photo))],
   ['specs','specs'],['vehiclePhoto','vehiclePhoto',!!coverPhoto(settings().photos)]
@@ -1702,7 +1705,7 @@ function reportOptions(){
   ['full','dailyNotes',local('کامل','Complete','完整'),local('تمام جزئیات و پیوست‌ها','All details and appendices','所有明细和附录')]
  ];
  const standard={
-  specs:[],vehiclePhoto:[],overview:options.overview,opinions:options.opinions,
+  specs:[],vehiclePhoto:[],gradeGuide:[],overview:options.overview,opinions:options.opinions,
   equipment:options.equipment,bed:options.bed,summary:options.summary,details:options.details,
   points:['bandChart',...bands],fuel:options.fuel,routes:['types','mileageChart','days']
  };
@@ -1712,7 +1715,7 @@ function reportOptions(){
  const fields=cover=>choices.filter(([key])=>coverKeys.has(key)===cover).map(([key,label])=>
   `<div class="rds-card" data-chapter="${key}">
    <input type="checkbox" data-pdf-section aria-label="${esc(t(label))}" value="${key}" checked>
-   <button type="button" aria-expanded="false" aria-controls="rds-${key}">${art(label)}<strong>${esc(t(label))}</strong></button>
+   <button type="button" aria-expanded="false" aria-controls="rds-${key}">${art(key==='gradeGuide'?'award':label)}<strong>${esc(t(label))}</strong></button>
   </div>`).join('');
  const panels=choices.map(([key,label])=>{
   const sub=(options[key]||[]).map(k=>
@@ -1919,6 +1922,7 @@ function reportOptions(){
 
  }
  for(const card of cards)card.toggle.onclick=()=>{
+  if(card.key==='gradeGuide'&&card.field.checked){focusCard(card);showFocused();return}
   if(!card.items.length){card.field.click();return}
   const close=!card.pane.hidden;
   focusCard(card);
@@ -1944,7 +1948,7 @@ function reportOptions(){
   timer=setTimeout(async()=>{
    if(!valid())return;
    try{
-    const source=await preparePDF(language.value,selected(),valid,readParts(),{gradeGuide:activeProfile==='standard'});
+    const source=await preparePDF(language.value,selected(),valid,readParts());
     if(!valid())return;
     const layout=await engine.paginate(source,valid);
     if(!valid())return;
@@ -2003,7 +2007,7 @@ function reportOptions(){
   search.value='';filterSections();
   const map=profiles[profile];
   for(const {field,key,items} of cards){
-   field.checked=profile==='full'||!!map?.[key];
+   field.checked=profile==='full'?key!=='gradeGuide':!!map?.[key];
    for(const el of items)el.checked=profile==='full'||!!map?.[key]?.includes(el.dataset.part);
   }
   focusCard(cards.find(c=>c.field.checked)||cards[0]);
@@ -2069,7 +2073,7 @@ function reportOptions(){
   if(!active()||create.disabled||v.pdf)return;
   const locales=codes.filter(code=>targets.has(code)),sections=selected(),parts=readParts();
   v.pdfLocale=language.value;v.pdfLocales=locales;
-  const prepared=ready,batch=locales.length>1,gradeGuide=activeProfile==='standard';
+  const prepared=ready,batch=locales.length>1;
   invalidate();clearDownloads();
   const controls=[...form.elements].filter(c=>!c.disabled);
   controls.forEach(c=>c.disabled=true);
@@ -2080,13 +2084,13 @@ function reportOptions(){
   try{
    const revision=await verifyExport();
    if(!active())return;
-   const files=[],inputs={gradeGuide};
+   const files=[],inputs={};
    // Render serially to limit canvas memory. Release only files from the same verified revision.
    for(const code of locales){
     if(reportRevision()!==revision)throw syncError();
     generating=code;
     if(batch)status.textContent=languages[code]+' · '+(files.length+1)+' / '+locales.length;
-    const reuse=!batch&&prepared?.source.lang===code&&prepared.source.gradeGuide===gradeGuide&&prepared.revision===revision;
+    const reuse=!batch&&prepared?.source.lang===code&&prepared.source.gradeGuide===sections.has('gradeGuide')&&prepared.revision===revision;
     const source=reuse?prepared.source:await preparePDF(code,sections,active,parts,inputs);
     if(!active())return;
     const blob=await engine.create(source,active);
@@ -2144,7 +2148,7 @@ async function preparePDF(locale,sections,active,parts,inputs={}){
   try{data();return pdfData({sections,...inputs,stale,parts})}
   finally{({model,journeys,notes}=previous)}
  });
- if(!source.blocks.length)throw {reportMessage:'selectOneChapter'};
+ if(!source.blocks.length&&!source.gradeGuide)throw {reportMessage:'selectOneChapter'};
  try{await window.BAMCO_COMMENTS.translateReport(source)}
  catch{throw {reportMessage:'reportTranslationFailed'}}
  if(!active())return;

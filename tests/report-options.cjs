@@ -144,10 +144,12 @@ const until = async check=>{
   assert(!get('#rds-fuel').hidden);
   filter('xyz-not-found');assert(!get('[data-no-match]').hidden);
   filter('');assert(get('[data-no-match]').hidden);
-  assert(all('[data-pdf-section]').every(field=>field.checked));
+  const guideField='[data-pdf-section][value=gradeGuide]';
+  assert(!get(guideField).checked);
+  assert(all('[data-pdf-section]:not([value=gradeGuide])').every(field=>field.checked));
   click('[data-expand]');assert(get(dialog).classList.contains('rds-expanded'));
   click('[data-expand]');assert(!get(dialog).classList.contains('rds-expanded'));
-  for(const field of all('[data-pdf-section]'))field.click();
+  for(const field of all('[data-pdf-section]:checked'))field.click();
   assert(get(create).disabled);click(create);
   assert.equal(sources.length,0);
   click('[data-pdf-section][value="specs"]');
@@ -217,7 +219,7 @@ const until = async check=>{
 
   for(const lang of ['fa','zh','en']){
     open();
-    const available=all('[data-pdf-section]').map(el=>el.value);
+    const available=all('[data-pdf-section]:not([value=gradeGuide])').map(el=>el.value);
     choose(lang,available);
     const report=await submit();
     assert.equal(report.lang,lang);
@@ -247,7 +249,7 @@ const until = async check=>{
   };
   const checkStandard=()=>{
     assert.equal(get('[data-profile=standard]').getAttribute('aria-pressed'),'true');
-    assert.deepEqual(all('[data-pdf-section]:checked').map(i=>i.value),[...standardChapters,'specs']);
+    assert.deepEqual(all('[data-pdf-section]:checked').map(i=>i.value),['gradeGuide',...standardChapters,'specs']);
     for(const [key,parts] of Object.entries(standardParts)){
       assert.deepEqual(all('#rds-'+key+' [data-part]:checked').map(i=>i.dataset.part),parts,key);
     }
@@ -278,6 +280,21 @@ const until = async check=>{
   assert(standard.blocks.some(b=>b.group==='days'));
   assert(!standard.blocks.some(b=>b.group==='routes'));
   assert(!standard.reportLabels.executiveSummary);
+  // An edited preset must keep its guide even when submitted before the new preview is ready.
+  click('[data-dashboard-pdf]');
+  assert.equal(get(guideField).getAttribute('aria-label'),'رده‌بندی و تفسیر نتیجه');
+  click('[data-chapter=specs] button');click('[data-chapter=specs] button');
+  click('#rds-routes [data-part=days]');
+  click('[data-pdf-section][value=notes]');
+  assert(get(guideField).checked);
+  const edited=await submit();
+  assert(edited.gradeGuide&&edited.specs.length&&chapters(edited).includes('notes'));
+  assert(!edited.blocks.some(b=>b.group==='days'));
+  click('[data-dashboard-pdf]');click(guideField);
+  assert.equal((await submit()).gradeGuide,false);
+  open();click('[data-clear]');click(guideField);
+  const onlyGuide=await submit();
+  assert(onlyGuide.gradeGuide);assert.deepEqual(chapters(onlyGuide),[]);
   open();click('[data-clear]');
   assert(get(create).disabled);
   click('[aria-controls=rds-overview]');
@@ -299,7 +316,9 @@ const until = async check=>{
   const originalLayout=engine.paginate,originalPreview=engine.preview;
   let lag,previewSource;
   engine.paginate=source=>{
-    const chapters=source.blocks.filter(b=>b.section).map((b,i)=>({id:b.section,index:i+1,page:i+3,title:b.label}));
+    const entries=source.blocks.filter(b=>b.section);
+    if(source.gradeGuide)entries.unshift({section:'gradeGuide',label:'Grade guide'});
+    const chapters=entries.map((b,i)=>({id:b.section,index:i+1,page:i+3,title:b.label}));
     const layout={total:chapters.length+2,chapters};
     if(!lag)return new Promise(resolve=>{lag=()=>resolve(layout)});
     return Promise.resolve(layout);
@@ -328,6 +347,14 @@ const until = async check=>{
   await until(()=>pageNumber()===4&&previewSource.lang==='zh');
   assert.strictEqual(await submit(),previewSource);
   assert.equal(previewSource.gradeGuide,false);
+  click('[data-dashboard-pdf]');
+  await until(()=>pageNumber()===3&&previewSource.gradeGuide);
+  click('[data-pdf-section][value=notes]');
+  click('[data-chapter=gradeGuide] button');
+  await until(()=>pageNumber()===3&&chapters(previewSource).includes('notes'));
+  assert(get(guideField).checked);
+  assert.strictEqual(await submit(),previewSource);
+  assert.equal(previewSource.gradeGuide,true);
   // Preview navigation and output selection are independent. All files share one set of options.
   const targetButton='[data-pdf-all-languages]',outputs='[data-pdf-file]';
   click('[data-dashboard-pdf]');
@@ -346,6 +373,7 @@ const until = async check=>{
   assert.equal(previewSource.gradeGuide,true);
   assert.equal(get(locale).value,'en');
   assert.equal(all('[data-rdx-lang][aria-pressed=true]').length,3);
+  click('[data-chapter=specs] button');
   const countBefore=files.length,opinionReads=requests.length;
   click(create);
   await until(()=>!get('[data-dashboard-pdf]').disabled);
@@ -353,6 +381,7 @@ const until = async check=>{
   assert.equal(files.length,countBefore+3);
   assert.deepEqual(sources.slice(-3).map(s=>s.lang),['fa','en','zh']);
   assert.deepEqual(sources.slice(-3).map(s=>s.gradeGuide),[true,true,true]);
+  assert(sources.slice(-3).every(s=>!s.specs.length));
   assert.deepEqual(files.slice(-3).map(f=>f.name.slice(-6)),['FA.pdf','EN.pdf','ZH.pdf']);
   for(const s of sources.slice(-3))assert.deepEqual(chapters(s),standardChapters.slice().sort());
   assert.equal(w.BAMCO_I18N.language,'fa');

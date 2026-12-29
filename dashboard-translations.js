@@ -163,6 +163,7 @@ Object.assign(text,{
  dieselFuel:['گازوئیل','Diesel','柴油'],
  gasolineFuel:['بنزین','Gasoline','汽油'],
  reportOptions:['تنظیمات گزارش نهایی','Final report settings','最终报告设置'],
+ gradeGuide:['رده‌بندی و تفسیر نتیجه','Vehicle grade and interpretation','车辆等级与评估结果'],
  reportLanguage:['زبان گزارش','Report language','报告语言'],
  reportSections:['بخش‌های گزارش','Report sections','报告章节'],
  reportCover:['روی جلد','On the cover','封面内容'],

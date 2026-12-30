@@ -516,13 +516,26 @@ function caseActions(doc,visible){
       assert.deepEqual([target.min,target.max,target.step,target.value],['9000','51000','2000','35000']);
       const update=el=>el.dispatchEvent(new typed.w.Event('input',{bubbles:true}));
       const days=()=>doc.getElementById('durDays').value;
+      const cities=doc.querySelectorAll('#durabilityCaps .durability-city');
+      assert.equal(cities.length,2);
+      assert(cities[0].querySelector('#startCity')&&cities[1].querySelector('#endCity'));
+      const cards=[...doc.querySelectorAll('#durabilityCaps .durability-routes > .durability-route')];
+      assert.deepEqual(cards.map(card=>card.dataset.route),planner.routes.map(r=>r.id));
+      for(const card of cards){
+        const id=card.dataset.route;
+        assert(card.querySelector('svg')&&card.querySelector('#cap-'+id)&&card.querySelector('#share-'+id));
+      }
+      const meters=()=>cards.map(card=>card.querySelector('meter').value);
       assert.equal(days(),'۸۴');assert.deepEqual([...doc.getElementById('startCity').options].map(o=>o.value),['تهران','بم']);
       assert.equal(doc.getElementById('startCity').value,'تهران');doc.getElementById('startCity').value='بم';update(doc.getElementById('startCity'));
+      assert.equal(doc.getElementById('endCity').value,'تهران');
       const shares=[...doc.querySelectorAll('[id^=share-]')];
       assert(shares.every(el=>el.readOnly));
       assert.deepEqual(shares.map(el=>el.value),['۲۵','۴۰','۲۵','۰','۱۰']);
+      assert.deepEqual(meters(),[25,40,25,0,10]);
       doc.getElementById('driveType').value='AWD';doc.getElementById('driveType').dispatchEvent(new typed.w.Event('change',{bubbles:true}));
       assert.deepEqual(shares.map(el=>el.value),['۲۵','۴۰','۱۵','۲','۱۸']);
+      assert.deepEqual(meters(),[25,40,15,2,18]);
       assert.equal(doc.getElementById('cap-mountain').value,'۴۰۰');
       for(const value of ['9000','51000','35000']){target.value=value;update(target);assert.equal(target.value,value)}
       const cap=doc.getElementById('cap-urban');cap.value='150';update(cap);assert.equal(days(),'۱۱۲');

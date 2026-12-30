@@ -340,6 +340,10 @@ function updatePlannerPreview(){
  try{
   const config=readSetup();
   if(!hasDurabilitySetup())return {config,plan:null};
+  for(const meter of byId('durabilityCaps').querySelectorAll('meter[data-share]')){
+   const share=config.routeShares[meter.dataset.share];
+   meter.value=Number.isFinite(share)?share:0;
+  }
   const amount=byId('durTargetValue');
   amount.textContent=number(config.durKm);
   let plan,warning;
@@ -720,6 +724,22 @@ async function createDriveSchedule(config){
   if(generation===caseGeneration)button.disabled=readOnly;
  }
 }
+function durabilityRouteCard(route,setupConfig,fixed){
+ const {id,name}=route;
+ const share=routeShare(setupConfig,route);
+ const cap=(fixed&&!liveDurabilitySettings?conf().routeCaps?.[id]:undefined)??routeCap(setupConfig,route);
+ const {icon}=dayRouteAppearance({routeId:id});
+ return `<div class="durability-route" data-route="${id}" role="group" aria-label="${esc(name)}">
+  <div class="durability-route-head">${icon}<strong id="roadTitle-${id}">${esc(name)}</strong></div>
+  <label id="roadLimit-${id}" for="cap-${id}">سقف روزانه (کیلومتر)</label>
+  <input id="cap-${id}" aria-labelledby="roadTitle-${id} roadLimit-${id}" type="text" inputmode="numeric" data-numeric="true" required value="${number(cap)}">
+  <div class="durability-share">
+   <label id="roadShare-${id}" for="share-${id}">سهم مسیر (درصد)</label>
+   <input id="share-${id}" aria-labelledby="roadTitle-${id} roadShare-${id}" type="text" inputmode="decimal" data-numeric="true" ${fixed?'readonly':'required'} value="${number(share)}">
+  </div>
+  <meter data-share="${id}" min="0" max="100" aria-hidden="true"></meter>
+ </div>`;
+}
 function renderSetup(){
  const fixed=caseType==='durability',durability=hasDurabilitySetup();
  byId('vehicleForm').dataset.type=caseType||'legacy';
@@ -752,11 +772,26 @@ function renderSetup(){
  if(durability){
   const city='<select id="startCity">'+(fixed?originOptions():[...new Set(DB.roadCatalog.map(r=>r.origin))]).map(city=>'<option value="'+esc(city)+'" '+(city===(conf().startCity||planner.startCity(setupConfig.durabilitySettings))?'selected':'')+'>'+esc(city)+'</option>').join('')+'</select>';
   const destination='<select id="endCity">'+destinationOptions().map(city=>'<option value="'+esc(city)+'" '+(city===planner.endCity({...setupConfig.durabilitySettings,destinations:destinationOptions(),endCity:conf().endCity||setupConfig.durabilitySettings?.endCity},conf().startCity)?'selected':'')+'>'+esc(city)+'</option>').join('')+'</select>';
-  byId('durabilityCaps').innerHTML='<div class="field start-city-field"><div class="start-city-illustration" aria-hidden="true"></div><label for="startCity">شهر شروع برنامه</label>'+city+'<label for="endCity">شهر پایان برنامه</label>'+destination+'</div>'+planner.routes.map(route=>{
-   const share=routeShare(setupConfig,route);
-   const cap=number((fixed&&!liveDurabilitySettings?conf().routeCaps?.[route.id]:undefined)??routeCap(setupConfig,route));
-   return '<div class="field"><label for="cap-'+route.id+'">'+esc(route.name)+' (کیلومتر در روز)</label><input id="cap-'+route.id+'" type="text" inputmode="numeric" data-numeric="true" required value="'+cap+'"><label for="share-'+route.id+'">سهم مسیر (درصد)</label><input id="share-'+route.id+'" type="text" inputmode="decimal" data-numeric="true" '+(fixed?'readonly':'required')+' value="'+number(share)+'"></div>';
-  }).join('');
+  byId('durabilityCaps').innerHTML=`
+   <div class="durability-cities">
+    <div class="durability-city">
+     <label for="startCity">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+       <path d="M20 10c0 5.3-8 12-8 12S4 15.3 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+      </svg>شهر شروع</label>${city}
+    </div>
+    <div class="start-city-illustration" aria-hidden="true"></div>
+    <div class="durability-city">
+     <label for="endCity">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+       <path d="M5 22V4c6-4 8 4 15 0v11c-7 4-9-4-15 0"/>
+       <path fill="currentColor" stroke="none" d="M5 4q2-1.6 5-.4v5.5q-3-1.2-5 .4Zm5 5.1 5 1.4V16l-5-1.4Zm5-4.1q2.5.8 5-1v5.5q-2.5 1.8-5 1Z"/>
+      </svg>شهر پایان</label>${destination}
+    </div>
+   </div>
+   <div class="durability-routes" role="group" aria-labelledby="durabilityCapsTitle">
+    ${planner.routes.map(route=>durabilityRouteCard(route,setupConfig,fixed)).join('')}
+   </div>`;
  }
  updatePlannerPreview();
  document.querySelectorAll('#vehicleForm select').forEach(el=>el._refreshDropdown?.());

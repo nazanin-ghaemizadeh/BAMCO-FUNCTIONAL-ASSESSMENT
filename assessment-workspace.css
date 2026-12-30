@@ -193,7 +193,6 @@ html body button,html body button strong {font-weight:400!important}
 .durability-planner-setup {margin-top:26px;padding-top:20px;border-top:1px solid #dce9e1}
 .durability-planner-setup h2 {margin:0 0 10px;font-size:24px;color:#25443b}
 .durability-planner-setup p {margin:0 0 18px;color:#607b6d}
-#durabilityCaps {grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
 #durabilityPreview {margin-top:20px;min-width:0}
 .planner-summary {display:flex;flex-wrap:wrap;gap:12px 28px;margin-bottom:14px;color:#226c54}
 #durDays {background:#edf7f1;color:#226c54}
@@ -208,16 +207,11 @@ html body button,html body button strong {font-weight:400!important}
 #vehicleForm input[type=range] {grid-column:1/-1;grid-row:2;direction:ltr;accent-color:#267758;width:100%;padding:0;min-height:32px}
 #durTargetValue {font-weight:bold;color:#24634e;grid-row:1;grid-column:2}
 #durTargetLimits {display:flex;justify-content:space-between;direction:ltr;grid-column:1/-1;color:#5c7468}
-#durabilityCaps input[readonly] {background:#f0f4f1;color:#526b60}
 
 
 /* Centered durability inputs, summary cards, and a lighter calculation table. */
 .durability-planner-setup {padding:24px;border:1px solid #dce9e3;border-radius:22px;background:linear-gradient(140deg,#f5faf7,#fff);margin-top:28px}
 html[dir] body .durability-planner-setup h2 {text-align:center!important;margin:0 0 24px;font-size:26px;line-height:1.6}
-#durabilityCaps {gap:14px}
-#durabilityCaps .field {padding:16px 12px;border:1px solid #dfebe4;border-radius:16px;background:#fff;justify-content:space-between;box-shadow:0 4px 14px #25443b04}
-html[dir] body #durabilityCaps label {text-align:center!important;line-height:1.7;font-weight:400;min-height:48px;display:flex;align-items:center;justify-content:center}
-html[dir] body #durabilityCaps input {text-align:center!important;font-size:22px;background:#f8fcfa;border:1px solid #cee2d7;border-radius:12px;width:100%}
 #durabilityPreview {margin-top:24px}
 .planner-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0 0 22px}
 .planner-metric {padding:18px 20px;border:1px solid #d9e8e0;border-radius:16px;background:#fff;display:flex;flex-direction:column;align-items:center;gap:8px}
@@ -235,8 +229,7 @@ html[dir] body #durabilityPreview table :is(th,td) {text-align:center!important;
 #durabilityPreview table tbody tr:nth-child(even) {background:#f5f9f7}
 #durabilityPreview table tbody tr:hover {background:#edf5f0}
 #durabilityPreview table tfoot :is(th,td) {background:#e2f0e8;color:#235d47;font-weight:700;border-bottom:0;border-top:1px solid #c7dfd1}
-@media(max-width:700px){.durability-planner-setup {padding:18px 12px}.planner-summary {gap:10px}.planner-metric {padding:14px 10px}.planner-metric > strong {font-size:25px}#durabilityCaps {grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:400px){#durabilityCaps {grid-template-columns:1fr}}
+@media(max-width:700px){.durability-planner-setup {padding:18px 12px}.planner-summary {gap:10px}.planner-metric {padding:14px 10px}.planner-metric > strong {font-size:25px}}
 
 /* Stretch both route columns to a shared height. */
 .bamco-day-route .map-grid {align-items:stretch}
@@ -253,11 +246,12 @@ html[dir] body #durabilityPreview table :is(th,td) {text-align:center!important;
 html[lang] body #vehicleForm .english-dropdown :is(select,option,.vehicle-dropdown-trigger,.vehicle-dropdown-option,.vehicle-dropdown-trigger span) {font-family:var(--assessment-en)!important;text-align:left!important}
 #vehicleForm .english-dropdown .vehicle-dropdown-trigger {direction:ltr}
 #vehicleForm .english-dropdown .vehicle-dropdown-trigger > span:first-child {flex:1;min-width:0}
-.assessment-day-tile {--route-color:#476c96;--route-bg:#edf4fc;background:var(--route-bg);border-color:color-mix(in srgb,var(--route-color) 30%,white);color:var(--route-color);aspect-ratio:auto;min-height:190px}
-.assessment-day-tile[data-route=hot] {--route-color:#b96b19;--route-bg:#fff3e2}
-.assessment-day-tile[data-route=urban] {--route-color:#367f6a;--route-bg:#edf8f1}
-.assessment-day-tile[data-route=mountain] {--route-color:#8065a0;--route-bg:#f4eefb}
-.assessment-day-tile[data-route=offroad] {--route-color:#926c44;--route-bg:#f8f1e8}
+.assessment-day-tile,.durability-route {--route-color:#476c96;--route-bg:#edf4fc}
+.assessment-day-tile {background:var(--route-bg);border-color:color-mix(in srgb,var(--route-color) 30%,white);color:var(--route-color);aspect-ratio:auto;min-height:190px}
+:is(.assessment-day-tile,.durability-route)[data-route=hot] {--route-color:#b96b19;--route-bg:#fff3e2}
+:is(.assessment-day-tile,.durability-route)[data-route=urban] {--route-color:#367f6a;--route-bg:#edf8f1}
+:is(.assessment-day-tile,.durability-route)[data-route=mountain] {--route-color:#8065a0;--route-bg:#f4eefb}
+:is(.assessment-day-tile,.durability-route)[data-route=offroad] {--route-color:#926c44;--route-bg:#f8f1e8}
 .assessment-day-tile .day-route-icon {width:32px;height:32px;margin-bottom:3px}
 .day-route-icon svg {display:block;width:100%;height:100%}
 html[dir] body .day-route-label {text-align:center!important;font-size:15px;line-height:1.6;min-height:24px}
@@ -283,7 +277,7 @@ html[dir=ltr] body :is(h1,h2,h3,h4,p,label,dt,dd,li,caption,summary,button,input
 html[dir=ltr] body :is(.welcome-title,#pageTitle,#assessmentName,.assessment-row-title,.assessment-day-card,.assessment-day-card strong,.assessment-day-card small,.assessment-day-tile,.assessment-day-tile span,.assessment-day-tile strong,.assessment-day-tile small,.score,.score strong,.score small) {text-align:center!important}
 html[dir=ltr] .vehicle-dropdown-trigger {direction:ltr}
 html[dir=ltr] .map-grid {direction:ltr}
-html[dir=ltr] body :is(#durabilityCaps label,#durabilityCaps input,.planner-metric span,.planner-metric strong,.planner-metric small,#durabilityPreview th,#durabilityPreview td) {text-align:center!important}
+html[dir=ltr] body :is(.planner-metric span,.planner-metric strong,.planner-metric small,#durabilityPreview th,#durabilityPreview td) {text-align:center!important}
 html[lang=zh] .gate-card strong {font-size:26px}
 html[dir=ltr] .test-hierarchy,html[dir=ltr] .test-conditions {direction:ltr}
 

@@ -1,17 +1,14 @@
 .route-editor,.route-progress,.static-test-builder{padding:24px;margin:0 0 24px;border:1px solid #d3e6df;border-radius:22px;background:linear-gradient(135deg,#f4faf7,#fff)}
-.route-editor h3,.route-progress h3{text-align:center;margin:0 0 16px}.route-editor p,.route-progress>p{text-align:center;color:#527c76}.route-editor fieldset{border:0;padding:0;margin:0}.route-editor .formgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.route-editor button[type="submit"]{display:block;margin:22px auto 0}.route-editor select,.route-editor input,.static-test-builder input,.static-test-builder select,.static-test-builder textarea{width:100%;box-sizing:border-box;background:#f8fcfa;border:1px solid #cce2d8;border-radius:14px;padding:13px;color:inherit;font:inherit}.route-editor select{appearance:auto}.route-editor input{text-align:center}.route-editor fieldset:disabled{opacity:.7}.route-progress-row{display:grid;grid-template-columns:180px minmax(160px,1fr) 260px;gap:16px;align-items:center;margin:18px 0}.route-progress-row>span,.route-progress-row small{text-align:center}.route-progress-track{height:20px;border-radius:20px;background:#e9eeed;display:flex;overflow:hidden;position:relative}.route-progress-track i{background:#79b69e}.route-progress-track b{background:repeating-linear-gradient(45deg,#cbb5df,#cbb5df 5px,#ded1ec 5px,#ded1ec 10px)}.route-progress-track:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(25% - 1px),#fff 25%);pointer-events:none}.road-map{min-height:520px;height:100%;isolation:isolate;z-index:0}.map-grid{align-items:stretch}.route-info ol{line-height:2.3;padding-inline-start:25px}.route-info li::marker{color:#9780b6;font-weight:bold}.route-info #roadStatus{line-height:1.9;background:#fff;border-radius:14px;padding:16px;margin-block:16px}.static-test-builder summary{text-align:center;cursor:pointer;font-size:1.15em}.static-test-builder form{margin-top:20px}.static-test-builder form>label{display:block;margin-block:15px}.static-test-builder textarea{min-height:90px}.static-test-builder button{display:block;margin-inline:auto}#durabilityCaps{grid-template-columns:repeat(3,minmax(0,1fr))}#durabilityCaps .field{padding:18px;background:#fff;border:1px solid #d8e7e1;border-radius:18px}#durabilityCaps label{display:block;text-align:center;margin:8px 0}#durabilityCaps input{text-align:center}#durabilityCaps select{width:100%;font:inherit;border:1px solid #cce2d8;border-radius:14px;background:#f8fcfa;padding:14px;color:inherit}.assessment-day-tile[data-needs-route="true"]{border-style:dashed}
+.route-editor h3,.route-progress h3{text-align:center;margin:0 0 16px}.route-editor p,.route-progress>p{text-align:center;color:#527c76}.route-editor fieldset{border:0;padding:0;margin:0}.route-editor .formgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.route-editor button[type="submit"]{display:block;margin:22px auto 0}.route-editor select,.route-editor input,.static-test-builder input,.static-test-builder select,.static-test-builder textarea{width:100%;box-sizing:border-box;background:#f8fcfa;border:1px solid #cce2d8;border-radius:14px;padding:13px;color:inherit;font:inherit}.route-editor select{appearance:auto}.route-editor input{text-align:center}.route-editor fieldset:disabled{opacity:.7}.route-progress-row{display:grid;grid-template-columns:180px minmax(160px,1fr) 260px;gap:16px;align-items:center;margin:18px 0}.route-progress-row>span,.route-progress-row small{text-align:center}.route-progress-track{height:20px;border-radius:20px;background:#e9eeed;display:flex;overflow:hidden;position:relative}.route-progress-track i{background:#79b69e}.route-progress-track b{background:repeating-linear-gradient(45deg,#cbb5df,#cbb5df 5px,#ded1ec 5px,#ded1ec 10px)}.route-progress-track:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(25% - 1px),#fff 25%);pointer-events:none}.road-map{min-height:520px;height:100%;isolation:isolate;z-index:0}.map-grid{align-items:stretch}.route-info ol{line-height:2.3;padding-inline-start:25px}.route-info li::marker{color:#9780b6;font-weight:bold}.route-info #roadStatus{line-height:1.9;background:#fff;border-radius:14px;padding:16px;margin-block:16px}.static-test-builder summary{text-align:center;cursor:pointer;font-size:1.15em}.static-test-builder form{margin-top:20px}.static-test-builder form>label{display:block;margin-block:15px}.static-test-builder textarea{min-height:90px}.static-test-builder button{display:block;margin-inline:auto}.assessment-day-tile[data-needs-route="true"]{border-style:dashed}
 html[dir="ltr"] .route-editor select,html[dir="ltr"] .static-test-builder input{text-align:left}html[dir="ltr"] .route-info ol{text-align:left}
-@media(max-width:1000px){.route-editor .formgrid,#durabilityCaps{grid-template-columns:repeat(2,minmax(0,1fr))}.route-progress-row{grid-template-columns:140px 1fr}.route-progress-row small{grid-column:1/-1}.road-map{min-height:400px}}
-@media(max-width:600px){.route-editor,.route-progress,.static-test-builder{padding:16px}.route-editor .formgrid,#durabilityCaps{grid-template-columns:1fr}.route-progress-row{grid-template-columns:1fr;gap:8px}.road-map{height:360px;min-height:360px}.route-info{min-width:0}}
+@media(max-width:1000px){.route-editor .formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.route-progress-row{grid-template-columns:140px 1fr}.route-progress-row small{grid-column:1/-1}.road-map{min-height:400px}}
+@media(max-width:600px){.route-editor,.route-progress,.static-test-builder{padding:16px}.route-editor .formgrid{grid-template-columns:1fr}.route-progress-row{grid-template-columns:1fr;gap:8px}.road-map{height:360px;min-height:360px}.route-info{min-width:0}}
 
 /* Reuse the vehicle selectors for route selection, including RTL/LTR behavior. */
 .route-editor .field{position:relative}
 #routeEditor select.vehicle-native-hidden{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;min-height:0!important;overflow:hidden!important}
-#routeEditor .vehicle-dropdown-trigger,#routeEditor .vehicle-dropdown-option,#startCity+.vehicle-dropdown-trigger{font:inherit;font-weight:400}
+#routeEditor .vehicle-dropdown-trigger,#routeEditor .vehicle-dropdown-option{font:inherit;font-weight:400}
 #routeEditor .vehicle-dropdown-trigger{margin:0}
-#durabilityCaps .start-city-field{display:flex;flex-direction:column;justify-content:flex-end;position:relative}
-.start-city-illustration{display:flex;align-items:center;justify-content:center;flex:1;min-height:100px;margin-bottom:4px}
-.start-city-illustration svg{width:136px;height:108px;max-width:100%}
 .route-day-target{text-align:center;padding:18px 12px;border:1px solid #bcded0;border-radius:16px;background:#eaf6ef;margin:0 0 20px}
 .route-day-target>span{display:block;color:#54786f}
 .route-day-target strong{display:block;font-size:1.8em;margin-top:6px}
@@ -38,3 +35,122 @@ html[dir="ltr"] .route-editor select,html[dir="ltr"] .static-test-builder input{
 @media(min-width:1000px){.map-grid.drive-route-view {grid-template-columns:minmax(0,1.4fr) minmax(320px,1fr)}}
 .drive-metrics .route-day-target {display:grid;grid-template-rows:1fr auto;align-items:center}
 html[dir] body .drive-metrics .route-day-target :is(span,strong) {text-align:center!important}
+
+/* Keep the two dropdowns outside the horizontally scrollable route list. */
+#durabilityCaps {grid-template-columns:minmax(0,1fr);gap:14px;container-type:inline-size}
+.durability-cities {display:grid;grid-template-columns:minmax(0,1fr) clamp(90px,15%,210px) minmax(0,1fr);align-items:center}
+.durability-city {
+ --city-ink:#216952;--city-bg:#e3f5ec;
+ display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:18px;
+ padding:14px 18px;min-width:0;background:white;border-radius:18px;
+ border:1px solid #d5e6de;box-shadow:0 3px 8px #234d3e05;
+}
+.durability-city:last-child {--city-ink:#71528f;--city-bg:#f1eafa}
+.durability-city label {display:flex;align-items:center;justify-content:center;gap:10px;font-size:20px;line-height:1.35;font-weight:700;color:var(--city-ink)}
+.durability-city label svg {width:42px;height:42px;flex:none;padding:9px;border-radius:14px;background:var(--city-bg)}
+.durability-city .vehicle-dropdown-trigger {background:#f9fbfa;border-radius:12px;min-height:46px;font-size:19px}
+.durability-city .vehicle-dropdown-trigger:is(:hover,[aria-expanded=true]) {border-color:var(--city-ink);background:var(--city-bg)}
+.durability-city .vehicle-dropdown-arrow {color:var(--city-ink)}
+.durability-cities .start-city-illustration {display:flex;align-items:center;justify-content:center;gap:4px}
+.durability-cities .start-city-illustration svg {width:min(65%,96px);height:auto}
+.durability-cities .start-city-illustration::before,.durability-cities .start-city-illustration::after {
+ content:"";flex:1;height:3px;background:radial-gradient(circle,#8ab9a8 1.4px,transparent 1.5px) center / 8px 3px repeat-x;
+}
+.durability-cities .start-city-illustration::after {background-image:radial-gradient(circle,#baa3cf 1.4px,transparent 1.5px)}
+
+.durability-routes {
+ display:grid;grid-auto-flow:column;grid-auto-columns:minmax(min(151px,100%),1fr);gap:12px;
+ overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;padding-block:4px 10px;
+}
+.durability-route {
+ --road-ink:color-mix(in srgb,var(--route-color) 76%,#101e23);
+ --road-border:color-mix(in srgb,var(--route-color) 23%,white);
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto auto auto auto;
+ align-items:center;gap:7px;min-width:0;padding:0 14px 15px;scroll-snap-align:start;
+ border:1px solid var(--road-border);border-radius:18px;background:white;box-shadow:0 4px 9px #29453f08;
+}
+.durability-route:focus-within {border-color:var(--route-color)}
+.durability-route-head {
+ display:grid;justify-items:center;align-content:center;align-self:stretch;
+ margin:0 -14px 3px;padding:8px 5px 12px;border-radius:17px 17px 0 0;
+ background:linear-gradient(165deg,color-mix(in srgb,var(--route-bg) 55%,white),var(--route-bg));color:var(--road-ink);
+}
+.durability-route-head svg {width:72px;height:72px}
+.durability-route-head strong {font-size:21px;line-height:1.35;text-wrap:balance}
+html[dir] body .durability-route :is(strong,label,input) {text-align:center!important}
+.durability-route label {color:#465f57;line-height:1.4;font-size:17px}
+#durabilityCaps .durability-route input {
+ width:100%;min-width:0;min-height:46px;padding:5px;border:1px solid #ccdad5;border-radius:11px;
+ background:#fcfdfd;color:#203e37;font-size:24px;line-height:1.25;font-weight:700;
+}
+#durabilityCaps .durability-route input:focus {border-color:var(--route-color);outline:3px solid var(--road-border);outline-offset:1px}
+.durability-share {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-block:5px 1px}
+#durabilityCaps .durability-share input {width:3.4em;min-height:38px;font-size:20px}
+#durabilityCaps .durability-share input[readonly] {background:var(--route-bg);color:var(--road-ink);border-color:transparent;cursor:default}
+.durability-route meter {display:block;width:100%;height:6px;appearance:none;border:0;border-radius:10px;background:#edf1ef}
+.durability-route meter::-webkit-meter-bar {height:6px;border:0;background:#edf1ef;border-radius:10px}
+.durability-route meter::-webkit-meter-optimum-value {background:var(--route-color);border-radius:10px}
+.durability-route meter::-moz-meter-bar {background:var(--route-color);border-radius:10px}
+html[dir=ltr] .durability-route-head strong {font-size:18px}
+html[dir=ltr] .durability-route label {font-size:16px}
+@container (max-width:1020px) {
+ .durability-routes {gap:8px}
+ .durability-route {padding-inline:9px}
+ .durability-route-head {margin-inline:-9px}
+ .durability-route-head svg {width:62px;height:62px}
+ .durability-route-head strong {font-size:18px}
+ .durability-route label {font-size:16px}
+ #durabilityCaps .durability-share input {width:2.8em;font-size:18px}
+ .durability-city {padding:12px;gap:10px}
+ .durability-city label {font-size:18px;gap:6px}
+}
+@container (max-width:786px) {
+ .durability-routes {grid-auto-columns:min(182px,100%);scroll-snap-type:x mandatory}
+}
+@container (max-width:720px) {
+ .durability-cities {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .durability-cities .start-city-illustration {display:none}
+ .durability-city {grid-template-columns:minmax(0,1fr);padding:10px}
+ .durability-city label svg {width:32px;height:32px;padding:6px;border-radius:10px}
+ .durability-city .vehicle-dropdown-trigger {font-size:17px;gap:4px;padding:8px 10px}
+}
+@media(max-width:550px) {
+ html[dir] body .durability-planner-setup h2 {font-size:21px;line-height:1.4;margin-bottom:16px;text-wrap:balance}
+}
+@container (max-width:360px) {
+ .durability-routes {grid-auto-columns:max(136px,calc((100% - 8px)/2))}
+ .durability-route-head {align-content:start;grid-template-rows:56px 1fr;align-items:center}
+ .durability-route-head svg {width:56px;height:56px}
+ .durability-route-head strong,html[dir=ltr] .durability-route-head strong {font-size:17px}
+ .durability-share {flex-direction:column;gap:4px;margin-top:1px}
+ #durabilityCaps .durability-share input {width:100%;font-size:20px;min-height:40px}
+}
+@container (max-width:270px) {
+ .durability-cities {grid-template-columns:minmax(0,1fr);gap:8px}
+ .durability-city {grid-template-columns:auto minmax(0,1fr);gap:6px;padding:8px}
+ .durability-city label {font-size:16px;gap:4px}
+ .durability-routes {grid-auto-columns:min(175px,100%)}
+}
+/* A row of native jump controls makes the remaining cards discoverable on touch screens. */
+@supports selector(::scroll-marker) {
+ @container (max-width:786px) {
+  .durability-routes {scroll-marker-group:after;scroll-marker-group:after links}
+  .durability-routes::scroll-marker-group {
+   display:flex;justify-content:center;align-items:center;margin-top:-17px;gap:4px;
+  }
+  .durability-route::scroll-marker {
+   content:"" / attr(aria-label);width:31px;height:30px;cursor:pointer;border-radius:10px;
+   background:radial-gradient(circle,var(--route-color) 4px,transparent 4.5px);
+   opacity:.8;
+  }
+  .durability-route::scroll-marker:hover,.durability-route::scroll-marker:focus-visible {
+   background-color:var(--route-bg);
+   opacity:1;
+  }
+ }
+}
+@supports not selector(::scroll-marker) {
+ @container (max-width:360px) {
+  .durability-routes {grid-auto-columns:min(180px,100%)}
+ }
+}

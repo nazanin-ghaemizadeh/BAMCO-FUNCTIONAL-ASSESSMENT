@@ -3,16 +3,16 @@
   const persianHeaders = [
     'شماره', 'شاخص', 'زیرشاخص', 'ردیف', 'آزمون', 'پروفایل یا شرایط آزمون', 'روش سنجش',
     'رده خودرو', 'نوع بدنه', 'قوای محرکه', 'گیربکس', 'سیستم محرک', 'حالت بار', 'نوع جاده',
-    'محل نمایش', 'روزهای آزمون قابلیت رانندگی', 'تناوب اجرا در دوام'
+    'محل نمایش', 'تناوب اجرا در دوام'
   ];
   const labels = {
     fa: {title:'بانک سؤالات ارزیابی عملکرد خودرو', criteria:'Criteria', numbers:'Test Numbers', summary:'Summary',
-      row:'ردیف', subCount:'تعداد زیرشاخص', testCount:'تعداد آزمون', total:'جمع', separator:'، '},
+      row:'ردیف', subCount:'تعداد زیرشاخص', testCount:'تعداد آزمون', total:'جمع'},
     en: {title:'Vehicle Performance Assessment Question Bank', criteria:'Criteria', numbers:'Test Numbers', summary:'Summary',
-      row:'Item', subCount:'Subcriteria', testCount:'Tests', total:'Total', separator:', ',
+      row:'Item', subCount:'Subcriteria', testCount:'Tests', total:'Total',
       number:'No.', test:'Test', frequency:'Durability test frequency'},
     zh: {title:'车辆性能评估题库', criteria:'评估指标', numbers:'测试数量', summary:'汇总',
-      row:'序号', subCount:'子指标数量', testCount:'测试数量', total:'合计', separator:'、',
+      row:'序号', subCount:'子指标数量', testCount:'测试数量', total:'合计',
       number:'编号', test:'测试', frequency:'耐久性测试频次'}
   };
   function locale(language) {
@@ -27,7 +27,7 @@
     const headers = rtl ? persianHeaders : [
       copy.number,word('category'),word('sub'),copy.row,copy.test,word('profile'),word('measure'),
       word('cls'),word('body'),word('power'),word('gear'),word('vehicleDrive'),word('loads'),
-      word('roads'),word('placement'),word('days'),copy.frequency
+      word('roads'),word('placement'),copy.frequency
     ];
     return {language,rtl,copy,text,word,caption,route,headers};
   }
@@ -116,15 +116,16 @@
 
   function questionRow(test, number, index, phaseCount, format) {
     const {cat, sub, vehicle = {}, scope = []} = test;
-    const {language,copy,text,word,caption,route} = format;
+    const {language,text,word,caption,route} = format;
+    const placement = window.BAMCO_ASSESSMENT_RULES?.bankScope?.(test)
+      ?? (scope.includes('durability') && !scope.includes('drive') ? ['drive', ...scope] : scope);
     const roads = [...(test.routeIds || []), ...(test.stationary ? ['stationary'] : [])];
     const list = values => join((values || []).map(caption));
     return [
       number, text(cat), text(sub), index, text(test.name), text(test.profile), text(test.measure),
       list(vehicle.cls), list(vehicle.body), list(vehicle.power), list(vehicle.gear), list(vehicle.drive),
       list(test.loadConditions), join(roads.map(route)) || text(test.route) || '',
-      test.alignmentOnly ? word('drive') + ' · ' + word('alignmentOnly') : join(['comprehensive', ...scope].map(word)),
-      (test.days || []).join(copy.separator),
+      test.alignmentOnly ? word('drive') + ' · ' + word('alignmentOnly') : join(['comprehensive', ...placement].map(word)),
       window.BAMCO_QUESTION_BANK.frequency(test, phaseCount, language)
     ];
   }
@@ -138,7 +139,7 @@
     book.title = copy.title;
     book.calcProperties.fullCalcOnLoad = true;
     const criteria = sheet(book, copy.criteria, headers,
-      [10,28,40,9,62,78,78,15,34,29,25,26,32,32,36,36,phaseCount > 40 ? 78 : 56], rtl, 4);
+      [10,28,40,9,62,78,78,15,34,29,25,26,32,32,36,phaseCount > 40 ? 78 : 56], rtl, 4);
     const numbers = sheet(book, copy.numbers, [headers[1],copy.subCount,copy.testCount], [43,22,20], rtl);
     const summary = sheet(book, copy.summary, [copy.row,headers[1],headers[2],copy.testCount], [11,35,58,18], rtl);
     for (const [cat, {number,subs}] of groupTests(tests)) {

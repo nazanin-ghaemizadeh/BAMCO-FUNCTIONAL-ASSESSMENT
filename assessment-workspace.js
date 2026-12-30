@@ -505,7 +505,7 @@ function render(keepPanel=null) {
       const {data,error}=await settings;
       if(error)throw error;
       if(host.isConnected) window.BAMCO_QUESTION_BANK.mount(host,{
-        language,driveDays:data?.drive?.definition?.days,
+        language,
         phaseCount:window.BAMCO_DURABILITY_PLANNER.phaseCount(data?.durability?.definition),
         home:()=>navigate('settings')
       });

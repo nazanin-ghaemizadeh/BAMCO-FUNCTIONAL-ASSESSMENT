@@ -15,25 +15,45 @@ const { JSDOM } = require('jsdom');
   w.HTMLDialogElement.prototype.close = function(){this.dispatchEvent(new w.Event('close'))};
   const profile = {cls:['M1','N1'],body:['Pickup'],gear:['Manual','Automatic'],drive:['FWD','RWD','AWD','4WD'],power:['ICE']};
   w.BAMCO_DATA = {driveDays:[{type:'شهری'}],tests:[{
-    id:'CR-0001',name:'Original',cat:'ایمنی',sub:'ترمز',vehicle:profile,scope:['drive','durability'],
-    days:[1],routeIds:[],stationary:true,active:true,approved:false,fixture:'keep'
+    id:'CR-0001',name:'Original',cat:'ایمنی',sub:'ترمز',vehicle:profile,scope:['durability'],
+    days:[],routeIds:[],stationary:true,active:true,approved:false,fixture:'keep'
   }]};
+  const staticCategory='سبک و طراحی ظاهری';
+  for(const [id,scope,days] of [['S1',['supplementary'],[]],['S2',['drive','supplementary'],[1,26]]]){
+    w.BAMCO_DATA.tests.push({...w.BAMCO_DATA.tests[0],id,name:id,cat:staticCategory,sub:'چراغ',scope,days});
+  }
+  const rows=new Map();
   let saved;
   w.BAMCO_PORTAL = {can:()=>true,async rpc(name,{operation,args}) {
     assert.equal(name,'bamco_question_bank');
-    if(operation==='list')return {data:saved?[structuredClone(saved)]:[]};
-    assert.equal(args.revision,saved?.revision||0);
+    if(operation==='list')return {data:structuredClone([...rows.values()])};
+    assert.equal(args.revision,rows.get(args.id)?.revision||0);
     saved=structuredClone({...args,revision:args.revision+1});
+    rows.set(args.id,saved);
     return {data:structuredClone(saved)};
   }};
   for(const name of ['assessment-rules','question-bank'])w.eval(fs.readFileSync(name+'.js','utf8'));
   w.BAMCO_QUESTION_BANK.mount(host,{home(){}});
   await tick();
+  const question=(id,selector)=>get('[data-question="'+id+'"] '+selector);
+  const drive=()=>field('scope','drive');
+  const chooseCategory=value=>{
+    field('cat').value=value;field('cat').dispatchEvent(new w.Event('change',{bubbles:true}));
+  };
+  assert(question('CR-0001','.qb-chip-drive'));
+  assert(!question('S1','.qb-chip-drive'));
+  assert(question('S2','.qb-chip-drive'));
+  assert(!get('.qb-condition-days,[data-filter=days]'));
   button('edit').click();
+  assert.equal(field('days'),null);
+  assert(drive().checked && drive().disabled && field('scope','durability').checked);
+  drive().click();assert(drive().checked);
   assert.equal(field('changeMeaning').checked,false);
   field('name').value='Corrected';
   await submit();
   assert.equal(saved.definition.meaningVersion,undefined);
+  assert.deepEqual(saved.definition.days,[]);
+  assert.deepEqual(saved.definition.scope,['durability'],'Derived placement does not migrate historical cases');
   assert.equal(saved.definition.approved,false);
   button('edit').click();
   field('name').value='Replacement';
@@ -75,9 +95,36 @@ const { JSDOM } = require('jsdom');
   assert.deepEqual(saved.definition.meaningHistory,[{token:'',name:'Corrected'},{token,name:'Replacement'}]);
   assert.equal(saved.definition.fixture,'keep');
   assert.equal(saved.definition.approved,false);
+  question('S1','[data-qb-action=edit]').click();
+  assert(!drive().checked && !drive().disabled);
+  assert(get('.qb-auto-schedule').hidden);
+  chooseCategory('ایمنی');assert(drive().checked && drive().disabled);
+  chooseCategory(staticCategory);assert(!drive().checked && !drive().disabled);
+  field('sub').value='چراغ';
+  await submit();
+  assert.deepEqual(saved.definition.scope,['supplementary']);
+  question('S2','[data-qb-action=edit]').click();
+  assert(drive().checked && !drive().disabled);
+  assert.equal(field('days'),null);
+  await submit();
+  assert.deepEqual(saved.definition.scope,['drive','supplementary']);
+  assert.deepEqual(saved.definition.days,[1,26]);
+  question('S1','[data-qb-action=edit]').click();
+  drive().click();
+  assert(!get('.qb-auto-schedule').hidden);
+  await submit();
+  assert.deepEqual(saved.definition.scope,['drive','supplementary']);
+  assert.deepEqual(saved.definition.days,[]);
   button('create').click();
   assert.equal(field('changeMeaning'),null);
-  button('cancel').click();
+  assert.equal(field('days'),null);
+  assert(drive().disabled && drive().checked);
+  field('name').value='New durability question';
+  field('sub').value='ترمز';field('roads','urban').click();
+  await submit();
+  assert.deepEqual(saved.definition.scope,['drive','durability']);
+  assert.deepEqual(saved.definition.days,[]);
+  assert(question(saved.id,'.qb-chip-drive'));
   w.BAMCO_PORTAL.user = {admin:true};
   let edited;
   const draft = {name:'Draft',cat:'ایمنی',sub:'ترمز',profile:'روش اجرا',measure:'روش سنجش',routeIds:['urban'],
@@ -106,5 +153,5 @@ const { JSDOM } = require('jsdom');
   assert(!('freq' in edited) && !('scope' in edited),'Checkpoints and scope are derived outside the editable payload');
   assert.deepEqual(saved,before);
   dom.window.close();
-  console.log('PASS corrections, versioned meaning changes, retained metadata, manual approval and off-road drive constraints');
+  console.log('PASS automatic durability placement, optional static questions, historical assignments, corrections, versioned changes, approval and off-road drive constraints');
 })().catch(error=>{console.error(error);process.exit(1)});

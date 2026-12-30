@@ -67,9 +67,8 @@
     drive: ['قابلیت رانندگی', 'Drivability', '驾驶性能'],
     durability: ['دوام عملکردی', 'Durability', '耐久性'], supplementary: ['استاتیک', 'Static', '静态'],
     comprehensiveHint: ['همه آزمون‌های فعال، متناسب با مشخصات خودرو، در ارزیابی جامع نمایش داده می‌شوند.', 'All active tests appear in comprehensive assessment for applicable vehicles.', '综合评估显示适用于车辆的所有已启用测试。'],
-    days: ['روزهای نمایش در قابلیت رانندگی', 'Drivability days', '驾驶性能测试日期'],
-    day: ['روز', 'Day', '天'], everyDay: ['انتخاب همه روزها', 'Select all days', '选择全部日期'],
-    clearDays: ['پاک کردن انتخاب روزها', 'Clear days', '清除日期'],
+    day: ['روز', 'Day', '天'],
+    autoSchedule: ['سامانه روز اجرای این سؤال را بر اساس نوع مسیر و برنامه روزانه قابلیت رانندگی هر پرونده به‌صورت خودکار تعیین می‌کند.', 'The drivability schedule assigns this question automatically based on each day’s road types in the case.', '系统会根据每个评估项目的驾驶计划和每日道路类型，自动安排此问题。'],
     roads: ['نوع جاده', 'Road type', '道路类型'], loads: ['حالت بار', 'Load condition', '载荷状态'],
     allLoads: ['همه حالت‌های بار', 'All load conditions', '全部载荷状态'],
     allRoads: ['همه انواع جاده', 'All road types', '全部道路类型'],
@@ -90,7 +89,6 @@
     retry: ['تلاش دوباره', 'Retry', '重试'], loading: ['در حال دریافت سؤالات…', 'Loading questions…', '正在加载问题…'],
     saved: ['تغییرات ذخیره شد.', 'Changes saved.', '更改已保存。'],
     conflict: ['این سؤال هم‌زمان ویرایش شده است. فرم را ببندید و نسخه تازه را باز کنید.', 'This question changed in another session. Close and reopen the editor to review the latest version.', '此问题已在其他会话中更改。请关闭并重新打开编辑器。'],
-    selectDays: ['حداقل یک روز برای قابلیت رانندگی انتخاب کنید.', 'Choose at least one drivability day.', '请至少选择一个驾驶性能测试日期。'],
     selectRoad: ['برای آزمون دوام، نوع جاده یا حالت ایستا را انتخاب کنید.', 'Choose a road type or stationary mode for durability.', '请为耐久性测试选择道路类型或静态模式。'],
     selectVehicle: ['برای هر مشخصه خودرو حداقل یک گزینه انتخاب کنید.', 'Choose at least one option for each vehicle condition.', '请为每个车辆条件至少选择一个选项。'],
     offroadDrive: ['برای سؤال اختصاصی آفرود فقط AWD یا 4WD یا هر دو را انتخاب کنید.', 'For an off-road question, select AWD, 4WD or both.', '仅适用于越野的问题，请选择 AWD、4WD 或两者。'],
@@ -127,6 +125,14 @@
   const englishVehicle = (key, language) => language !== 'zh' && ['body','gear'].includes(key);
   const loads = test => test.loadConditions ?? window.BAMCO_WORKBOOK?.tests[test.sourceId]?.loads ?? [];
   const roads = test => [...(test.routeIds || []), ...(test.stationary ? ['stationary'] : [])];
+  // The bank previews the automatic schedule without changing legacy case assignments.
+  function bankScope(test) {
+    if (test.alignmentOnly) return ['drive'];
+    const rules = window.BAMCO_ASSESSMENT_RULES;
+    if (rules?.bankScope) return rules.bankScope(test);
+    const scope = rules?.scopeFor?.(test) || test.scope || [];
+    return scope.includes('durability') && !scope.includes('drive') ? ['drive', ...scope] : scope;
+  }
   const offroadOnly = test => window.BAMCO_ASSESSMENT_RULES?.offroadOnly?.(test)
     ?? (test.routeIds.length === 1 && test.routeIds[0] === 'offroad');
   const offroadDrive = drive => drive === 'AWD' || drive === '4WD';
@@ -192,7 +198,7 @@
     const bank = originals.map(test => ({...structuredClone(test), ...revisions.get(test.id)?.definition}));
     const existing = new Set(bank.map(test => test.id));
     for (const row of rows) if (!existing.has(row.id)) bank.push({...row.definition, id: row.id});
-    database.tests.splice(0, database.tests.length, ...bank.map(test => window.BAMCO_ASSESSMENT_RULES?.apply(test) || test));
+    database.tests.splice(0, database.tests.length, ...bank.map(test => window.BAMCO_ASSESSMENT_RULES?.apply?.(test) || test));
   }
 
   function load() {
@@ -233,7 +239,7 @@
   }
 
   async function save(test, revision) {
-    test = window.BAMCO_ASSESSMENT_RULES?.apply(test) || test;
+    test = window.BAMCO_ASSESSMENT_RULES?.apply?.(test) || test;
     const {id, sourceId, ...definition} = test;
     const {data, error} = await window.BAMCO_PORTAL.rpc('bamco_question_bank', {
       operation: 'save', args: {id, revision, definition}
@@ -299,7 +305,7 @@
       if (key === 'category') return [test.cat];
       if (key === 'state') return [test.active ? 'active' : 'inactive'];
       if (key === 'review') return [test.approved ? 'approved' : 'pending'];
-      if (key === 'placement') return test.alignmentOnly ? ['drive'] : ['comprehensive',...test.scope];
+      if (key === 'placement') return test.alignmentOnly ? ['drive'] : ['comprehensive',...bankScope(test)];
       if (key === 'loads') return test.loadConditions;
       if (key === 'roads') return roads(test);
       if (key === 'days') return test.days.map(String);
@@ -362,7 +368,7 @@
       const facts = element('div','','qb-conditions');
       for (const [section, keys] of [
         ['vehicles',['body','gear','cls','power','vehicleDrive']],
-        ['conditions',['loads','roads','freq','days']]
+        ['conditions',draft ? ['loads','roads','freq','days'] : ['loads','roads','freq']]
       ]) {
         const group = element('section','','qb-specs');
         const title = element('h3');
@@ -393,9 +399,9 @@
     return wrapper;
   }
 
-  function mount(host, {language = 'fa', home, driveDays = database.driveDays, phaseCount = 4}) {
+  function mount(host, {language = 'fa', home, phaseCount = 4}) {
     const {element, text, number, icon, local, caption, fieldValues, questionCard} = cardRenderer(language,phaseCount);
-    const filterKeys = ['category','sub','state','review','placement','days','roads','loads','freq',...vehicleFields];
+    const filterKeys = ['category','sub','state','review','placement','roads','loads','freq',...vehicleFields];
     const filters = Object.fromEntries(['query',...filterKeys].map(key => [key, '']));
     const searchIndex = new WeakMap();
     let filteredTests = [], exporting = false;
@@ -416,7 +422,7 @@
       if (exporting || !filteredTests.length) return;
       exporting = true; excel.disabled = true; status.textContent = text('exporting');
       try {
-        await window.BAMCO_QUESTION_EXPORT.download(filteredTests.map(complete), {language,driveDays,phaseCount});
+        await window.BAMCO_QUESTION_EXPORT.download(filteredTests.map(complete), {language,phaseCount});
         status.textContent = '';
       } catch {
         status.textContent = text('exportError');
@@ -479,7 +485,6 @@
           continue;
         }
         const values = new Set();
-        if (key === 'days') driveDays.forEach((_,i)=>values.add(String(i+1)));
         let blank = false;
         for (const test of tests) {
           if (key === 'sub' && filters.category && test.cat !== filters.category) continue;
@@ -488,10 +493,9 @@
           for (const value of items) values.add(value);
         }
         const list = [...values];
-        if (key === 'days') list.sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
         if (blank) list.push(missing);
         if (filters[key] && !list.includes(filters[key])) filters[key] = '';
-        select(key, key === 'days' ? 'driveDay' : key, list.map(value=>[value,caption(key,value,true)]));
+        select(key, key, list.map(value=>[value,caption(key,value,true)]));
       }
       window.BAMCO_DROPDOWNS?.(toolbar);
     }
@@ -591,7 +595,7 @@
     }
 
     function edit(existing, revision = 0) {
-      openEditor(host,existing,{language,driveDays,phaseCount,
+      openEditor(host,existing,{language,phaseCount,
         saveBank: next => save(next, revision),
         onSaved() { status.textContent = text('saved'); renderFilters(); renderResults(); },
         onConflict: renderResults
@@ -626,8 +630,8 @@
     return openEditor(host,draft,{language,phaseCount,caseVehicle:vehicle,onApply});
   }
 
-  function openEditor(host, existing, {language,driveDays,phaseCount,saveBank,onSaved,onConflict,caseVehicle,onApply}) {
-    const {element,text,caption,number,icon} = cardRenderer(language,phaseCount);
+  function openEditor(host, existing, {language,phaseCount,saveBank,onSaved,onConflict,caseVehicle,onApply}) {
+    const {element,text,caption,icon} = cardRenderer(language,phaseCount);
     const proposal = !!onApply;
     const permitted = () => proposal ? window.BAMCO_PORTAL?.user?.admin : canEdit();
     const classification = proposal ? [...database.tests, existing] : database.tests;
@@ -698,6 +702,7 @@
       }
       parent.append(group); return group;
     }
+    let scopeForSave;
     // Distribution, activity and assignments are fixed by the approval transaction for drafts.
     if (!proposal) {
       if (existing) {
@@ -712,41 +717,47 @@
         const visibility = choices('distribution','alignmentOnly',[['yes',text('alignmentOnly')]],test.alignmentOnly?['yes']:[]);
         visibility.append(element('p',text('releaseHint'),'qb-help'));
       } else fields.append(element('p', text('comprehensiveHint'), 'qb-help'));
-      const placements = choices('placement', 'scope', ['drive','durability','supplementary'].map(key => [key,text(key)]), test.scope);
-      // Only days in the current saved driving plan are available for assignment.
-      const dayOptions=driveDays.map((row,index)=>{
-        const day={...row,day:index+1};
-        const type=day.type&&(language==='fa'?day.type:text(day.routeId||'day'));
-        return [String(day.day),text('day')+' '+number(day.day)+(type?' · '+type:'')];
-      });
-      const days = choices('days', 'days', dayOptions, test.days.map(String));
-      days.classList.add('qb-days');
-      const dayGrid = element('div', '', 'qb-days-grid');
-      const dayLabels = [...days.querySelectorAll('label')];
-      for (let index = 0; index < dayLabels.length; index += 3) {
-        const column = element('div', '', 'qb-day-column');
-        column.append(...dayLabels.slice(index, index + 3)); dayGrid.append(column);
+      const placements = choices('placement', 'scope', ['drive','durability','supplementary'].map(key => [key,text(key)]), []);
+      const drive = placements.querySelector('[value="drive"]');
+      const assigned = fields.querySelector('input[name="alignmentOnly"]');
+      const hint = element('p', '', 'qb-help qb-auto-schedule');
+      hint.append(icon('conditions'), element('span',text('autoSchedule')));
+      placements.append(hint);
+      // A checked drive box on a durability question is derived. Keep any
+      // independent choice for static questions separate across category changes.
+      let optionalDrive = !test.alignmentOnly && test.scope.includes('drive');
+      function placement() {
+        if (assigned?.checked) return ['drive'];
+        const cat = controls.cat.value;
+        const baseline = originals.find(item=>item.cat===cat && !item.alignmentOnly)?.scope;
+        const source = existing && cat === test.cat && !test.alignmentOnly
+          ? test.scope : [baseline?.includes('supplementary') && !baseline.includes('durability') ? 'supplementary' : 'durability'];
+        const scope = source.filter(key=>key!=='drive');
+        if (optionalDrive) scope.unshift('drive');
+        return bankScope({...test,cat,scope,alignmentOnly:false});
       }
-      days.append(dayGrid);
-      const dayActions = element('div', '', 'qb-actions');
-      dayActions.append(editorButton('everyDay', () => days.querySelectorAll('input').forEach(control => { control.checked = true; })),
-        editorButton('clearDays', () => days.querySelectorAll('input').forEach(control => { control.checked = false; })));
-      days.append(dayActions);
-      const updateDays = () => { days.hidden = !placements.querySelector('[value="drive"]').checked; };
-      placements.onchange = updateDays; updateDays();
-      if (window.BAMCO_ASSESSMENT_RULES) {
-        const updatePlacement = () => {
-          const scoped=!!fields.querySelector('input[name="alignmentOnly"]:checked');
-          const scopes=scoped?[]:window.BAMCO_ASSESSMENT_RULES.scopeFor({cat:controls.cat.value,scope:[]});
-          const drive=placements.querySelector('[value="drive"]');
-          drive.disabled=scoped;
-          if(scoped){drive.checked=true;updateDays()}
-          for(const key of ['durability','supplementary']) {const control=placements.querySelector('[value="'+key+'"]');control.checked=scopes.includes(key);control.disabled=true;}
-        };
-        controls.cat.addEventListener('change',updatePlacement);
-        fields.querySelector('input[name="alignmentOnly"]')?.addEventListener('change',updatePlacement);
+      function updatePlacement() {
+        const scope = placement();
+        for (const input of placements.querySelectorAll('input')) {
+          input.checked = scope.includes(input.value);
+          input.disabled = input !== drive || !!assigned?.checked || scope.includes('durability');
+        }
+        hint.hidden = !!assigned?.checked || !drive.checked;
+      }
+      scopeForSave = () => {
+        const scope = placement();
+        if (existing && controls.cat.value === test.cat && !test.alignmentOnly && scope.includes('durability')) {
+          return test.scope;
+        }
+        return scope;
+      };
+      drive.addEventListener('change', () => {
+        if (!drive.disabled) optionalDrive = drive.checked;
         updatePlacement();
-      }
+      });
+      controls.cat.addEventListener('change',updatePlacement);
+      assigned?.addEventListener('change',updatePlacement);
+      updatePlacement();
     }
     const roadGroup = choices('roads', 'roads', Object.keys(routeNames).map(key => [key,text(key)]), roads(test));
     const schedule = element('output');
@@ -835,9 +846,8 @@
     form.onsubmit = async event => {
       event.preventDefault();
       if (submit.disabled || !permitted() || !dialog.isConnected) return;
-      const scopes = selected('scope'), chosenDays = selected('days').map(Number), routing = routeSelection();
+      const routing = routeSelection();
       const vehicle = Object.fromEntries(Object.keys(vehicleValues).map(key => [key, selected('vehicle-' + key)]));
-      if (scopes.includes('drive') && !chosenDays.length) { errorMessage.textContent = text('selectDays'); return; }
       if (test.alignmentOnly && !routing.routeIds.length && !routing.stationary) { errorMessage.textContent = text('proposalRoad'); return; }
       if (needsOffroadDrive(routing) && (!vehicle.drive.length || !vehicle.drive.every(offroadDrive))) {
         errorMessage.textContent = text('offroadDrive');
@@ -880,7 +890,7 @@
       }
       const next = {...test, ...values,
         sub: sub.value === '__new__' ? customSub.value.trim() : sub.value,
-        active: selected('active').length > 0, approved: false, scope: scopes, days: chosenDays, vehicle,
+        active: selected('active').length > 0, approved: false, scope: scopeForSave(), days: test.days, vehicle,
         ...routing, loadConditions};
       if (test.alignmentOnly !== undefined) next.alignmentOnly = selected('alignmentOnly').length > 0;
       if (test.alignmentOnly) next.freq = words[frequencyMode({...routing,alignmentOnly:true})][0];

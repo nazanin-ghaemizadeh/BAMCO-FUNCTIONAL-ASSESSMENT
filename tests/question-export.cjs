@@ -21,7 +21,7 @@ const {JSDOM} = require('jsdom');
   const selected = Array.from({length:14}, (_, i) => ({...test, id:'QB-' + i, sourceId:'T' + i}));
   Object.assign(selected[0], {approved:true, active:false, name:'=1+1'});
   Object.assign(selected[1], {cat:'سایر', scope:['supplementary'], days:[], sourceId:null});
-  Object.assign(selected[2], {sub:'ترمز ABS', loadConditions:[], freq:'حین حرکت'});
+  Object.assign(selected[2], {sub:'ترمز ABS', scope:['durability'], loadConditions:[], freq:'حین حرکت'});
   const options = {language:'fa', phaseCount:5};
   const original = structuredClone(selected);
 
@@ -43,14 +43,14 @@ const {JSDOM} = require('jsdom');
     }));
   }
   assert.equal(criteria.rowCount, 15);
-  assert.equal(criteria.columnCount, 17);
+  assert.equal(criteria.columnCount, 16);
   assert.deepEqual(criteria.getRow(1).values.slice(1), [
     'شماره','شاخص','زیرشاخص','ردیف','آزمون','پروفایل یا شرایط آزمون','روش سنجش','رده خودرو','نوع بدنه',
-    'قوای محرکه','گیربکس','سیستم محرک','حالت بار','نوع جاده','محل نمایش','روزهای آزمون قابلیت رانندگی','تناوب اجرا در دوام'
+    'قوای محرکه','گیربکس','سیستم محرک','حالت بار','نوع جاده','محل نمایش','تناوب اجرا در دوام'
   ]);
   assert.deepEqual(criteria.getRow(2).values.slice(1), [
     2,'ایمنی','ترمز * ؟',1,'=1+1','روش اجرا','روش اندازه‌گیری','N1','Pickup / SUV','ICE','Manual','4WD',
-    'بار کامل / بدون بار','شهری / ایستا / کارگاهی','ارزیابی جامع / قابلیت رانندگی / دوام عملکردی','1، 2',
+    'بار کامل / بدون بار','شهری / ایستا / کارگاهی','ارزیابی جامع / قابلیت رانندگی / دوام عملکردی',
     '۵ مرتبه در ۲۰٪، ۴۰٪، ۶۰٪، ۸۰٪ و ۱۰۰٪ پیمایش برنامه‌ریزی‌شده مسیر منتخب، حین توقف'
   ]);
   assert.deepEqual(criteria.model.merges.sort(),['A2:A14','B2:B14','C2:C13']);
@@ -61,9 +61,10 @@ const {JSDOM} = require('jsdom');
   assert.equal(criteria.getCell('D14').value,1);
   assert.equal(criteria.getCell('D15').value,1);
   assert(!criteria.getCell('M14').value);
-  assert.match(criteria.getCell('Q14').value,/حین حرکت$/);
+  assert.equal(criteria.getCell('O14').value,'ارزیابی جامع / قابلیت رانندگی / دوام عملکردی');
+  assert.match(criteria.getCell('P14').value,/حین حرکت$/);
+  assert.equal(criteria.getCell('O15').value,'ارزیابی جامع / استاتیک');
   assert(!criteria.getCell('P15').value);
-  assert(!criteria.getCell('Q15').value);
   assert.equal(numbers.getCell('B2').result,2);
   assert.equal(numbers.getCell('C2').result,13);
   assert.equal(numbers.getCell('C2').formula,'SUM(Summary!D2:D3)');
@@ -76,13 +77,21 @@ const {JSDOM} = require('jsdom');
 
   const single = api.build(w.ExcelJS,[selected[0]],{phaseCount:4});
   assert.equal(single.worksheets[0].model.merges.length,0);
-  assert.match(single.worksheets[0].getCell('Q2').value,/۴ مرتبه در ۲۵٪، ۵۰٪، ۷۵٪ و ۱۰۰٪/);
+  assert.match(single.worksheets[0].getCell('P2').value,/۴ مرتبه در ۲۵٪، ۵۰٪، ۷۵٪ و ۱۰۰٪/);
   assert.equal(single.worksheets[2].lastRow.getCell(4).result,1);
   const approval = {...test, scope:['drive'], alignmentOnly:true, stationary:false};
   const scoped = api.build(w.ExcelJS,[approval],{phaseCount:2}).worksheets[0];
-  assert.match(scoped.getCell('Q2').value,/^۲ مرتبه در ۵۰٪ و ۱۰۰٪ .*حین حرکت$/);
+  assert.match(scoped.getCell('P2').value,/^۲ مرتبه در ۵۰٪ و ۱۰۰٪ .*حین حرکت$/);
   assert.equal(scoped.getCell('O2').value,'قابلیت رانندگی · فقط با تخصیص به پرونده');
   assert.deepEqual(approval.scope,['drive']);
+  const existing = {...test,scope:['drive','supplementary']};
+  assert.equal(api.build(w.ExcelJS,[existing]).worksheets[0].getCell('O2').value,'ارزیابی جامع / قابلیت رانندگی / استاتیک');
+  w.BAMCO_ASSESSMENT_RULES = {bankScope:row => {
+    assert.equal(row,selected[1]);
+    return ['drive','supplementary'];
+  }};
+  assert.equal(api.build(w.ExcelJS,[selected[1]]).worksheets[0].getCell('O2').value,'ارزیابی جامع / قابلیت رانندگی / استاتیک');
+  delete w.BAMCO_ASSESSMENT_RULES;
   assert.throws(()=>api.build(w.ExcelJS,[]),/Empty/);
   w.BAMCO_I18N={text:value=>value};
   for(const language of ['zh','en']){
@@ -93,7 +102,9 @@ const {JSDOM} = require('jsdom');
     const ws=saved.worksheets[0];
     assert.equal(ws.getCell('E2').text,'A5 12');
     assert.equal(ws.getCell('F2').text,'km/h 80');
-    assert.equal(ws.getCell('P2').text,language==='zh'?'1、2':'1, 2');
+    assert.equal(ws.columnCount,16);
+    assert.equal(ws.getCell('P1').text,language==='zh'?'耐久性测试频次':'Durability test frequency');
+    assert.match(ws.getCell('P2').text,language==='zh'?/^共4次/:/^4 times/);
     assert.equal(ws.getCell('D2').value,1);
     assert.equal(saved.worksheets[2].getCell('D2').result,1);
     assert.equal(sample.name,'A۵ ١٢');
@@ -110,5 +121,5 @@ const {JSDOM} = require('jsdom');
   assert.ok(blob.size > 0);
   assert.equal(w.document.querySelector('a'), null);
   dom.window.close();
-  console.log('PASS question export: 17 columns, grouped merges, bilingual typography, phase settings, counts and download');
+  console.log('PASS question export: 16 columns, placement, grouped merges, multilingual typography, phase settings, counts and download');
 })().catch(error => { console.error(error); process.exitCode = 1; });

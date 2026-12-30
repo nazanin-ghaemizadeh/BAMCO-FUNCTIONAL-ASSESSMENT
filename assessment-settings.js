@@ -295,8 +295,9 @@ function driveForm(host,data){
   for(const [value,name] of options)select.add(new Option(name,value));
   select.value=policy.allocation[key];controls[key]=select;choices.append(field(label,select));
  }
- choice('roadFrequency','تکرار سوالات هر نوع جاده',[['daily','یک بار در هر روز مرتبط'],['once','یک بار در کل آزمون']]);
+ choice('roadFrequency','تکرار سوالات هر نوع جاده',[['daily','یک بار در هر روز مرتبط'],['once','یک بار برای هر نوع جاده در کل آزمون']]);
  choice('multiRoad','سوال مشترک بین چند نوع جاده در یک روز',[['separate','پاسخ جدا برای هر نوع جاده'],['shared','یک پاسخ مشترک در روز']]);
+ questions.append(text('p','تکرار یک نوع جاده در همان روز، سوالاتش را تکرار نمی‌کند. مثلا دو مسیر کوهستانی در یک روز فقط یک مجموعه سوال کوهستانی دارند.','dp-note'));
  const options=text('div','','dp-switches');questions.append(options);
  toggle(options,'groupByRoad','نمایش جداگانه سوالات هر نوع جاده',policy.allocation.groupByRoad);
  toggle(options,'balanceStatic','توزیع متعادل سوالات ایستا و کارگاهی',policy.allocation.balanceStatic);
@@ -317,7 +318,7 @@ function driveForm(host,data){
   if(limits.minUrban>Math.min(...Object.values(profiles).filter(p=>p.urban.share>0).map(p=>p.urban.cap)))throw Error('حداقل پیمایش شهری از سقف روزانه بیشتر است.');
   for(const key of ['roadFrequency','multiRoad'])allocation[key]=controls[key].value;
   for(const key of ['groupByRoad','balanceStatic'])allocation[key]=controls[key].checked;
-  // Never repurpose the old global schedule. Older cases and the bank still read it.
+  // Never repurpose the old global schedule. Older cases still read it.
   return {version:2,profiles,range,origins:starts,destinations:ends,startCity:starts[0],endCity:ends[0],limits,allocation,days:saved?.definition?.days||window.BAMCO_DATA.driveDays};
  });
 }

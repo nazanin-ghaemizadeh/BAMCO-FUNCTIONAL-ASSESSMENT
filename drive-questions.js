@@ -22,6 +22,7 @@ function allocate(tests,config,missions={},records={}){
  const policy=config.driveSettings.allocation||{};
  const byDay=new Map(),byTest=new Map(),missing=[],routes=new Map(),assigned=new Map();
  for(const row of config.driveDays||[]){
+  // A road type is one assessment group per day, even for repeated or return legs.
   const types=(row.legs?.length?row.legs:[row]).map(l=>l.routeId).filter(Boolean);
   routes.set(row.day,[...new Set(types)]);
   byDay.set(row.day,[]);

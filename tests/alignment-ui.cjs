@@ -208,7 +208,7 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
     find('[data-dashboard-pdf]').click();
     find('[data-profile=full]').click();
     const fields=[...qa.w.document.querySelectorAll('[data-pdf-section]')].filter(e=>e.checked).map(e=>e.value);
-    assert.deepEqual(fields.slice(0,sections.length),sections);
+    assert.deepEqual(fields.slice(0,sections.length+1),['specs',...sections]);
     find('[data-pdf-cancel]').click();
     for(const locale of ['fa','en','zh']){
      const data=qa.w.BAMCO_I18N.withLanguage(locale,()=>qa.w.BAMCO_DASHBOARD.pdfData(options));

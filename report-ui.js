@@ -383,7 +383,7 @@ function data(){
  const dated=journeys.flatMap(j=>j.days);
  for(const e of model.observations){
   const day=dated.find(d=>d.tab===e.tab&&d.day===e.day);
-  e.kinds=e.quarter?[e.routeId]:day?.kinds||[e.routeId];
+  e.kinds=e.assignedRoads||(e.quarter?[e.routeId]:day?.kinds||[e.routeId]);
   if(day){
    const form={...day.m,...day.m.dailyFormDraft};
    e.routeLabel=tx(day.label);e.driver=form.driver;e.date=form.date||e.date;e.distance=day.actual;

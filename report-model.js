@@ -142,6 +142,8 @@ function build(snapshot={},filter={}){
   const daily=recordedDay?.m||dailyInfo(snapshot.missions?.[tab+':'+day]),distance=recordedDay?.actual??null;
   const cumulative=distance===null?null:days.filter(d=>d.day<=Number(day)&&d.actual!==null).reduce((sum,d)=>sum+d.actual,0);
   const entry={key,recordKey:tab+':'+day+':'+id,unitKey:unit.key,tab,day:day==='general'||phase?null:Number(day),phase,legacy:phaseMode&&tab==='durability'&&!phase,id,baseId:test.id,sourceId:test.sourceId||test.id,test,score:rated?num(record.score):null,note:record.note||'',photo:record.photo||'',routeId,quarter,distance,cumulative,date:daily.date||'',updatedAt:record.updatedAt||daily.updatedAt||'',custom};
+  // Only the assigned road(s) receive this answer on a mixed driving day.
+  if(tab==='drive'&&driveAllocation&&!custom&&id.includes('@'))entry.assignedRoads=routeId.split('+');
   if(recordedDay?.simulated.distanceKm)entry.simulatedDistance=true;
   if(cumulative!==null&&days.some(d=>d.day<=Number(day)&&d.simulated.distanceKm))entry.simulatedCumulative=true;
   observations.push(entry);if(rated){entries.push(entry);unit.entries.push(entry)}

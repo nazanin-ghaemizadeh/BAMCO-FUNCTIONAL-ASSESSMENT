@@ -1026,6 +1026,8 @@ for(const [fa,en,zh] of [
   ["تقسیم مسیرهای غیرشهری", "Allow non-urban routes to be split", "允许拆分非市区路线"],
   ["اجازه پیمایش کمتر از سهم هر نوع جاده", "Allow distances below the target for individual road types", "允许单类道路实际里程低于规定占比"],
   ["تخصیص سوالات", "Question assignment", "问题分配"],
+  ["یک بار برای هر نوع جاده در کل آزمون", "Once per road type across the entire test", "整个试验中每种道路类型仅一次"],
+  ["تکرار یک نوع جاده در همان روز، سوالاتش را تکرار نمی‌کند. مثلا دو مسیر کوهستانی در یک روز فقط یک مجموعه سوال کوهستانی دارند.", "Repeating a road type on the same day does not repeat the questions. For example, two mountain routes on the same day share one set of mountain questions.", "同一天内多次经过同类道路不会重复提问。例如，同一天的两段山路只需回答一组山路问题。"],
   ["تکرار سوالات هر نوع جاده", "Question frequency by road type", "各类道路的问题重复频率"],
   ["یک بار در هر روز مرتبط", "Once per relevant day", "每个涉及该类道路的试验日一次"],
   ["یک بار در کل آزمون", "Once per test", "整个试验仅一次"],

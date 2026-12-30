@@ -71,17 +71,10 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 .qb-frequency-preview strong {display:flex;align-items:center;gap:8px}
 .qb-frequency-preview output {display:block;overflow-wrap:anywhere;color:inherit;font:inherit}
 .qb-choice-group input {accent-color:#26775b;width:17px;height:17px;flex-shrink:0;margin:0}
-.qb-days {display:block;background:linear-gradient(125deg,#f7fbf9,#fbf9fd)}
-.qb-days-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%;align-items:stretch}
-.qb-day-column {display:grid;grid-template-rows:repeat(3,minmax(44px,1fr));gap:8px;min-width:0;padding:9px;border:1px solid #dce8e2;border-radius:15px;background:#ffffffa8}
-.qb-dialog .qb-day-column label {box-sizing:border-box;min-width:0;min-height:44px;margin:0;padding:8px;gap:8px;border-radius:10px;line-height:1.55;overflow-wrap:anywhere;transition:background .15s,border-color .15s}
-.qb-dialog .qb-day-column label:hover {background:#f1f8f4;border-color:#afd2c1}
-.qb-dialog .qb-day-column label:has(:checked) {background:#e5f3eb;border-color:#8ebfa5;box-shadow:0 2px 6px #286b4b08}
-.qb-dialog .qb-day-column label:focus-within {outline:2px solid #68af95;outline-offset:2px}
-.qb-day-column input {align-self:center}
-.qb-days .qb-actions {width:100%;padding-top:14px}
-@media(max-width:540px){.qb-days-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.qb-day-column {padding:7px;gap:7px}.qb-dialog .qb-day-column label {font-size:14px;padding:7px}}
-@media(max-width:360px){.qb-days-grid {grid-template-columns:minmax(0,1fr)}}
+.qb-dialog .qb-choice-group label:has([name=scope]:disabled) {cursor:default}
+.qb-dialog .qb-choice-group label:has([name=scope]:disabled:not(:checked)) {color:#687572;background:#f8faf9}
+.qb-dialog .qb-auto-schedule:not([hidden]) {display:flex;align-items:flex-start;gap:8px;flex-basis:100%;margin-top:4px;padding:9px 12px;border:1px solid #d5e5ee;border-radius:12px;background:#f3f9ff;color:#355779}
+.qb-dialog .qb-auto-schedule .qb-icon {margin-top:3px}
 .qb-help {margin:0;color:#708376;line-height:1.8;font-size:.95em}
 .qb-dialog details>.qb-choice-group {margin-top:12px}
 .qb-error {color:#a1374b;margin:0;line-height:1.7}
@@ -112,6 +105,7 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 #assessmentHub .qb-bank [data-qb-action=export] {display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .qb-bank .qb-filters {grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:12px 16px;padding:18px 20px}
 .qb-bank .qb-filters>label,.qb-bank .qb-filters>label:first-child {grid-column:auto;gap:4px;font-size:16px;line-height:1.55}
+.qb-bank.question-bank .qb-filters>label:first-child {grid-column:span 2}
 .qb-bank .qb-filters :is(input,.vehicle-dropdown-trigger) {min-height:42px;padding:7px 12px;font-size:16px}
 .qb-bank .qb-filters label:has(select option:checked:not([value=""])) .vehicle-dropdown-trigger {background:#e8f4ed;border-color:#94c2ae}
 .qb-bank .qb-results {margin-top:16px}
@@ -173,7 +167,7 @@ body[data-view=home] #landing #assessmentHub .qb-header .gate-title {margin:26px
 }
 @media(max-width:380px){
   .qb-bank .qb-filters {grid-template-columns:minmax(0,1fr)}
-  .qb-bank .qb-filters>label:first-child {grid-column:auto}
+  .qb-bank .qb-filters>label:first-child,.qb-bank.question-bank .qb-filters>label:first-child {grid-column:auto}
 }
 
 /* A single criterion color connects the heading and the specification panel. */

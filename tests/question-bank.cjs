@@ -94,16 +94,22 @@ async function until(condition) {
     }
   };
   checkCaptions(host);
-  const days = host.querySelector('select[data-filter=days]'), dayTrigger = days.nextElementSibling;
+  assert(!host.querySelector('[data-filter=days],.qb-condition-days'));
+  const placement = host.querySelector('select[data-filter=placement]'), placementTrigger = placement.nextElementSibling;
   let nativeClicks = 0;
-  days.addEventListener('click', () => nativeClicks++);
-  days.closest('label').click();
+  placement.addEventListener('click', () => nativeClicks++);
+  placement.closest('label').click();
   assert.equal(nativeClicks, 0);
-  assert.equal(dayTrigger.getAttribute('aria-expanded'), 'true');
+  assert.equal(placementTrigger.getAttribute('aria-expanded'), 'true');
   assert.equal(host.querySelectorAll('.vehicle-dropdown-list:not([hidden])').length, 1);
-  dayTrigger.nextElementSibling.querySelector('[data-value="2"]').click();
-  assert.equal(days.value, '2');
-  assert.equal(dayTrigger.getAttribute('aria-expanded'), 'false');
+  placementTrigger.nextElementSibling.querySelector('[data-value="drive"]').click();
+  assert.equal(placement.value, 'drive');
+  assert.equal(placementTrigger.getAttribute('aria-expanded'), 'false');
+  await host.querySelector('[data-qb-action=export]').onclick();
+  const automatic = w.BAMCO_DATA.tests.filter(test=>test.scope.includes('drive') || test.scope.includes('durability'));
+  assert.deepEqual(Array.from(download.tests,t=>t.id),Array.from(automatic,t=>t.id));
+  assert.equal(download.tests[0].id,original.id);
+  assert(!original.scope.includes('drive'),'Exercise automatic inclusion of existing durability questions');
   host.querySelector('[data-qb-action=clearFilters]').click();
   checkCaptions(host);
   const change = (selector, value) => {
@@ -129,10 +135,10 @@ async function until(condition) {
   }
   const [vehicles,conditions] = first.querySelectorAll('.qb-specs');
   assert.equal(vehicles.querySelectorAll('dt').length,5);
-  assert.equal(conditions.querySelectorAll('dt').length,4);
+  assert.equal(conditions.querySelectorAll('dt').length,3);
   assert.equal(vehicles.querySelector('.qb-condition-body dt').textContent,'نوع بدنه');
   assert.equal(vehicles.querySelectorAll('.qb-condition-body bdi svg[aria-hidden="true"]').length,original.vehicle.body.length);
-  assert.equal(conditions.querySelector('.qb-condition-days dd').textContent,'تعیین‌نشده');
+  assert(first.querySelector('.qb-chip-drive') && first.querySelector('.qb-chip-durability'));
   assert.equal(conditions.querySelector('.qb-condition-freq dd').textContent,bank.frequency(original,5));
   assert.match(conditions.querySelector('.qb-condition-freq dd').textContent,/^۵ مرتبه در ۲۰٪، ۴۰٪، ۶۰٪، ۸۰٪ و ۱۰۰٪ /);
   assert.equal(first.querySelector('.qb-profile p').textContent,original.profile);
@@ -155,12 +161,12 @@ async function until(condition) {
   assert.equal(download.options.language,'fa');
   assert.equal(download.options.phaseCount,5);
   assert.equal(download.tests[0].freq,original.freq,'Displayed milestones do not overwrite raw question data');
-  assert.equal(download.options.driveDays.length,w.BAMCO_DATA.driveDays.length);
+  assert(!('driveDays' in download.options));
   assert.deepEqual([...download.tests[0].loadConditions],[...bank.loads(original)]);
   assert(download.tests.every(row=>row.approved===false));
   const filters = {
     category:original.cat,sub:original.sub,placement:'durability',review:'pending',state:'active',
-    days:'__unspecified__',roads:'stationary',loads:bank.loads(original)[0],freq:'stopped',
+    roads:'stationary',loads:bank.loads(original)[0],freq:'stopped',
     cls:'M1',body:'Pickup',power:'ICE',gear:'Manual',vehicleDrive:'FWD',query:original.sourceId
   };
   for (const [key,value] of Object.entries(filters)) {
@@ -204,11 +210,13 @@ async function until(condition) {
   assert.equal(w.BAMCO_DATA.tests[0].name, original.name);
   firstEdit();
   change('[name=name]', 'Updated fixture question');
-  change('[name=scope][value=drive]', true);
+  const checkAutomatic = () => {
+    assert(!host.querySelector('.qb-dialog [name=days],.qb-days,[data-qb-action=everyDay],[data-qb-action=clearDays]'));
+    assert(host.querySelector('.qb-dialog [name=scope][value=drive]:disabled:checked'));
+    assert.match(host.querySelector('.qb-auto-schedule:not([hidden])').textContent,/خودکار/);
+  };
+  checkAutomatic();
   const submit = () => host.querySelector('.qb-dialog form').dispatchEvent(new w.Event('submit', {bubbles: true, cancelable: true}));
-  submit(); assert.equal(writes, 0); assert.match(host.querySelector('.qb-error').textContent, /روز/);
-  change('[name=days][value="3"]', true);
-  change('[name=days][value="26"]', true);
   change('[name=loadConditions][value="وزن خالص خودرو"]', false);
   change('[name=loadConditions][value="بار کامل"]', true);
   offline = true; submit(); await until(() => !host.querySelector('[type=submit]').disabled);
@@ -219,7 +227,7 @@ async function until(condition) {
   assert.equal(edited.id, original.id); assert.equal(edited.sourceId, original.sourceId);
   assert.equal(edited.name, 'Updated fixture question');
   assert.equal(edited.freq,original.freq);
-  assert.deepEqual([...edited.days], [3,26]); assert.deepEqual([...bank.loads(edited)], ['بار کامل']);
+  assert.deepEqual([...edited.scope],original.scope); assert.deepEqual([...edited.days],original.days); assert.deepEqual([...bank.loads(edited)], ['بار کامل']);
   assert(bank.matches(edited, 'بار کامل', 'stationary'));
   assert(!bank.matches(edited, 'وزن خالص خودرو', 'stationary'));
   assert(!bank.matches(edited, 'بار کامل', 'rural'));
@@ -257,22 +265,23 @@ async function until(condition) {
   change('[name=profile]','Edited procedure'); submit();
   await until(()=>!host.querySelector('.qb-dialog'));
   assert.equal(rows.get(original.id).definition.approved,false,'Edited content requires a new review');
-  change('[data-filter=days]','26');
-  assert(host.querySelector('[data-question="'+original.id+'"] .qb-day-list'));
+  change('[data-filter=placement]','drive');
+  assert(host.querySelector('[data-question="'+original.id+'"] .qb-chip-drive'));
   change('[data-filter=query]','Edited procedure');
   assert.equal(host.querySelectorAll('.qb-question').length,1);
 
   bank.mount(host,{home(){},driveDays:w.BAMCO_DATA.driveDays.slice(0,5)});
   await until(()=>host.querySelector('.qb-question'));
   assert.equal(host.querySelector('.qb-condition-freq dd').textContent, bank.frequency(original,4));
-  firstEdit();
-  assert.deepEqual([...host.querySelectorAll('.qb-days input')].map(input=>Number(input.value)),[1,2,3,4,5]);
-  assert(host.querySelector('.qb-days input[value="3"]').checked);
-  assert(!host.querySelector('.qb-days input[value="26"]'),'Out-of-plan historical days are not offered for selection');
-  host.querySelector('[data-qb-action=everyDay]').click();
-  assert.equal(host.querySelectorAll('.qb-days input:checked').length,5);
-  host.querySelector('.qb-dialog [data-qb-action=cancel]').click();
-  assert.deepEqual([...w.BAMCO_DATA.tests[0].days],[3,26],'Opening or cancelling must not rewrite saved assignments');
+  const historical=structuredClone(w.BAMCO_DATA.tests.find(test=>test.id==='CR-0027'));
+  assert(historical.days.includes(26));
+  change('[data-filter=query]',historical.id);
+  assert(!host.querySelector('.qb-condition-days'));
+  firstEdit(); checkAutomatic();
+  change('[name=profile]','Edited legacy question');
+  submit(); await until(()=>!host.querySelector('.qb-dialog'));
+  assert.deepEqual(rows.get(historical.id).definition.days,historical.days,'Do not prune legacy days to the current plan');
+  assert.deepEqual(rows.get(historical.id).definition.scope,historical.scope);
   bank.mount(host,{home(){}});
   await until(()=>host.querySelector('.qb-question'));
 
@@ -293,11 +302,12 @@ async function until(condition) {
   change('[name=name]', 'New fixture test'); change('[name=sub]', '__new__');
   assert(!host.querySelector('[name=subCustom]').parentElement.hidden);
   change('[name=subCustom]', 'زیرشاخص آزمایشی');
-  change('[name=scope][value=drive]', true); change('[name=days][value="7"]', true);
+  checkAutomatic();
   change('[name=roads][value=rural]', true); change('[name=loadConditions][value="نیمه بار"]', true);
   submit(); await until(() => !host.querySelector('.qb-dialog'));
   const added = w.BAMCO_DATA.tests.find(test => test.name === 'New fixture test');
   assert.equal(added.approved,false);
+  assert.deepEqual([...added.days],[]);assert.deepEqual([...added.scope],['drive','durability']);
   assert(added && added.id.startsWith('QB-')); assert.equal(added.sub, 'زیرشاخص آزمایشی'); assert.equal(w.BAMCO_DATA.tests.length,1027);
   change('[data-filter=query]', added.name); assert.equal(host.querySelectorAll('.qb-question').length,1);
   editable = false; bank.mount(host, {home() {}});
@@ -318,7 +328,8 @@ async function until(condition) {
   assert.equal(app.snapshot().records['drive:1:' + original.id].score,8);
   app.navigateModule('drive'); d.querySelector('[data-open=drive]').click();
   d.querySelector('[data-day="7"]').click(); d.querySelector('[data-daysection=scores]').click();
-  assert(app.currentTests().some(test => test.id === added.id));
+  assert(app.currentTests().some(test => test.id === historical.id),'Existing day assignments still work on the legacy plan');
+  assert(!app.currentTests().some(test => test.id === added.id),'Do not assign a fixed legacy day to a new question');
   assert.equal(app.currentTests().filter(test => test.id === original.id).length,0);
   w.BAMCO_DATA.tests.find(test => test.id === added.id).active = false;
   assert(!app.eligibleTests('drive').some(test => test.id === added.id));
@@ -338,5 +349,5 @@ async function until(condition) {
   assert.equal(bank.translation('نام جدید','zh'),undefined);
   assert.equal(bank.translation(source.profile,'zh'),'示例条件');
   dom.window.close();
-  console.log('PASS question bank: complete cards, field filters, all matching rows exported, review and edit conflicts, persisted approvals, activation, retries, permissions, assigned days and preserved scores.');
+  console.log('PASS question bank: complete cards, field filters, all matching rows exported, review and edit conflicts, persisted approvals, activation, retries, permissions, automatic drivability inclusion, proposal days and legacy scores.');
 })().catch(error => {console.error(error); process.exit(1)});

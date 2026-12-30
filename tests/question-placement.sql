@@ -42,6 +42,16 @@ begin
  end if;
  result := public.bamco_question_bank('save',jsonb_build_object('id',fixture,'revision',1,'definition',doc));
  if result->>'conflict' is distinct from 'true' then raise exception 'Stale revision accepted'; end if;
+ -- Normal questions may be scheduled automatically, without a calendar.
+ doc := jsonb_set(doc,'{days}','[]'::jsonb);
+ saved := public.bamco_question_bank('save',jsonb_build_object('id',fixture,'revision',2,'definition',doc));
+ if saved->'definition'->'days' is distinct from '[]'::jsonb or not (saved->'definition'->'scope' ? 'drive') then
+  raise exception 'Automatic placement rejected an empty calendar';
+ end if;
+ saved := public.bamco_question_bank('save',jsonb_build_object('id',fixture,'revision',3,'definition',doc-'days'));
+ if saved->'definition'->'days' is distinct from '[]'::jsonb then
+  raise exception 'A fixed calendar was required';
+ end if;
 end;
 $$;
 rollback;

@@ -227,3 +227,40 @@ html[dir=ltr] .durability-route label {font-size:16px}
 .drive-revision-cities span,#driveRevisionPreview mark{background:#e5f6ef;color:#1a6349;font-weight:bold;border-radius:8px;padding:2px 6px}
 .drive-revision-cities span{font-size:16px;padding:4px 10px}
 .drive-revision-cities .forbidden{background:#fff0ee;color:#934442}
+
+
+/* Dedicated, visually distinct panel for revising the remaining drive plan. */
+#driveRevision.drive-revision-card{
+ --revision-ink:#285b50;
+ display:block;
+ margin:22px 0 18px;
+ padding:18px 20px;
+ border:1px solid #cbded6;
+ border-radius:20px;
+ background:linear-gradient(135deg,#f3faf7 0%,#f8fbff 100%);
+ box-shadow:0 8px 24px #214c3b0d;
+ color:var(--revision-ink);
+}
+#driveRevision[hidden]{display:none}
+#driveRevision .drive-revision-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+#driveRevision .drive-revision-title{display:flex;align-items:center;gap:13px;min-width:0}
+#driveRevision .drive-revision-symbol{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:15px;background:#e1f0e9;color:#28745c}
+#driveRevision .drive-revision-symbol svg{width:26px;height:26px}
+#driveRevisionHeading{margin:0 0 4px;font-size:19px;line-height:1.5;color:#244f43}
+#driveRevisionNote{display:flex;align-items:center;gap:9px;font-size:15px;line-height:1.6;color:#567268}
+#driveRevisionNote svg{width:20px;height:20px;padding:0;background:transparent;border-radius:0;color:#658477}
+#driveRevisionNote span{display:block}
+#driveEditRemaining{padding:10px 17px;border:1px solid #b9d4c8;border-radius:12px;background:#fff;color:#245b49;font-size:15px;font-weight:700;white-space:nowrap;transition:background .15s,border-color .15s}
+#driveEditRemaining:hover{background:#e8f4ee;border-color:#8ebba6}
+#driveRevisionOptions{display:grid;grid-template-columns:minmax(180px,auto) minmax(160px,24%) 1fr;gap:10px 14px;align-items:center;padding-top:16px;margin-top:16px;border-top:1px solid #d6e7df}
+#driveRevisionOptions label{font-size:15px;font-weight:700;color:#315d50}
+#driveRevisionOptions .vehicle-dropdown-trigger{min-height:44px;border:1px solid #c6dcd1;border-radius:11px;background:#fff}
+#driveRevisionOrigin{font-size:14px;line-height:1.6;color:#3e6e5d}
+#driveRevisionOptions small{grid-column:1/-1;margin-top:2px;color:#668075;font-size:13px;line-height:1.6}
+@container(max-width:760px){
+ #driveRevision.drive-revision-card{padding:14px}
+ #driveRevision .drive-revision-head{align-items:stretch;flex-direction:column}
+ #driveRevisionOptions{grid-template-columns:1fr}
+ #driveRevisionOptions small,#driveRevisionOrigin{grid-column:1}
+ #driveEditRemaining{width:100%}
+}

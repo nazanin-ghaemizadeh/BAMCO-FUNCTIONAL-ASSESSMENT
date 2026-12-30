@@ -246,5 +246,233 @@ function bankDriveHtml(p,d){
  const metric=(label,value)=>'<div class="route-day-target"><span>'+label+'</span><strong>'+number(value)+' <small>کیلومتر</small></strong></div>';
  return '<section class="drive-bank-route" data-drive-day="'+p.day+'"><div class="route-info"><h3>'+esc(p.route)+'</h3><p class="drive-stage">'+(p.legNumber?'مسیر '+number(p.legNumber)+' · ':'')+esc(p.type)+(p.roundTrip?' · رفت‌وبرگشت':'')+'</p><div class="drive-metrics">'+metric(p.legNumber?'پیمایش این مسیر':'پیمایش برنامه این روز',p.km)+metric('پیمایش تجمعی برنامه',p.cum)+'</div></div>'+bankHtml({...d,routeId:p.routeId})+'</section>';
 }
-window.BAMCO_ROUTE_MAP={bankHtml,bankDriveHtml,html,driveHtml,points,coords,mount,trim,last:null};
+// The schedule, not the current contents of the route bank, owns the order and
+// orientation of the legs. A return journey can legitimately revisit a point.
+let chainId=0;
+const routeColors={urban:'#28765d',rural:'#376ba0',hot:'#bc6616',mountain:'#785ba0',offroad:'#8f5d2f'};
+const chainWords={
+ title:['نقشه کل پیمایش','Full itinerary','全程路线'],
+ daily:['نقشه مسیر روز','Day route','当日路线'],
+ day:['روز','Day','天'],km:['کیلومتر','km','公里'],
+ total:['جمع روز','Day total','当日合计'],overall:['جمع کل','Grand total','总里程'],
+ cumulative:['تجمعی','Cumulative','累计'],
+ fit:['نمای کامل','Show all','显示全部'],
+ urban:['شهری','Urban','城市'],rural:['برون‌شهری','Interurban','城际'],hot:['گرمسیری','Hot climate','高温'],
+ mountain:['کوهستانی','Mountain','山区'],offroad:['خارج‌جاده / خاکی','Off-road','越野'],
+ loop:['گردش در شهر','City circuit','市内循环'],
+ route:['مسیر','Route','路线'],gap:['شروع مجدد','New start','重新出发'],
+ approx:['نمای تقریبی بر اساس نقاط بانک مسیرها','Approximate view from route bank points','基于路线库坐标的示意图'],
+ partial:['محل توقف بین راه تقریبی است.','Mid-route stops are approximate.','中途停车位置为估算值。'],
+ missing:['مسیر بدون مختصات کافی','Route without enough coordinates','路线坐标不完整'],
+ noMap:['نقشه بارگیری نشد.','Map unavailable.','无法加载地图。'],
+ retry:['تلاش دوباره','Retry','重试']
+};
+const chainLocale=()=>window.BAMCO_I18N?.language||document.documentElement.lang||'fa';
+const chainWord=key=>chainWords[key]?.[({fa:0,en:1,zh:2})[chainLocale()]||0]||key;
+const chainNumber=n=>Number(n).toLocaleString(chainLocale()==='fa'?'fa-IR':'en-US',{maximumFractionDigits:3});
+const chainName=name=>window.BAMCO_BANKS?.translation?.(name,chainLocale())||local(name);
+const validXY=p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&p[0]>=44&&p[0]<=64&&p[1]>=24&&p[1]<=40;
+const latLng=p=>[p[1],p[0]];
+// Locate a fraction along a polyline, accounting for unequal spans. Only the
+// schedule determines the distance total. The geometry is for display.
+function pointAt(path,fraction){
+ const lengths=path.slice(1).map((b,i)=>kmBetween(path[i],b));
+ let left=lengths.reduce((a,b)=>a+b,0)*Math.min(1,Math.max(0,fraction));
+ for(let i=0;i<lengths.length;i++){
+  const span=lengths[i];if(!span)continue;
+  if(left<=span||i===lengths.length-1){
+   const a=path[i],b=path[i+1],f=Math.min(1,left/span);
+   return {i,xy:a.map((v,j)=>v+(b[j]-v)*f),
+    bearing:Math.atan2(a[1]-b[1],(b[0]-a[0])*Math.cos(a[1]*Math.PI/180))*180/Math.PI};
+  }
+  left-=span;
+ }
+ return null;
+}
+function visiblePath(item,path){
+ if(!item.partial)return path;
+ const {offset=0,km,roadKm}=item.leg;
+ const a=pointAt(path,offset/roadKm),b=pointAt(path,(Number(offset)+Number(km))/roadKm);
+ return a&&b?[a.xy,...path.slice(a.i+1,b.i+1),b.xy]:[];
+}
+function chainRows(days){
+ const rows=[];
+ let last=null,stop=0;
+ for(const day of days)for(const leg of day.legs?.length?day.legs:[day]){
+  const stored=leg.routeMap;
+  const source=stored||(leg.roadId&&(window.BAMCO_DATA?.roadCatalog||[]).find(d=>d.id===leg.roadId.replace(/:reverse$/,'')));
+  const d=source||leg;
+  const start=leg.origin||d.origin,finish=leg.destination||d.destination;
+  const reversed=d.origin!==d.destination&&((d.destination&&d.destination===start)||(d.origin&&d.origin===finish)||
+   (source&&!stored&&leg.roadId?.endsWith(':reverse')));
+  const locate=(name,point)=>validXY(point)?point:coords[name]||window.BAMCO_ROUTE_BANK_TOOLS?.knownPoint?.(name);
+  let path=Array.isArray(d.mapPoints)&&d.mapPoints.length?d.mapPoints:
+   [locate(d.origin||start,d.originPoint),locate(d.destination||finish,d.destinationPoint)];
+  if(reversed)path=path.slice().reverse();
+  // Never connect through a missing intermediate stop. Do not invent a
+  // circuit when the bank only records a city's center.
+  if((!stored&&d.active===false)||path.length<2||!path.every(validXY)||!pointAt(path,.5))path=[];
+  const partial=leg.routeId!=='urban'&&leg.offset!=null&&leg.roadKm>0;
+  const gap=Boolean(last&&last.finish!==start);
+  const from=(!last||gap)?++stop:last.to;
+  const item={day,leg,start,finish,path,partial,gap,from,to:++stop,index:rows.length};
+  item.display=visiblePath(item,path);
+  rows.push(item);last=item;
+ }
+ return rows;
+}
+function chainHtml(input){
+ const programme=Array.isArray(input),days=programme?input:[input],id='drive-chain-'+(++chainId);
+ queueMicrotask(()=>{const root=document.getElementById(id);if(root)mountChain(root,days,programme)});
+ return '<section id="'+id+'" class="drive-chain" data-no-translate></section>';
+}
+function chainMarkup(days,rows,programme){
+ const w=chainWord,n=chainNumber;
+ const km=value=>'<bdi>'+n(value)+' '+w('km')+'</bdi>';
+ const title=programme?w('title'):w('daily')+' '+n(days[0].day);
+ const total=days.reduce((a,d)=>a+Number(d.km),0),types=[...new Set(rows.map(r=>r.leg.routeId))];
+ const color=key=>routeColors[key]||'#356653';
+ const legend=types.map(key=>'<span style="--segment:'+color(key)+'">'+esc(w(key))+'</span>').join('');
+ const details=rows.map(({day,leg,start,finish,index,gap,from,to,display},i)=>{
+  const segment=color(leg.routeId);
+  const firstInDay=day!==rows[i-1]?.day;
+  const caption=start===finish&&leg.routeId==='urban'?w('loop'):w(leg.routeId);
+  return (programme&&firstInDay?'<li class="dc-day"><b>'+w('day')+' '+n(day.day)+'</b>'+km(day.km)+'</li>':'')+
+   '<li><button type="button" class="dc-part" data-dc-index="'+index+'" aria-pressed="false" style="--segment:'+segment+'"'+(!display.length?' disabled':'')+'>'+
+    '<span class="dc-caption">'+(gap?w('gap')+' · ':'')+esc(caption)+'</span>'+km(leg.km)+
+    '<span class="dc-path"><i>'+n(from)+'</i><bdi>'+esc(chainName(start))+'</bdi>'+
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h19m-7-7 7 7-7 7"/></svg>'+
+    '<bdi>'+esc(chainName(finish))+'</bdi><i>'+n(to)+'</i></span>'+
+    (!display.length?'<small>'+w('missing')+'</small>':'')+'</button></li>';
+ }).join('');
+ const fit='<button type="button" class="dc-fit" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>'+w('fit')+'</button>';
+ return '<header><h3>'+title+'</h3>'+fit+'</header><div class="dc-legend">'+legend+'</div>'+
+  '<div class="dc-columns"><div class="dc-map" role="region" aria-label="'+title+'"></div>'+
+  '<aside><ol>'+details+'</ol><div class="dc-total"><strong>'+(programme?w('overall'):w('total'))+'</strong>'+km(total)+'</div>'+
+  (!programme&&days[0].cum!=null?'<div class="dc-total dc-cum">'+w('cumulative')+km(days[0].cum)+'</div>':'')+
+  '</aside></div><p role="status">'+w('approx')+(rows.some(r=>r.partial)?' · '+w('partial'):'')+'</p>';
+}
+// Display stored geometry first. Only the daily map asks the same road router
+// as the bank for more detail. The full-program view uses the saved points.
+const chainRoadCache=new Map();
+async function streetPath(row,signal){
+ if(row.leg.routeId==='offroad'||row.path.length<2||row.path.length>64)return null;
+ const path=row.path.map(p=>p.join(',')).join(';');
+ if(chainRoadCache.has(path))return chainRoadCache.get(path);
+ const response=await fetch('https://router.project-osrm.org/route/v1/driving/'+path+'?overview=full&steps=false&geometries=geojson',{signal});
+ if(!response.ok)return null;
+ const result=await response.json(),route=result.routes?.[0],line=route?.geometry?.coordinates;
+ if(result.code!=='Ok'||!Array.isArray(line)||line.length<2||!line.every(validXY)||!pointAt(line,.5))return null;
+ const reference=Number(row.leg.roadKm||row.leg.km);
+ if(reference>0&&route.distance>Math.max(reference*3000,reference*1000+25000))return null;
+ if(kmBetween(line[0],row.path[0])>1||kmBetween(line.at(-1),row.path.at(-1))>1)return null;
+ if(chainRoadCache.size>=64)chainRoadCache.delete(chainRoadCache.keys().next().value);
+ chainRoadCache.set(path,line);return line;
+}
+async function mountChain(root,days,programme){
+ const rows=chainRows(days),w=chainWord,n=chainNumber;
+ root.innerHTML=chainMarkup(days,rows,programme);
+ const canvas=root.querySelector('.dc-map'),fit=root.querySelector('.dc-fit'),list=root.querySelector('ol');
+ const buttons=[...list.querySelectorAll('button[data-dc-index]')];
+ if(!rows.some(r=>r.display.length)){canvas.textContent=w('missing');return}
+ let view,layer,resize,selection=-1,disposed=false;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+ function destroy(){
+  if(disposed)return;disposed=true;clearTimeout(timer);controller.abort();detached.disconnect();
+  document.removeEventListener('bamco:language',refresh);resize?.disconnect();view?.remove();
+ }
+ function refresh(){destroy();if(root.isConnected)mountChain(root,days,programme)}
+ const detached=new MutationObserver(()=>{if(!root.isConnected||!canvas.isConnected)destroy()});
+ detached.observe(document.body,{childList:true,subtree:true});
+ document.addEventListener('bamco:language',refresh);
+ function focus(index){
+  if(disposed)return;
+  selection=index;
+  for(const [i,b] of buttons.entries())b.setAttribute('aria-pressed',String(i===index));
+  draw(true);
+ }
+ function draw(fitBounds){
+  layer.clearLayers();
+  const bounds=[],pins=new Map(),arrows=new Set(),selected=rows[selection];
+  function pin(xy,name,position){
+   const key=xy.map(v=>v.toFixed(5)).join(',');
+   if(!pins.has(key))pins.set(key,{xy,name,stops:new Set()});
+   pins.get(key).stops.add(position);
+  }
+  for(const item of rows){
+   const {display,line,start,finish,index,from,to,leg}=item;
+   if(!display.length)continue;
+   const path=(line||display).map(latLng),active=!selected||selected===item;
+   if(active){
+    for(const point of path)bounds.push(point);
+    pin((line||display)[0],start,from);pin((line||display).at(-1),finish,to);
+   }
+   const color=routeColors[leg.routeId]||'#356653';
+   if(!active)continue;
+   const pathId=path.map(p=>p.join(',')).join(';');
+   // A repeated traversal is still numbered in the list and at its stops,
+   // but identical lines and arrows are drawn once.
+   if(arrows.has(pathId))continue;
+   arrows.add(pathId);
+   const track=window.L.polyline(path,{color,weight:programme&&!selected?4:6,opacity:.88,
+    dashArray:line||leg.routeId==='offroad'?null:'9 6',lineCap:'round'}).addTo(layer);
+   const detail=n(from)+' · '+chainName(start)+' / '+n(to)+' · '+chainName(finish)+' · '+n(leg.km)+' '+w('km');
+   track.bindTooltip(esc(detail),{sticky:true});track.on('click',()=>{
+    focus(index);buttons[index]?.scrollIntoView?.({block:'nearest'});
+   });
+   // Offset the chevron from the midpoint so that the opposite direction
+   // gets a distinct arrow even on identical return geometry.
+   const arrow=pointAt(line||display,0.38);
+   if(arrow&&(!programme||selected)){
+    const icon=window.L.divIcon({className:'dc-direction',
+     html:'<svg aria-hidden="true" viewBox="0 0 22 22" style="transform:rotate('+arrow.bearing+'deg);color:'+color+'"><path fill="currentColor" stroke="#fff" stroke-width="2" d="M3 2 20 11 3 20 7 11Z"/></svg>',
+     iconSize:[22,22],iconAnchor:[11,11]});
+    window.L.marker(latLng(arrow.xy),{icon,keyboard:false,interactive:false,zIndexOffset:-500}).addTo(layer);
+   }
+  }
+  const last=rows.at(-1).to;
+  for(const {xy,name,stops} of pins.values()){
+   const numbers=[...stops].map(n),title=chainName(name)+' · '+numbers.join(' / ');
+   const caption=numbers.length>4?numbers[0]+' … '+numbers.at(-1):numbers.join(' / ');
+   const kind=stops.has(1)?' dc-first':stops.has(last)?' dc-last':'';
+   const icon=window.L.divIcon({className:'dc-pin'+kind,html:'<span dir="ltr">'+esc(caption)+'</span>',iconSize:[30,30],iconAnchor:[15,15]});
+   const marker=window.L.marker(latLng(xy),{icon,keyboard:true,title,alt:title}).addTo(layer);
+   marker.bindTooltip(esc(title),{direction:'top',offset:[0,-15]});
+   marker.bindPopup(esc(title));
+  }
+  if(bounds.length&&fitBounds)view.fitBounds(window.L.latLngBounds(bounds),{padding:[46,40],maxZoom:14,animate:false});
+ }
+ try{
+  await leaflet();if(disposed||!root.isConnected)return;
+  const L=window.L;
+  view=L.map(canvas,{scrollWheelZoom:false,zoomSnap:.5,zoomAnimation:false,markerZoomAnimation:false});
+  window.BAMCO_ROUTE_BANK_TOOLS?.localizeMap?.(view,chainLocale());
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'+(programme?'':' · OSRM')}).addTo(view);
+  layer=L.layerGroup().addTo(view);
+  fit.disabled=false;fit.onclick=()=>focus(-1);
+  buttons.forEach((b,index)=>{b.onclick=()=>focus(selection===index?-1:index)});
+  draw(true);
+  if(typeof ResizeObserver==='function'){
+   resize=new ResizeObserver(()=>{if(!disposed)view.invalidateSize()});resize.observe(canvas);
+  }
+  if(!programme){
+   // Preserve the saved order even while requests settle, with no route
+   // drawn across missing points or detached maps.
+   for(const row of rows){
+    if(controller.signal.aborted||disposed)break;
+    const line=await streetPath(row,controller.signal).catch(()=>null);
+    if(disposed||!root.isConnected)return;
+    if(line)row.line=visiblePath(row,line);
+   }
+   if(!disposed&&rows.some(r=>r.line))draw(false);
+  }
+ }catch{
+  if(disposed||!root.isConnected)return;
+  destroy();canvas.textContent=w('noMap');
+  const retry=document.createElement('button');retry.type='button';retry.textContent=w('retry');
+  retry.onclick=refresh;canvas.append(retry);
+ }finally{clearTimeout(timer)}
+}
+
+window.BAMCO_ROUTE_MAP={chainHtml,bankHtml,bankDriveHtml,html,driveHtml,points,coords,mount,trim,last:null};
 })();

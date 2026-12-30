@@ -291,49 +291,89 @@ async function downloadExcel(records,options){
  const a=node('a');a.href=url;a.download='BAMCO-routes-'+new Date().toISOString().slice(0,10)+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
 function buildDriveWorkbook(Excel,days,{now=new Date(),language='fa'}={}){
- const li=langIndex[language]??0,rtl=li===0,font=excelFonts().faces[language];
+ const li=langIndex[language]??0,rtl=li===0,font=excelFonts().faces[language]||excelFonts().faces.fa;
  const t=(fa,en,zh)=>[fa,en,zh][li];
- const records=days.flatMap((day,index)=>(day.legs?.length?day.legs:[day]).map(leg=>({...leg,day:index+1})));
+ const records=days.flatMap((day,index)=>{
+  const legs=day.legs?.length?day.legs:[day];
+  return legs.map((leg,i)=>({...leg,day:index+1,first:i===0,last:i===legs.length-1}));
+ });
  if(!records.length||records.some(leg=>!leg.route||!Number.isFinite(leg.km)||leg.km<=0))throw Error('Invalid driving program');
  const book=new Excel.Workbook();book.creator='BAMCO';book.created=now;book.modified=now;book.calcProperties.fullCalcOnLoad=true;
- const sheet=book.addWorksheet(t('برنامه قابلیت رانندگی','Drivability plan','驾驶性试验计划'),{views:[{rightToLeft:rtl,state:'frozen',ySplit:2,showGridLines:false}],pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:2'}});
- const widths=[9,48,20,20,23];sheet.columns=widths.map(width=>({width}));
- const headers=t(['روز','مسیر','نوع جاده','نوع پیمایش','پیمایش (کیلومتر)'],
-   ['Day','Route','Road type','Trip type','Distance (km)'],['天数','路线','道路类型','行程类型','里程（公里）']);
- const rows=records.map(leg=>[
-  leg.day,String(localized(leg.route,language)).replace(/\s*[→←↔⟶⟵ـ–—]\s*/g,' - '),
-  rtl?leg.type||names[leg.routeId]?.[0]||'':names[leg.routeId]?.[li]||localized(leg.type||'',language),
-  leg.roundTrip===true?t('رفت‌وبرگشت','Round trip','往返'):t('یک‌طرفه','One way','单程'),leg.km
- ]);
- sheet.mergeCells('A1:E1');sheet.getCell('A1').value=t('برنامه آزمون قابلیت رانندگی','Drivability test plan','驾驶性试验计划');
- sheet.addTable({name:'DrivingProgram',ref:'A2',headerRow:true,totalsRow:false,style:{theme:'TableStyleMedium4',showRowStripes:false},columns:headers.map(name=>({name,filterButton:true})),rows});
- function styleRow(row,{header=false,fill='FFFFFF'}={}){
-  for(let col=1;col<=5;col++){
-   const cell=row.getCell(col);
-   cell.font={name:font,size:header?15:14,bold:header,color:{argb:header?'FFFFFFFF':'FF254C3E'}};
-   cell.alignment={horizontal:'center',vertical:'middle',wrapText:true,readingOrder:rtl?'rtl':'ltr'};
-   cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:header?'FF1D584A':'FF'+fill}};
-   cell.border=Object.fromEntries(['top','bottom','left','right'].map(side=>[side,{style:'thin',color:{argb:'FFD5E4DC'}}]));
-  }
- }
- styleRow(sheet.getRow(1),{header:true});sheet.getCell('A1').font={name:font,size:20,bold:true,color:{argb:'FFFFFFFF'}};sheet.getRow(1).height=40;
- styleRow(sheet.getRow(2),{header:true});sheet.getRow(2).height=32;
- records.forEach((leg,index)=>{
-  const row=sheet.getRow(index+3);styleRow(row,{fill:(palette[leg.routeId]||palette.rural).fill.slice(1)});
-  row.height=Math.max(32,...rows[index].map((value,col)=>Math.ceil(String(value).length/widths[col])*21+10));
-  row.getCell(1).numFmt='0';row.getCell(5).numFmt='#,##0.###';
+ const sheet=book.addWorksheet(t('برنامه قابلیت رانندگی','Drivability plan','驾驶性试验计划'),{
+  properties:{tabColor:{argb:'FF216451'}},
+  views:[{rightToLeft:rtl,state:'frozen',ySplit:2,showGridLines:false,zoomScale:85}],
+  pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:2',horizontalCentered:true,
+   margins:{left:.25,right:.25,top:.4,bottom:.4,header:.15,footer:.15}}
  });
- const last=records.length+3,total=Math.round(records.reduce((sum,leg)=>sum+leg.km,0)*1000)/1000;
+ const widths=[11,39,24,18,22,25,26];sheet.columns=widths.map(width=>({width}));
+ const headers=t(['روز','مسیر','نوع جاده','نوع پیمایش','پیمایش (کیلومتر)','جمع روز (کیلومتر)','پیمایش تجمعی (کیلومتر)'],
+   ['Day','Route','Road type','Trip type','Distance (km)','Daily total (km)','Cumulative (km)'],
+   ['天数','路线','道路类型','行程类型','里程（公里）','当日合计（公里）','累计里程（公里）']);
+ const format=rtl?'[$-3020429]':'';
+ const metric=value=>format+(Number.isInteger(value)?'#,##0':'#,##0.0##');
+ const rounded=n=>Math.round(n*1000)/1000;
+ const last=records.length+3,end=last-1;
+ const dayRange='$A$3:$A$'+end,kmRange='$E$3:$E$'+end;
+ let subtotal=0,total=0;
+ const rows=records.map((leg,index)=>{
+  if(leg.first)subtotal=0;
+  subtotal+=leg.km;total+=leg.km;
+  // Only distance column E contains individual kilometres. Group summaries
+  // follow their day even if a reader sorts the table by another column.
+  const row=index+3;
+  const route=leg.offset!=null&&leg.origin&&leg.destination?[leg.origin,leg.destination].map(x=>localized(x,language)).join(' - '):localized(leg.route,language);
+  return [
+   leg.day,String(route).replace(/\s*[→←↔⟶⟵ـ–—]\s*/g,' - '),
+   rtl?leg.type||names[leg.routeId]?.[0]||'':names[leg.routeId]?.[li]||localized(leg.type||'',language),
+   leg.roundTrip===true?t('رفت‌وبرگشت','Round trip','往返'):t('یک‌طرفه','One way','单程'),leg.km,
+   leg.last?{formula:'SUMIF('+dayRange+',A'+row+','+kmRange+')',result:rounded(subtotal)}:null,
+   leg.last?{formula:'SUMIF('+dayRange+',"<="&A'+row+','+kmRange+')',result:rounded(total)}:null
+  ];
+ });
+ sheet.mergeCells('A1:G1');sheet.getCell('A1').value=t('برنامه آزمون قابلیت رانندگی','Drivability test plan','驾驶性试验计划');
+ sheet.addTable({name:'DrivingProgram',ref:'A2',headerRow:true,totalsRow:false,style:{theme:'TableStyleMedium4',showRowStripes:false},columns:headers.map(name=>({name,filterButton:true})),rows});
+ const color=hex=>({argb:'FF'+hex});
+ function style(cell,bg,ink,bold=false,size=rtl?14:12,dayStart=false){
+  cell.font={name:font,size,bold,color:color(ink)};
+  cell.alignment={horizontal:'center',vertical:'middle',wrapText:true,readingOrder:rtl?'rtl':'ltr'};
+  cell.fill={type:'pattern',pattern:'solid',fgColor:color(bg)};
+  const edge={style:'thin',color:color('DCE9E3')};
+  cell.border={left:edge,right:edge,bottom:edge,top:dayStart?{style:'medium',color:color('9BBEB0')}:edge};
+ }
+ style(sheet.getCell('A1'),'153F35','FFFFFF',true,rtl?21:17);sheet.getRow(1).height=44;
+ sheet.getRow(2).eachCell((cell,col)=>style(cell,col<6?'22634F':col===6?'276F68':'345678','FFFFFF',true,rtl?14:12));
+ sheet.getRow(2).height=42;
+ records.forEach((leg,index)=>{
+  const row=sheet.getRow(index+3),p=palette[leg.routeId]||palette.rural;
+  const base=leg.day%2?'FFFFFF':'F4F8F7',ink='244A40';
+  const lines=rows[index].slice(0,5).map((value,col)=>Math.ceil(String(value).length/Math.max(1,widths[col]-4)));
+  row.height=Math.min(409,Math.max(32,...lines.map(n=>n*21+10)));
+  style(row.getCell(1),leg.day%2?'DDEEE6':'E2EBF4',ink,true,rtl?15:12,leg.first);
+  row.getCell(1).numFmt=format+'0';
+  style(row.getCell(2),base,ink,false,undefined,leg.first);
+  style(row.getCell(3),p.fill.slice(1),p.color.slice(1),true,undefined,leg.first);
+  style(row.getCell(4),base,ink,false,undefined,leg.first);
+  style(row.getCell(5),base,ink,true,undefined,leg.first);
+  row.getCell(5).numFmt=metric(leg.km);
+  for(const col of [6,7]){
+   const cell=row.getCell(col);
+   style(cell,leg.last?(col===6?'D1EDE1':'DDE9F8'):(col===6?'F1FAF6':'F3F7FC'),col===6?'12573F':'284F78',true,rtl?16:13,leg.first);
+   if(leg.last)cell.numFmt=metric(rows[index][col-1].result);
+  }
+ });
  sheet.mergeCells(last,1,last,4);sheet.getCell(last,1).value=t('جمع کل پیمایش','Total distance','总里程');
- sheet.getCell(last,5).value={formula:'SUM(E3:E'+(last-1)+')',result:total};
- styleRow(sheet.getRow(last),{header:true});sheet.getRow(last).height=34;sheet.getCell(last,5).numFmt='#,##0.###';
- sheet.pageSetup.printArea='A1:E'+last;
+ const final=sheet.getCell(last,5);
+ final.value={formula:'SUM(E3:E'+end+')',result:rounded(total)};final.numFmt=metric(rounded(total));
+ sheet.mergeCells(last,6,last,7);
+ sheet.getCell(last,6).value=t(days.length.toLocaleString('fa-IR')+' روز',days.length+(days.length===1?' day':' days'),days.length+' 天');
+ for(const col of [1,5,6])style(sheet.getCell(last,col),'153F35','FFFFFF',true,rtl?16:13);
+ sheet.getRow(last).height=38;
+ sheet.pageSetup.printArea='A1:G'+last;
  return excelFonts().apply(book,language);
 }
-async function downloadDriveExcel(days){
- await script('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',()=>root.ExcelJS);
- const language=root.BAMCO_I18N?.language||document.documentElement.lang||'fa';
- const book=buildDriveWorkbook(root.ExcelJS,days,{language}),buffer=await book.xlsx.writeBuffer();
+async function downloadDriveExcel(days,{language='fa'}={}){
+ const Excel=root.BAMCO_EXCEL?.load?await root.BAMCO_EXCEL.load():await script('./vendor/exceljs.min.js',()=>root.ExcelJS).then(()=>root.ExcelJS);
+ const book=buildDriveWorkbook(Excel,days,{language}),buffer=await book.xlsx.writeBuffer();
  const url=URL.createObjectURL(new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
  const a=node('a');a.href=url;a.download='BAMCO-driving-program-'+new Date().toISOString().slice(0,10)+'.xlsx';
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);

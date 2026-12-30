@@ -659,24 +659,11 @@ function openCreate(){
   const title=field('text','name');title.maxLength=120;
   const label=node('label',tr('name'));label.append(title);
   const choices=node('fieldset','','assessment-type-picker');choices.append(node('legend',tr('chooseType')));
-  const drivePreview=node('p','','drive-create-summary');drivePreview.hidden=true;drivePreview.setAttribute('role','status');
-  let settingsPreview;
-  const previewSettings=()=>settingsPreview||(settingsPreview=requestRpc('bamco_functional_settings').then(async result=>{
+  async function loadPlanSettings(){
+    const result=await requestRpc('bamco_functional_settings');
     if(!result.error)await loadExternal('./durability-planner.js');
-    if(result.error)settingsPreview=null;
     return result;
-  }));
-  choices.onchange=async()=>{
-    const drive=form.elements.assessmentType.value==='drive';drivePreview.hidden=!drive;if(!drive)return;
-    drivePreview.textContent=tr('load');
-    try{
-      const {data,error}=await previewSettings();if(!dialog.isConnected||form.elements.assessmentType.value!=='drive')return;
-      if(error)throw error;
-      const {startCity,endCity}=window.BAMCO_DURABILITY_PLANNER.driveSettings(data);
-      drivePreview.textContent=language==='fa'?'از '+startCity+' تا '+endCity+' · برنامه بر اساس سیستم محرک و هدف پیمایش تنظیم می‌شود.':
-        language==='zh'?'路线将根据驱动形式和目标里程生成。':'Routes will use the drivetrain and target distance in vehicle specifications.';
-    }catch{drivePreview.textContent=tr('error')}
-  };
+  }
   for(const type of types){
     const option=node('label'),radio=node('input');radio.type='radio';radio.name='assessmentType';radio.value=type;radio.required=true;
     option.append(radio,typeIcon(type),node('span',tr(type)));choices.append(option);
@@ -685,18 +672,20 @@ function openCreate(){
   submit.type='submit';
   const status=node('p');status.setAttribute('role','status');
   const back=button('back',()=>dialog.close());back.className='portal-secondary';
-  const section=node('div','','portal-section assessment-create-section');section.append(label,choices,drivePreview);
+  const section=node('div','','portal-section assessment-create-section');section.append(label,choices);
   actions.append(submit,back);form.append(section,status,actions);
   dialog.append(head,form);hub.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   form.onsubmit=async event=>{
     event.preventDefault();const type=form.elements.assessmentType.value,name=title.value.trim();
     if(!types.includes(type)||!name||submit.disabled)return;
     submit.disabled=true;status.textContent=tr('saving');
-    const settings=type==='drive'||type==='durability'?await previewSettings().catch(()=>({error:true})):{};
+    const settings=type==='drive'||type==='durability'?await loadPlanSettings().catch(()=>({error:true})):{};
     if(!dialog.isConnected||!dialog.open)return;
     if(settings.error){submit.disabled=false;status.textContent=tr('error');return}
     const definition=settings.data?.[type]?.definition;
-    const config=type==='drive'?{drivePlanVersion:2,driveSettings:window.BAMCO_DURABILITY_PLANNER.driveSettings(settings.data||{}),driveTarget:5000,driveDays:[],driveKm:0}
+    const planner=window.BAMCO_DURABILITY_PLANNER;
+    const driveSettings=type==='drive'?planner.driveSettings(settings.data||{}):null;
+    const config=type==='drive'?{drivePlanVersion:2,driveSettings,driveTarget:planner.driveTarget(driveSettings),driveDays:[],driveKm:0}
       :definition?{durabilitySettings:definition}:null;
     const {data,error}=await ownerRequest('create',{title:name,assessment_type:type,...(config?{snapshot:{config}}:{})});
     if(!dialog.isConnected||!dialog.open)return;

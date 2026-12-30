@@ -1,0 +1,48 @@
+/* One map for the ordered itinerary of a day or a complete drive plan. */
+.drive-chain{--dc-ink:#183f35;--dc-edge:#d6e7de;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:clamp(12px,1.8vw,22px);margin-block:14px;border:1px solid var(--dc-edge);border-radius:20px;background:#fff;box-shadow:0 6px 24px #265d4708;min-width:0;color:var(--dc-ink);text-align:start}
+.drive-chain>header,.drive-chain .dc-total,.drive-chain .dc-day{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.drive-chain>header h3{margin:0;font:inherit;font-weight:bold;font-size:22px;color:var(--dc-ink)}
+.drive-chain button.dc-fit{display:flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:5px 13px;border-radius:12px;background:#edf7f1;border:1px solid var(--dc-edge);color:#205d4b;box-shadow:none;font:inherit;font-weight:700;font-size:16px}
+.drive-chain .dc-fit svg{height:20px;width:20px}
+.drive-chain .dc-legend{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px;font-size:16px}
+.drive-chain .dc-legend span{display:inline-flex;gap:6px;align-items:center}
+.drive-chain .dc-legend span::before{content:"";width:20px;height:5px;background:var(--segment);border-radius:4px}
+.drive-chain .dc-columns{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,32%,390px);min-width:0;gap:16px}
+.drive-chain .dc-map{height:clamp(395px,52vh,565px);isolation:isolate;border:1px solid var(--dc-edge);border-radius:16px;min-width:0;background:#f0f7f4;overflow:hidden}
+.drive-chain .dc-map:not(.leaflet-container){display:flex;align-items:center;justify-content:center;gap:10px}
+.drive-chain .dc-map .leaflet-tooltip,.drive-chain .dc-map .leaflet-popup-content{font:700 16px/1.6 var(--assessment-stack,serif);text-align:start}
+.drive-chain .dc-pin,.drive-chain .dc-direction{display:grid;place-items:center;overflow:visible}
+.drive-chain .dc-pin span{position:absolute;display:inline-flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 5px #142b3845;border-radius:18px;min-width:30px;white-space:nowrap;height:30px;padding:0 7px;background:#244660;color:#fff;font:700 16px/1 var(--assessment-stack,serif)}
+.drive-chain .dc-pin.dc-first span{background:#176c52}
+.drive-chain .dc-pin.dc-last span{background:#75488b}
+.drive-chain .dc-direction svg{width:22px;height:22px;filter:drop-shadow(0 1px 2px #142b3840)}
+.drive-chain .dc-columns aside{display:flex;flex-direction:column;min-width:0;max-height:clamp(395px,52vh,565px);border:1px solid var(--dc-edge);border-radius:16px;background:#fbfdfc;overflow:hidden}
+.drive-chain .dc-columns ol{flex:1;overflow:auto;list-style:none;padding:9px;margin:0;scrollbar-width:thin}
+.drive-chain .dc-columns li{margin:0;list-style:none;padding:0;line-height:1.35}
+.drive-chain .dc-columns li+li{margin-block-start:8px}
+.drive-chain .dc-columns .dc-day{background:#eef6f1;border-radius:10px;color:#1b5446;padding:7px 10px;font-size:16px}
+.drive-chain .dc-columns button.dc-part{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 6px;margin:0;padding:9px 10px;background:#fff;box-shadow:none;border:1px solid #e0ebe5;border-inline-start:4px solid var(--segment);border-radius:12px;width:100%;height:auto;color:#203e34;white-space:normal;text-align:start;font:inherit;font-size:17px;line-height:1.36;cursor:pointer}
+.drive-chain .dc-columns button.dc-part[aria-pressed=true],.drive-chain .dc-columns button.dc-part:hover{background:#f1f8f5;border-color:var(--segment);transform:none}
+.drive-chain .dc-columns button.dc-part:disabled{opacity:.74;cursor:default}
+.drive-chain .dc-part .dc-caption{font-size:15px;color:var(--segment);font-weight:bold}
+.drive-chain .dc-part>bdi{font-weight:bold;font-variant-numeric:tabular-nums}
+.drive-chain .dc-part small{grid-column:1/-1;color:#8d3926}
+.drive-chain .dc-path{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) 21px minmax(0,1fr) auto;align-items:center;gap:5px}
+.drive-chain .dc-path i{display:inline-flex;align-items:center;justify-content:center;min-width:24px;padding:0 4px;height:24px;color:#fff;border-radius:9px;background:var(--segment);font-size:15px;font-style:normal;font-weight:700}
+.drive-chain .dc-path svg{height:21px;width:21px;color:var(--segment)}
+html[dir=rtl] .drive-chain .dc-path svg{transform:scaleX(-1)}
+.drive-chain .dc-path bdi{overflow-wrap:anywhere;white-space:normal;text-align:center}
+.drive-chain .dc-total{background:#e8f4ed;padding:10px 15px;font-weight:bold;font-size:18px;color:#185740}
+.drive-chain .dc-total.dc-cum{padding-block:4px 8px;background:#e8f4ed;font-size:16px;color:#49675b}
+.drive-chain button:focus-visible{outline:2px solid #226d58;outline-offset:2px}
+.drive-chain>p[role=status]{font-size:15px;margin:0;color:#516c62}
+@media(max-width:850px){
+ .drive-chain .dc-columns{grid-template-columns:minmax(0,1fr);gap:12px}
+ .drive-chain .dc-map{height:clamp(295px,46vh,415px)}
+ .drive-chain .dc-columns aside{max-height:430px}
+}
+@media(max-width:440px){
+ .drive-chain .dc-columns button.dc-part{padding:7px;font-size:16px}
+ .drive-chain>header h3{font-size:19px}
+ .drive-chain .dc-path{gap:4px}
+}

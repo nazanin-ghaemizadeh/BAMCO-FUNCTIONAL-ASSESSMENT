@@ -210,7 +210,7 @@ function caseActions(doc,visible){
   seeded.profiles.yes.mountain.cap=450;
   assert.equal(seed.durability.definition.profiles.yes.mountain.cap,412,'Drive settings are an independent copy');
   assert.equal(drivePlanner.driveSettings({...seed,drive:{definition:seeded}}).profiles.yes.mountain.cap,450);
-  assert.equal(settingsForm.querySelectorAll('.drive-policy .dp-section').length,3);
+  assert.equal(settingsForm.querySelectorAll('.drive-policy .dp-section').length,4);
   for(const [index,profile] of ['no','yes'].entries()){
     const table=settingsForm.querySelector('.functional-settings-profile[data-profile="'+profile+'"] table');
     assert.equal(table.querySelectorAll('tbody tr').length,5);
@@ -223,17 +223,41 @@ function caseActions(doc,visible){
       assert.equal(cap.value,route.cap.toLocaleString('fa-IR'));
     }
   }
+  const cityChoices=id=>[...control(id).querySelectorAll('input[type=checkbox]')];
+  const checkedCities=id=>cityChoices(id).filter(c=>c.checked).map(c=>c.value);
+  const toggleCity=(id,name)=>cityChoices(id).find(c=>c.value===name).click();
   for(const id of ['driveStartCity','driveEndCity']){
-    const cities=[...control(id).options].map(option=>option.value);
-    assert(cities.includes('تهران')&&cities.includes('بم'));
-    assert.equal(new Set(cities).size,cities.length);
-    assert(!cities.includes('شیراز'),'Inactive routes must not add a city to the list');
+    assert.equal(control(id).tagName,'FIELDSET');
+    assert.deepEqual(cityChoices(id).map(c=>c.value),['تهران','بم']);
+    assert.deepEqual(checkedCities(id),['تهران','بم']);
   }
+  for(const [key,value] of Object.entries(drivePlanner.driveRange()))
+    assert.equal(control('drive-'+key).value,value.toLocaleString('fa-IR',{useGrouping:false}));
   assert.equal(settingsPage.d.querySelector('.assessment-page-toolbar button[type=submit]').form,settingsForm);
   const invalid=async()=>{
     settingsForm.requestSubmit();await tick();
     assert.equal(savedSettings.drive.revision,3,'Invalid settings must not be sent to the server');
   };
+  edit('drive-min','0');await invalid();
+  edit('drive-min','۲۰۰۰');edit('drive-max','2000');await invalid();
+  edit('drive-max','۱۶۰۰۰');edit('drive-step','3000');await invalid();
+  edit('drive-step','0');await invalid();
+  edit('drive-step','۱۰۰۰');
+  toggleCity('driveStartCity','تهران');
+  toggleCity('driveStartCity','بم');
+  assert(control('driveStartCity').classList.contains('has-error'));
+  assert.deepEqual(checkedCities('driveEndCity'),['تهران','بم']);
+  await invalid();
+  toggleCity('driveStartCity','بم');
+  assert(!control('driveStartCity').classList.contains('has-error'));
+  toggleCity('driveEndCity','بم');
+  toggleCity('driveEndCity','تهران');
+  assert(control('driveEndCity').classList.contains('has-error'));
+  await invalid();
+  toggleCity('driveEndCity','تهران');
+  assert(!control('driveEndCity').classList.contains('has-error'));
+  assert.deepEqual(checkedCities('driveStartCity'),['بم']);
+  assert.deepEqual(checkedCities('driveEndCity'),['تهران']);
   for(const key of ['no','yes']){
     const total=settingsForm.querySelector('[data-profile="'+key+'"] output');
     assert.equal(total.textContent,'۱۰۰٪');
@@ -253,7 +277,6 @@ function caseActions(doc,visible){
   control('drive-mix').click();assert(!control('drive-maxTypes').disabled);
   edit('drive-minUrban','301');await invalid();edit('drive-minUrban','100');
   edit('drive-maxOverrun','۳٫۵');
-  edit('driveStartCity','بم');edit('driveEndCity','تهران');
   assert(control('drive-continuous').checked);
   assert.equal(control('drive-roadFrequency').value,'daily');
   assert.equal(control('drive-multiRoad').value,'separate');
@@ -263,6 +286,9 @@ function caseActions(doc,visible){
   await until(()=>savedSettings.drive.revision===4);
   const policy=savedSettings.drive.definition;
   assert.equal(policy.version,2);
+  assert.deepEqual(policy.range,{min:2000,max:16000,step:1000});
+  assert.deepEqual(policy.origins,['بم']);
+  assert.deepEqual(policy.destinations,['تهران']);
   assert.deepEqual(policy.days,[remainingDay]);
   assert.equal(policy.startCity,'بم');assert.equal(policy.endCity,'تهران');
   assert.equal(policy.profiles.no.offroad.share,0);
@@ -288,8 +314,10 @@ function caseActions(doc,visible){
   clickSetting('تنظیمات آزمون قابلیت رانندگی');
   await until(()=>settingsPage.d.querySelector('.functional-settings form'));
   settingsForm=settingsPage.d.querySelector('.functional-settings form');
-  assert.equal(control('driveStartCity').value,'بم');
-  assert.equal(control('driveEndCity').value,'تهران');
+  assert.deepEqual(checkedCities('driveStartCity'),['بم']);
+  assert.deepEqual(checkedCities('driveEndCity'),['تهران']);
+  for(const [key,value] of Object.entries(policy.range))
+    assert.equal(control('drive-'+key).value,value.toLocaleString('fa-IR',{useGrouping:false}));
   assert.equal(control('drive-yes-offroad-cap').value,'۱۷۵');
   assert.equal(control('drive-maxPasses').value,'۶');
   assert.equal(control('drive-roadFrequency').value,'once');
@@ -371,13 +399,18 @@ function caseActions(doc,visible){
   const driveForm=driveHome.d.querySelector('.assessment-create-panel form');
   driveForm.querySelector('input[type=text]').value='New drive';
   driveForm.querySelector('input[value=drive]').click();
-  await until(()=>driveForm.querySelector('.drive-create-summary').textContent.includes('بم'));
-  assert.match(driveForm.querySelector('.drive-create-summary').textContent,/تهران/);
+  await tick();
+  assert(!driveForm.querySelector('.drive-create-summary'));
+  assert(!driveForm.textContent.includes('برنامه بر اساس سیستم محرک و هدف پیمایش تنظیم می‌شود'));
   driveForm.requestSubmit();
   await until(()=>created&&!driveForm.isConnected);
   assert.equal(created.assessment_type,'drive');
   const driveConfig=created.snapshot.config;
   assert.equal(driveConfig.drivePlanVersion,2);
+  assert.deepEqual(driveConfig.driveSettings.range,policy.range);
+  assert.deepEqual(driveConfig.driveSettings.origins,policy.origins);
+  assert.deepEqual(driveConfig.driveSettings.destinations,policy.destinations);
+  assert.equal(driveConfig.driveTarget,5000);
   assert.equal(driveConfig.driveSettings.startCity,'بم');
   assert.equal(driveConfig.driveSettings.endCity,'تهران');
   assert.deepEqual(driveConfig.driveSettings.profiles,policy.profiles);

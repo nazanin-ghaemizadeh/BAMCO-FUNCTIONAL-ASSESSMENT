@@ -225,7 +225,7 @@ function policyIcon(name){
  icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+artwork[name]+'</svg>';
  return icon;
 }
-function driveForm(host,data,catalog){
+function driveForm(host,data){
  const saved=data.drive,policy=planner.driveSettings(data);
  const values=text('div','','functional-settings-values drive-policy');
  const controls={};
@@ -234,24 +234,32 @@ function driveForm(host,data,catalog){
   const h=text('h2',title,'dp-heading');h.prepend(policyIcon(icon));card.append(h);values.append(card);
   return card;
  }
+ const distance=section('route','پیمایش و شهرهای مجاز');
+ const rangeBox=text('div','','dp-distance-range');
+ const [min,max,step]=['min','max','step'].map(key=>{
+  const control=input(policy.range[key],1,200000);control.id='drive-'+key;return control;
+ });
+ rangeBox.append(field('حداقل پیمایش (کیلومتر)',min),field('حداکثر پیمایش (کیلومتر)',max),field('گام پیمایش (کیلومتر)',step));
+ const cities=text('div','','dp-city-options');
+ distance.append(rangeBox,cities);
+ function cityGroup(key,title,icon,names){
+  const group=text('fieldset','','dp-city-group');
+  group.id=key;
+  const legend=text('legend',title);legend.prepend(policyIcon(icon));group.append(legend);
+  const items=planner.driveCityNames.map(city=>{
+   const label=text('label','','dp-city-pill'),check=document.createElement('input');
+   check.type='checkbox';check.name=key;check.value=city;check.checked=names.includes(city);
+   label.append(check,text('span',city));group.append(label);return check;
+  });
+  const selected=()=>items.filter(el=>el.checked).map(el=>el.value);
+  for(const item of items)item.onchange=()=>group.classList.toggle('has-error',!selected().length);
+  cities.append(group);return selected;
+ }
+ const origins=cityGroup('driveStartCity','شهرهای مجاز شروع','pin',policy.origins);
+ const destinations=cityGroup('driveEndCity','شهرهای مجاز پایان','flag',policy.destinations);
  const roads=section('map','سهم مسیرها و سقف پیمایش روزانه');
  const profiles=text('div','','dp-profiles');roads.append(profiles);
  const readProfiles=profileFields(profiles,policy,true);
- const cities=text('div','','dp-cities');roads.append(cities);
- const start=document.createElement('select'),end=document.createElement('select');
- start.id='driveStartCity';end.id='driveEndCity';start.required=end.required=true;
- const startLabel=field('شهر شروع',start),endLabel=field('شهر پایان',end);
- startLabel.prepend(policyIcon('pin'));endLabel.prepend(policyIcon('flag'));
- cities.append(startLabel,policyIcon('route'),endLabel);
- function fillCities(initial){
-  const options=planner.driveCities(catalog,controls.reverse.checked);
-  for(const [key,select] of [['startCity',start],['endCity',end]]){
-   const names=options[key],selected=initial?policy[key]:select.value;
-   select.replaceChildren(new Option('انتخاب شهر',''),...names.map(name=>new Option(name,name)));
-   select.value=names.includes(selected)?selected:'';
-   select._refreshDropdown?.();
-  }
- }
  const limits=section('limits','محدودیت‌های برنامه‌ریزی مسیر');
  const numbers=text('div','','dp-metrics');limits.append(numbers);
  const specs=[
@@ -277,7 +285,7 @@ function driveForm(host,data,catalog){
   ['splitUrban','تقسیم مسیر شهری'],['splitOther','تقسیم مسیرهای غیرشهری'],
   ['allowShortfall','اجازه پیمایش کمتر از سهم هر نوع جاده']
  ])toggle(switches,key,label,policy.limits[key]);
- controls.reverse.onchange=()=>fillCities(false);fillCities(true);
+
  const syncMix=()=>{controls.maxTypes.disabled=!controls.mix.checked};
  controls.mix.onchange=syncMix;syncMix();
  const questions=section('questions','تخصیص سوالات');
@@ -295,7 +303,10 @@ function driveForm(host,data,catalog){
  questions.append(text('p','سوالات ایستا و کارگاهی فقط یک بار در کل آزمون تخصیص می‌یابند. نمره هر سوال تکراری میانگین پاسخ‌های آن است.','dp-note'));
  formFor(host,'drive',saved,values,()=>{
   const profiles=readProfiles();
-  if(!start.value||!end.value)throw Error('شهر شروع و پایان را از بانک مسیرها انتخاب کنید.');
+  const range={min:numericValue(min),max:numericValue(max),step:numericValue(step)};
+  if(!planner.validDriveRange(range))throw Error('حداکثر باید از حداقل بیشتر باشد و فاصله دو حد بر گام پیمایش بخش‌پذیر باشد.');
+  const starts=origins(),ends=destinations();
+  if(!starts.length||!ends.length)throw Error('برای شروع و پایان، هر کدام دست‌کم یک شهر انتخاب کنید.');
   const limits={},allocation={};
   for(const [key,, ,min,max,step] of specs){
    const value=numericValue(controls[key]);
@@ -307,7 +318,7 @@ function driveForm(host,data,catalog){
   for(const key of ['roadFrequency','multiRoad'])allocation[key]=controls[key].value;
   for(const key of ['groupByRoad','balanceStatic'])allocation[key]=controls[key].checked;
   // Never repurpose the old global schedule. Older cases and the bank still read it.
-  return {version:2,profiles,startCity:start.value,endCity:end.value,limits,allocation,days:saved?.definition?.days||window.BAMCO_DATA.driveDays};
+  return {version:2,profiles,range,origins:starts,destinations:ends,startCity:starts[0],endCity:ends[0],limits,allocation,days:saved?.definition?.days||window.BAMCO_DATA.driveDays};
  });
 }
 function userText(value){
@@ -495,15 +506,11 @@ async function mount(host,screen,settingsRequest){
  const status=text('p','در حال دریافت تنظیمات…');
  status.setAttribute('role','status');
  host.append(status);
- const catalogRequest=kind==='drive'
-  ?window.BAMCO_BANKS.loadRoutes().then(()=>window.BAMCO_DATA.roadCatalog):null;
- // Attach the rejection handler while the saved program is loading.
- catalogRequest?.catch(()=>{});
  const {data,error}=await (settingsRequest||portal.rpc('bamco_functional_settings'));
  if(!host.isConnected)return;
  if(error)throw Error('دریافت تنظیمات انجام نشد.');
  status.remove();
- if(kind==='drive'){const catalog=await catalogRequest;if(host.isConnected)driveForm(host,data||{},catalog);}
+ if(kind==='drive')driveForm(host,data||{});
  else durabilityForm(host,data?.durability);
 }
 window.BAMCO_SETTINGS={mount};

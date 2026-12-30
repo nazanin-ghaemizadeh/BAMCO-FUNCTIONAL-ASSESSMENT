@@ -72,6 +72,25 @@ function driveDay(day,legs=driveLegs(day)){
    origin:first.origin,destination:legs.at(-1).destination}:{}),
   km:precision(legs.reduce((sum,leg)=>sum+Number(leg.km),0))};
 }
+const driveCityNames=Object.freeze(['تهران','بم']);
+const driveDefaultRange=Object.freeze({min:1000,max:20000,step:500});
+function validDriveRange(range){
+ if(!range)return false;
+ const {min,max,step}=range;
+ return [min,max,step].every(Number.isSafeInteger)&&min>0&&max<=200000&&max>min&&step>0&&(max-min)%step===0;
+}
+function driveRange(settings){return {...(validDriveRange(settings?.range)?settings.range:driveDefaultRange)}}
+function driveTarget(settings,requested=5000){
+ const {min,max,step}=driveRange(settings);
+ return Math.max(min,Math.min(max,min+Math.round((requested-min)/step)*step));
+}
+function driveCities(settings={}){
+ const chosen=names=>{
+  const allowed=Array.isArray(names)?driveCityNames.filter(city=>names.includes(city)):[];
+  return allowed.length?allowed:[...driveCityNames];
+ };
+ return {startCity:chosen(settings.origins),endCity:chosen(settings.destinations)};
+}
 // Capture the two road profiles at creation. Durability only seeds a first-time setup.
 function driveSettings(settings={}){
  const current=settings.drive?.definition||{},seed=settings.durability?.definition||{};
@@ -82,19 +101,12 @@ function driveSettings(settings={}){
    return [r.id,{share:key==='no'&&r.id==='offroad'?0:initial?.share??r.weights[index],cap:initial?.cap??r.cap}];
   }));
  }
- return {version:2,profiles,startCity:cityName(current.startCity)||'تهران',endCity:cityName(current.endCity)||'تهران',
+ const {startCity:origins,endCity:destinations}=driveCities(current);
+ return {version:2,profiles,range:driveRange(current),origins,destinations,
+  startCity:origins.includes(current.startCity)?current.startCity:origins[0],
+  endCity:destinations.includes(current.endCity)?current.endCity:destinations[0],
   limits:{maxOverrun:5,maxPasses:4,maxTypes:3,minUrban:100,mix:true,continuous:true,reverse:true,combined:true,allowShortfall:false,splitUrban:true,splitOther:false,...current.limits},
   allocation:{roadFrequency:'daily',multiRoad:'separate',balanceStatic:true,groupByRoad:true,...current.allocation}};
 }
-function driveCities(catalog=[],reverse=true){
- const origins=new Set(),ends=new Set();
- for(const r of catalog){
-  if(r.active===false||!r.origin||!r.destination)continue;
-  origins.add(r.origin);ends.add(r.destination);
-  if(reverse&&r.bidirectional!==false){origins.add(r.destination);ends.add(r.origin)}
- }
- const sorted=set=>[...set].sort((a,b)=>a.localeCompare(b,'fa'));
- return {startCity:sorted(origins),endCity:sorted(ends)};
-}
-const api={routes,driveSettings,driveCities,defaultRange,defaultOrigins,destinations,destinationOptions,phaseCount,origins,startCity,endCity,cityName,fixedShares,calculate,optionsFrom,totals,checkpoints,replan,precision,driveLegs,driveDay};if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_DURABILITY_PLANNER=api;
+const api={routes,driveSettings,driveCities,driveCityNames,driveRange,validDriveRange,driveTarget,defaultRange,defaultOrigins,destinations,destinationOptions,phaseCount,origins,startCity,endCity,cityName,fixedShares,calculate,optionsFrom,totals,checkpoints,replan,precision,driveLegs,driveDay};if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_DURABILITY_PLANNER=api;
 })(typeof window==='object'?window:globalThis);

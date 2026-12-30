@@ -1055,6 +1055,22 @@ for(const [fa,en,zh] of [
   window.BAMCO_TRANSLATIONS.zh[fa]=zh;
 }
 for(const [fa,en,zh] of [
+ ['پیمایش و شهرهای مجاز','Mileage and allowed cities','里程及可选城市'],
+ ['شهرهای مجاز شروع','Allowed start cities','可选出发城市'],
+ ['شهرهای مجاز پایان','Allowed end cities','可选终点城市'],
+ ['برای شروع و پایان، هر کدام دست‌کم یک شهر انتخاب کنید.','Select at least one start city and one end city.','请至少选择一个出发城市和一个终点城市。'],
+ ['برای این برنامه اطلاعات روزانه ثبت شده است.','Daily records already exist for this schedule.','该计划已有每日记录。'],
+ ['پیمایش انتخابی با بازه و گام تنظیمات سازگار نیست.','Choose a distance that fits the configured range and increment.','请选择符合设定范围和步长的里程。'],
+ ['شهر شروع و پایان را از فهرست مجاز انتخاب کنید.','Choose a start and end city from the allowed lists.','请从可选列表中选择出发城市和终点城市。'],
+ ['نقشه کل مسیر','Route map','全程地图'],
+ ['نمودار کل مسیر','Route overview','全程路线图'],
+ ['مسیرهای روزانه','Daily routes','每日路线'],
+ ['اکسل برنامه','Excel schedule','计划表格'],
+ ['دریافت فایل انجام نشد. دوباره تلاش کنید.','File download failed. Try again.','文件下载失败，请重试。'],
+ ['جمع روز','Day total','当日合计'],
+ ['تجمعی','Cumulative','累计'],
+ ['اضافه‌پیمایش','Extra distance','超出里程'],
+ ['سهم مسیر','Share','路线占比'],
  ['برنامه پیمایش','Driving schedule','行驶计划'],
  ['هدف پیمایش قابلیت رانندگی (کیلومتر)','Drivability target (km)','驾驶性能目标里程（公里）'],
  ['سقف روزانه','Daily limit','每日上限'],

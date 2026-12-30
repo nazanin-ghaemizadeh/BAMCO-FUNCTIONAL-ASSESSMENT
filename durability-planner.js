@@ -72,5 +72,29 @@ function driveDay(day,legs=driveLegs(day)){
    origin:first.origin,destination:legs.at(-1).destination}:{}),
   km:precision(legs.reduce((sum,leg)=>sum+Number(leg.km),0))};
 }
-const api={routes,defaultRange,defaultOrigins,destinations,destinationOptions,phaseCount,origins,startCity,endCity,cityName,fixedShares,calculate,optionsFrom,totals,checkpoints,replan,precision,driveLegs,driveDay};if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_DURABILITY_PLANNER=api;
+// Capture the two road profiles at creation. Durability only seeds a first-time setup.
+function driveSettings(settings={}){
+ const current=settings.drive?.definition||{},seed=settings.durability?.definition||{};
+ const profiles={};
+ for(const [index,key] of ['no','yes'].entries()){
+  profiles[key]=Object.fromEntries(routes.map(r=>{
+   const initial=(current.profiles||seed.profiles)?.[key]?.[r.id];
+   return [r.id,{share:key==='no'&&r.id==='offroad'?0:initial?.share??r.weights[index],cap:initial?.cap??r.cap}];
+  }));
+ }
+ return {version:2,profiles,startCity:cityName(current.startCity)||'تهران',endCity:cityName(current.endCity)||'تهران',
+  limits:{maxOverrun:5,maxPasses:4,maxTypes:3,minUrban:100,mix:true,continuous:true,reverse:true,combined:true,allowShortfall:false,splitUrban:true,splitOther:false,...current.limits},
+  allocation:{roadFrequency:'daily',multiRoad:'separate',balanceStatic:true,groupByRoad:true,...current.allocation}};
+}
+function driveCities(catalog=[],reverse=true){
+ const origins=new Set(),ends=new Set();
+ for(const r of catalog){
+  if(r.active===false||!r.origin||!r.destination)continue;
+  origins.add(r.origin);ends.add(r.destination);
+  if(reverse&&r.bidirectional!==false){origins.add(r.destination);ends.add(r.origin)}
+ }
+ const sorted=set=>[...set].sort((a,b)=>a.localeCompare(b,'fa'));
+ return {startCity:sorted(origins),endCity:sorted(ends)};
+}
+const api={routes,driveSettings,driveCities,defaultRange,defaultOrigins,destinations,destinationOptions,phaseCount,origins,startCity,endCity,cityName,fixedShares,calculate,optionsFrom,totals,checkpoints,replan,precision,driveLegs,driveDay};if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_DURABILITY_PLANNER=api;
 })(typeof window==='object'?window:globalThis);

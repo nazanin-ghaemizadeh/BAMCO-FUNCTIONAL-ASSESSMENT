@@ -139,7 +139,7 @@ const labels = {
   welcomeAfter:[' آغاز می‌شود.','.','。'],
   routes:['بانک مسیرها','Route bank','路线库'],
   routesCta:['مدیریت مسیرها، نقشه و نوع جاده','Manage routes, maps and road types','管理路线、地图和道路类型'],
-  'settings-driveCta':['برنامه روزانه، مسیرها و میزان پیمایش','Daily routes and mileage targets','每日路线与里程计划'],
+  'settings-driveCta':['سهم مسیرها، محدودیت‌ها و تخصیص سوالات','Road shares, limits and questions','路线占比、限制与问题分配'],
   'settings-durabilityCta':['تنظیم پیمایش و سهم انواع جاده','Mileage and road-type allocation','里程与道路类型分配'],
   'settings-weightingCta':['انتخاب روش وزن‌دهی و خبرگان','Choose weighting methods and experts','选择权重方法与专家'],
   usersCta:['تعریف کاربران و دسترسی بخش‌ها','Manage users and section access','管理用户及模块权限'],
@@ -662,7 +662,7 @@ function openCreate(){
   const drivePreview=node('p','','drive-create-summary');drivePreview.hidden=true;drivePreview.setAttribute('role','status');
   let settingsPreview;
   const previewSettings=()=>settingsPreview||(settingsPreview=requestRpc('bamco_functional_settings').then(async result=>{
-    if(!result.error&&!result.data?.drive?.definition){await loadExternal('./data.js');result={...result,data:{...result.data,drive:{definition:{days:window.BAMCO_DATA.driveDays}}}}}
+    if(!result.error)await loadExternal('./durability-planner.js');
     if(result.error)settingsPreview=null;
     return result;
   }));
@@ -672,10 +672,9 @@ function openCreate(){
     try{
       const {data,error}=await previewSettings();if(!dialog.isConnected||form.elements.assessmentType.value!=='drive')return;
       if(error)throw error;
-      const days=data.drive.definition.days,total=days.reduce((sum,day)=>sum+day.km,0);
-      const count=days.length.toLocaleString(locale()),km=total.toLocaleString(locale());
-      drivePreview.textContent=language==='fa'?count+' روز · جمع پیمایش '+km+' کیلومتر':
-        language==='zh'?count+'天 · 总里程 '+km+' 公里':count+(days.length===1?' day · ':' days · ')+km+' km';
+      const {startCity,endCity}=window.BAMCO_DURABILITY_PLANNER.driveSettings(data);
+      drivePreview.textContent=language==='fa'?'از '+startCity+' تا '+endCity+' · برنامه بر اساس سیستم محرک و هدف پیمایش تنظیم می‌شود.':
+        language==='zh'?'路线将根据驱动形式和目标里程生成。':'Routes will use the drivetrain and target distance in vehicle specifications.';
     }catch{drivePreview.textContent=tr('error')}
   };
   for(const type of types){
@@ -693,11 +692,12 @@ function openCreate(){
     event.preventDefault();const type=form.elements.assessmentType.value,name=title.value.trim();
     if(!types.includes(type)||!name||submit.disabled)return;
     submit.disabled=true;status.textContent=tr('saving');
-    const settings=type==='drive'||type==='durability'?await previewSettings():{};
+    const settings=type==='drive'||type==='durability'?await previewSettings().catch(()=>({error:true})):{};
     if(!dialog.isConnected||!dialog.open)return;
     if(settings.error){submit.disabled=false;status.textContent=tr('error');return}
     const definition=settings.data?.[type]?.definition;
-    const config=definition?(type==='drive'?{driveDays:definition.days,driveKm:definition.days.reduce((sum,day)=>sum+day.km,0)}:{durabilitySettings:definition}):null;
+    const config=type==='drive'?{drivePlanVersion:2,driveSettings:window.BAMCO_DURABILITY_PLANNER.driveSettings(settings.data||{}),driveTarget:5000,driveDays:[],driveKm:0}
+      :definition?{durabilitySettings:definition}:null;
     const {data,error}=await ownerRequest('create',{title:name,assessment_type:type,...(config?{snapshot:{config}}:{})});
     if(!dialog.isConnected||!dialog.open)return;
     submit.disabled=false;

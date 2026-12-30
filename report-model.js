@@ -10,7 +10,8 @@ const criteria=workbook.criteria.map(c=>({...c,name:canonical(c.name)}));
 const categoryId=t=>criteria.find(c=>c.name===canonical(t.cat))?.id||workbook.tests[t.sourceId]?.categoryId||'custom';
 function applicable(t,c){return Object.entries({cls:c.vclass,body:c.body==='Station Wagon'?'Station':c.body,power:c.power,gear:c.gear,drive:c.driveType}).every(([k,value])=>{const rule=t.vehicle?.[k];if(Array.isArray(rule))return rule.includes(value);return !rule||rule==='All'||(rule!=='None'&&String(rule).split(/\s*[/|]\s*/).includes(String(value)))})}
 function routeKind(p){if(p?.routeId)return p.routeId;const s=canonical(p?.type||p?.route);if(/برون.?شهری|بین.?شهری|آزادراه|بزرگراه/.test(s))return 'rural';if(/گرمسیر/.test(s))return 'hot';if(/کوهستان|دیزین/.test(s))return 'mountain';if(/خاکی|خارج.?جاده|آفرود/.test(s))return 'offroad';return /شهری/.test(s)?'urban':'unknown'}
-const frozenDriveDays=snapshot=>Array.isArray(snapshot.assessmentFreeze?.driveDays)?snapshot.assessmentFreeze.driveDays:null;
+const frozenDriveDays=snapshot=>window.BAMCO_DRIVE_QUESTIONS?.enabled(snapshot.config)?snapshot.config.driveDays:
+ Array.isArray(snapshot.assessmentFreeze?.driveDays)?snapshot.assessmentFreeze.driveDays:null;
 function activeRoutes(snapshot,config){try{return window.BAMCO_DURABILITY_PLANNER.calculate({target:num(config.durKm)||5000,twoDiff:config.twoDiff,caps:config.routeCaps,shares:config.routeShares}).rows.filter(r=>r.km>0).map(r=>r.id)}catch{return [...new Set((snapshot.durabilitySchedule||[]).map(routeKind))].filter(x=>x!=='unknown')}}
 // Shared policy takes precedence over legacy imports. Match by criterion title
 // because dashboard and workbook IDs use different formats.
@@ -96,9 +97,16 @@ function build(snapshot={},filter={}){
   if(staticTests.includes(test))return ['supplementary'];
   return (!frozen&&rules?.scopeFor?.(test))||test.scope||[];
  }
+ const driveAllocation=included('drive')&&window.BAMCO_DRIVE_QUESTIONS?.enabled(config)
+  ?window.BAMCO_DRIVE_QUESTIONS.allocate([...testMap.values()].filter(t=>placements(t).includes('drive')),config,snapshot.missions,snapshot.records)
+  :null;
  for(const test of testMap.values())for(const tab of placements(test))if(included(tab)){
   const unit=ensure(tab,test);
-  if(tab==='drive')for(const day of test.days||[])if(driveDays.has(day))expect(unit,'drive:'+day+':'+test.id);
+  if(tab==='drive'){
+   if(driveAllocation){
+    for(const row of driveAllocation.byTest.get(test.id)||[])expect(unit,'drive:'+row.day+':'+row.id);
+   }else for(const day of test.days||[])if(driveDays.has(day))expect(unit,'drive:'+day+':'+test.id);
+  }
   if(tab==='supplementary'||tab==='comprehensive')expect(unit,tab+':general:'+test.id);
   if(tab==='durability'&&phaseMode)for(let phase=1;phase<=phaseCount;phase++)expect(unit,'durability:phase-'+phase+':'+test.id);
   if(tab==='durability'&&!phaseMode)for(const route of routes)if(test.routeIds?.includes(route)||(!test.routeIds?.length&&test.stationary))for(let quarter=1;quarter<=4;quarter++)expect(unit,'durability:'+test.id+'@'+route+'-'+quarter);
@@ -118,7 +126,7 @@ function build(snapshot={},filter={}){
  function add(tab,day,id,record,test,custom=false){
   if(!included(tab)||!test||!record||excluded[tab+':'+day+':'+id])return;
   const phase=tab==='durability'&&/^phase-[1-9][0-9]*$/.test(day)?Number(day.slice(6)):null;
-  const match=id.match(/@([a-z]+)-([1-4])$/),routeId=match?.[1]||routeKind(plan[tab]?.find(p=>p.day===Number(day))),quarter=match?Number(match[2]):null;
+  const match=id.match(/@([a-z]+)-([1-4])$/),routeId=tab==='drive'&&driveAllocation?(id.split('@')[1]||'static'):match?.[1]||routeKind(plan[tab]?.find(p=>p.day===Number(day))),quarter=match?Number(match[2]):null;
   const key=tab==='durability'&&match?'durability:'+test.id+'@'+match[1]+'-'+match[2]:tab+':'+day+':'+id;
   // An old answer or attachment must never create a new scheduled slot.
   // Closed snapshots use their own bank; pre-snapshot archives retain

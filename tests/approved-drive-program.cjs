@@ -7,7 +7,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM,VirtualC
  const expectedKm=[300,300,300,150,69,120,272,300,300,271,985,100,100,100,190,323,323,323,115,115,551,624,300,150,69,145];
  const expectedRoutes=['تهران','تهران','تهران','تهران - قزوین','تهران - دربندسر','تهران - دیزین','دیزین - ساری','ساری','ساری','ساری - تهران','تهران - کرمان','کرمان - شهداد','کرمان - شهداد','کرمان - شهداد','کرمان - بم','بم - زاهدان','بم - زاهدان','بم - زاهدان','بم - جیرفت','بم - جیرفت','بم - یزد','یزد - تهران','تهران','تهران - قزوین','تهران - دربندسر','تهران - قم'];
  const approved=JSON.parse(fs.readFileSync('database/drive-program-2026-12-06.json','utf8'));
- assert.deepEqual(JSON.parse(JSON.stringify(w.BAMCO_DATA.driveDays)),approved.days);
+ // The archived JSON predates the plain Persian heh display convention.
+ const expected=structuredClone(approved.days);
+ for(const day of expected)if(day.routeMap?.notes)day.routeMap.notes=require('../persian-text.js')(day.routeMap.notes);
+ assert.deepEqual(JSON.parse(JSON.stringify(w.BAMCO_DATA.driveDays)),expected);
  const api=w.BAMCO_ASSESSMENT,next=()=>new Promise(resolve=>setImmediate(resolve));
  const click=selector=>{require('./navigation.cjs')(d,selector);assert(d.querySelector(selector),selector);d.querySelector(selector).click()};
  const prior={setupComplete:true,config:{driveKm:6930,driveDays:[{...approved.days[0],km:17}]},records:{'drive:1:test':{score:8,note:'keep'}},mileage:{drive:{1:139},durability:{}},missions:{'drive:1':{driver:'keep'}}};

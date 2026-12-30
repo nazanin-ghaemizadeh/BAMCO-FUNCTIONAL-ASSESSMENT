@@ -18,9 +18,9 @@ function normalizeConfig(config={},complete=false){
  const range=config.durabilitySettings?.range||planner.defaultRange;
  const defaultTarget=range.min+Math.max(0,Math.min((range.max-range.min)/range.step,Math.round((35000-range.min)/range.step)))*range.step;
  const result={...defaultConfig,...(caseType==='durability'?{durKm:defaultTarget}:{}),...config,routeCaps:{...config.routeCaps}};
- const days=assessmentFreeze?.driveDays||caseType==='drive'&&!readOnly&&liveDriveSettings?.days||config.driveDays||DB.driveDays;
+ const days=usesDrivePolicy(config)?config.driveDays||[]:assessmentFreeze?.driveDays||caseType==='drive'&&!readOnly&&liveDriveSettings?.days||config.driveDays||DB.driveDays;
  const resolvedDays=days.map(day=>planner.driveDay(day,planner.driveLegs(day).map(leg=>{
-  const source=caseType==='drive'&&!readOnly&&DB.roadCatalog.find(route=>route.id===leg.roadId?.replace(/:reverse$/,''));
+  const source=caseType==='drive'&&!usesDrivePolicy(config)&&!readOnly&&DB.roadCatalog.find(route=>route.id===leg.roadId?.replace(/:reverse$/,''));
   if(!source)return leg;
   const reverse=source.origin!==leg.origin&&source.destination===leg.origin;
   const routeMap=reverse?{...source,origin:source.destination,destination:source.origin,originPoint:source.destinationPoint,destinationPoint:source.originPoint,mapPoints:source.mapPoints?.slice().reverse(),mapStops:source.mapStops?.slice().reverse(),name:source.destination+' — '+source.origin}:{...source};
@@ -149,6 +149,9 @@ function candidates(tab){
  const bank=all||tab==='supplementary'?[...activeBank,...staticCustomTests()]:activeBank;
  return bank.filter(t=>((readOnly&&!assessmentFreeze)||t.active!==false)&&(all?!t.alignmentOnly:((!assessmentFreeze&&window.BAMCO_ASSESSMENT_RULES?.scopeFor(t))||t.scope).includes(tab))&&applicable(t));
 }
+function driveAssignments(tests){
+ return window.BAMCO_DRIVE_QUESTIONS?.allocate(tests,conf(),state.missions,state.records);
+}
 function setupProfileConfig(twoDiff=conf().twoDiff){
  if(caseType!=='durability')return {...conf(),twoDiff};
  return {...conf(),twoDiff,durabilitySettings:liveDurabilitySettings||conf().durabilitySettings,routeShares:undefined,routeCaps:undefined};
@@ -251,7 +254,14 @@ function dayItems(){
 function scheduledItems(){
 if(phases&&state.tab==='durability'&&dayScreen==='phaseScores')return candidates('durability');
 if(['comprehensive','supplementary'].includes(state.tab))return candidates(state.tab);
-if(state.tab==='drive')return candidates('drive').filter(t=>t.days.includes(state.driveDay));
+if(state.tab==='drive'){
+ const tests=candidates('drive'),allocation=driveAssignments(tests);
+ if(!allocation)return tests.filter(t=>t.days.includes(state.driveDay));
+ const rows=allocation.byDay.get(state.driveDay)||[];
+ // The editor and its notes, photos and exclusions are keyed by this precise occurrence.
+ for(const row of rows)testById.set(row.id,row);
+ return rows;
+}
 return durabilityTestsForDay(state.durDay,dayCategoryPlan())
 }
 function updateDayMileage(tab, day, km) {
@@ -626,6 +636,90 @@ function readBedMeasurements(config){
  config.bedReadingsMm=readings;
  return true;
 }
+function usesDrivePolicy(config){
+ return caseType==='drive'&&config.drivePlanVersion===2&&!!config.driveSettings;
+}
+function renderDriveSetup(config){
+ const modern=usesDrivePolicy(config),fuel=byId('vehicleForm').querySelector('.spec-fuel');
+ const distance=byId('driveKm'),frozen=readOnly||!!config.driveApproved;
+ byId('drivePolicyPreview')?.remove();
+ distance.readOnly=!modern||frozen;
+ const caption=byId('vehicleForm').querySelector('label[for="driveKm"]');
+ if(modern)caption.textContent='هدف پیمایش قابلیت رانندگی (کیلومتر)';
+ else if(caption.dataset.modern)caption.textContent='قابلیت رانندگی (کیلومتر)';
+ if(modern)caption.dataset.modern='yes';else delete caption.dataset.modern;
+ distance.setCustomValidity('');
+ if(!modern)return;
+ distance.value=number(config.driveTarget||5000).replace(/[,٬]/g,'');
+ const box=document.createElement('section');box.id='drivePolicyPreview';
+ box.innerHTML='<div class="dp-spec-head"><h2>برنامه پیمایش</h2><strong id="driveProfileName"></strong></div>'+
+  '<div class="dp-spec-cities"><div class="field"><label for="driveOrigin">شهر شروع</label><select required id="driveOrigin"></select></div>'+
+  '<div class="field"><label for="driveDestination">شهر پایان</label><select required id="driveDestination"></select></div></div>'+
+  '<div id="driveQuotas"></div><p role="status" id="drivePlanStatus"></p>';
+ fuel.before(box);
+ const settings=config.driveSettings,cities=planner.driveCities(DB.roadCatalog,settings.limits?.reverse);
+ for(const [id,key] of [['driveOrigin','startCity'],['driveDestination','endCity']]){
+  const select=byId(id),value=config[key]||settings[key];
+  const options=frozen?[value]:cities[key];
+  select.add(new Option('انتخاب شهر',''));
+  for(const name of options)select.add(new Option(name,name));
+  select.value=options.includes(value)?value:'';
+  select.disabled=frozen;
+ }
+ byId('driveType').disabled=frozen;
+ showDriveQuotas();
+}
+function showDriveQuotas(){
+ const config=conf(),settings=config.driveSettings;
+ if(!byId('driveQuotas')||!usesDrivePolicy(config))return;
+ const target=num(byId('driveKm').value),key=driveProfile(byId('driveType').value),profile=settings.profiles[key];
+ byId('driveProfileName').textContent=key==='yes'?'خودروی دو دیفرانسیل':'خودروی فاقد دو دیفرانسیل';
+ byId('driveQuotas').innerHTML=planner.routes.map(r=>{
+  const {share,cap}=profile[r.id];
+  const quota=Number.isSafeInteger(target)&&target>0?number(planner.precision(target*share/100)):'—';
+  return '<div data-road="'+r.id+'" class="'+(share?'':'dp-off')+'"><svg viewBox="0 0 96 96" aria-hidden="true"><use href="./assets/route-types.svg?v=06b7be2620213e0f#'+r.id+'"/></svg><strong>'+esc(r.name)+'</strong><span>'+number(share)+'٪ · '+quota+' کیلومتر</span><small>سقف روزانه '+number(cap)+' کیلومتر</small></div>';
+ }).join('');
+ const status=byId('drivePlanStatus');status.classList.remove('has-error');
+ status.textContent=config.driveApproved?number(config.driveDays.length)+' روز · '+number(config.driveKm)+' کیلومتر':'با ذخیره مشخصات، برنامه بر اساس هدف پیمایش و سیستم محرک ساخته می‌شود.';
+}
+async function createDriveSchedule(config){
+ if(!usesDrivePolicy(config)||config.driveApproved)return true;
+ const settings=config.driveSettings,profile=settings.profiles[config.twoDiff],target=num(byId('driveKm').value);
+ const status=byId('drivePlanStatus'),startCity=byId('driveOrigin').value,endCity=byId('driveDestination').value;
+ const generation=caseGeneration,form=byId('vehicleForm'),button=form.querySelector('[type="submit"]');
+ let dirty=false;
+ const mark=()=>{dirty=true};
+ try{
+  if(!Number.isSafeInteger(target)||target<1||target>20000)throw Error('هدف پیمایش باید عدد صحیح بین ۱ تا ۲۰٬۰۰۰ کیلومتر باشد.');
+  if(!startCity||!endCity)throw Error('شهر شروع و پایان را از بانک مسیرها انتخاب کنید.');
+  const input={target,profile,startCity,endCity,catalog:DB.roadCatalog,limits:settings.limits};
+  status.textContent='در حال ساخت برنامه پیمایش…';status.classList.remove('has-error');
+  button.disabled=true;form.addEventListener('input',mark);form.addEventListener('change',mark);
+  const rows=await window.BAMCO_DRIVE_SOLVER.plan(input);
+  if(generation!==caseGeneration||!status.isConnected||state.tab!=='setup')return false;
+  if(dirty)throw Error('مشخصات تغییر کرده است. دوباره ذخیره کنید.');
+  const driveDays=rows.map((row,i)=>planner.driveDay({...row,day:i+1,stage:1,stageDay:i+1}));
+  const driveKm=planner.precision(driveDays.reduce((sum,row)=>sum+row.km,0));
+  Object.assign(config,{driveApproved:true,driveTarget:target,driveDays,driveKm,startCity,endCity});
+  const rules=window.BAMCO_ASSESSMENT_RULES;
+  const eligible=activeBank.filter(t=>t.active!==false&&(rules.scopeFor(t)||[]).includes('drive')&&rules.applicable(t,config,snapshot()));
+  const allocation=window.BAMCO_DRIVE_QUESTIONS.allocate(eligible,config,state.missions);
+  if(allocation.missing.length){
+   const missing=new Set(allocation.missing.flatMap(t=>t.routeIds));
+   throw Error('برای سوالات این مسیرها برنامه‌ای وجود ندارد. سهم مسیرها را بررسی کنید. '+planner.routes.filter(r=>missing.has(r.id)).map(r=>r.name).join('، '));
+  }
+  status.textContent=number(driveDays.length)+' روز · '+number(driveKm)+' کیلومتر';
+  return true;
+ }catch(error){
+  if(generation===caseGeneration&&status.isConnected){
+   status.classList.add('has-error');status.textContent=error.message;status.scrollIntoView?.({block:'nearest'});
+  }
+  return false;
+ }finally{
+  form.removeEventListener('input',mark);form.removeEventListener('change',mark);
+  if(generation===caseGeneration)button.disabled=readOnly;
+ }
+}
 function renderSetup(){
  const fixed=caseType==='durability',durability=hasDurabilitySetup();
  byId('vehicleForm').dataset.type=caseType||'legacy';
@@ -640,6 +734,7 @@ function renderSetup(){
  const drive=byId('driveKm'),target=byId('durKm'),days=byId('durDays');
  drive.value=number(conf().driveKm).replace(/,/g,'');
  drive.closest('.field').hidden=Boolean(caseType&&caseType!=='drive');
+ renderDriveSetup(conf());
  target.closest('.field').hidden=!durability;
  days.closest('.field').hidden=Boolean(caseType);
  byId('setupInfo').hidden=!durability;
@@ -853,6 +948,18 @@ function renderDayNavigation(){
     '<span class="day-route-label">'+(p.legs?.length>1?p.legs.map(leg=>'<span class="drive-card-leg">'+esc(leg.route)+'<small>'+number(leg.km)+' کیلومتر'+(leg.roundTrip?' · رفت‌وبرگشت':'')+'</small></span>').join(''):esc(title))+'</span><small>'+number(p.km)+' کیلومتر'+(drive&&p.legs?.length===1&&p.legs[0].roundTrip?' · رفت‌وبرگشت':'')+'</small>'+
     (p.needsRoute?'<small>نیازمند انتخاب مسیر</small>':'')+'</span></button>';
   }).join('')+'</div>';
+  if(state.tab==='drive'&&usesDrivePolicy(conf())&&plan.length){
+   const download=document.createElement('button');
+   download.type='button';download.className='secondary drive-plan-excel';
+   download.textContent='دانلود اکسل برنامه';
+   download.onclick=async()=>{
+    download.disabled=true;
+    try{await window.BAMCO_EXCEL.load();await window.BAMCO_ROUTE_BANK_TOOLS.downloadDriveExcel(plan)}
+    catch{toast('دریافت خروجی اکسل انجام نشد. دوباره تلاش کنید.')}
+    finally{download.disabled=false}
+   };
+   host.querySelector('.drive-plan-summary').append(download);
+  }
  }else if(dayScreen==='menu'){
   host.innerHTML='<div class="assessment-day-sections">'+[
    ['form','فرم روزانه','ثبت اطلاعات پیمایش و شرایط روز',sectionIcon('form')],
@@ -908,10 +1015,12 @@ function reviewRows(tab){
  if(tab==='supplementary'||tab==='comprehensive')append(tab+':general',tests);
  else{
   const drive=tab==='drive',plan=drive?driveProgram():dayCategoryPlan();
+  const allocation=drive&&driveAssignments(tests);
   if(!drive&&phases)for(let phase=1;phase<=phaseCount();phase++)append('durability:phase-'+phase,tests,null,phase);
   for(const p of plan){
    const day=p.day,key=tab+':'+day,route=p.route||p.type||'';
-   append(key,drive?tests.filter(t=>t.days?.includes(day)):durabilityTestsForDay(day,plan),day,null,route);
+   const planned=drive?(allocation?.byDay.get(day)??tests.filter(t=>t.days?.includes(day))):durabilityTestsForDay(day,plan);
+   append(key,planned,day,null,route);
    append(key,mission(key).customTests||[],day,null,route,true);
   }
  }
@@ -1079,8 +1188,9 @@ function progressSections(){
   }else{
    const drive=tab==='drive',plan=drive?driveProgram():dayCategoryPlan();
    const protectedDay=!drive&&phases?phases.protectedDay(snapshot()):0;
-   const byDay=new Map();
-   if(drive)for(const test of items)for(const day of new Set(test.days||[])){
+   const allocation=drive&&driveAssignments(items);
+   const byDay=allocation?.byDay||new Map();
+   if(drive&&!allocation)for(const test of items)for(const day of new Set(test.days||[])){
     if(!byDay.has(day))byDay.set(day,[]);
     byDay.get(day).push(test);
    }
@@ -1176,6 +1286,23 @@ function comprehensiveFilters(all,counts,bank){
  }
  return html+'<button type="button" class="secondary" data-clear-question-filters>پاک کردن فیلترها</button></div>';
 }
+function driveQuestionGroups(items){
+ const groups=new Map([['all',items]]);
+ for(const t of items){
+  if(!groups.has(t.driveGroup))groups.set(t.driveGroup,[]);
+  groups.get(t.driveGroup).push(t);
+ }
+ if(!groups.has(state.roadFilter))state.roadFilter='all';
+ if(groups.size<3)return '';
+ return '<div class="drive-question-groups">'+[...groups].map(([key,tests])=>{
+  const label=window.BAMCO_DRIVE_QUESTIONS.label(key);
+  const road=planner.routes.find(r=>r.id===key);
+  const icon=road?'<svg viewBox="0 0 96 96" aria-hidden="true"><use href="./assets/route-types.svg?v=06b7be2620213e0f#'+road.id+'"/></svg>':
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(key==='all'?'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z':'M9 5H5v16h14V5h-4M9 3h6v4H9zM8 12l3 3 5-5')+'"/></svg>';
+  return '<button type="button" data-drive-group="'+esc(key)+'" aria-pressed="'+(state.roadFilter===key)+'">'+icon+
+   '<span>'+esc(label)+'</span><bdi dir="ltr">'+number(tests.filter(t=>validScore(record(t).score)).length)+' / '+number(tests.length)+'</bdi></button>';
+ }).join('')+'</div>';
+}
 function renderQuestions(){
 const comprehensive=state.tab==='comprehensive',all=comprehensive?scheduledItems():dayItems();
 if(state.category!=='همه'&&!all.some(t=>t.cat===state.category))state.category='همه';
@@ -1185,6 +1312,11 @@ const bank=window.BAMCO_QUESTION_BANK;
 const inCategory=t=>state.category==='همه'||t.cat===state.category;
 const found=all.filter(t=>!q||fa(searchText([t.id,t.cat,t.sub,t.name])).toLowerCase().includes(q));
 let matching=found,controls='',total=all.length;
+const driveGroups=state.tab==='drive'&&window.BAMCO_DRIVE_QUESTIONS?.enabled(conf())&&conf().driveSettings.allocation?.groupByRoad!==false;
+if(driveGroups){
+ controls=driveQuestionGroups(all);
+ if(state.roadFilter!=='all')matching=matching.filter(t=>t.driveGroup===state.roadFilter);
+}
 if(comprehensive){
  const key=scoreContext().key,rows=[];
  // Keep removed questions available for restoration without counting them as active.
@@ -1199,7 +1331,7 @@ if(comprehensive){
  const counts=Object.fromEntries(Object.entries(groups).map(([status,items])=>[status,items.filter(row=>inCategory(row.test)).length]));
  controls=comprehensiveFilters(all,counts,bank);
 }
-renderCategories(comprehensive?matching:all,all);
+renderCategories(comprehensive||driveGroups?matching:all,all);
 const filtered=matching.filter(inCategory);
 const size=12,pages=Math.max(1,Math.ceil(filtered.length/size)),page=Math.min(state.page,pages-1);state.page=page;
 const select=filtered.slice(page*size,(page+1)*size);
@@ -1207,7 +1339,14 @@ let html='<div class="section-heading"><div><h2>فهرست آزمون‌های '
 html+=controls;
 if(state.tab==='durability'&&dayScreen!=='phaseScores'&&!Object.hasOwn(state.mileage.durability,state.durDay))html+='<p class="notice">پیش‌نمایش آزمون‌ها بر اساس برنامه است؛ برای ثبت نمره ابتدا پیمایش واقعی روز را ذخیره کنید.</p>';
 if(!select.length)html+='<div class="empty">آزمونی مطابق فیلتر یا روز انتخاب‌شده پیدا نشد.</div>';
-for(const t of select)html+=questionCard(t,false,false,comprehensive&&state.questionStatus==='removed');
+let lastGroup=null;
+for(const t of select){
+ if(driveGroups&&t.driveGroup!==lastGroup){
+  lastGroup=t.driveGroup;
+  html+='<h3 class="drive-question-heading">'+esc(window.BAMCO_DRIVE_QUESTIONS.label(t.driveGroup))+'</h3>';
+ }
+ html+=questionCard(t,false,false,comprehensive&&state.questionStatus==='removed');
+}
 html+='<div class="toolbar"><button class="secondary" data-pagejump="'+(page-1)+'" '+(page===0?'disabled':'')+'>صفحه قبل</button>'+questionPager(page,pages)+'<button class="secondary" data-pagejump="'+(page+1)+'" '+(page>=pages-1?'disabled':'')+'>صفحه بعد</button></div>';
 byId('questionsPanel').innerHTML=html+(state.tab==='supplementary'?staticTestForm():'');
 if(readOnly)byId('questionsPanel').querySelectorAll('[data-score],[data-note],[data-photo]').forEach(el=>el.disabled=true);
@@ -1579,7 +1718,10 @@ function excelReportSheets(){
   {tab:'supplementary',name:'بررسی استاتیک',days:0}
  ];
  return specs.filter(spec=>!dashboardModule||spec.tab===dashboardModule).map(({tab,name,days})=>{
-  const eligible=candidates(tab).filter(t=>{
+  const items=candidates(tab),allocation=tab==='drive'&&driveAssignments(items);
+  const assigned=t=>allocation.byTest.get(t.id)?.filter(v=>!excluded('drive:'+v.day,v.id))||[];
+  const eligible=items.filter(t=>{
+   if(allocation)return assigned(t).length>0;
    if(!days)return !excluded(tab+':general',t.id);
    if(tab==='drive')return t.days?.some(day=>day>=1&&day<=days&&!excluded('drive:'+day,t.id));
    return !phases||Array.from({length:days},(_,i)=>i+1).some(phase=>!excluded('durability:phase-'+phase,t.id));
@@ -1588,6 +1730,10 @@ function excelReportSheets(){
   const testMeans=new Map(),subMeans=new Map(),catMeans=new Map(),rows=[headers];
   const subKey=t=>t.cat+'\u0001'+t.sub;
   for(const t of eligible){
+   if(allocation){
+    const scores=assigned(t).map(v=>num(state.records['drive:'+v.day+':'+v.id]?.score)).filter(validScore);
+    testMeans.set(t.id,avg(scores));continue;
+   }
    const scores=[];
    for(let day=1;day<=(days||1);day++){
     if(tab==='drive'&&!t.days?.includes(day))continue;
@@ -1607,6 +1753,10 @@ function excelReportSheets(){
   }
   for(const t of eligible){
    const values=days?Array.from({length:days},(_,i)=>{
+    if(allocation){
+     const scores=assigned(t).filter(v=>v.day===i+1).map(v=>num(state.records['drive:'+v.day+':'+v.id]?.score)).filter(validScore);
+     return avg(scores)??'';
+    }
     if(tab==='drive'&&!t.days?.includes(i+1))return '';
     const v=scoreForDay(tab,phases&&tab==='durability'?'phase-'+(i+1):i+1,t.id);
     return v>=1&&v<=10?v:'';
@@ -1713,6 +1863,7 @@ function uploadPicture(file,testId){
  })).catch(()=>toast('ثبت تصویر انجام نشد؛ دوباره تصویر را انتخاب کنید.'));
 }
 function refreshSetup(event){
+ if(usesDrivePolicy(conf()))showDriveQuotas();
  if(['body','driveType'].includes(event.target.id))showBedMeasurements();
  if(hasDurabilitySetup()&&event.target.id==='driveType'){
   const twoDiff=driveProfile(event.target.value);
@@ -1742,6 +1893,7 @@ byId('vehicleForm').addEventListener('submit',async e=>{
   config.documentFuel[key]=value;
  }
  if(!readBedMeasurements(config))return;
+ if(usesDrivePolicy(config)&&!await createDriveSchedule(config))return;
  const original=snapshot();
  state.config=config;
  if(plan){
@@ -1803,8 +1955,12 @@ if(el.dataset.daysection){navigateDay(el.dataset.daysection);return}
 if(el.dataset.day){
  const plan=state.tab==='drive'?driveProgram():dayCategoryPlan(),day=num(el.dataset.day);
  if(!dayContext()||!Number.isInteger(day)||day<1||day>plan.length)return;
- if(state.tab==='drive')state.driveDay=day;else state.durDay=day;
+ if(state.tab==='drive'){state.driveDay=day;state.roadFilter=''}else state.durDay=day;
  state.page=0;state.category='همه';state.query='';navigateDay('menu');return;
+}
+if(el.dataset.driveGroup&&state.tab==='drive'&&dayScreen==='scores'){
+ state.roadFilter=el.dataset.driveGroup;state.category='همه';state.page=0;renderQuestions();
+ byId('questionsPanel').querySelector('[data-drive-group][aria-pressed=true]')?.focus({preventScroll:true});return;
 }
 if(el.dataset.questionStatus&&state.tab==='comprehensive'&&dayScreen==='scores'){
  state.questionStatus=el.dataset.questionStatus;

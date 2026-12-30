@@ -101,16 +101,29 @@ function caseActions(doc,visible){
   assert(!caseOnly.d.querySelector('.functional-settings'));
   caseOnly.close();
 
+  const bankRoads=[
+    {id:'city',definition:{active:true,routeId:'urban',origin:'تهران',destination:'تهران',km:300}},
+    {id:'road',definition:{active:true,routeId:'rural',origin:'تهران',destination:'بم',km:600,bidirectional:true}},
+    {id:'return',definition:{active:true,routeId:'rural',origin:'بم',destination:'تهران',km:600}},
+    {id:'archived',definition:{active:false,routeId:'urban',origin:'شیراز',destination:'شیراز',km:300}}
+  ];
   // The settings form must switch both ways without losing the current edits.
-  const driver=visit('index.html','https://example.test/?view=settings-drive',()=>[]);
-  await until(()=>driver.d.querySelector('.drive-leg-editor .functional-number'));
-  const km=driver.d.querySelector('.drive-leg-editor .functional-number');
-  km.value='۱۲۳٫۵';km.dispatchEvent(new driver.w.Event('input'));
+  const driver=visit('index.html','https://example.test/?view=settings-drive',()=>[],{
+    beforeStart(w){
+      const rpc=w.BAMCO_PORTAL.rpc;
+      w.BAMCO_PORTAL.rpc=async(name,args)=>name==='bamco_banks'&&args?.args?.kind==='routes'
+        ?{data:bankRoads}:rpc(name,args);
+    }
+  });
+  await until(()=>driver.d.querySelector('#drive-yes-urban-share'));
+  const share=driver.d.getElementById('drive-yes-urban-share'),rural=driver.d.getElementById('drive-yes-rural-share');
+  share.value='۲۴٫۵';share.dispatchEvent(new driver.w.Event('input'));
+  rural.value='۴۰٫۵';rural.dispatchEvent(new driver.w.Event('input'));
   for(const lang of ['zh','en','fa']){
     driver.d.querySelector('[data-language="'+lang+'"]').click();
     await until(()=>driver.w.BAMCO_I18N?.language===lang);
     await tick();
-    assert(km.isConnected);assert.equal(km.value,lang==='fa'?'۱۲۳٫۵':'123.5');
+    assert(share.isConnected);assert.equal(share.value,lang==='fa'?'۲۴٫۵':'24.5');
     const settings=driver.d.querySelector('.functional-settings');
     assert.equal(settings.querySelector('button[form]').textContent,{fa:'ذخیره تنظیمات',zh:'保存设置',en:'Save settings'}[lang]);
     if(lang!=='fa'){
@@ -136,7 +149,9 @@ function caseActions(doc,visible){
   assert.equal(bank.d.querySelector('.qb-question')?.dataset.question,firstQuestion.dataset.question);
   bank.close();
 
-  let savedSettings={},finishRouteBank,exportFails=false,exportedPrograms=[];
+  // Use a non-default historical program to catch accidental replacement of its days.
+  const remainingDay={day:1,stage:1,stageDay:1,route:'تهران',type:'شهری',routeId:'urban',km:180};
+  let savedSettings={drive:{revision:3,definition:{days:[structuredClone(remainingDay)]}}};
   const loggedVisits=[
     ['settings-weighting','تنظیمات وزن‌دهی'],
     ['settings-equipment','تنظیمات آپشن‌ها و اکسسوری‌ها'],
@@ -149,10 +164,9 @@ function caseActions(doc,visible){
   ];
   const settingsPage=visit('index.html','https://example.test/?view=settings',()=>[],{
     beforeStart(w){
-      w.BAMCO_ROUTE_BANK_TOOLS={downloadDriveExcel:async days=>{if(exportFails)throw Error('offline');exportedPrograms.push(structuredClone(days))}};
       const rpc=w.BAMCO_PORTAL.rpc;
       w.BAMCO_PORTAL.rpc=async(name,args)=>{
-        if(name==='bamco_banks'&&args?.args?.kind==='routes')await new Promise(resolve=>{finishRouteBank=resolve});
+        if(name==='bamco_banks'&&args?.args?.kind==='routes')return {data:bankRoads};
         if(name==='bamco_functional_sessions'){
           const occurred_at='2026-12-05T07:00:00Z';
           if(args.session_login)return {data:[
@@ -180,134 +194,111 @@ function caseActions(doc,visible){
   clickSetting('تنظیمات آزمون قابلیت رانندگی');
   await until(()=>settingsPage.d.querySelector('.functional-settings form'));
   let settingsForm=settingsPage.d.querySelector('.functional-settings form');
-  assert.equal(settingsForm.querySelectorAll('.drive-day-editor').length,26);
-  assert.equal(settingsForm.querySelectorAll('table').length,0);
-  assert(!settingsForm.textContent.includes('مرحله'));
-  assert.equal(settingsPage.d.querySelectorAll('.settings-grid .gate-cta').length,0);
-  assert([...settingsForm.querySelectorAll('select option')].some(option=>option.textContent.includes(' - ')));
-  assert(![...settingsForm.querySelectorAll('select option')].some(option=>option.textContent.includes('→')));
-  assert(!settingsForm.textContent.includes('برنامه برای پرونده‌های جدید اعمال می‌شود'));
-  let excel=settingsPage.d.querySelector('.drive-settings-excel');
-  assert(excel.querySelector('svg'));assert.equal(excel.getAttribute('aria-label'),'دانلود اکسل برنامه');
-  exportFails=true;excel.click();await until(()=>settingsForm.querySelector('.functional-settings-submit').textContent.includes('خروجی اکسل آماده نشد'));
-  assert.equal(excel.disabled,false);exportFails=false;excel.click();
-  await until(()=>exportedPrograms.length===1);
-  assert.equal(exportedPrograms[0].length,26);
-  assert.equal(exportedPrograms[0].reduce((sum,day)=>sum+day.km,0),6895);
-  assert.deepEqual(savedSettings,{},'Export never saves settings');
-  const count=settingsForm.querySelector('input');
-  count.value='2';count.dispatchEvent(new settingsPage.w.Event('input'));
-  assert.equal(count.value,'۲');
-  const route=settingsForm.querySelectorAll('select')[1];
-  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۶۰۰ کیلومتر');
-  const firstDistance=settingsForm.querySelector('.drive-leg-editor .functional-number');
-  firstDistance.value='۳۱۵';firstDistance.dispatchEvent(new settingsPage.w.Event('input'));
-  settingsPage.w.BAMCO_DATA.roadCatalog.push({id:'kalut',routeId:'offroad',origin:'شهداد',destination:'کلوت شهداد',name:'شهداد — کلوت شهداد',km:50,bidirectional:true,defaultRoundTrip:true});
-  finishRouteBank();
-  await until(()=>!settingsForm.textContent.includes('در حال دریافت مسیرهای بانک…'));
-  assert.equal(firstDistance.value,'۳۱۵');
-  firstDistance.value='۳۰۰';firstDistance.dispatchEvent(new settingsPage.w.Event('input'));
-  route.value='bank:kalut';route.dispatchEvent(new settingsPage.w.Event('change'));
-  const returnTrip=settingsForm.querySelectorAll('.drive-leg-trip input')[1];
-  const kalutKm=settingsForm.querySelectorAll('.drive-leg-editor .functional-number')[1];
-  assert(returnTrip.checked);assert.equal(kalutKm.value,'۱۰۰');
-  returnTrip.click();assert.equal(kalutKm.value,'۵۰');
-  returnTrip.click();assert.equal(kalutKm.value,'۱۰۰');
-  route.value='bank:'+settingsPage.w.BAMCO_DATA.roadCatalog.find(row=>Number.isFinite(row.km)&&row.km>0).id;
-  route.dispatchEvent(new settingsPage.w.Event('change'));
-  const distance=settingsForm.querySelectorAll('.drive-leg-editor .functional-number')[1];
-  const selectedRoad=settingsPage.w.BAMCO_DATA.roadCatalog.find(row=>route.value==='bank:'+row.id);
-  assert.equal(distance.value,selectedRoad.km.toLocaleString('fa-IR'));
-  distance.value='۱۸۱';distance.dispatchEvent(new settingsPage.w.Event('input'));
-  route.dispatchEvent(new settingsPage.w.Event('change'));
-  assert.equal(distance.value,selectedRoad.km.toLocaleString('fa-IR'),'Selecting a route again restores its bank distance');
-  distance.value='۱۸۰';distance.dispatchEvent(new settingsPage.w.Event('input'));
-  assert.equal(distance.value,'۱۸۰');
-  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۴۸۰ کیلومتر');
-  const trip=settingsForm.querySelectorAll('.drive-leg-trip input')[1];
-  assert.equal(trip.checked,false,'Existing routes remain one-way');
-  trip.click();assert.equal(distance.value,'۳۶۰');
-  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۶۶۰ کیلومتر');
-  distance.value='۳۶۲';distance.dispatchEvent(new settingsPage.w.Event('input'));
-  trip.click();assert.equal(distance.value,'۱۸۱','Unticking halves a manually edited return distance');
-  trip.click();route.dispatchEvent(new settingsPage.w.Event('change'));
-  assert.equal(distance.value,(selectedRoad.km*2).toLocaleString('fa-IR',{useGrouping:false}));
-  trip.click();assert.equal(distance.value,selectedRoad.km.toLocaleString('fa-IR'));
-  distance.value='۱۵۰۰۰۰';distance.dispatchEvent(new settingsPage.w.Event('input'));
-  trip.click();assert.equal(distance.validity.valid,false,'Doubling cannot bypass the mileage limit');
-  trip.click();assert.equal(distance.validity.valid,true);
-  distance.value='۱۸۰';distance.dispatchEvent(new settingsPage.w.Event('input'));
+  const control=id=>settingsForm.querySelector('#'+id);
+  const edit=(id,value)=>{
+    const el=control(id);assert(el,id);el.value=value;
+    el.dispatchEvent(new settingsPage.w.Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));
+  };
+  assert(settingsForm.querySelector('.drive-policy'));
+  assert.equal(settingsForm.querySelectorAll('.functional-settings-profile table').length,2);
+  assert(!settingsForm.querySelector('.drive-day-editor'));
+  assert.doesNotMatch(settingsForm.textContent,/ه[\u0654\u0655]|[\u0629\u06be\u06c0-\u06c3\u06d5\u06ff\ufba4-\ufbad\ufe93\ufe94\ufee9-\ufeec]/u);
+  const drivePlanner=require('../durability-planner.js'),routes=drivePlanner.routes;
+  const seed={durability:{definition:{profiles:{yes:{mountain:{share:18,cap:412}}}}}};
+  const seeded=drivePlanner.driveSettings(seed);
+  assert.equal(seeded.profiles.yes.mountain.cap,412);
+  seeded.profiles.yes.mountain.cap=450;
+  assert.equal(seed.durability.definition.profiles.yes.mountain.cap,412,'Drive settings are an independent copy');
+  assert.equal(drivePlanner.driveSettings({...seed,drive:{definition:seeded}}).profiles.yes.mountain.cap,450);
+  assert.equal(settingsForm.querySelectorAll('.drive-policy .dp-section').length,3);
+  for(const [index,profile] of ['no','yes'].entries()){
+    const table=settingsForm.querySelector('.functional-settings-profile[data-profile="'+profile+'"] table');
+    assert.equal(table.querySelectorAll('tbody tr').length,5);
+    for(const route of routes){
+      const id='drive-'+profile+'-'+route.id;
+      const shareInput=control(id+'-share'),cap=control(id+'-cap');
+      assert(table.contains(shareInput)&&table.contains(cap));
+      assert.equal(shareInput.readOnly,profile==='no'&&route.id==='offroad');
+      assert.equal(shareInput.value,route.weights[index].toLocaleString('fa-IR'));
+      assert.equal(cap.value,route.cap.toLocaleString('fa-IR'));
+    }
+  }
+  for(const id of ['driveStartCity','driveEndCity']){
+    const cities=[...control(id).options].map(option=>option.value);
+    assert(cities.includes('تهران')&&cities.includes('بم'));
+    assert.equal(new Set(cities).size,cities.length);
+    assert(!cities.includes('شیراز'),'Inactive routes must not add a city to the list');
+  }
   assert.equal(settingsPage.d.querySelector('.assessment-page-toolbar button[type=submit]').form,settingsForm);
+  const invalid=async()=>{
+    settingsForm.requestSubmit();await tick();
+    assert.equal(savedSettings.drive.revision,3,'Invalid settings must not be sent to the server');
+  };
+  for(const key of ['no','yes']){
+    const total=settingsForm.querySelector('[data-profile="'+key+'"] output');
+    assert.equal(total.textContent,'۱۰۰٪');
+    edit('drive-'+key+'-urban-share','24.5');
+    assert.equal(total.textContent,'۹۹٫۵٪');
+    await invalid();
+    edit('drive-'+key+'-rural-share','۴۰٫۵');
+    assert.equal(total.textContent,'۱۰۰٪');
+  }
+  edit('drive-yes-offroad-cap','۰');await invalid();
+  edit('drive-yes-offroad-cap','۱۷۵');
+  edit('drive-maxPasses','0');await invalid();
+  edit('drive-maxPasses','۶');
+  edit('drive-maxTypes','6');await invalid();
+  edit('drive-maxTypes','۲');
+  control('drive-mix').click();assert(control('drive-maxTypes').disabled);
+  control('drive-mix').click();assert(!control('drive-maxTypes').disabled);
+  edit('drive-minUrban','301');await invalid();edit('drive-minUrban','100');
+  edit('drive-maxOverrun','۳٫۵');
+  edit('driveStartCity','بم');edit('driveEndCity','تهران');
+  assert(control('drive-continuous').checked);
+  assert.equal(control('drive-roadFrequency').value,'daily');
+  assert.equal(control('drive-multiRoad').value,'separate');
+  edit('drive-roadFrequency','once');
+  edit('drive-multiRoad','shared');
   settingsForm.requestSubmit();
-  await until(()=>savedSettings.drive&&settingsForm.querySelector('.functional-settings-submit').textContent==='ذخیره شد.');
-  assert.equal(savedSettings.drive.definition.days.length,2);
-  assert.equal(savedSettings.drive.definition.days[1].km,180);
-  assert(savedSettings.drive.definition.days[1].roadId);
-  const firstDay=settingsForm.querySelector('.drive-day-editor');
-  firstDay.querySelector('.drive-add-leg').click();
-  assert.equal(firstDay.querySelectorAll('.drive-leg-editor').length,2);
-  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'— کیلومتر');
-  excel.click();await tick();assert.equal(exportedPrograms.length,1,'Incomplete route rows cannot be exported');
-  const secondLeg=firstDay.querySelectorAll('.drive-leg-editor')[1];
-  const extraTrip=secondLeg.querySelector('.drive-leg-trip input');
-  extraTrip.click();assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'— کیلومتر');
-  const extraSelect=secondLeg.querySelector('select');
-  extraSelect.value='bank:'+settingsPage.w.BAMCO_DATA.roadCatalog.find(row=>Number.isFinite(row.km)&&row.km>0).id;
-  extraSelect.dispatchEvent(new settingsPage.w.Event('change'));
-  const extraDistance=secondLeg.querySelector('.functional-number');
-  const selectedBankKm=extraSelect.value.startsWith('bank:')?settingsPage.w.BAMCO_DATA.roadCatalog.find(row=>extraSelect.value==='bank:'+row.id)?.km:undefined;
-  assert.equal(extraDistance.value,(selectedBankKm*2).toLocaleString('fa-IR'));
-  extraTrip.click();assert.equal(extraDistance.value,selectedBankKm.toLocaleString('fa-IR'));
-  extraDistance.value='۴۵';extraDistance.dispatchEvent(new settingsPage.w.Event('input'));
-  extraTrip.click();assert.equal(extraDistance.value,'۹۰');
-  excel.click();await until(()=>exportedPrograms.length===2);
-  assert.equal(exportedPrograms[1][0].legs[1].roundTrip,true);
-  assert.equal(exportedPrograms[1][0].legs[1].km,90,'Export uses the displayed return mileage without doubling it again');
-  assert.equal(exportedPrograms[1].reduce((sum,day)=>sum+day.km,0),570,'Export includes unsaved edits and every route');
-  assert.equal(savedSettings.drive.revision,1);
-  settingsForm.requestSubmit();
-  await until(()=>savedSettings.drive.revision===2&&settingsForm.querySelector('.functional-settings-submit').textContent==='ذخیره شد.');
-  assert.equal(savedSettings.drive.definition.days[0].km,390);
-  assert.equal(savedSettings.drive.definition.days[0].legs.length,2);
-  assert.equal(savedSettings.drive.definition.days[0].legs[1].km,90);
-  assert.equal(savedSettings.drive.definition.days[0].legs[1].oneWayKm,45);
-  assert.equal(savedSettings.drive.definition.days[0].legs[1].roundTrip,true);
-  assert.equal(savedSettings.drive.definition.days[1].legs[0].roundTrip,false);
+  await until(()=>savedSettings.drive.revision===4);
+  const policy=savedSettings.drive.definition;
+  assert.equal(policy.version,2);
+  assert.deepEqual(policy.days,[remainingDay]);
+  assert.equal(policy.startCity,'بم');assert.equal(policy.endCity,'تهران');
+  assert.equal(policy.profiles.no.offroad.share,0);
+  assert.equal(policy.profiles.yes.offroad.cap,175);
+  assert.equal(policy.profiles.no.offroad.cap,200);
+  for(const profile of Object.values(policy.profiles)){
+    assert.equal(profile.urban.share,24.5);
+    assert.equal(Object.values(profile).reduce((sum,r)=>sum+r.share,0),100);
+  }
+  assert.equal(policy.limits.maxPasses,6);assert.equal(policy.limits.maxTypes,2);
+  assert.equal(policy.limits.continuous,true);
+  assert.equal(policy.limits.maxOverrun,3.5);
+  assert.equal(policy.limits.allowShortfall,false);
+  assert.equal(policy.limits.combined,true);
+  assert.equal(policy.allocation.roadFrequency,'once');
+  assert.equal(policy.allocation.multiRoad,'shared');
+  assert.equal(policy.allocation.balanceStatic,true);
+  assert.equal(policy.allocation.groupByRoad,true);
+  assert.equal(savedSettings.durability,undefined,'The drive settings must not update durability');
   settingsPage.d.querySelector('.functional-settings-back').click();
   assert.equal(settingsPage.d.querySelectorAll('.settings-grid .gate-cta').length,9);
   assert([...settingsPage.d.querySelectorAll('.settings-grid button strong')].some(e=>e.textContent==='آپشن‌ها و اکسسوری‌ها'));
   clickSetting('تنظیمات آزمون قابلیت رانندگی');
   await until(()=>settingsPage.d.querySelector('.functional-settings form'));
   settingsForm=settingsPage.d.querySelector('.functional-settings form');
-  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۵۷۰ کیلومتر');
-  const reopenedTrip=settingsForm.querySelectorAll('.drive-leg-trip input')[1];
-  assert.equal(reopenedTrip.checked,true);
-  reopenedTrip.click();assert.equal(settingsForm.querySelectorAll('.drive-leg-editor .functional-number')[1].value,'۴۵');
-  reopenedTrip.click();assert.equal(settingsForm.querySelectorAll('.drive-leg-editor .functional-number')[1].value,'۹۰');
-  assert.equal(settingsForm.querySelectorAll('.drive-day-editor')[0].querySelectorAll('select').length,2);
-  settingsForm.querySelectorAll('.drive-remove-leg')[1].click();
-  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۴۸۰ کیلومتر');
+  assert.equal(control('driveStartCity').value,'بم');
+  assert.equal(control('driveEndCity').value,'تهران');
+  assert.equal(control('drive-yes-offroad-cap').value,'۱۷۵');
+  assert.equal(control('drive-maxPasses').value,'۶');
+  assert.equal(control('drive-roadFrequency').value,'once');
+  assert.equal(control('drive-multiRoad').value,'shared');
+  control('drive-continuous').click();
   settingsForm.requestSubmit();
-  await until(()=>savedSettings.drive.revision===3&&settingsForm.querySelector('.functional-settings-submit').textContent==='ذخیره شد.');
-  assert.equal(savedSettings.drive.definition.days[0].km,300);
-  assert.equal(savedSettings.drive.definition.days[0].legs.length,1);
-
-  const remainingDay=structuredClone(savedSettings.drive.definition.days[1]);
-  settingsForm.querySelector('.drive-remove-day').click();
-  assert.equal(settingsForm.querySelectorAll('.drive-day-editor').length,1);
-  assert.equal(settingsForm.querySelector('input').value,'۱');
-  assert.equal(settingsForm.querySelector('.drive-day-number strong').textContent,'۱');
-  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۱۸۰ کیلومتر');
-  assert(settingsForm.querySelector('.drive-remove-day').disabled);
-  settingsForm.requestSubmit();
-  await until(()=>savedSettings.drive.revision===4&&settingsForm.querySelector('.functional-settings-submit').textContent==='ذخیره شد.');
-  assert.deepEqual(savedSettings.drive.definition.days,[{...remainingDay,day:1}]);
-  settingsPage.d.querySelector('.functional-settings-back').click();
-  clickSetting('تنظیمات آزمون قابلیت رانندگی');
-  await until(()=>settingsPage.d.querySelector('.functional-settings form'));
-  settingsForm=settingsPage.d.querySelector('.functional-settings form');
-  assert.equal(settingsForm.querySelectorAll('.drive-day-editor').length,1);
-  assert.equal(settingsForm.querySelector('.drive-settings-total').textContent,'۱۸۰ کیلومتر');
+  await until(()=>savedSettings.drive.revision===5);
+  assert.equal(savedSettings.drive.definition.limits.continuous,false);
+  assert.deepEqual(savedSettings.drive.definition.days,[remainingDay]);
 
   settingsPage.d.querySelector('.functional-settings-back').click();
   clickSetting('بانک سؤالات');
@@ -366,6 +357,35 @@ function caseActions(doc,visible){
   assert.match(logPage.querySelector('.activity-pagination span').textContent,/۱ از ۲/);
   assert(![...logPage.querySelectorAll('button')].some(button=>button.textContent.includes('اکسل')));
   settingsPage.close();
+
+  // Case creation copies the chosen policy, without attaching the previous fixed-day plan.
+  let created;
+  const driveHome=visit('index.html','https://example.test/',({operation,args})=>{
+    if(operation==='list')return [];
+    assert.equal(operation,'create');created=structuredClone(args);return {id:row.id};
+  },{beforeStart(w){
+    const rpc=w.BAMCO_PORTAL.rpc;
+    w.BAMCO_PORTAL.rpc=async(name,args)=>name==='bamco_functional_settings'?{data:savedSettings}:rpc(name,args);
+  }});
+  driveHome.d.querySelector('[data-create-test]').click();
+  const driveForm=driveHome.d.querySelector('.assessment-create-panel form');
+  driveForm.querySelector('input[type=text]').value='New drive';
+  driveForm.querySelector('input[value=drive]').click();
+  await until(()=>driveForm.querySelector('.drive-create-summary').textContent.includes('بم'));
+  assert.match(driveForm.querySelector('.drive-create-summary').textContent,/تهران/);
+  driveForm.requestSubmit();
+  await until(()=>created&&!driveForm.isConnected);
+  assert.equal(created.assessment_type,'drive');
+  const driveConfig=created.snapshot.config;
+  assert.equal(driveConfig.drivePlanVersion,2);
+  assert.equal(driveConfig.driveSettings.startCity,'بم');
+  assert.equal(driveConfig.driveSettings.endCity,'تهران');
+  assert.deepEqual(driveConfig.driveSettings.profiles,policy.profiles);
+  assert.deepEqual(driveConfig.driveSettings.limits,savedSettings.drive.definition.limits);
+  assert.deepEqual(driveConfig.driveSettings.allocation,policy.allocation);
+  assert.equal(driveConfig.driveSettings.days,undefined);
+  assert(!driveConfig.driveDays?.length);
+  driveHome.close();
 
   const newRows=[1,2,3].map(i=>({...row,id:'previous-'+i,title:'Vehicle '+i,assessment_type:'drive'}));
   const typedHome=visit('index.html','https://example.test/',({operation,args})=>{

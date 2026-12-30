@@ -287,7 +287,8 @@ const comment=s=>s?'<span class="report-user-text" data-local-comment dir="auto"
 const user=s=>/[آ-غف-يهپچژکگ\u06c0ی]/.test(plainHeh(s))?comment(s):'<span class="report-user-text" dir="auto">'+esc(s||'—')+'</span>';
 const dayKey=e=>e.phase?'p'+e.phase:e.day?String(e.day):'general';
 const roadKeys=e=>(e.kinds||[e.routeId]).filter(k=>k&& (k!=='mixed'||e.kinds?.length===1));
-const roadNames=e=>roadKeys(e).map(k=>t(k)).join(' / ');
+const roadLabel=k=>['static','alignment'].includes(k)?window.BAMCO_DRIVE_QUESTIONS?.label(k)||t(k):t(k);
+const roadNames=e=>roadKeys(e).map(roadLabel).join(' / ');
 // The same five characters as the day planner, in individual landscape vignettes.
 // Keep the artwork self-contained so that it also renders in a downloaded PDF.
 const routeThemes={
@@ -337,7 +338,7 @@ const roadArt=k=>Object.hasOwn(roads,k)?roads[k]:{ink:'#526866',wash:'#eef3f1',a
 function roadTags(keys){
  return keys.map(k=>{
   const {ink,wash,svg}=roadArt(k);
-  return `<span class="rd-road-tag" style="color:${ink};background:${wash}">${svg||icon('routes')}${esc(t(k))}</span>`;
+  return `<span class="rd-road-tag" style="color:${ink};background:${wash}">${svg||icon('routes')}${esc(roadLabel(k))}</span>`;
  }).join(' ')||'—';
 }
 const resetFilters=()=>({category:'',day:'',road:'',test:'',search:'',page:0});
@@ -383,7 +384,7 @@ function data(){
  const dated=journeys.flatMap(j=>j.days);
  for(const e of model.observations){
   const day=dated.find(d=>d.tab===e.tab&&d.day===e.day);
-  e.kinds=e.assignedRoads||(e.quarter?[e.routeId]:day?.kinds||[e.routeId]);
+  e.kinds=model.driveSlots.get(e.key)?.kinds||(e.quarter?[e.routeId]:day?.kinds||[e.routeId]);
   if(day){
    const form={...day.m,...day.m.dailyFormDraft};
    e.routeLabel=tx(day.label);e.driver=form.driver;e.date=form.date||e.date;e.distance=day.actual;
@@ -603,20 +604,23 @@ function criterionFilter(){
  const choices=[['',t('allCriteria')],...R.criteria.map(c=>[c.id,tx(c.name)])];
  return selector('reportCategory',t('criterion'),choices,view.filters.category);
 }
-function filters(items,includeCriteria=true){
+function filters(items,includeCriteria=true,planned=[]){
  const f=view.filters,days=new Map(),roads=new Set();
  for(const e of items.slice().sort(order)){
   if(e.day||e.phase)days.set(dayKey(e),period(e));
   e.kinds.forEach(r=>roads.add(r));
  }
- return '<div class="report-filters">'+(includeCriteria?criterionFilter():'')+selector('reportTrendRoute',t('route'),[['',t('allRoutes')],...[...roads].map(k=>[k,t(k)])],f.road)+selector('reportDay',t('day'),[['',t('allDays')],...days],f.day)+'</div>';
+ for(const slot of planned)slot.kinds.forEach(r=>roads.add(r));
+ return '<div class="report-filters">'+(includeCriteria?criterionFilter():'')+selector('reportTrendRoute',t('route'),[['',t('allRoutes')],...[...roads].map(k=>[k,roadLabel(k)])],f.road)+selector('reportDay',t('day'),[['',t('allDays')],...days],f.day)+'</div>';
 }
-const searchKey=s=>String(s||'').toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/[\s\u200c]+/g,' ').trim();
+const searchKey=s=>String(s||'').toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)%16).replace(/[\s\u200c]+/g,' ').trim();
 const unitSearch=u=>searchKey([testName(u.test),tx(u.test.sub),u.test.id,t(u.tab)].join(' '));
 function trendUnits(f=resetFilters()){
  return model.units.filter(u=>(!f.category||u.categoryId===f.category)&&(!f.test||u.key===f.test)&&(!f.search||unitSearch(u).includes(searchKey(f.search)))).map(u=>{
   const entries=u.entries.filter(e=>matches(e,f)).sort(order);
   const planned=[...u.expected].some(key=>{
+   const slot=model.driveSlots.get(key);
+   if(slot)return matches(slot,f);
    const [,day]=key.split(':');
    const d=journeys.find(j=>j.tab===u.tab)?.days.find(d=>d.day===Number(day));
    const phase=day.startsWith('phase-')?Number(day.slice(6)):null;
@@ -717,7 +721,7 @@ function trendView(){
  const set=f.test?choices.filter(o=>o.u.key===f.test):f.search?choices.filter(o=>unitSearch(o.u).includes(searchKey(f.search))):choices;
  const size=8,start=f.page*size;
  view.pickerChoices=choices;
- const controls=filters([...model.observations,...journeys.flatMap(j=>j.days)])+testPicker(choices);
+ const controls=filters([...model.observations,...journeys.flatMap(j=>j.days)],true,model.driveSlots.values())+testPicker(choices);
 
  const pages=set.length>size?'<div class="report-actions">'+button(t('prev'),'data-page="-1"','secondary',!start)+'<bdi dir="ltr">'+n(f.page+1)+' / '+n(Math.ceil(set.length/size))+'</bdi>'+button(t('next'),'data-page="1"','secondary',start+size>=set.length)+'</div>':'';
  view.dots=[];

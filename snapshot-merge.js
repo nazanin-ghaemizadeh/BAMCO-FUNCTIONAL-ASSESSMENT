@@ -109,6 +109,7 @@
   function drivePlan({config:c={}}) {
     return [c.drivePlanVersion, !!c.driveApproved, c.driveTarget, c.startCity, c.endCity,
       c.driveType || (c.twoDiff==='yes'?'4WD':'FWD'), c.driveSettings,
+      c.vclass||'M1', c.body||'Sedan', c.power||'ICE', c.gear||'Automatic',
       [...(c.driveRequiredCities||[])].sort(), [...(c.driveForbiddenCities||[])].sort(),
       c.driveQuestionLock, (c.driveDays||[]).map(d=>[d.day,
         (d.legs?.length?d.legs:[d]).map(l=>[l.roadId,l.routeId,l.origin,l.destination,l.km,l.offset||0,l.routeMap?.mapStops||[]])])];

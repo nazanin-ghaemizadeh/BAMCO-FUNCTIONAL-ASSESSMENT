@@ -440,6 +440,21 @@
   }
   function paint(bank,days=[],canApprove=false,section,vehicle,offline=false,phaseCount=entry.report.phaseCount){
    root.replaceChildren();
+   const config=ctx.model.snapshot?.config;
+   const auto=section==='drive'&&config?.drivePlanVersion===2&&config.driveSettings&&!offline&&!ctx.readOnly;
+   const planDays=new Set(auto&&config.driveApproved?(config.driveDays||[]).map(d=>d.day):[]);
+   const availableDay=day=>Number.isInteger(day)&&(!auto||(planDays.has(day)&&day>(config.driveQuestionLock?.count||0)));
+   // Use actual occurrences, including road-qualified IDs, instead of the
+   // legacy bank's fixed-day list for automatically scheduled questions.
+   const occupied=new Set();
+   if(auto){
+    for(const unit of ctx.model.units||[])if(unit.tab==='drive'){
+     for(const key of unit.expected)occupied.add(key.split('@')[0]);
+    }
+    for(const [key,omitted] of Object.entries(ctx.model.snapshot.missions?.['excluded:general']||{})){
+     if(omitted===true)occupied.add(key.split('@')[0]);
+    }
+   }
    for(const [index,p] of proposals.entries())root.append(renderCard(index,p));
    if(state.jump?.opinion===op.id&&state.jump.at===entry.at){
     const target=proposals.findIndex(p=>(p.proposalSource||p.questionId)===state.jump.key);
@@ -499,7 +514,8 @@
      names.append(types);
      head.append(el('span',n(index+1),'ea-proposal-number'),names);card.append(head);
     }
-    const options=(q?.options||[]).filter(o=>Number.isInteger(o.day));
+    const options=(q?.options||[]).filter(o=>availableDay(o.day)).map(o=>
+     auto&&!d&&occupied.has('drive:'+o.day+':'+q.id)?{...o,existing:true}:o);
     const available=options.filter(o=>!o.existing&&!o.answered),allowed=new Set(available.map(o=>o.day));
     if(!offline&&!ctx.readOnly)for(const day of draft.days)if(!allowed.has(day))draft.days.delete(day);
     const fields=el('fieldset',null,'ea-day-picker');fields.append(el('legend',l('روزهای نمایش سؤال','Question days','显示日期')));

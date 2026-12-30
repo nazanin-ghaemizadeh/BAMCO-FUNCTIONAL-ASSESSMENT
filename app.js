@@ -996,6 +996,18 @@ function showDriveQuotas(){
  const status=byId('drivePlanStatus');status.classList.remove('has-error');
  status.textContent=config.driveApproved&&!driveInputsChanged(config)?number(config.driveDays.length)+' روز · '+number(config.driveKm)+' کیلومتر':'';
 }
+function validateDriveQuestions(config){
+ const rules=window.BAMCO_ASSESSMENT_RULES;
+ const eligible=activeBank.filter(t=>t.active!==false&&(rules.scopeFor(t)||[]).includes('drive')&&rules.applicable(t,config,snapshot()));
+ const allocation=window.BAMCO_DRIVE_QUESTIONS.allocate(eligible,config,state.missions,state.records);
+ if(allocation.invalidAssignments?.length)throw Error('روز تخصیص سؤال با برنامهٔ پرونده یا روزهای ثابت سازگار نیست.');
+ if(allocation.missing.length){
+  if(allocation.missing.some(t=>!t.routeIds.length))throw Error('برای سوالات ایستا و کارگاهی باقیمانده، دست‌کم یک روز جدید لازم است.');
+  const missing=new Set(allocation.missing.flatMap(t=>t.routeIds));
+  throw Error('برای سوالات این مسیرها برنامه‌ای وجود ندارد. سهم مسیرها را بررسی کنید. '+planner.routes.filter(r=>missing.has(r.id)).map(r=>r.name).join('، '));
+ }
+ return allocation;
+}
 async function createDriveSchedule(config){
  if(!usesDrivePolicy(config))return true;
  const settings=config.driveSettings,profile=settings.profiles[config.twoDiff],target=num(byId('driveKm').value);
@@ -1009,7 +1021,12 @@ async function createDriveSchedule(config){
   if(editor?.config!==current||!hasPermission('setup'))throw Error('پرونده را دوباره باز کنید.');
   const keep=editor.count(),minimum=protectedDriveDays();
   if((keep||minimum)&&vehicleKeys.some(key=>config[key]!==current[key]))throw Error('مشخصات خودرو باید برای روزهای ثابت حفظ شود.');
-  if(config.driveApproved&&!driveInputsChanged(config))return true;
+  if(config.driveApproved&&!driveInputsChanged(config)){
+   // A change of vehicle can introduce questions that need an absent road type.
+   // Check the existing calendar without rebuilding it or moving saved days.
+   if(vehicleKeys.some(key=>config[key]!==current[key]))validateDriveQuestions(config);
+   return true;
+  }
   if(!Number.isInteger(keep)||keep<minimum||keep>current.driveDays.length||keep&&startCity!==current.startCity)throw Error('روزهای دارای اطلاعات و شهر شروع باید ثابت بمانند.');
   const [requiredCities,forbiddenCities]=editor.values();
   const lockedDays=current.driveDays.slice(0,keep);
@@ -1034,14 +1051,7 @@ async function createDriveSchedule(config){
   const driveKm=planner.precision(driveDays.reduce((sum,row)=>sum+row.km,0));
   Object.assign(config,{driveApproved:true,driveTarget:target,driveDays,driveKm,startCity,endCity,
    driveRequiredCities:requiredCities,driveForbiddenCities:forbiddenCities});
-  const rules=window.BAMCO_ASSESSMENT_RULES;
-  const eligible=activeBank.filter(t=>t.active!==false&&(rules.scopeFor(t)||[]).includes('drive')&&rules.applicable(t,config,snapshot()));
-  const allocation=questions.allocate(eligible,config,state.missions,state.records);
-  if(allocation.missing.length){
-   if(allocation.missing.some(t=>!t.routeIds.length))throw Error('برای سوالات ایستا و کارگاهی باقیمانده، دست‌کم یک روز جدید لازم است.');
-   const missing=new Set(allocation.missing.flatMap(t=>t.routeIds));
-   throw Error('برای سوالات این مسیرها برنامه‌ای وجود ندارد. سهم مسیرها را بررسی کنید. '+planner.routes.filter(r=>missing.has(r.id)).map(r=>r.name).join('، '));
-  }
+  const allocation=validateDriveQuestions(config);
   if(keep){
    status.textContent='';
    if(!await reviewDriveRevision(config,keep,allocation))return false;
@@ -1084,7 +1094,15 @@ function plannerRouteCard({id,name},{cap,share},{fixed=false,drive=false}){
 function renderSetup(){
  const fixed=caseType==='durability',durability=hasDurabilitySetup();
  byId('vehicleForm').dataset.type=caseType||'legacy';
- for(const key of vehicleKeys)byId(key).value=conf()[key];
+ for(const key of vehicleKeys){
+  const field=byId(key),saved=conf()[key];
+  field.querySelector('[data-saved-vehicle-value]')?.remove();
+  if(saved&&![...field.options].some(o=>o.value===saved)){
+   const option=new Option(saved,saved);option.dataset.savedVehicleValue='';field.add(option);
+  }
+  field.value=saved;
+  field.required=true;
+ }
  renderBedMeasurements();
  for(const key of fuelKeys){
   const field=byId('docFuel-'+key);
@@ -1714,10 +1732,12 @@ function renderQuestions(){
 const comprehensive=state.tab==='comprehensive',all=comprehensive?scheduledItems():dayItems();
 if(state.category!=='همه'&&!all.some(t=>t.cat===state.category))state.category='همه';
 const searchText=window.BAMCO_I18N?.searchable || (values=>values.join(' '));
-const q=fa(state.query).toLowerCase();
+const searchKey=value=>fa(value).toLowerCase().replace(/[۰-۹٠-٩]/g,d=>d.charCodeAt(0)%16)
+ .replace(/[\s\u200c]+/g,' ').trim();
+const q=searchKey(state.query);
 const bank=window.BAMCO_QUESTION_BANK;
 const inCategory=t=>state.category==='همه'||t.cat===state.category;
-const found=all.filter(t=>!q||fa(searchText([t.id,t.cat,t.sub,t.name])).toLowerCase().includes(q));
+const found=all.filter(t=>!q||searchKey(searchText([t.id,t.cat,t.sub,t.name])).includes(q));
 let matching=found,controls='',total=all.length;
 const driveGroups=state.tab==='drive'&&window.BAMCO_DRIVE_QUESTIONS?.enabled(conf())&&conf().driveSettings.allocation?.groupByRoad!==false;
 if(driveGroups){
@@ -1738,7 +1758,7 @@ if(comprehensive){
  const counts=Object.fromEntries(Object.entries(groups).map(([status,items])=>[status,items.filter(row=>inCategory(row.test)).length]));
  controls=comprehensiveFilters(all,counts,bank);
 }
-renderCategories(comprehensive||driveGroups?matching:all,all);
+renderCategories(comprehensive||state.tab==='drive'?matching:all,all);
 const filtered=matching.filter(inCategory);
 const size=12,pages=Math.max(1,Math.ceil(filtered.length/size)),page=Math.min(state.page,pages-1);state.page=page;
 const select=filtered.slice(page*size,(page+1)*size);

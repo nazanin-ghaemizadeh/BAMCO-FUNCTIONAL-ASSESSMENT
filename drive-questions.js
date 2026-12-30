@@ -10,8 +10,7 @@ const labels={
  offroad:['خارج‌جاده','Off-road','越野'],static:['ایستا و کارگاهی','Stationary and workshop','静态和车间'],
  alignment:['هم‌راستاسازی','Alignment','对齐'],all:['همه','All','全部']
 };
-function label(group){
- const locale=root.BAMCO_I18N?.language;
+function label(group,locale=root.BAMCO_I18N?.language){
  const index=locale==='en'?1:locale==='zh'?2:0;
  return group.split('+').map(key=>labels[key]?.[index]||key).join(' / ');
 }
@@ -38,7 +37,7 @@ function freeze(tests,config,missions,records,count){
 function allocate(tests,config,missions={},records={}){
  if(!enabled(config))return null;
  const policy=config.driveSettings.allocation||{};
- const byDay=new Map(),byTest=new Map(),missing=[],routes=new Map(),assigned=new Map();
+ const byDay=new Map(),byTest=new Map(),missing=[],routes=new Map(),assigned=new Map(),invalidAssignments=[];
  for(const row of config.driveDays||[]){
   // A road type is one assessment group per day, even for repeated or return legs.
   const types=(row.legs?.length?row.legs:[row]).map(l=>l.routeId).filter(Boolean);
@@ -47,8 +46,9 @@ function allocate(tests,config,missions={},records={}){
  }
  const lock=config.driveQuestionLock,locked=lock?.count||0;
  const days=[...byDay.keys()].filter(day=>day>locked);
- for(const a of missions['alignment:general']?.assignments||[]){
-  if(a.section!=='drive'||a.day<=locked||!byDay.has(a.day))continue;
+ const assignments=missions['alignment:general']?.assignments;
+ for(const a of Array.isArray(assignments)?assignments:[]){
+  if(a?.section!=='drive'||!a.id)continue;
   if(!assigned.has(a.id))assigned.set(a.id,new Set());
   assigned.get(a.id).add(a.day);
  }
@@ -70,9 +70,35 @@ function allocate(tests,config,missions={},records={}){
    }
   }
  }
- const stationary=[];
+ // An expert may add more days after a workshop answer was saved. Keep every
+ // substantive occurrence, independent of record insertion order. The lock
+ // above is the sole source of placements on already frozen days.
+ const history=new Map();
+ function retain(key,record,excluded){
+  const parts=/^drive:([1-9]\d*):([^@:]+)$/.exec(key);
+  if(!parts)return;
+  const day=Number(parts[1]),id=parts[2];
+  if(day<=locked||!byDay.has(day))return;
+  if(!excluded){
+   const score=Number(String(record?.score??'').replace(/[۰-۹٠-٩]/g,d=>d.charCodeAt(0)%16).replace('٫','.'));
+   if(!(score>=1&&score<=10)&&!String(record?.note??'').trim()&&!String(record?.photo??'').trim())return;
+  }
+  if(!history.has(id))history.set(id,new Set());
+  history.get(id).add(day);
+ }
+ for(const key of Object.keys(records))retain(key,records[key],false);
+ const exclusions=missions['excluded:general']||{};
+ for(const key of Object.keys(exclusions))if(exclusions[key]===true)retain(key,null,true);
+ const stationary=[],old=new Map();
  for(const test of tests){
   const pins=assigned.get(test.id),tags=new Set(test.routeIds||[]),seen=new Set();
+  // Ignore a pin already represented in the frozen schedule. Report other
+  // non-placeable pins separately from questions lacking a matching road.
+  if(pins)for(const day of pins){
+   if(Number.isInteger(day)&&day>locked&&byDay.has(day))continue;
+   pins.delete(day);
+   if(!byTest.get(test.id)?.some(row=>row.day===day))invalidAssignments.push({id:test.id,day});
+  }
   if(!test.alignmentOnly&&tags.size){
    // A shared answer may already cover several once-per-test road groups.
    for(const row of byTest.get(test.id)||[])for(const k of row.driveGroup.split('+'))seen.add(k);
@@ -85,7 +111,16 @@ function allocate(tests,config,missions={},records={}){
     else for(const k of matches)place(test,day,k);
    }
    if(!seen.size&&!pins?.size)missing.push({id:test.id,routeIds:[...tags]});
-  }else if(!test.alignmentOnly&&!pins?.size&&!byTest.has(test.id))stationary.push(test);
+  }else if(!test.alignmentOnly){
+   const saved=history.get(test.id);
+   if(!pins?.size&&!byTest.has(test.id)&&(!saved||saved.size===1)){
+    // Keep an ordinary single occurrence in the stable balancing pass.
+    stationary.push(test);
+    if(saved)old.set(test.id,saved.values().next().value);
+   }else if(saved){
+    for(const day of [...saved].sort((a,b)=>a-b))if(!pins?.has(day))place(test,day,'static');
+   }
+  }
   // A case-specific assignment survives even when it falls outside the ordinary road calendar.
   for(const day of pins||[]){
    if(!byTest.get(test.id)?.some(row=>row.day===day))place(test,day,'alignment');
@@ -96,13 +131,6 @@ function allocate(tests,config,missions={},records={}){
   // Incrementing the least loaded day minimizes the maximum count for indivisible unit tasks.
   // Stable ties make the result independent of locale and server ordering.
   stationary.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
-  const old=new Map();
-  for(const source of [records,missions['excluded:general']||{}]){
-   for(const key of Object.keys(source)){
-    const parts=/^drive:(\d+):([^@:]+)$/.exec(key);
-    if(parts&&+parts[1]>locked&&byDay.has(+parts[1])&&source[key])old.set(parts[2],+parts[1]);
-   }
-  }
   function distribute(keep){
    const loads=new Map(days.map(d=>[d,policy.balanceStatic===false?0:byDay.get(d).length]));
    const result=new Map();
@@ -127,7 +155,7 @@ function allocate(tests,config,missions={},records={}){
   const order=[...new Set([...routes.get(day),...rows.map(t=>t.driveGroup)])];
   rows.sort((a,b)=>order.indexOf(a.driveGroup)-order.indexOf(b.driveGroup));
  }
- return {byDay,byTest,missing};
+ return {byDay,byTest,missing,invalidAssignments};
 }
 const api={enabled,allocate,label,freeze};
 if(typeof module==='object'&&module.exports)module.exports=api;

@@ -164,13 +164,14 @@
    const rawDate=entry?entry.date:daily?.date;
    const date=rawDate&&!fa?(window.BAMCO_I18N?.formatDigits?.(rawDate,language)??rawDate):rawDate;
    const phase=entry?.phase||(/^phase-\d+$/.test(part)?Number(part.slice(6)):null);
+   const slotGroup=model.driveSlots?.get(key)?.group;
    const road=entry?.routeId||check?.[1],quarter=entry?.quarter||(check?Number(check[2]):null);
    const status=old?t('جایگزین شده','Superseded','已替代'):!entry?t('بدون نمره','Unrated','未评分'):
     entry.legacy?t('نمره روزانه پیشین','Prior daily score','原每日评分'):t('ثبت شده','Recorded','已记录');
    const ref='INDEX('+qr(letter(7+(index??0)))+',MATCH(N'+r+','+qr(keyCol)+',0))';
    const value=old?entry.score:fx('IF(ISBLANK('+ref+'),"",'+ref+')',entry?.score);
    const result=append(trace,[q.criterion.id?tx(q.criterion.name):t('بدون وزن','Unweighted','未加权'),tx(q.test.sub)||q.test.id,tx(q.test.name),
-    old?null:index+1,value,label(tab),phase?(zh?'第'+phase+'阶段':t('فاز ','Phase ','')+phase):day,road?label(road):null,date||null,
+    old?null:index+1,value,label(tab),phase?(zh?'第'+phase+'阶段':t('فاز ','Phase ','')+phase):day,slotGroup?window.BAMCO_DRIVE_QUESTIONS.label(slotGroup,language):road?label(road):null,date||null,
     phase,quarter,status,entry?.recordKey||key,q.key,q.test.id,pointId(q)],{focus:[5],left:[1,2,3],tall:40});
    if(old){result.getCell(5).note=t('نمره جایگزین شده؛ در محاسبه اثر ندارد.','Superseded score; excluded from calculations.','已替代评分，不计入计算。');result.getCell(5).fill=fill('FFF2DF');}
   }

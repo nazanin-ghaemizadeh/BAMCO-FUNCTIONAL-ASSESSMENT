@@ -733,6 +733,24 @@ async function open({score=3,opinions=[entry],ref='T1.1',multi=false,snapshot,hi
    assert.equal(approved.calls.length+approved.approvals.length,0);
   }finally{approved.close()}
 
+  // The old proposal offers days 1, 2 and 3. Day 1 is frozen, day 3 does
+  // not exist and the only remaining day already contains this workshop test.
+  const automatic={setupComplete:true,missions:{},records:{'drive:1:CR-0457':{score:3}},
+    config:{drivePlanVersion:2,driveApproved:true,driveSettings:{allocation:{}},
+      driveQuestionLock:{count:1,days:[[0]],slots:[['CR-0457','static']]},
+      driveDays:[1,2].map(day=>({day,origin:'A',destination:'B',km:80,routeId:'urban',route:'A - B'}))}};
+  for(const items of [proposals,newProposals]){
+   const active=await open({proposals:items,admin:true,snapshot:automatic});
+   try{
+    await until(()=>active.find(run)&&!active.find(run).disabled);
+    active.find(run).click();await until(()=>active.calls.length);active.respond();
+    await until(()=>active.find('[data-proposal-day="2"]'));
+    assert(!active.find('[data-proposal-day="1"],[data-proposal-day="3"]'));
+    assert.equal(active.find('[data-proposal-day="2"]').disabled,items===proposals);
+    assert.equal(active.approvals.length,0);
+   }finally{active.close()}
+  }
+
   const completion=await open({proposals,admin:true});
   try{
    completion.find(run).click();await until(()=>completion.calls.length);completion.respond();

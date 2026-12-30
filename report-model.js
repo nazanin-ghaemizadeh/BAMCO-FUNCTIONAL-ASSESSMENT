@@ -100,11 +100,24 @@ function build(snapshot={},filter={}){
  const driveAllocation=included('drive')&&window.BAMCO_DRIVE_QUESTIONS?.enabled(config)
   ?window.BAMCO_DRIVE_QUESTIONS.allocate([...testMap.values()].filter(t=>placements(t).includes('drive')),config,snapshot.missions,snapshot.records)
   :null;
+ // Resolve filters by scheduled occurrence, including unanswered questions. Bare
+ // IDs can be either workshop tests or approved case-specific assignments.
+ const driveSlots=new Map();
+ const mixedDays=new Set(driveAllocation?plan.drive.filter(d=>routeIds(d).includes('mixed')).map(d=>d.day):[]);
  for(const test of testMap.values())for(const tab of placements(test))if(included(tab)){
   const unit=ensure(tab,test);
   if(tab==='drive'){
    if(driveAllocation){
-    for(const row of driveAllocation.byTest.get(test.id)||[])expect(unit,'drive:'+row.day+':'+row.id);
+    for(const row of driveAllocation.byTest.get(test.id)||[]){
+     const key='drive:'+row.day+':'+row.id,group=row.driveGroup;
+     expect(unit,key);
+     if(!expected.has(key))continue;
+     const kinds=group.split('+');
+     // Mixed means road questions on a mixed day. Distinct road filters
+     // still match only the actual roads assigned to this occurrence.
+     if(mixedDays.has(row.day)&&group!=='static'&&group!=='alignment')kinds.push('mixed');
+     driveSlots.set(key,{day:row.day,group,kinds});
+    }
    }else for(const day of test.days||[])if(driveDays.has(day))expect(unit,'drive:'+day+':'+test.id);
   }
   if(tab==='supplementary'||tab==='comprehensive')expect(unit,tab+':general:'+test.id);
@@ -126,7 +139,8 @@ function build(snapshot={},filter={}){
  function add(tab,day,id,record,test,custom=false){
   if(!included(tab)||!test||!record||excluded[tab+':'+day+':'+id])return;
   const phase=tab==='durability'&&/^phase-[1-9][0-9]*$/.test(day)?Number(day.slice(6)):null;
-  const match=id.match(/@([a-z]+)-([1-4])$/),routeId=tab==='drive'&&driveAllocation?(id.split('@')[1]||'static'):match?.[1]||routeKind(plan[tab]?.find(p=>p.day===Number(day))),quarter=match?Number(match[2]):null;
+  const slot=driveSlots.get(tab+':'+day+':'+id);
+  const match=id.match(/@([a-z]+)-([1-4])$/),routeId=slot?.group||match?.[1]||routeKind(plan[tab]?.find(p=>p.day===Number(day))),quarter=match?Number(match[2]):null;
   const key=tab==='durability'&&match?'durability:'+test.id+'@'+match[1]+'-'+match[2]:tab+':'+day+':'+id;
   // An old answer or attachment must never create a new scheduled slot.
   // Closed snapshots use their own bank; pre-snapshot archives retain
@@ -143,7 +157,7 @@ function build(snapshot={},filter={}){
   const cumulative=distance===null?null:days.filter(d=>d.day<=Number(day)&&d.actual!==null).reduce((sum,d)=>sum+d.actual,0);
   const entry={key,recordKey:tab+':'+day+':'+id,unitKey:unit.key,tab,day:day==='general'||phase?null:Number(day),phase,legacy:phaseMode&&tab==='durability'&&!phase,id,baseId:test.id,sourceId:test.sourceId||test.id,test,score:rated?num(record.score):null,note:record.note||'',photo:record.photo||'',routeId,quarter,distance,cumulative,date:daily.date||'',updatedAt:record.updatedAt||daily.updatedAt||'',custom};
   // Only the assigned road(s) receive this answer on a mixed driving day.
-  if(tab==='drive'&&driveAllocation&&!custom&&id.includes('@'))entry.assignedRoads=routeId.split('+');
+  if(slot&&routeId!=='static'&&routeId!=='alignment')entry.assignedRoads=routeId.split('+');
   if(recordedDay?.simulated.distanceKm)entry.simulatedDistance=true;
   if(cumulative!==null&&days.some(d=>d.day<=Number(day)&&d.simulated.distanceKm))entry.simulatedCumulative=true;
   observations.push(entry);if(rated){entries.push(entry);unit.entries.push(entry)}
@@ -187,7 +201,7 @@ function build(snapshot={},filter={}){
  const scoredEntries=selectedEntries.filter(e=>active.has(categoryId(e.test)));
  const histogram=Array(10).fill(0);
  for(const entry of scoredEntries)histogram[qualityGrade(entry.score)-1]++;
- return {snapshot,filter,settings,observations:observations.filter(e=>!filter.category||categoryId(e.test)===filter.category),hasMainDefaults:!!defaults,weighting:policy,rows,units:allUnits,entries:selectedEntries,scoredEntries,total,answered,completion,final,histogram,pointBands:pointBands(scoredEntries),provisional:completion<1,decision:decision(final)};
+ return {snapshot,filter,settings,driveSlots,observations:observations.filter(e=>!filter.category||categoryId(e.test)===filter.category),hasMainDefaults:!!defaults,weighting:policy,rows,units:allUnits,entries:selectedEntries,scoredEntries,total,answered,completion,final,histogram,pointBands:pointBands(scoredEntries),provisional:completion<1,decision:decision(final)};
 }
 // Nearest grade within the recorded band. Imported decimals such as 3.9
 // and 7.9 must not cross a threshold when drawn on a ten-bin chart.
@@ -223,7 +237,7 @@ function decision(score){
 }
 function trends(model,unitKey,route='all'){
  const unit=model.units.find(u=>u.key===unitKey);if(!unit)return {entries:[],days:[],first:null,last:null,delta:null};
- const entries=unit.entries.filter(e=>route==='all'||e.routeId===route),groups=new Map();
+ const entries=unit.entries.filter(e=>route==='all'||e.routeId===route||model.driveSlots?.get(e.key)?.kinds.includes(route)),groups=new Map();
  for(const entry of entries){const day=entry.phase?'phase-'+entry.phase:entry.day??'general';if(!groups.has(day))groups.set(day,[]);groups.get(day).push(entry)}
  const days=[...groups].map(([day,items])=>({day:day==='general'?null:String(day).startsWith('phase-')?Number(day.slice(6)):Number(day),phase:String(day).startsWith('phase-'),avg:mean(items.map(e=>e.score)),count:items.length,min:Math.min(...items.map(e=>e.score)),max:Math.max(...items.map(e=>e.score))})).sort((a,b)=>(a.day??0)-(b.day??0));
  const first=days[0]?.avg??null,last=days.at(-1)?.avg??null;return {unit,entries,days,first,last,delta:days.length>1?last-first:null};

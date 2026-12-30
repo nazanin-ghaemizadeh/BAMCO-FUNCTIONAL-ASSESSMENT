@@ -46,6 +46,11 @@ async function fixture(server,fail=false){
    edit(d=>{d.config.driveQuestionLock={count:2}}),edit(d=>{d.config.driveDays[1].legs[0].km=205})]){
   assert(conflict(initial,replan,doc));assert(conflict(initial,doc,replan));
  }
+ for(const fields of [{gear:'Manual'},{body:'Pickup'},{power:'BEV'},{vclass:'N1'}]){
+  const vehicle=edit(d=>Object.assign(d.config,fields));
+  assert(conflict(initial,vehicle,daily));assert(conflict(initial,daily,vehicle));
+  assert(!conflict(initial,vehicle,other));
+ }
  assert(!conflict({},daily,replan));assert(!conflict(initial,daily,other));
  assert(!conflict(initial,replan,structuredClone(replan)));
  assert(!conflict(initial,replan,edit(d=>{d.config.driveRequiredCities=[];d.missions['durability:1']={}})));

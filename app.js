@@ -902,20 +902,25 @@ function renderDriveSetup(config){
  box.innerHTML=`
   <h2 id="driveCapsTitle">سقف پیمایش روزانه مسیرهای قابلیت رانندگی</h2>
   <div id="driveCaps" class="formgrid">
-   <div id="driveRevision" hidden>
-    <div class="drive-revision-head"><div id="driveRevisionNote"></div><button id="driveEditRemaining" type="button" aria-controls="driveRevisionOptions"></button></div>
-    <div id="driveRevisionOptions" hidden>
-     <label for="driveKeepDays">ثابت تا پایان</label>
-     <select id="driveKeepDays"></select>
-     <span id="driveRevisionOrigin" role="status"></span>
-     <small>ممنوعیت عبور فقط برای ادامه مسیر است. مسافت هر نوع جاده و شهرهای اجباری در روزهای ثابت هم بر اساس برنامه قبلی محاسبه می‌شوند.</small>
-    </div>
-   </div>
    ${plannerCities('driveOrigin','<select required id="driveOrigin"></select>','driveDestination','<select required id="driveDestination"></select>')}
    <div id="driveCityFilters"></div>
-   <small class="drive-city-help">عبور از هر شهر اجباری دست‌کم یک بار لازم است. شهرهای بین راه طبق نقاط ثبت‌شده در بانک مسیرها بررسی می‌شوند.</small>
    <div id="driveQuotas" class="durability-routes" role="group" aria-labelledby="driveCapsTitle"></div>
   </div>
+  <section id="driveRevision" class="drive-revision-card" hidden aria-labelledby="driveRevisionHeading">
+   <div class="drive-revision-head">
+    <div class="drive-revision-title">
+     <span class="drive-revision-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11a4 4 0 0 1 0 8H8"/><path d="m11 11-3 4 3 4"/><path d="M20 5v4M18 7h4"/></svg></span>
+     <div><h3 id="driveRevisionHeading">مدیریت تغییرات برنامه</h3><div id="driveRevisionNote"></div></div>
+    </div>
+    <button id="driveEditRemaining" type="button" aria-controls="driveRevisionOptions"></button>
+   </div>
+   <div id="driveRevisionOptions" hidden>
+    <label for="driveKeepDays">ثابت نگه‌داشتن برنامه تا پایان</label>
+    <select id="driveKeepDays"></select>
+    <span id="driveRevisionOrigin" role="status"></span>
+    <small>محدودیت شهرهای ممنوع فقط برای ادامه مسیر اعمال می‌شود. مسافت روزهای ثابت از سهمیه مسیرها کسر خواهد شد.</small>
+   </div>
+  </section>
   <div class="planner-summary">
    <div class="planner-metric"><span>هدف پیمایش قابلیت رانندگی</span><strong><bdi id="driveTargetSummary"></bdi> <small>کیلومتر</small></strong></div>
    <div class="planner-metric"><span>سیستم محرک</span><strong id="driveProfileName"></strong></div>

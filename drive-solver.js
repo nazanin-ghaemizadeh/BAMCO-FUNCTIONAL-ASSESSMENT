@@ -5,11 +5,19 @@
 const keys=['offroad','hot','mountain','rural','urban'];
 const labels=['خارج‌جاده/مسیر خاکی','جاده گرمسیری','جاده کوهستانی','جاده برون‌شهری','شهری'];
 const defaults={maxOverrun:5,maxPasses:4,maxTypes:3,minUrban:100,mix:true,continuous:true,reverse:true,combined:true,allowShortfall:false,splitUrban:true,splitOther:false};
-const eps=1e-7, round=n=>Math.round(n*1000)/1000, city=v=>String(v||'').trim().replace(/\s+/g,' ');
+const eps=1e-7, round=n=>Math.round(n*1000)/1000, city=v=>String(v||'').trim().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ');
+const cityList=values=>[...new Set(values.map(city).filter(Boolean))];
+function routeCities(row){
+ const stops=Array.isArray(row.mapStops)?row.mapStops:[];
+ const names=stops.map(s=>city(s).replace(/\s+[-–—]\s+(مرکز|شمال|شرق|غرب|جنوب|اتصال به .+)$/,''))
+  .filter(name=>!/^(نقطه|point)\s*[۰-۹٠-٩0-9]+$|^جاده /i.test(name));
+ return cityList([row.origin,...names,row.destination]);
+}
 const sum=a=>a.reduce((s,n)=>s+n,0),empty=()=>[0,0,0,0,0];
 const fail=message=>{throw Error(message)};
-function solve({target,profile,startCity,endCity,catalog,limits}){
- const cfg={...defaults,...limits}, start=city(startCity), end=city(endCity);
+function solve({target,profile,startCity,endCity,catalog,limits,requiredCities=[],forbiddenCities=[],lockedDays=[],previousDays=[]}){
+ const cfg={...defaults,...limits}, end=city(endCity);
+ let start=city(startCity);
  target=Number(target);
  if(!Number.isFinite(target)||target<=0||target>200000||!start||!end)fail('پیمایش هدف و شهر شروع و پایان را مشخص کنید.');
  const cap=keys.map(k=>Number(profile?.[k]?.cap)),share=keys.map(k=>Number(profile?.[k]?.share));
@@ -18,16 +26,57 @@ function solve({target,profile,startCity,endCity,catalog,limits}){
  const need=share.map(p=>target*p/100),maxExtra=target*cfg.maxOverrun/100;
  const floor=Math.max(.001,cfg.minUrban),urban=4;
  if(need[urban]&&floor>cap[urban])fail('حداقل پیمایش شهری از سقف روزانه بیشتر است.');
- const graph=new Map(),loops=new Map(),arcs=[],available=empty(),ids=new Set();
+ // Completed days are immutable. Debit their planned legs, including both
+ // directions of a road, before searching from the last recorded stop.
+ const forbidden=new Set(cityList(forbiddenCities)),required=cityList(requiredCities);
+ const conflict=required.find(name=>forbidden.has(name));
+ if(conflict)fail('شهر «'+conflict+'» هم‌زمان در فهرست اجباری و ممنوع است.');
+ const prior=empty(),passes=new Map(),visited=new Set([start]),bank=new Map((catalog||[]).map(r=>[String(r.id),r]));
+ const legsOf=d=>d.legs?.length?d.legs:[d];
+ const roadKey=leg=>String(leg.roadId??leg.routeMap?.id??'').replace(/:reverse$/,'');
+ let last;
+ for(const [i,day] of lockedDays.entries()){
+  if(day.day!==i+1)fail('روزهای ثابت باید از روز اول و به ترتیب باشند.');
+  for(const leg of legsOf(day)){
+   const key=roadKey(leg),t=keys.indexOf(leg.routeId),km=Number(leg.km),a=city(leg.origin),b=city(leg.destination);
+   if(t<0||!key||!a||!b||!Number.isFinite(km)||km<=0||((!last||cfg.continuous)&&a!==start))fail('مشخصات مسیر روزهای ثابت کامل یا پیوسته نیست.');
+   if(!Number(leg.offset))passes.set(key,(passes.get(key)||0)+1);
+   if(passes.get(key)>cfg.maxPasses)fail('تعداد عبور در روزهای ثابت از سقف مجاز بیشتر است.');
+   prior[t]+=km;start=b;last=leg;
+   visited.add(a);visited.add(b);
+   for(const name of routeCities(leg.routeMap||bank.get(key)||leg))visited.add(name);
+  }
+ }
+ // When the cut falls inside a long leg the remaining part of that same
+ // pass must lead the suffix. Its kilometres count but it is no second pass.
+ let continuation;
+ if(last&&last.routeId!=='urban'&&last.offset!=null){
+  const offset=round(Number(last.offset)+Number(last.km)),km=round(Number(last.roadKm)-offset);
+  if(km>eps){
+   const row=last.routeMap;
+   if(!row||!cfg.splitOther||!city(row.destination))fail('روز ثابت در میانه مسیر است. روز پایان مسیر را هم ثابت کنید.');
+   const a=city(row.origin),b=city(row.destination),t=keys.indexOf(last.routeId);
+   if(routeCities(row).some(name=>name!==a&&forbidden.has(name)))fail('ادامه مسیر نیمه‌تمام از یکی از شهرهای ممنوع می‌گذرد.');
+   continuation={a,b,t,km,row,offset,join:last.destination,roadId:last.roadId};
+   prior[t]+=km;start=b;
+  }
+ }
+ if(forbidden.has(start)||forbidden.has(end))fail('شهر شروع، محل ادامه پیمایش و شهر پایان نمی‌توانند ممنوع باشند.');
+ visited.add(start);visited.add(end);
+ const pendingCities=required.filter(name=>!visited.has(name));
+ if(sum(prior)>target+maxExtra+eps)fail('پیمایش روزهای ثابت از هدف و اضافه‌پیمایش مجاز بیشتر است.');
+ const graph=new Map(),loops=new Map(),arcs=[],available=prior.slice(),ids=new Set(),used=[];
  function add(table,key,arc){if(!table.has(key))table.set(key,[]);table.get(key).push(arc)}
  for(const row of catalog||[]){
   const t=keys.indexOf(row.routeId),km=Number(row.km),a=city(row.origin),b=city(row.destination);
   if(row.active===false||!need[t]||row.id==null||ids.has(row.id)||!a||!b||!Number.isFinite(km)||km<.001)continue;
+  const names=routeCities(row),past=passes.get(String(row.id))||0;
+  if(past>=cfg.maxPasses||names.some(name=>forbidden.has(name)))continue;
   const loop=t===urban&&a===b;
   if((t===urban?(!loop||!cfg.splitUrban):!cfg.splitOther)&&km>cap[t]+eps)continue;
-  ids.add(row.id);
-  const x={a,b,t,km:round(km),row,id:ids.size-1,reverse:false};
-  available[t]+=x.km*cfg.maxPasses;
+  ids.add(row.id);used.push(past);
+  const x={a,b,t,km:round(km),row,id:ids.size-1,reverse:false,names};
+  available[t]+=x.km*(cfg.maxPasses-past);
   if(loop){add(loops,a,x);continue}
   add(graph,a,x);arcs.push(x);
   if(a!==b&&row.bidirectional!==false&&cfg.reverse){
@@ -48,7 +97,7 @@ function solve({target,profile,startCity,endCity,catalog,limits}){
   for(const x of path)usages.set(x.id,(usages.get(x.id)||0)+1);
   return {path,d,km:sum(d),usages:[...usages]};
  }
- const blank={path:[],d:empty(),counts:new Uint16Array(ids.size),extra:0};
+ const blank={path:[],d:prior,counts:new Uint16Array(used),extra:excess(prior)};
  function append(state,trip,pos,relaxed=false){
   const d=state.d.map((v,i)=>v+trip.d[i]),extra=excess(d);
   if((relaxed?sum(d)-target:extra)>maxExtra+eps)return;
@@ -58,26 +107,95 @@ function solve({target,profile,startCity,endCity,catalog,limits}){
  // Seed with simple paths, including a zero-length circuit. Avoid exponential
  // exploration of distant detours by enumerating shortest prefixes first.
  const cache=new Map();
- function bases(relaxed,free){
+ // Cache short alternative connections to each required stop. Paths may
+ // revisit a junction between connections (e.g. a city on a dead end).
+ // A named intermediate stop is reached by driving its entire bank road.
+ const connections=new Map();
+ function links(origin){
+  if(connections.has(origin))return connections.get(origin);
+  const found=new Map(),visits=new Map(),queue=[{a:origin,path:[],km:0}];
+  const goals=new Set(pendingCities);
+  function record(name,path){
+   if((found.get(name)?.length||0)<16)add(found,name,makeTrip(path));
+  }
+  while(queue.length){
+   const item=queue.pop(),n=visits.get(item.a)||0;
+   if(n>=16)continue;
+   visits.set(item.a,n+1);
+   for(const x of [...(graph.get(item.a)||[]),...(loops.get(item.a)||[])]){
+    const km=item.km+x.km;
+    if(km>target+maxExtra-sum(prior)+eps)continue;
+    const path=item.path.concat(x);
+    if(x.b===end)record(end,path);
+    for(const name of x.names)if(goals.has(name)&&name!==x.a)record(name,path);
+    if(x.a===x.b||item.path.some(y=>y.a===x.b))continue;
+    let lo=0,hi=queue.length;
+    while(lo<hi){const mid=(lo+hi)>>1;if(queue[mid].km>km)lo=mid+1;else hi=mid}
+    queue.splice(lo,0,{a:x.b,path,km});
+   }
+  }
+  connections.set(origin,found);
+  return found;
+ }
+ function throughCities(seeds,relaxed,free){
+  const done=[],singles=new Map();
+  if(free)for(const x of [...arcs,...Array.from(loops.values()).flat()]){
+   for(const name of x.names)if(pendingCities.includes(name))add(singles,name,makeTrip([x]));
+  }
+  function missing(list,path){return list.filter(name=>!path.some(x=>x.names.includes(name)))}
+  let frontier=seeds.map(s=>({s,left:missing(pendingCities,s.path)}));
+  let budget=120000;
+  while(frontier.length&&budget>0){
+   const next=[];
+   for(const {s,left} of frontier){
+    const here=s.path.at(-1)?.b||start;
+    if(!left.length&&here===end){done.push(s);continue}
+    const choices=free?singles:links(here);
+    for(const name of left.length?left:[end]){
+     for(const trip of choices.get(name)||[]){
+      if(--budget<0)break;
+      const state=append(s,trip,free?1:s.path.length,relaxed);
+      if(!state)continue;
+      const remain=missing(left,trip.path);
+      if(!remain.length&&state.path.at(-1).b===end)done.push(state);
+      else next.push({s:state,left:remain,score:state.extra*500+sum(state.d)});
+     }
+    }
+   }
+   next.sort((a,b)=>a.left.length-b.left.length||a.score-b.score);
+   frontier=[];
+   const seen=new Set();
+   for(const step of next){
+    const id=JSON.stringify([step.s.path.at(-1).b,step.left,step.s.d]);
+    if(seen.has(id))continue;
+    seen.add(id);frontier.push(step);
+    if(frontier.length>=width)break;
+   }
+  }
+  for(const s of done)s.score=s.extra*500+sum(s.d);
+  return select(done);
+ }
+ function bases(relaxed,free,widen=false){
   if(free){
    // Continuity may be relaxed between roads, but the specified start
    // and end still bind the first and last bank legs.
    const anchors=[];
    const ends=arcs.filter(x=>x.b===end);
-   for(const x of graph.get(start)||[])for(const y of ends){
+   anchorsLoop:for(const x of graph.get(start)||[])for(const y of ends){
     const s=append(blank,makeTrip([x,y]),0,relaxed);
     if(s)anchors.push(s);
-    if(anchors.length>=width)return anchors;
+    if(anchors.length>=width)break anchorsLoop;
    }
-   return anchors;
+   return pendingCities.length?throughCities(anchors,relaxed,true):anchors;
   }
+  if(pendingCities.length)return throughCities([blank],relaxed,false);
   if(start===end)return [blank];
   const found=[],queue=[{a:start,path:[],km:0}],visits=new Map();
-  while(queue.length&&found.length<30){
+  while(queue.length&&found.length<(widen?width:30)){
    queue.sort((a,b)=>b.km-a.km);
    const item=queue.pop();
    if(item.a===end){const s=append(blank,makeTrip(item.path),0,relaxed);if(s)found.push(s);continue}
-   const n=visits.get(item.a)||0;if(n>=24)continue;visits.set(item.a,n+1);
+   const n=visits.get(item.a)||0;if(n>=(widen?60:24))continue;visits.set(item.a,n+1);
    for(const x of graph.get(item.a)||[]){
     if(item.path.some(y=>y.a===x.b)||x.a===x.b||item.km+x.km>target+maxExtra+eps)continue;
     queue.push({a:x.b,path:item.path.concat(x),km:item.km+x.km});
@@ -220,6 +338,7 @@ function solve({target,profile,startCity,endCity,catalog,limits}){
   const plan=[];
   for(let n=0;n<cfg.maxPasses&&remaining>eps&&options.length;n++)for(const opt of options){
    if(remaining<=eps)break;
+   if(n+s.counts[opt.x.id]>=cfg.maxPasses)continue;
    if(plan.length>365)return null;
    const km=cfg.splitUrban?Math.min(opt.max,Math.max(floor,Math.ceil((remaining-eps)*1000)/1000)):opt.max;
    plan.push({...opt,km});remaining-=km;
@@ -233,34 +352,63 @@ function solve({target,profile,startCity,endCity,catalog,limits}){
   return {path,d,counts,extra:sum(d)-target};
  }
  function valid(s){
-  if(!s||!s.path.length||s.path[0].a!==start||s.path.at(-1).b!==end)return false;
-  const counts=new Map(),d=empty();
+  if(!s||(!s.path.length?(!lockedDays.length||start!==end):s.path[0].a!==start||s.path.at(-1).b!==end))return false;
+  if(pendingCities.some(name=>!s.path.some(x=>x.names.includes(name))))return false;
+  const counts=blank.counts.slice(),d=prior.slice();
   let point=start;
   for(const x of s.path){
    if(cfg.continuous&&point!==x.a)return false;
    point=x.b;d[x.t]+=x.km;
-   counts.set(x.id,(counts.get(x.id)||0)+1);
-   if(counts.get(x.id)>cfg.maxPasses)return false;
+   if(++counts[x.id]>cfg.maxPasses)return false;
   }
   return sum(d)+eps>=target&&sum(d)<=target+maxExtra+eps&&need.every((n,i)=>n===0||d[i]>0&&(cfg.allowShortfall||d[i]+eps>=n));
  }
- function search(relaxed,free){
-  let states=bases(relaxed,free);
+ function completeRoutes(states,relaxed,free){
   for(let t=0;t<4;t++)if(need[t])states=fill(states,t,relaxed,free);
   return states.map(s=>finish(s,relaxed,free)).filter(valid).sort((a,b)=>a.extra-b.extra);
  }
+ function search(relaxed,free){
+  const seeds=bases(relaxed,free),result=completeRoutes(seeds,relaxed,free);
+  // Give the shortest feasible connection the full expansion budget if
+  // competing waypoint orders crowded out its quota-filling detours.
+  if(!result.length&&pendingCities.length&&seeds.length>1)return completeRoutes([seeds[0]],relaxed,free);
+  return result;
+ }
  let candidates=search(false,false);
+ // A frozen prefix may need a longer connection to fit the remaining
+ // per-type quotas. Retry more alternatives before relaxing those quotas.
+ if(!candidates.length&&lockedDays.length&&!pendingCities.length&&start!==end)
+  candidates=completeRoutes(bases(false,false,true),false,false);
  if(!candidates.length&&cfg.allowShortfall)candidates=search(true,false);
  if(!candidates.length&&!cfg.continuous)candidates=search(cfg.allowShortfall,true);
- if(!candidates.length)fail('با این شهرها و محدودیت‌ها برنامه معتبری پیدا نشد. سهم مسیرها، سقف عبور و اضافه‌پیمایش را بررسی کنید.');
+ // A valid previous suffix can beat a bounded search. Resolve every leg
+ // against the filtered live bank and check all constraints again.
+ if(previousDays.length>lockedDays.length){
+  const roads=new Map([...arcs,...Array.from(loops.values()).flat()].map(x=>[x.row.id+(x.reverse?':reverse':''),x]));
+  const path=[];
+  let usable=true;
+  for(const day of previousDays.slice(lockedDays.length))for(const leg of legsOf(day)){
+   if(Number(leg.offset)>0)continue;
+   const x=roads.get(String(leg.roadId));
+   if(!x||keys[x.t]!==leg.routeId){usable=false;break}
+   if(x.t===urban&&cfg.splitUrban&&x.a===x.b&&leg.km>=floor&&leg.km<=x.km)path.push({...x,km:Number(leg.km)});
+   else path.push(x);
+  }
+  const old=usable&&append(blank,makeTrip(path),0,cfg.allowShortfall);
+  if(valid(old)){
+   old.extra=sum(old.d)-target;candidates.push(old);
+   candidates.sort((a,b)=>a.extra-b.extra);
+  }
+ }
+ if(!candidates.length)fail('با این شهرها و محدودیت‌ها برنامه معتبری پیدا نشد. شهرهای مسیر، سهم مسیرها، سقف عبور و اضافه‌پیمایش را بررسی کنید.');
  function pack(path){
   const days=[];
   let load=empty(),parts=[],used=0,nTypes=0;
   function close(){
-   if(parts.length)days.push({day:days.length+1,legs:parts});
+   if(parts.length)days.push({day:lockedDays.length+days.length+1,legs:parts});
    parts=[];load=empty();nTypes=0;used=0;
   }
-  for(const x of path){
+  for(const x of continuation?[continuation,...path]:path){
    const t=x.t;
    let left=x.km;
    while(left>eps){
@@ -269,12 +417,12 @@ function solve({target,profile,startCity,endCity,catalog,limits}){
     const split=cfg.splitOther&&t!==urban&&left>cap[t]+eps;
     if(parts.length&&(!cfg.mix||parts.at(-1).destination!==x.a||(!load[t]&&nTypes>=cfg.maxTypes)||left>remaining+eps)){close();continue}
     if(!split&&left>remaining+eps)return null;
-    const km=round(Math.min(left,remaining)),offset=round(x.km-left);
+    const km=round(Math.min(left,remaining)),offset=round((x.offset||0)+x.km-left);
     if(km<=0)return null;
     const point=n=>'کیلومتر '+n.toLocaleString('fa-IR')+' مسیر '+x.a+' تا '+x.b;
-    const origin=offset?point(offset):x.a,destination=left>km+eps?point(round(offset+km)):x.b;
+    const origin=x.join&&left===x.km?x.join:offset?point(offset):x.a,destination=left>km+eps?point(round(offset+km)):x.b;
     const row=x.row,routeMap=x.reverse?{...row,origin:x.a,destination:x.b,originPoint:row.destinationPoint,destinationPoint:row.originPoint,mapPoints:row.mapPoints?.slice().reverse(),mapStops:row.mapStops?.slice().reverse(),name:x.a+' — '+x.b}:{...row};
-    parts.push({routeId:keys[t],roadId:row.id+(x.reverse?':reverse':''),route:routeMap.name||x.a+' — '+x.b,type:labels[t],roadKm:Number(row.km),routeMap,origin,destination,km,...(x.km!==km?{offset}:{} )});
+    parts.push({routeId:keys[t],roadId:x.roadId||row.id+(x.reverse?':reverse':''),route:routeMap.name||x.a+' — '+x.b,type:labels[t],roadKm:Number(row.km),routeMap,origin,destination,km,...(x.km!==km||offset?{offset}:{} )});
     left=round(left-km);
     if(!load[t])nTypes++;
     load[t]+=km;used+=km/cap[t];
@@ -288,7 +436,7 @@ function solve({target,profile,startCity,endCity,catalog,limits}){
      cfg.combined&&sum(distances.map((d,t)=>d/cap[t]))>1+eps||
      distances.filter(Boolean).length>(cfg.mix?cfg.maxTypes:1))return null;
   }
-  return days.length>365?null:days;
+  return lockedDays.length+days.length>365?null:lockedDays.concat(days);
  }
  // The search ranks distance first. Improve day packing by reversing
  // contiguous closed subwalks, preserving endpoints and all pass counts.
@@ -361,6 +509,6 @@ if(typeof WorkerGlobalScope!=='undefined'&&root instanceof WorkerGlobalScope){
   try{root.postMessage({rows:solve(event.data)})}catch(error){root.postMessage({error:error.message})}
  };
 }
-const api={solve,plan,defaults};
+const api={solve,plan,defaults,normalizeCity:city,routeCities};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.BAMCO_DRIVE_SOLVER=api;
 })(typeof window==='object'?window:globalThis);

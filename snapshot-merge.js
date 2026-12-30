@@ -103,5 +103,31 @@
     const snapshot = merge(base, local, server, []);
     return {snapshot, conflicts};
   }
+  // Day numbers and answer IDs refer to one particular itinerary. A generic
+  // field merge cannot tell that a new drive:6 score and a replacement for
+  // day 6 in config.driveDays are edits to the same part of the assessment.
+  function drivePlan({config:c={}}) {
+    return [c.drivePlanVersion, !!c.driveApproved, c.driveTarget, c.startCity, c.endCity,
+      c.driveType || (c.twoDiff==='yes'?'4WD':'FWD'), c.driveSettings,
+      [...(c.driveRequiredCities||[])].sort(), [...(c.driveForbiddenCities||[])].sort(),
+      c.driveQuestionLock, (c.driveDays||[]).map(d=>[d.day,
+        (d.legs?.length?d.legs:[d]).map(l=>[l.roadId,l.routeId,l.origin,l.destination,l.km,l.offset||0,l.routeMap?.mapStops||[]])])];
+  }
+  function driveEvidence({mileage,records,missions,config={}}) {
+    const dated=source=>Object.fromEntries(Object.entries(source||{}).filter(([key])=>/^drive:\d+(:|$)/.test(key)));
+    return [mileage?.drive||{}, dated(records), dated(missions), dated(missions?.['excluded:general']),
+      (missions?.['alignment:general']?.assignments||[]).filter(a=>a.section==='drive'),
+      missions?.['equipment:general']||{}, config.vclass||'M1', config.body||'Sedan',
+      config.power||'ICE', config.gear||'Automatic'];
+  }
+  reconcile.drivePlanChanged = (base,next) => base?.config?.drivePlanVersion===2 && !equal(drivePlan(base),drivePlan(next));
+  reconcile.driveConflict = (base,local,server) => {
+    if (base?.config?.drivePlanVersion!==2) return false;
+    const old=drivePlan(base), mine=drivePlan(local), theirs=drivePlan(server);
+    if (equal(mine,theirs)) return false;
+    const changedHere=!equal(old,mine), changedThere=!equal(old,theirs);
+    if (changedHere && changedThere) return true;
+    return !equal(driveEvidence(base),driveEvidence(changedHere?server:local));
+  };
   window.BAMCO_RECONCILE = reconcile;
 })();

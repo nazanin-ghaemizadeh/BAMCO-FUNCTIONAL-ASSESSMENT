@@ -180,6 +180,7 @@ const labels = {
   boardOffline:['ارتباط با پرونده برقرار نشد. ممکن است نمره‌ها به‌روز نباشند.','Could not sync this case. Scores may be out of date.','未能同步车辆档案，评分可能不是最新的。'],
   unsaved:['تغییرات ذخیره نشد. دوباره تلاش کنید.','Changes could not be saved. Export a backup or retry.','更改未保存。请导出备份或重试。'],
   conflict:['این ارزیابی در جای دیگری تغییر کرده است. دوباره آن را باز کنید.','This assessment changed elsewhere. Export a backup and reopen it.','此评估已在其他位置更改。请导出备份后重新打开。'],
+  driveConflict:['برنامه مسیر یا اطلاعات روزانه در جای دیگری تغییر کرده است. تغییرات این صفحه ذخیره نشد. پرونده را دوباره باز کنید.','The itinerary or daily records changed elsewhere. These changes were not saved. Reopen the case.','路线或每日记录已在其他位置更改。本页修改未保存，请重新打开档案。'],
   overlap:['همین اطلاعات در دو نسخه ویرایش شده‌اند. برای موارد زیر نسخه دلخواه را انتخاب کنید.','These fields changed in both copies. Choose which values to save.','这些字段已同时修改。请选择要保存的值。'],
   confirmed:['تغییرات انتخاب‌شده ذخیره شدند.','Selected changes saved.','所选更改已保存。'],
   mine:['ثبت مقادیر من','Save my values','保存我的值'],
@@ -849,7 +850,7 @@ function showOverlaps(host) {
 
 async function flush(decision) {
   if(saving)return saving;
-  if(!current || !pending || syncState==='unavailable')return;
+  if(!current || !pending || syncState==='unavailable' || syncState==='driveConflict')return;
   if(syncState==='overlap' && !decision?.choice)return;
   const row=current;
   saving=(async()=>{
@@ -884,6 +885,13 @@ async function flush(decision) {
         syncState='unavailable';return;
       }
       const submitted=pending;
+      if(row.assessment_type==='drive' && window.BAMCO_RECONCILE.driveConflict(row.snapshot,submitted,server.snapshot)){
+        // A field-by-field choice could silently move answers to a different
+        // road. Keep this editor on its original revision until it reopens.
+        overlapReview=null;
+        syncState='driveConflict';
+        return;
+      }
       const merged=window.BAMCO_RECONCILE(row.snapshot||{},submitted,server.snapshot,decision?.choice==='theirs',row.id);
       if(merged.conflicts.length){
         const approved=decision?.choice && decision.row===row && decision.revision===server.revision &&
@@ -1334,8 +1342,25 @@ window.BAMCO_CASES={
   return false;
  },
  async saveNow(snapshot){
-  if(!current||current.status!=='active'||app.isReadOnly())return false;
-  const row=current;recovery=null;pending=structuredClone(snapshot);if(syncState==='overlap')syncState='unsaved';await flush();
+  if(!current||current.status!=='active'||app.isReadOnly()||syncState==='driveConflict')return false;
+  const row=current;
+  const replan=row.assessment_type==='drive' && row.snapshot?.config?.driveApproved &&
+    window.BAMCO_RECONCILE.drivePlanChanged(row.snapshot,snapshot);
+  // The setup editor rolls back an unconfirmed plan. Do not mix that
+  // transaction with a queued score or let Retry restore a rejected plan.
+  if(replan&&(pending||saving))return false;
+  const proposal=structuredClone(snapshot);
+  recovery=null;pending=proposal;
+  if(syncState==='overlap')syncState='unsaved';
+  try{await flush()}
+  finally{
+   if(replan&&current===row&&pending){
+    if(pending!==proposal||syncState==='overlap')syncState='driveConflict';
+    if(pending===proposal)pending=null;
+    overlapReview=null;recovery=null;
+    render();
+   }
+  }
   return current===row&&!pending&&syncState==='saved';
  },
  saveStatus(){return syncState},

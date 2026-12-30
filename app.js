@@ -643,13 +643,204 @@ function readBedMeasurements(config){
 function usesDrivePolicy(config){
  return caseType==='drive'&&config.drivePlanVersion===2&&!!config.driveSettings;
 }
-function canReplanDrive(){
- // Any daily record, route exclusion or explicit day assignment ties the saved plan to its days.
- return !readOnly&&!Object.keys(state.mileage?.drive||{}).length
-  &&!Object.keys(state.records||{}).some(k=>k.startsWith('drive:'))
-  &&!Object.keys(state.missions||{}).some(k=>k.startsWith('drive:'))
-  &&!Object.keys(state.missions?.['excluded:general']||{}).some(k=>k.startsWith('drive:'))
-  &&!state.missions?.['alignment:general']?.assignments?.some(a=>a.section==='drive');
+// A score, even a draft form or zero mileage, fixes the route up to that day.
+// Protect the entire prefix, including gaps before the last recorded day.
+function protectedDriveDays(){
+ let last=conf().driveQuestionLock?.count||0;
+ const keep=day=>{if(Number.isInteger(+day)&&day>last)last=+day};
+ for(const day of Object.keys(state.mileage?.drive||{}))keep(day);
+ for(const rows of [state.records,state.missions,state.missions?.['excluded:general']]){
+  for(const key of Object.keys(rows||{})){
+   const match=/^drive:(\d+)(?::|$)/.exec(key);
+   if(match)keep(match[1]);
+  }
+ }
+ for(const a of state.missions?.['alignment:general']?.assignments||[])if(a.section==='drive')keep(a.day);
+ return last;
+}
+let driveEditor;
+function driveCityEditor(config,minimum){
+ const solver=window.BAMCO_DRIVE_SOLVER,box=byId('drivePolicyPreview');
+ const approved=config.driveApproved,days=config.driveDays||[];
+ const submit=byId('vehicleForm').querySelector('[type=submit]');
+ const normalize=solver?.normalizeCity||planner.cityName;
+ const fromRoad=row=>solver?.routeCities?.(row)||[row.origin,row.destination];
+ const available=(DB.roadCatalog||[]).filter(r=>r.active!==false).flatMap(fromRoad);
+ const groups=[
+  {id:'driveRequiredCities',title:'شهرهای اجباری',icon:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><path d="m9 10 2 2 4-4"/>'},
+  {id:'driveForbiddenCities',title:'شهرهای ممنوع',icon:'<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6 18.4 18.4"/>'}
+ ];
+ const names=[...new Set(available.concat(groups.flatMap(g=>config[g.id]||[])).map(normalize).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fa'));
+ const icon=path=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
+ const lock=icon('<rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/>');
+ const card=byId('driveRevision'),select=byId('driveKeepDays'),toggle=byId('driveEditRemaining');
+ const canEdit=!readOnly&&hasPermission('setup');
+ let revising=false;
+ const count=()=>revising?Number(select.value):0;
+ const frozen=()=>!canEdit||!!(minimum&&!revising);
+ const resetGroup=g=>{g.selected=new Set((config[g.id]||[]).map(normalize))};
+ function refreshCities(){
+  const blocked=[count()?days[count()-1]?.destination:byId('driveOrigin').value,byId('driveDestination').value].map(normalize);
+  for(const g of groups){
+   const other=groups.find(row=>row!==g);
+   g.trigger.disabled=frozen();
+   g.trigger.querySelector('span').textContent=g.selected.size?number(g.selected.size)+' شهر':'انتخاب شهرها';
+   if(frozen())g.close();
+   for(const input of g.inputs){
+    input.checked=g.selected.has(input.value);
+    const conflict=other.selected.has(input.value)||(g===groups[1]&&blocked.includes(input.value));
+    input.disabled=frozen()||!input.checked&&conflict;
+   }
+   g.tags.replaceChildren();
+   for(const city of g.selected){
+    const tag=document.createElement('button');
+    tag.type='button';tag.disabled=frozen();tag.textContent=city;tag.dataset.city=city;
+    if(!frozen()){
+     tag.setAttribute('aria-label','حذف '+city);
+     tag.insertAdjacentHTML('beforeend',icon('<path d="m6 6 12 12M6 18 18 6"/>'));
+     tag.onclick=()=>{g.selected.delete(city);g.trigger.dispatchEvent(new Event('change',{bubbles:true}));g.trigger.focus()};
+    }
+    g.tags.append(tag);
+   }
+  }
+ }
+ for(const g of groups){
+  resetGroup(g);
+  const el=document.createElement('div');el.className='drive-city-filter';el.id=g.id;
+  el.innerHTML=`
+   <div class="drive-filter-title"><strong id="${g.id}Label">${icon(g.icon)}${g.title}</strong>
+    <button type="button" class="drive-choose" aria-labelledby="${g.id}Label ${g.id}Button" id="${g.id}Button" aria-controls="${g.id}Panel" aria-expanded="false"><span></span>${icon('<path d="m6 9 6 6 6-6"/>')}</button>
+   </div>
+   <div class="drive-filter-tags" aria-live="polite"></div>
+   <div class="drive-filter-body" id="${g.id}Panel" hidden>
+    <input type="search" autocomplete="off" placeholder="جستجوی شهر" aria-label="جستجوی شهر">
+    <div role="group" aria-labelledby="${g.id}Label" class="drive-city-options"></div>
+    <small hidden>شهری پیدا نشد.</small>
+   </div>`;
+  byId('driveCityFilters').append(el);
+  const panel=el.querySelector('.drive-filter-body'),search=el.querySelector('[type=search]'),list=el.querySelector('.drive-city-options');
+  g.trigger=el.querySelector('button');g.tags=el.querySelector('.drive-filter-tags');
+  g.inputs=names.map(name=>{
+   const label=document.createElement('label'),input=document.createElement('input');
+   input.type='checkbox';input.value=name;
+   label.append(input,document.createTextNode(name));list.append(label);
+   input.onchange=()=>{if(!input.disabled)input.checked?g.selected.add(name):g.selected.delete(name)};
+   return input;
+  });
+  const clean=s=>normalize(s).replace(/[\s\u200c]/g,'').replace(/آ/g,'ا');
+  search.oninput=()=>{
+   const q=clean(search.value);
+   for(const input of g.inputs)input.parentElement.hidden=!clean(input.value).includes(q);
+   el.querySelector('small').hidden=g.inputs.some(input=>!input.parentElement.hidden);
+  };
+  g.close=()=>{panel.hidden=true;g.trigger.setAttribute('aria-expanded','false')};
+  g.trigger.onclick=()=>{
+   if(!panel.hidden){g.close();return}
+   groups.forEach(item=>item.close());panel.hidden=false;
+   g.trigger.setAttribute('aria-expanded','true');search.value='';search.oninput();search.focus();
+  };
+  panel.onkeydown=e=>{
+   if(e.key==='Escape'){e.preventDefault();g.close();g.trigger.focus()}
+   if(e.key==='Enter'&&e.target===search){e.preventDefault();g.inputs.find(i=>!i.disabled&&!i.parentElement.hidden)?.focus()}
+  };
+ }
+ function refresh(){
+  const fixed=count(),saved=days[fixed-1];
+  for(const key of vehicleKeys){
+   const el=byId(key);el.disabled=!canEdit||!!minimum||revising;el._refreshDropdown?.();
+  }
+  byId('driveKm').disabled=byId('driveKm').readOnly=frozen();
+  byId('driveOrigin').disabled=frozen()||revising;
+  byId('driveDestination').disabled=frozen();
+  for(const id of ['driveOrigin','driveDestination'])byId(id)._refreshDropdown?.();
+  byId('driveRevisionOptions').hidden=!revising;
+  toggle.setAttribute('aria-expanded',String(revising));
+  toggle.textContent=revising?'انصراف از تغییر مسیر':'تغییر ادامه مسیر';
+  submit.textContent=revising?'پیش‌نمایش ادامه مسیر':'ذخیره مشخصات';
+  if(saved){
+   const km=planner.precision(days.slice(0,fixed).reduce((s,d)=>s+d.km,0));
+   byId('driveRevisionOrigin').textContent='شروع روز '+number(fixed+1)+' از '+saved.destination+' · '+number(km)+' کیلومتر از برنامه ثابت می‌ماند.';
+  }
+  refreshCities();showDriveQuotas();
+ }
+ card.hidden=!approved||!days.length||(!canEdit&&!minimum)||(!minimum&&days.length<2);
+ toggle.hidden=!canEdit||minimum>=days.length;
+ if(!card.hidden){
+  const notice=minimum>days.length?'برای روزی خارج از برنامه اطلاعات ثبت شده است. روزهای تخصیص سوالات را بررسی کنید.':
+   minimum===days.length?'تمام روزهای برنامه ثابت هستند.':minimum?'مسیر و سوالات تا پایان روز '+number(minimum)+' محفوظ است.':'برای تغییر بخشی از برنامه، روزهای قبلی را ثابت نگه دارید.';
+  byId('driveRevisionNote').innerHTML=lock+'<span>'+esc(notice)+'</span>';
+  for(let n=Math.max(minimum,1);n<days.length;n++)select.add(new Option('روز '+number(n)+' · '+days[n-1].destination,String(n)));
+  select.onchange=refresh;
+  toggle.onclick=()=>{
+   if(!canEdit||!select.value)return;
+   revising=!revising;
+   if(!revising){
+    for(const g of groups){resetGroup(g);g.close()}
+    byId('driveKm').value=config.driveTarget;
+    byId('driveDestination').value=config.endCity;
+   }
+   for(const key of vehicleKeys)byId(key).value=config[key];
+   byId('driveOrigin').value=config.startCity;
+   showBedMeasurements();
+   toggle.dispatchEvent(new Event('change',{bubbles:true}));refresh();
+  };
+ }
+ box.addEventListener('change',e=>{
+  if(e.target.closest('#driveCityFilters')&&!e.target.matches('[type=search]')||['driveOrigin','driveDestination'].includes(e.target.id)){
+   refreshCities();showDriveQuotas();
+  }
+ });
+ const changed=()=>revising||groups.some(g=>g.selected.size!==(config[g.id]||[]).length||(config[g.id]||[]).some(city=>!g.selected.has(normalize(city))));
+ driveEditor={config,count,changed,values:()=>groups.map(g=>[...g.selected])};
+ refresh();
+}
+function reviewDriveRevision(config,count,allocation){
+ const dialog=document.createElement('dialog'),previous=conf();
+ dialog.id='driveRevisionPreview';dialog.setAttribute('aria-labelledby','driveRevisionTitle');
+ const solver=window.BAMCO_DRIVE_SOLVER,required=config.driveRequiredCities;
+ const covered=new Map();
+ for(const day of config.driveDays)for(const leg of day.legs){
+  const names=solver.routeCities(leg.routeMap||leg);
+  for(const name of names)if(required.includes(name)&&!covered.has(name))covered.set(name,day.day);
+ }
+ const badges=[...covered].map(([name,day])=>'<span>'+esc(name)+' · روز '+number(day)+'</span>');
+ for(const name of config.driveForbiddenCities)badges.push('<span class="forbidden">ممنوع در ادامه مسیر · '+esc(name)+'</span>');
+ const dayRows=config.driveDays.slice(count).map(day=>{
+  const stops=[];
+  for(const leg of day.legs){
+   if(stops.at(-1)!==leg.origin)stops.push(leg.origin);
+   if(leg.routeMap&&leg.offset==null)for(const name of solver.routeCities(leg.routeMap)){
+    if(name!==leg.origin&&name!==leg.destination&&required.includes(name))stops.push(name);
+   }
+   stops.push(leg.destination);
+  }
+  const path=stops.map(name=>required.includes(name)?'<mark>'+esc(name)+'</mark>':esc(name)).join(' ← ');
+  return `<tr><th scope="row">${number(day.day)}</th><td>${path}</td><td>${number(day.km)}</td><td>${number(allocation.byDay.get(day.day)?.length)}</td></tr>`;
+ }).join('');
+ const details=c=>number(c.driveDays.length)+' روز · '+number(c.driveKm)+' کیلومتر';
+ dialog.innerHTML=`<h2 id="driveRevisionTitle">پیش‌نمایش ادامه مسیر</h2>
+  <p>تا پایان روز ${number(count)}، مسیرها، سوالات و پاسخ‌ها بدون تغییر می‌مانند.</p>
+  <div class="drive-compare"><span>برنامه فعلی<strong>${details(previous)}</strong></span><span>برنامه جدید<strong>${details(config)}</strong></span></div>
+  <div class="drive-revision-cities">${badges.join('')}</div>
+  <div class="drive-revision-list"><table><thead><tr><th>روز</th><th>مسیر</th><th>کیلومتر</th><th>سوال</th></tr></thead><tbody>${dayRows}</tbody></table></div>
+  <footer><button type="button" id="driveConfirmRevision" class="primary">تایید و ذخیره برنامه</button><button type="button" id="driveCancelRevision" autofocus>برگشت به ویرایش</button></footer>`;
+ document.body.append(dialog);
+ return new Promise(resolve=>{
+  function finish(ok){
+   window.removeEventListener('popstate',cancel);
+   document.removeEventListener('bamco:assessment-close',cancel);
+   document.removeEventListener('bamco:render',check);
+   dialog.remove();resolve(ok);
+  }
+  const cancel=()=>finish(false),check=()=>{if(state.tab!=='setup'||conf()!==previous)cancel()};
+  dialog.oncancel=cancel;dialog.onclose=cancel;
+  byId('driveConfirmRevision').onclick=()=>finish(true);
+  byId('driveCancelRevision').onclick=cancel;
+  window.addEventListener('popstate',cancel);
+  document.addEventListener('bamco:assessment-close',cancel);
+  document.addEventListener('bamco:render',check);
+  if(dialog.showModal)dialog.showModal();else dialog.open=true;
+ });
 }
 function plannerCities(originId,city,destinationId,destination){
  return `
@@ -672,6 +863,9 @@ function plannerCities(originId,city,destinationId,destination){
 }
 function renderDriveSetup(config){
  const modern=usesDrivePolicy(config);
+ driveEditor=null;
+ byId('vehicleForm').querySelector('[type=submit]').textContent='ذخیره مشخصات';
+ for(const key of vehicleKeys)byId(key).disabled=readOnly;
  const distance=byId('driveKm'),field=distance.closest('.field');
  byId('drivePolicyPreview')?.remove();
  byId('driveTargetValue')?.remove();byId('driveTargetLimits')?.remove();
@@ -687,7 +881,8 @@ function renderDriveSetup(config){
  }
  caption.textContent='هدف پیمایش قابلیت رانندگی (کیلومتر)';caption.dataset.modern='yes';
  const settings=config.driveSettings,cities=planner.driveCities(settings);
- const frozen=readOnly||(config.driveApproved&&!canReplanDrive());
+ const minimum=config.driveApproved?protectedDriveDays():0;
+ const frozen=readOnly||!!minimum;
  const range=planner.driveRange(settings),target=config.driveTarget||planner.driveTarget(settings);
  // Never round an already assigned distance to a new step.
  if(config.driveApproved&&planner.driveTarget(settings,target)!==target){
@@ -707,7 +902,18 @@ function renderDriveSetup(config){
  box.innerHTML=`
   <h2 id="driveCapsTitle">سقف پیمایش روزانه مسیرهای قابلیت رانندگی</h2>
   <div id="driveCaps" class="formgrid">
+   <div id="driveRevision" hidden>
+    <div class="drive-revision-head"><div id="driveRevisionNote"></div><button id="driveEditRemaining" type="button" aria-controls="driveRevisionOptions"></button></div>
+    <div id="driveRevisionOptions" hidden>
+     <label for="driveKeepDays">ثابت تا پایان</label>
+     <select id="driveKeepDays"></select>
+     <span id="driveRevisionOrigin" role="status"></span>
+     <small>ممنوعیت عبور فقط برای ادامه مسیر است. مسافت هر نوع جاده و شهرهای اجباری در روزهای ثابت هم بر اساس برنامه قبلی محاسبه می‌شوند.</small>
+    </div>
+   </div>
    ${plannerCities('driveOrigin','<select required id="driveOrigin"></select>','driveDestination','<select required id="driveDestination"></select>')}
+   <div id="driveCityFilters"></div>
+   <small class="drive-city-help">عبور از هر شهر اجباری دست‌کم یک بار لازم است. شهرهای بین راه طبق نقاط ثبت‌شده در بانک مسیرها بررسی می‌شوند.</small>
    <div id="driveQuotas" class="durability-routes" role="group" aria-labelledby="driveCapsTitle"></div>
   </div>
   <div class="planner-summary">
@@ -723,11 +929,10 @@ function renderDriveSetup(config){
   select.value=options.includes(value)?value:options[0];
   select.disabled=!!frozen;
  }
- byId('driveType').disabled=!!frozen;
- showDriveQuotas();
+ driveCityEditor(config,minimum);
 }
 function driveInputsChanged(config){
- return num(byId('driveKm').value)!==config.driveTarget||byId('driveType').value!==conf().driveType
+ return driveEditor?.changed()||num(byId('driveKm').value)!==config.driveTarget||byId('driveType').value!==conf().driveType
   ||byId('driveOrigin').value!==config.startCity||byId('driveDestination').value!==config.endCity;
 }
 function showDriveQuotas(){
@@ -747,32 +952,56 @@ function showDriveQuotas(){
  status.textContent=config.driveApproved&&!driveInputsChanged(config)?number(config.driveDays.length)+' روز · '+number(config.driveKm)+' کیلومتر':'';
 }
 async function createDriveSchedule(config){
- if(!usesDrivePolicy(config)||config.driveApproved&&!driveInputsChanged(config))return true;
+ if(!usesDrivePolicy(config))return true;
  const settings=config.driveSettings,profile=settings.profiles[config.twoDiff],target=num(byId('driveKm').value);
  const status=byId('drivePlanStatus'),startCity=byId('driveOrigin').value,endCity=byId('driveDestination').value;
  const generation=caseGeneration,form=byId('vehicleForm'),button=form.querySelector('[type="submit"]');
  let dirty=false;
  const mark=()=>{dirty=true};
  try{
-  if(config.driveApproved&&!canReplanDrive())throw Error('برای این برنامه اطلاعات روزانه ثبت شده است.');
+  const current=conf(),editor=driveEditor;
+  const stale='مشخصات تغییر کرده است. دوباره ذخیره کنید.';
+  if(editor?.config!==current||!hasPermission('setup'))throw Error('پرونده را دوباره باز کنید.');
+  const keep=editor.count(),minimum=protectedDriveDays();
+  if((keep||minimum)&&vehicleKeys.some(key=>config[key]!==current[key]))throw Error('مشخصات خودرو باید برای روزهای ثابت حفظ شود.');
+  if(config.driveApproved&&!driveInputsChanged(config))return true;
+  if(!Number.isInteger(keep)||keep<minimum||keep>current.driveDays.length||keep&&startCity!==current.startCity)throw Error('روزهای دارای اطلاعات و شهر شروع باید ثابت بمانند.');
+  const [requiredCities,forbiddenCities]=editor.values();
+  const lockedDays=current.driveDays.slice(0,keep);
+  const checkCurrent=()=>{
+   if(dirty||editor!==driveEditor||current!==conf()||keep<protectedDriveDays()||!hasPermission('setup')||readOnly)throw Error(stale);
+  };
   if(!Number.isSafeInteger(target)||target!==planner.driveTarget(settings,target))throw Error('پیمایش انتخابی با بازه و گام تنظیمات سازگار نیست.');
   const cities=planner.driveCities(settings);
   if(!cities.startCity.includes(startCity)||!cities.endCity.includes(endCity))throw Error('شهر شروع و پایان را از فهرست مجاز انتخاب کنید.');
-  const input={target,profile,startCity,endCity,catalog:DB.roadCatalog,limits:settings.limits};
+  const input={target,profile,startCity,endCity,catalog:DB.roadCatalog,limits:settings.limits,
+   requiredCities,forbiddenCities,lockedDays,previousDays:keep?current.driveDays:[]};
   status.textContent='در حال ساخت برنامه پیمایش…';status.classList.remove('has-error');
   button.disabled=true;form.addEventListener('input',mark);form.addEventListener('change',mark);
   const rows=await window.BAMCO_DRIVE_SOLVER.plan(input);
   if(generation!==caseGeneration||!status.isConnected||state.tab!=='setup')return false;
-  if(dirty||config.driveApproved&&!canReplanDrive())throw Error('مشخصات تغییر کرده است. دوباره ذخیره کنید.');
-  const driveDays=rows.map((row,i)=>planner.driveDay({...row,day:i+1,stage:1,stageDay:i+1}));
+  checkCurrent();
+  // Never replace a locked day with a generated object, even after a worker round trip.
+  const driveDays=rows.map((row,i)=>i<keep?lockedDays[i]:planner.driveDay({...row,day:i+1,stage:1,stageDay:i+1}));
+  if(driveDays.length<keep||keep&&driveDays[keep]&&driveDays[keep].origin!==lockedDays.at(-1).destination)throw Error('ادامه مسیر به روزهای ثابت متصل نیست.');
+  const questions=window.BAMCO_DRIVE_QUESTIONS;
+  if(keep)config.driveQuestionLock=questions.freeze(candidates('drive'),current,state.missions,state.records,keep);
   const driveKm=planner.precision(driveDays.reduce((sum,row)=>sum+row.km,0));
-  Object.assign(config,{driveApproved:true,driveTarget:target,driveDays,driveKm,startCity,endCity});
+  Object.assign(config,{driveApproved:true,driveTarget:target,driveDays,driveKm,startCity,endCity,
+   driveRequiredCities:requiredCities,driveForbiddenCities:forbiddenCities});
   const rules=window.BAMCO_ASSESSMENT_RULES;
   const eligible=activeBank.filter(t=>t.active!==false&&(rules.scopeFor(t)||[]).includes('drive')&&rules.applicable(t,config,snapshot()));
-  const allocation=window.BAMCO_DRIVE_QUESTIONS.allocate(eligible,config,state.missions);
+  const allocation=questions.allocate(eligible,config,state.missions,state.records);
   if(allocation.missing.length){
+   if(allocation.missing.some(t=>!t.routeIds.length))throw Error('برای سوالات ایستا و کارگاهی باقیمانده، دست‌کم یک روز جدید لازم است.');
    const missing=new Set(allocation.missing.flatMap(t=>t.routeIds));
    throw Error('برای سوالات این مسیرها برنامه‌ای وجود ندارد. سهم مسیرها را بررسی کنید. '+planner.routes.filter(r=>missing.has(r.id)).map(r=>r.name).join('، '));
+  }
+  if(keep){
+   status.textContent='';
+   if(!await reviewDriveRevision(config,keep,allocation))return false;
+   if(generation!==caseGeneration||!status.isConnected||state.tab!=='setup')return false;
+   checkCurrent();
   }
   status.textContent=number(driveDays.length)+' روز · '+number(driveKm)+' کیلومتر';
   return true;
@@ -2064,9 +2293,16 @@ byId('vehicleForm').addEventListener('submit',async e=>{
    for(const key of ['config','durabilitySchedule','setupComplete','checkpointAssignments'])state[key]=original[key];
   }
   if(state.tab!=='setup')return;
-  if(!saved){toast('ذخیره تأیید نشد. دوباره ذخیره را بزنید.');return}
+  if(!saved){
+   if(usesDrivePolicy(config))showDriveQuotas();
+   toast(confirmation.saveStatus?.()==='driveConflict'?'برنامه تغییر کرده است. پرونده را دوباره باز کنید.':'ذخیره تأیید نشد. دوباره ذخیره را بزنید.');return
+  }
   if(edited)return;
- }else if(!save())return;
+ }else if(!save()){
+  for(const key of ['config','durabilitySchedule','setupComplete','checkpointAssignments'])state[key]=original[key];
+  return;
+ }
+ if(usesDrivePolicy(config))state.driveDay=Math.min(state.driveDay,conf().driveDays.length);
  changeTab(startAfterSetup?caseMode():'modules');
  toast('مشخصات خودرو ثبت شد.');
 });

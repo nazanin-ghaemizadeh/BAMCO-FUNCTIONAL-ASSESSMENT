@@ -154,3 +154,76 @@ html[dir=ltr] .durability-route label {font-size:16px}
   .durability-routes {grid-auto-columns:min(180px,100%)}
  }
 }
+
+/* Drive route constraints use the same palette and spacing as the city pair. */
+#driveCityFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px}
+.drive-city-filter{--ink:#256c55;--wash:#e4f6ed;--line:#cce4d9;padding:12px 16px;border:1px solid var(--line);border-radius:17px;background:#fff;min-width:0}
+#driveForbiddenCities{--ink:#a24a4b;--wash:#fff0ee;--line:#edd7d5}
+.drive-filter-title,.drive-filter-title strong,.drive-choose,.drive-filter-tags,.drive-filter-tags button,.drive-revision-head,#driveRevisionNote,#driveRevisionPreview footer{display:flex;align-items:center;gap:10px}
+.drive-filter-title,.drive-revision-head{justify-content:space-between}
+.drive-filter-title strong{color:var(--ink);font-size:20px;line-height:1.4}
+.drive-filter-title strong svg,#driveRevisionNote svg{width:42px;height:42px;flex:none;padding:9px;background:var(--wash);border-radius:14px}
+#driveCityFilters button,#driveEditRemaining,#driveRevisionPreview button{font:inherit;margin:0;cursor:pointer;line-height:1.4;box-shadow:none}
+#driveCityFilters .drive-choose{color:var(--ink);min-height:42px;border:1px solid var(--line);padding:6px 14px;border-radius:12px;background:white;justify-content:space-between;font-size:17px;min-width:33%}
+#driveCityFilters .drive-choose:is(:hover:enabled,[aria-expanded=true]){background:var(--wash)}
+.drive-choose svg,.drive-filter-tags svg{width:17px;height:17px;flex:none}
+.drive-choose[aria-expanded=true] svg{transform:rotate(180deg)}
+#driveCityFilters button:disabled{cursor:default;opacity:1}
+.drive-filter-tags{gap:7px;flex-wrap:wrap}
+.drive-filter-tags:not(:empty){margin-top:10px}
+#driveCityFilters .drive-filter-tags button{border:0;border-radius:10px;gap:6px;padding:5px 12px;color:var(--ink);background:var(--wash);font-size:17px;font-weight:bold}
+.drive-filter-body{margin-top:12px}
+#vehicleForm .drive-filter-body input[type=search]{font:inherit;min-height:42px;width:100%;margin:0 0 8px;padding:6px 14px;border-radius:10px;border:1px solid var(--line);background:#fff;text-align:start}
+.drive-city-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));max-height:194px;gap:4px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+#vehicleForm .drive-city-options label{display:flex;align-items:center;gap:8px;cursor:pointer;line-height:1.4;min-height:40px;padding:4px 8px;margin:0;border-radius:9px;color:#294c45;font-size:17px}
+#vehicleForm .drive-city-options label:is(:hover,:has(:checked)){background:var(--wash);color:var(--ink)}
+#vehicleForm .drive-city-options label:has(:disabled){opacity:.5;cursor:default}
+#vehicleForm .drive-city-options input[type=checkbox]{width:17px;height:17px;min-height:0;flex:none;margin:0;padding:0;accent-color:var(--ink);cursor:inherit;appearance:auto}
+.drive-city-help,#driveRevisionOptions small{color:#4d685f;font-size:16px;line-height:1.65}
+.drive-city-help{margin:-6px 4px 0}
+#driveRevision{--wash:#e1edf9;background:#f5f9fe;border:1px solid #d5e4f2;border-radius:17px;padding:12px 16px;color:#305775}
+#driveRevisionNote{font-size:18px}
+#driveEditRemaining,#driveRevisionPreview button:not(.primary){padding:8px 16px;border-radius:12px;border:1px solid #c9daea;color:#305775;background:white;font-size:17px;font-weight:bold;flex-shrink:0}
+#driveEditRemaining:hover,#driveRevisionPreview button:not(.primary):hover{background:#e5eff9}
+#driveRevisionOptions{display:grid;grid-template-columns:auto minmax(160px,24%) 1fr;gap:8px 14px;align-items:center;padding-top:12px;margin-top:12px;border-top:1px solid #dbe7f2}
+#driveRevisionOptions label{font-weight:bold;font-size:18px}
+#driveRevisionOptions small{grid-column:1/-1}
+#driveRevisionOptions .vehicle-dropdown-trigger{background:white;border:1px solid #c9daea;border-radius:12px;min-height:44px}
+#driveRevisionPreview{width:min(720px,94vw);max-height:90dvh;padding:clamp(14px,3vw,26px);border:1px solid #d2e7dc;background:#fff;color:#254f43;border-radius:22px;box-shadow:0 20px 70px #102e2829;font:inherit}
+#driveRevisionPreview::backdrop{background:#143e37a3;backdrop-filter:blur(3px)}
+#driveRevisionPreview h2{margin:0;font-size:24px}
+#driveRevisionPreview p{margin:6px 0 14px;color:#4b6c60;line-height:1.6}
+.drive-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.drive-compare span{background:#f3f6f7;color:#496675;border-radius:14px;padding:9px 14px;line-height:1.5}
+.drive-compare span+span{background:#e6f6ed;color:#1a6349}
+.drive-compare strong{display:block;font-size:1.1em}
+.drive-revision-list{overflow:auto;max-height:42dvh;border:1px solid #dae7e2;border-radius:14px;margin:14px 0}
+#driveRevisionPreview table{border-collapse:separate;border-spacing:0;width:100%;font-size:17px}
+#driveRevisionPreview :is(td,th){padding:8px;text-align:center;border:0;border-bottom:1px solid #edf2ef;line-height:1.45}
+#driveRevisionPreview td:nth-child(2){text-align:start}
+#driveRevisionPreview thead th{position:sticky;top:0;background:#f3f9f6}
+#driveRevisionPreview footer{justify-content:end;flex-wrap:wrap}
+#driveRevisionPreview .primary{padding:9px 18px;font-weight:bold}
+@container(max-width:760px){
+ #driveCityFilters{grid-template-columns:minmax(0,1fr);gap:8px}
+ .drive-revision-head{align-items:stretch;flex-direction:column}
+ #driveRevisionOptions{grid-template-columns:auto 1fr}
+ #driveRevisionOrigin{grid-column:1/-1}
+}
+@container(max-width:410px){
+ .drive-city-filter,#driveRevision{padding:10px}
+ .drive-filter-title{gap:6px;flex-wrap:wrap}
+ .drive-filter-title strong{font-size:17px;gap:6px}
+ .drive-filter-title strong svg{width:32px;height:32px;padding:6px}
+ #driveCityFilters .drive-choose{padding:6px 9px;min-width:100px;font-size:16px;gap:3px}
+}
+@media(max-width:520px){
+ #driveRevisionPreview{font-size:16px}
+ #driveRevisionPreview :is(td,th){padding:6px 4px;font-size:15px}
+ #driveRevisionPreview footer button{flex:1;padding-inline:6px}
+ .drive-compare span{padding:8px}
+}
+.drive-revision-cities:not(:empty){display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.drive-revision-cities span,#driveRevisionPreview mark{background:#e5f6ef;color:#1a6349;font-weight:bold;border-radius:8px;padding:2px 6px}
+.drive-revision-cities span{font-size:16px;padding:4px 10px}
+.drive-revision-cities .forbidden{background:#fff0ee;color:#934442}

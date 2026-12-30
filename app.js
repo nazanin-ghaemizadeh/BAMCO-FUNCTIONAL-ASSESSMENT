@@ -818,12 +818,24 @@ function reviewDriveRevision(config,count,allocation){
   return `<tr><th scope="row">${number(day.day)}</th><td>${path}</td><td>${number(day.km)}</td><td>${number(allocation.byDay.get(day.day)?.length)}</td></tr>`;
  }).join('');
  const details=c=>number(c.driveDays.length)+' روز · '+number(c.driveKm)+' کیلومتر';
- dialog.innerHTML=`<h2 id="driveRevisionTitle">پیش‌نمایش ادامه مسیر</h2>
-  <p>تا پایان روز ${number(count)}، مسیرها، سوالات و پاسخ‌ها بدون تغییر می‌مانند.</p>
-  <div class="drive-compare"><span>برنامه فعلی<strong>${details(previous)}</strong></span><span>برنامه جدید<strong>${details(config)}</strong></span></div>
+ dialog.innerHTML=`<header class="drive-preview-head">
+   <span class="drive-preview-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11a4 4 0 0 1 0 8H8"/><path d="m11 11-3 4 3 4"/><path d="M19 4v5M16.5 6.5h5"/></svg></span>
+   <div><h2 id="driveRevisionTitle">بازنگری برنامه پیمایش</h2><div class="drive-preview-subtitle">مقایسه نسخه جدید با برنامه فعلی</div></div>
+   <button type="button" class="drive-preview-close" id="drivePreviewClose" aria-label="بستن">×</button>
+  </header>
+  <section class="drive-preview-compare">
+   <div class="drive-preview-stat"><span>برنامه فعلی</span><strong>${details(previous)}</strong></div>
+   <span class="drive-preview-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+   <div class="drive-preview-stat is-new"><span>برنامه جدید</span><strong>${details(config)}</strong></div>
+  </section>
+  <section class="drive-preview-preserved">
+   <span class="drive-preview-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg></span>
+   <div><strong>روزهای ۱ تا ${number(count)} محفوظ</strong><small>مسیرها و پاسخ‌های ثبت‌شده حفظ می‌شوند.</small></div>
+  </section>
   <div class="drive-revision-cities">${badges.join('')}</div>
+  <div class="drive-preview-table-title"><span>تقویم ادامه مسیر</span><span>${number(config.driveDays.length-count)} روز</span></div>
   <div class="drive-revision-list"><table><thead><tr><th>روز</th><th>مسیر</th><th>کیلومتر</th><th>سوال</th></tr></thead><tbody>${dayRows}</tbody></table></div>
-  <footer><button type="button" id="driveConfirmRevision" class="primary">تایید و ذخیره برنامه</button><button type="button" id="driveCancelRevision" autofocus>برگشت به ویرایش</button></footer>`;
+  <footer><button type="button" id="driveConfirmRevision" class="primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg> تایید و ذخیره</button><button type="button" id="driveCancelRevision" autofocus>بازگشت</button></footer>`;
  document.body.append(dialog);
  return new Promise(resolve=>{
   function finish(ok){
@@ -834,7 +846,7 @@ function reviewDriveRevision(config,count,allocation){
   }
   const cancel=()=>finish(false),check=()=>{if(state.tab!=='setup'||conf()!==previous)cancel()};
   dialog.oncancel=cancel;dialog.onclose=cancel;
-  byId('driveConfirmRevision').onclick=()=>finish(true);
+  byId('driveConfirmRevision').onclick=()=>finish(true);\n  byId('drivePreviewClose').onclick=cancel;
   byId('driveCancelRevision').onclick=cancel;
   window.addEventListener('popstate',cancel);
   document.addEventListener('bamco:assessment-close',cancel);

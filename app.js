@@ -651,14 +651,27 @@ function canReplanDrive(){
   &&!Object.keys(state.missions?.['excluded:general']||{}).some(k=>k.startsWith('drive:'))
   &&!state.missions?.['alignment:general']?.assignments?.some(a=>a.section==='drive');
 }
-function driveCitiesMarkup(){
- return '<div class="durability-cities dp-spec-cities">'+
-  '<div class="durability-city"><label for="driveOrigin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 5.3-8 12-8 12S4 15.3 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>شهر شروع</label><select required id="driveOrigin"></select></div>'+
-  '<div class="start-city-illustration" aria-hidden="true"></div>'+
-  '<div class="durability-city"><label for="driveDestination"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22V4c6-4 8 4 15 0v11c-7 4-9-4-15 0"/><path fill="currentColor" stroke="none" d="M5 4q2-1.6 5-.4v5.5q-3-1.2-5 .4Zm5 5.1 5 1.4V16l-5-1.4Zm5-4.1q2.5.8 5-1v5.5q-2.5 1.8-5 1Z"/></svg>شهر پایان</label><select required id="driveDestination"></select></div></div>';
+function plannerCities(originId,city,destinationId,destination){
+ return `
+   <div class="durability-cities">
+    <div class="durability-city">
+     <label for="${originId}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+       <path d="M20 10c0 5.3-8 12-8 12S4 15.3 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+      </svg>شهر شروع</label>${city}
+    </div>
+    <div class="start-city-illustration" aria-hidden="true"></div>
+    <div class="durability-city">
+     <label for="${destinationId}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+       <path d="M5 22V4c6-4 8 4 15 0v11c-7 4-9-4-15 0"/>
+       <path fill="currentColor" stroke="none" d="M5 4q2-1.6 5-.4v5.5q-3-1.2-5 .4Zm5 5.1 5 1.4V16l-5-1.4Zm5-4.1q2.5.8 5-1v5.5q-2.5 1.8-5 1Z"/>
+      </svg>شهر پایان</label>${destination}
+    </div>
+   </div>`;
 }
 function renderDriveSetup(config){
- const modern=usesDrivePolicy(config),fuel=byId('vehicleForm').querySelector('.spec-fuel');
+ const modern=usesDrivePolicy(config);
  const distance=byId('driveKm'),field=distance.closest('.field');
  byId('drivePolicyPreview')?.remove();
  byId('driveTargetValue')?.remove();byId('driveTargetLimits')?.remove();
@@ -688,10 +701,21 @@ function renderDriveSetup(config){
   const el=document.createElement('bdi');el.textContent=number(value);bounds.append(el);
  }
  field.append(output,bounds);
- const box=document.createElement('section');box.id='drivePolicyPreview';
- box.innerHTML=driveCitiesMarkup()+'<div class="dp-spec-head"><h2>برنامه پیمایش</h2><strong id="driveProfileName"></strong></div>'+
-  '<div id="driveQuotas" class="durability-routes"></div><p role="status" id="drivePlanStatus"></p>';
- fuel.before(box);
+ const box=document.createElement('section');
+ box.id='drivePolicyPreview';box.className='durability-planner-setup';
+ box.setAttribute('aria-labelledby','driveCapsTitle');
+ box.innerHTML=`
+  <h2 id="driveCapsTitle">سقف پیمایش روزانه مسیرهای قابلیت رانندگی</h2>
+  <div id="driveCaps" class="formgrid">
+   ${plannerCities('driveOrigin','<select required id="driveOrigin"></select>','driveDestination','<select required id="driveDestination"></select>')}
+   <div id="driveQuotas" class="durability-routes" role="group" aria-labelledby="driveCapsTitle"></div>
+  </div>
+  <div class="planner-summary">
+   <div class="planner-metric"><span>هدف پیمایش قابلیت رانندگی</span><strong><bdi id="driveTargetSummary"></bdi> <small>کیلومتر</small></strong></div>
+   <div class="planner-metric"><span>سیستم محرک</span><strong id="driveProfileName"></strong></div>
+  </div>
+  <p role="status" id="drivePlanStatus"></p>`;
+ byId('durabilityCaps').closest('section').after(box);
  for(const [id,key] of [['driveOrigin','startCity'],['driveDestination','endCity']]){
   const select=byId(id),value=config[key]||settings[key];
   const options=config.driveApproved&&value&&!cities[key].includes(value)?[value,...cities[key]]:cities[key];
@@ -710,20 +734,13 @@ function showDriveQuotas(){
  const config=conf(),settings=config.driveSettings;
  if(!byId('driveQuotas')||!usesDrivePolicy(config))return;
  const target=num(byId('driveKm').value),key=driveProfile(byId('driveType').value),profile=settings.profiles[key];
- byId('driveTargetValue').textContent=number(target);
+ byId('driveTargetValue').textContent=byId('driveTargetSummary').textContent=number(target);
  byId('driveKm').setAttribute('aria-valuetext',number(target)+' کیلومتر');
  byId('driveProfileName').textContent=key==='yes'?'خودروی دو دیفرانسیل':'خودروی فاقد دو دیفرانسیل';
  const host=byId('driveQuotas');
  if(host.dataset.profile!==key){
   host.dataset.profile=key;
-  host.innerHTML=planner.routes.map(r=>{
-   const {share,cap}=profile[r.id];
-   return '<div data-road="'+r.id+'" data-route="'+r.id+'" class="durability-route dp-quota'+(share?'':' dp-off')+'">'+
-    '<div class="durability-route-head">'+dayRouteAppearance({routeId:r.id}).icon+'<strong>'+esc(r.name)+'</strong></div>'+
-    '<div class="dp-quota-value"><bdi data-km></bdi> <span>کیلومتر</span></div>'+
-    '<div class="dp-quota-share"><span>سهم مسیر</span><bdi>'+number(share)+'٪</bdi></div><meter min="0" max="100" value="'+share+'" aria-hidden="true"></meter>'+
-    '<div class="dp-quota-cap"><span>سقف روزانه</span> <bdi>'+number(cap)+' کیلومتر</bdi></div></div>';
-  }).join('');
+  host.innerHTML=planner.routes.map(r=>plannerRouteCard(r,profile[r.id],{drive:true})).join('');
  }
  for(const r of planner.routes)host.querySelector('[data-road="'+r.id+'"] [data-km]').textContent=number(planner.precision(target*profile[r.id].share/100));
  const status=byId('drivePlanStatus');status.classList.remove('has-error');
@@ -770,19 +787,24 @@ async function createDriveSchedule(config){
  }
 }
 function durabilityRouteCard(route,setupConfig,fixed){
- const {id,name}=route;
  const share=routeShare(setupConfig,route);
- const cap=(fixed&&!liveDurabilitySettings?conf().routeCaps?.[id]:undefined)??routeCap(setupConfig,route);
+ const cap=(fixed&&!liveDurabilitySettings?conf().routeCaps?.[route.id]:undefined)??routeCap(setupConfig,route);
+ return plannerRouteCard(route,{cap,share},{fixed});
+}
+// Use the same route controls in both tests. Drivability values come from the case's settings.
+function plannerRouteCard({id,name},{cap,share},{fixed=false,drive=false}){
  const {icon}=dayRouteAppearance({routeId:id});
- return `<div class="durability-route" data-route="${id}" role="group" aria-label="${esc(name)}">
-  <div class="durability-route-head">${icon}<strong id="roadTitle-${id}">${esc(name)}</strong></div>
-  <label id="roadLimit-${id}" for="cap-${id}">سقف روزانه (کیلومتر)</label>
-  <input id="cap-${id}" aria-labelledby="roadTitle-${id} roadLimit-${id}" type="text" inputmode="numeric" data-numeric="true" required value="${number(cap)}">
+ const prefix=drive?'drive-':'';
+ return `<div class="durability-route" data-route="${id}" ${drive?'data-road="'+id+'"':''} role="group" aria-label="${esc(name)}">
+  <div class="durability-route-head">${icon}<strong id="${prefix}roadTitle-${id}">${esc(name)}</strong></div>
+  <label id="${prefix}roadLimit-${id}" for="${prefix}cap-${id}">سقف روزانه (کیلومتر)</label>
+  <input id="${prefix}cap-${id}" aria-labelledby="${prefix}roadTitle-${id} ${prefix}roadLimit-${id}" type="text" inputmode="numeric" data-numeric="true" ${drive?'readonly':'required'} value="${number(cap)}">
   <div class="durability-share">
-   <label id="roadShare-${id}" for="share-${id}">سهم مسیر (درصد)</label>
-   <input id="share-${id}" aria-labelledby="roadTitle-${id} roadShare-${id}" type="text" inputmode="decimal" data-numeric="true" ${fixed?'readonly':'required'} value="${number(share)}">
+   <label id="${prefix}roadShare-${id}" for="${prefix}share-${id}">سهم مسیر (درصد)</label>
+   <input id="${prefix}share-${id}" aria-labelledby="${prefix}roadTitle-${id} ${prefix}roadShare-${id}" type="text" inputmode="decimal" data-numeric="true" ${drive||fixed?'readonly':'required'} value="${number(share)}">
   </div>
-  <meter data-share="${id}" min="0" max="100" aria-hidden="true"></meter>
+  <meter data-share="${id}" min="0" max="100" value="${num(share)}" aria-hidden="true"></meter>
+  ${drive?'<div class="drive-allocation"><span>هدف مسیر</span><span><bdi data-km></bdi> <span>کیلومتر</span></span></div>':''}
  </div>`;
 }
 function renderSetup(){
@@ -818,22 +840,7 @@ function renderSetup(){
   const city='<select id="startCity">'+(fixed?originOptions():[...new Set(DB.roadCatalog.map(r=>r.origin))]).map(city=>'<option value="'+esc(city)+'" '+(city===(conf().startCity||planner.startCity(setupConfig.durabilitySettings))?'selected':'')+'>'+esc(city)+'</option>').join('')+'</select>';
   const destination='<select id="endCity">'+destinationOptions().map(city=>'<option value="'+esc(city)+'" '+(city===planner.endCity({...setupConfig.durabilitySettings,destinations:destinationOptions(),endCity:conf().endCity||setupConfig.durabilitySettings?.endCity},conf().startCity)?'selected':'')+'>'+esc(city)+'</option>').join('')+'</select>';
   byId('durabilityCaps').innerHTML=`
-   <div class="durability-cities">
-    <div class="durability-city">
-     <label for="startCity">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-       <path d="M20 10c0 5.3-8 12-8 12S4 15.3 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
-      </svg>شهر شروع</label>${city}
-    </div>
-    <div class="start-city-illustration" aria-hidden="true"></div>
-    <div class="durability-city">
-     <label for="endCity">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-       <path d="M5 22V4c6-4 8 4 15 0v11c-7 4-9-4-15 0"/>
-       <path fill="currentColor" stroke="none" d="M5 4q2-1.6 5-.4v5.5q-3-1.2-5 .4Zm5 5.1 5 1.4V16l-5-1.4Zm5-4.1q2.5.8 5-1v5.5q-2.5 1.8-5 1Z"/>
-      </svg>شهر پایان</label>${destination}
-    </div>
-   </div>
+   ${plannerCities('startCity',city,'endCity',destination)}
    <div class="durability-routes" role="group" aria-labelledby="durabilityCapsTitle">
     ${planner.routes.map(route=>durabilityRouteCard(route,setupConfig,fixed)).join('')}
    </div>`;

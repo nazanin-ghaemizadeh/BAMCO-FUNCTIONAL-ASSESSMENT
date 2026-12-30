@@ -19,6 +19,28 @@ const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e));
   assert.equal(get('driveKm').readOnly,locked);
   for(const id of ['driveKm','driveType','driveOrigin','driveDestination'])assert.equal(get(id).disabled,locked,id);
  }
+ function checkDriveSetup(profile){
+  const section=d.querySelector('#drivePolicyPreview.durability-planner-setup');
+  assert(section);
+  assert.equal(section.querySelector(':scope > h2')?.textContent.trim(),'سقف پیمایش روزانه مسیرهای قابلیت رانندگی');
+  const cities=section.querySelector('.durability-cities');
+  assert(cities?.querySelector('.start-city-illustration'));
+  for(const id of ['driveOrigin','driveDestination'])assert(cities.contains(get(id)));
+  const grid=section.querySelector('#driveQuotas.durability-routes');
+  assert.equal(grid?.querySelectorAll('.durability-route').length,5);
+  for(const {id,name} of planner.routes){
+   const card=grid.querySelector('.durability-route[data-road="'+id+'"][role="group"]');
+   assert.equal(card?.getAttribute('aria-label'),name);
+   assert(card.querySelector('.durability-route-head svg'));
+   assert.equal(card.querySelector('.durability-route-head strong')?.textContent.trim(),name);
+   const {share,cap}=profile[id];
+   const daily=Array.from(card.querySelectorAll('input[readonly]')).find(el=>!el.closest('.durability-share'));
+   assert.equal(daily?.value,persian(cap),id+' daily limit');
+   assert.equal(card.querySelector('.durability-share input[readonly]')?.value,persian(share),id+' route share');
+   const meter=card.querySelector('meter');
+   assert.deepEqual([meter?.min,meter?.max,meter?.value],[0,100,share],id+' share meter');
+  }
+ }
  const submit=async()=>{
   const form=get('vehicleForm');assert(form.checkValidity(),Array.from(form.querySelectorAll(':invalid'),v=>v.id).join(','));
   form.requestSubmit();await new Promise(r=>setImmediate(r));
@@ -62,6 +84,7 @@ const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e));
   if(dual){configure('body','Pickup');configure('vclass','N1');configure('gear','Manual')}
   assert.equal(get('driveProfileName').textContent,dual?'خودروی دو دیفرانسیل':'خودروی فاقد دو دیفرانسیل');
   const profile=settings.profiles[dual?'yes':'no'];
+  checkDriveSetup(profile);
   for(const value of [target+step,target]){
    configure('driveKm',value,'input');
    assert.equal(get('driveTargetValue').textContent,persian(value));

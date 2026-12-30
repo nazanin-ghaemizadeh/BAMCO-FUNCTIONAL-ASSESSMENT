@@ -37,7 +37,7 @@ html[dir="ltr"] .route-editor select,html[dir="ltr"] .static-test-builder input{
 html[dir] body .drive-metrics .route-day-target :is(span,strong) {text-align:center!important}
 
 /* Keep the two dropdowns outside the horizontally scrollable route list. */
-#durabilityCaps {grid-template-columns:minmax(0,1fr);gap:14px;container-type:inline-size}
+:is(#durabilityCaps,#driveCaps) {grid-template-columns:minmax(0,1fr);gap:14px;container-type:inline-size}
 .durability-cities {display:grid;grid-template-columns:minmax(0,1fr) clamp(90px,15%,210px) minmax(0,1fr);align-items:center}
 .durability-city {
  --city-ink:#216952;--city-bg:#e3f5ec;
@@ -79,14 +79,14 @@ html[dir] body .drive-metrics .route-day-target :is(span,strong) {text-align:cen
 .durability-route-head strong {font-size:21px;line-height:1.35;text-wrap:balance}
 html[dir] body .durability-route :is(strong,label,input) {text-align:center!important}
 .durability-route label {color:#465f57;line-height:1.4;font-size:17px}
-#durabilityCaps .durability-route input {
+:is(#durabilityCaps,#driveCaps) .durability-route input {
  width:100%;min-width:0;min-height:46px;padding:5px;border:1px solid #ccdad5;border-radius:11px;
  background:#fcfdfd;color:#203e37;font-size:24px;line-height:1.25;font-weight:700;
 }
-#durabilityCaps .durability-route input:focus {border-color:var(--route-color);outline:3px solid var(--road-border);outline-offset:1px}
+:is(#durabilityCaps,#driveCaps) .durability-route input:focus {border-color:var(--route-color);outline:3px solid var(--road-border);outline-offset:1px}
 .durability-share {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-block:5px 1px}
-#durabilityCaps .durability-share input {width:3.4em;min-height:38px;font-size:20px}
-#durabilityCaps .durability-share input[readonly] {background:var(--route-bg);color:var(--road-ink);border-color:transparent;cursor:default}
+:is(#durabilityCaps,#driveCaps) .durability-share input {width:3.4em;min-height:38px;font-size:20px}
+:is(#durabilityCaps,#driveCaps) .durability-share input[readonly] {background:var(--route-bg);color:var(--road-ink);border-color:transparent;cursor:default}
 .durability-route meter {display:block;width:100%;height:6px;appearance:none;border:0;border-radius:10px;background:#edf1ef}
 .durability-route meter::-webkit-meter-bar {height:6px;border:0;background:#edf1ef;border-radius:10px}
 .durability-route meter::-webkit-meter-optimum-value {background:var(--route-color);border-radius:10px}
@@ -100,7 +100,7 @@ html[dir=ltr] .durability-route label {font-size:16px}
  .durability-route-head svg {width:62px;height:62px}
  .durability-route-head strong {font-size:18px}
  .durability-route label {font-size:16px}
- #durabilityCaps .durability-share input {width:2.8em;font-size:18px}
+ :is(#durabilityCaps,#driveCaps) .durability-share input {width:2.8em;font-size:18px}
  .durability-city {padding:12px;gap:10px}
  .durability-city label {font-size:18px;gap:6px}
 }
@@ -123,7 +123,7 @@ html[dir=ltr] .durability-route label {font-size:16px}
  .durability-route-head svg {width:56px;height:56px}
  .durability-route-head strong,html[dir=ltr] .durability-route-head strong {font-size:17px}
  .durability-share {flex-direction:column;gap:4px;margin-top:1px}
- #durabilityCaps .durability-share input {width:100%;font-size:20px;min-height:40px}
+ :is(#durabilityCaps,#driveCaps) .durability-share input {width:100%;font-size:20px;min-height:40px}
 }
 @container (max-width:270px) {
  .durability-cities {grid-template-columns:minmax(0,1fr);gap:8px}

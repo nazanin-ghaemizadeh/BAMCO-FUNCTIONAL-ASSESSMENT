@@ -1188,16 +1188,13 @@ button:not(.assessment-delete-action,.bank-delete,.eb-destructive) {
 #vehicleForm[data-type=drive] .dp-slider #driveKm:disabled{cursor:default}
 #driveTargetValue{font-size:24px;color:#14593f;background:white;border-radius:12px;padding:2px 14px;border:1px solid #bedbcd;grid-column:3;grid-row:1;font-weight:bold}
 #driveTargetLimits{display:flex;justify-content:space-between;grid-column:1/-1;grid-row:3;color:#526c60;direction:ltr;font-size:16px}
-#drivePolicyPreview{margin:22px 0;min-width:0;grid-column:1/-1}
-#drivePolicyPreview .dp-spec-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:20px 0 8px}
-#drivePolicyPreview h2{margin:0;color:#194136;font-size:22px}
-#driveProfileName{background:#e5f4ec;color:#155a43;padding:3px 14px;border-radius:14px}
-#driveQuotas .dp-quota-value{color:var(--road-ink);text-align:center;font-size:17px;line-height:1.35}
-#driveQuotas .dp-quota-value bdi{font-size:26px;font-weight:700}
-#driveQuotas :is(.dp-quota-cap,.dp-quota-share){display:flex;justify-content:space-between;gap:4px;align-items:center;flex-wrap:wrap;font-size:16px;color:#466057}
-#driveQuotas .dp-quota-cap{padding-top:7px;border-top:1px solid #e8efeb;margin-top:3px;font-size:15px}
-#driveQuotas :is(.dp-quota-share,.dp-quota-cap) bdi{font-weight:bold;color:var(--road-ink)}
-#driveQuotas .dp-off{filter:grayscale(.85);background:#f7f9f8}
+#drivePolicyPreview .planner-summary{margin:24px 0 0}
+#drivePolicyPreview .planner-metric{min-width:0}
+#driveProfileName{font-size:23px;line-height:1.55;text-wrap:balance}
+#driveQuotas .drive-allocation{display:flex;align-items:baseline;justify-content:space-between;gap:2px 6px;flex-wrap:wrap;font-size:16px;color:#465f57;line-height:1.35;margin-top:3px}
+#driveQuotas .drive-allocation bdi{font-size:18px;font-weight:bold;color:var(--road-ink)}
+#drivePlanStatus:not(:empty){margin-top:14px}
+@media(max-width:540px){#drivePolicyPreview .planner-summary{grid-template-columns:1fr}}
 #drivePlanStatus{margin:0;font-size:18px;color:#255948;font-weight:bold;text-align:end}
 #drivePlanStatus.has-error{color:#a32b22}
 

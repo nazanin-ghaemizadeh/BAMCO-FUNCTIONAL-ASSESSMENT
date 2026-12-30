@@ -26,9 +26,9 @@ function indexFor(lang){
 function message(source,lang){
  const zh=lang==='zh';
  return source
-  .replace(/مسیر و سوالات تا پایان روز ([۰-۹0-9]+) محفوظ است\./g,zh?'保留至第$1天的路线与问题。':'Routes and questions are locked through day $1.')
-  .replace(/تا پایان روز ([۰-۹0-9]+)، مسیرها، سوالات و پاسخ‌ها بدون تغییر می‌مانند\./g,zh?'保留至第$1天的路线、问题与回答。':'Routes, questions and answers through day $1 will stay unchanged.')
-  .replace(/شروع روز ([۰-۹0-9]+) از (.+?) · ([۰-۹0-9٬,.]+) کیلومتر از برنامه ثابت می‌ماند\./g,zh?'第$1天从$2出发，保留 $3 公里的计划路线。':'Day $1 starts in $2 · $3 planned km locked.')
+  .replace(/^ثابت تا پایان روز ([۰-۹0-9]+)$/g,zh?'保留至第$1天':'Locked through day $1')
+  .replace(/^شروع روز ([۰-۹0-9]+)$/g,zh?'第$1天起点':'Day $1 start')
+  .replace(/^([۰-۹0-9]+) روز$/g,zh?'$1 天':(_,n)=>n+(latinDigits(n)==='1'?' day':' days'))
   .replace(/^([۰-۹0-9]+) شهر$/g,zh?'$1 个城市':(_,n)=>n+(latinDigits(n)==='1'?' city':' cities'))
   .replace(/برنامه فاز ([۰-۹0-9]+)/g,zh?'第$1阶段计划':'Phase $1 plan')
   .replace(/افزودن مسیر به روز ([۰-۹0-9]+)/g,zh?'为第$1天添加路线':'Add route to day $1')

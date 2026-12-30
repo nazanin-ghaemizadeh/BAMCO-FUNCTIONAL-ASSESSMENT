@@ -658,6 +658,26 @@ function protectedDriveDays(){
  for(const a of state.missions?.['alignment:general']?.assignments||[])if(a.section==='drive')keep(a.day);
  return last;
 }
+const driveIcons={
+ required:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><path d="m9 10 2 2 4-4"/>',
+ expand:'<path d="m6 9 6 6 6-6"/>',
+ route:'<circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M9 6h8a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h8"/>',
+ lock:'<rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/>',
+ edit:'<path d="m15 5 4 4M4 20l5-1L21 7a2.8 2.8 0 0 0-4-4L5 15z"/>',
+ close:'<path d="m6 6 12 12M6 18 18 6"/>',
+ pin:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>',
+ distance:'<path d="M3 18a10 10 0 1 1 18 0Z"/><path d="m12 14 5-5M6 13h1m5-6v1m5 5h1"/><circle cx="12" cy="14" r="1"/>',
+ calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/>',
+ check:'<path d="m5 12 4 4L19 6"/>',
+ avoid:'<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6 18.4 18.4"/>',
+ arrow:'<path d="M4 12h16M10 6l-6 6 6 6"/>'
+};
+function driveIcon(name){
+ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+driveIcons[name]+'</svg>';
+}
+function driveLock(day){
+ return driveIcon('lock')+'<span>ثابت تا پایان روز '+number(day)+'</span>';
+}
 let driveEditor;
 function driveCityEditor(config,minimum){
  const solver=window.BAMCO_DRIVE_SOLVER,box=byId('drivePolicyPreview');
@@ -667,12 +687,10 @@ function driveCityEditor(config,minimum){
  const fromRoad=row=>solver?.routeCities?.(row)||[row.origin,row.destination];
  const available=(DB.roadCatalog||[]).filter(r=>r.active!==false).flatMap(fromRoad);
  const groups=[
-  {id:'driveRequiredCities',title:'شهرهای اجباری',icon:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><path d="m9 10 2 2 4-4"/>'},
-  {id:'driveForbiddenCities',title:'شهرهای ممنوع',icon:'<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6 18.4 18.4"/>'}
+  {id:'driveRequiredCities',title:'شهرهای اجباری',icon:'required'},
+  {id:'driveForbiddenCities',title:'شهرهای ممنوع',icon:'avoid'}
  ];
  const names=[...new Set(available.concat(groups.flatMap(g=>config[g.id]||[])).map(normalize).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fa'));
- const icon=path=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
- const lock=icon('<rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/>');
  const card=byId('driveRevision'),select=byId('driveKeepDays'),toggle=byId('driveEditRemaining');
  const canEdit=!readOnly&&hasPermission('setup');
  let revising=false;
@@ -697,7 +715,7 @@ function driveCityEditor(config,minimum){
     tag.type='button';tag.disabled=frozen();tag.textContent=city;tag.dataset.city=city;
     if(!frozen()){
      tag.setAttribute('aria-label','حذف '+city);
-     tag.insertAdjacentHTML('beforeend',icon('<path d="m6 6 12 12M6 18 18 6"/>'));
+     tag.insertAdjacentHTML('beforeend',driveIcon('close'));
      tag.onclick=()=>{g.selected.delete(city);g.trigger.dispatchEvent(new Event('change',{bubbles:true}));g.trigger.focus()};
     }
     g.tags.append(tag);
@@ -708,8 +726,8 @@ function driveCityEditor(config,minimum){
   resetGroup(g);
   const el=document.createElement('div');el.className='drive-city-filter';el.id=g.id;
   el.innerHTML=`
-   <div class="drive-filter-title"><strong id="${g.id}Label">${icon(g.icon)}${g.title}</strong>
-    <button type="button" class="drive-choose" aria-labelledby="${g.id}Label ${g.id}Button" id="${g.id}Button" aria-controls="${g.id}Panel" aria-expanded="false"><span></span>${icon('<path d="m6 9 6 6 6-6"/>')}</button>
+   <div class="drive-filter-title"><strong id="${g.id}Label">${driveIcon(g.icon)}${g.title}</strong>
+    <button type="button" class="drive-choose" aria-labelledby="${g.id}Label ${g.id}Button" id="${g.id}Button" aria-controls="${g.id}Panel" aria-expanded="false"><span></span>${driveIcon('expand')}</button>
    </div>
    <div class="drive-filter-tags" aria-live="polite"></div>
    <div class="drive-filter-body" id="${g.id}Panel" hidden>
@@ -755,20 +773,23 @@ function driveCityEditor(config,minimum){
   for(const id of ['driveOrigin','driveDestination'])byId(id)._refreshDropdown?.();
   byId('driveRevisionOptions').hidden=!revising;
   toggle.setAttribute('aria-expanded',String(revising));
-  toggle.textContent=revising?'انصراف از تغییر مسیر':'تغییر ادامه مسیر';
+  toggle.innerHTML=revising?driveIcon('close')+'انصراف':driveIcon('edit')+'ویرایش ادامه مسیر';
+  byId('driveRevisionNote').hidden=revising||!minimum;
   submit.textContent=revising?'پیش‌نمایش ادامه مسیر':'ذخیره مشخصات';
   if(saved){
    const km=planner.precision(days.slice(0,fixed).reduce((s,d)=>s+d.km,0));
-   byId('driveRevisionOrigin').textContent='شروع روز '+number(fixed+1)+' از '+saved.destination+' · '+number(km)+' کیلومتر از برنامه ثابت می‌ماند.';
+   byId('driveRevisionOrigin').innerHTML=`
+    <div>${driveIcon('pin')}<span>شروع روز ${number(fixed+1)}</span><strong><bdi>${esc(saved.destination)}</bdi></strong></div>
+    <div>${driveIcon('distance')}<span>مسافت ثابت</span><strong>${number(km)} کیلومتر</strong></div>`;
   }
   refreshCities();showDriveQuotas();
  }
  card.hidden=!approved||!days.length||(!canEdit&&!minimum)||(!minimum&&days.length<2);
  toggle.hidden=!canEdit||minimum>=days.length;
  if(!card.hidden){
-  const notice=minimum>days.length?'برای روزی خارج از برنامه اطلاعات ثبت شده است. روزهای تخصیص سوالات را بررسی کنید.':
-   minimum===days.length?'تمام روزهای برنامه ثابت هستند.':minimum?'مسیر و سوالات تا پایان روز '+number(minimum)+' محفوظ است.':'برای تغییر بخشی از برنامه، روزهای قبلی را ثابت نگه دارید.';
-  byId('driveRevisionNote').innerHTML=lock+'<span>'+esc(notice)+'</span>';
+  if(minimum)byId('driveRevisionNote').innerHTML=minimum>days.length
+   ?'برای روزی خارج از برنامه اطلاعات ثبت شده است. روزهای تخصیص سوالات را بررسی کنید.'
+   :minimum===days.length?driveIcon('lock')+'همه روزها ثابت‌اند':driveLock(minimum);
   for(let n=Math.max(minimum,1);n<days.length;n++)select.add(new Option('روز '+number(n)+' · '+days[n-1].destination,String(n)));
   select.onchange=refresh;
   toggle.onclick=()=>{
@@ -796,15 +817,18 @@ function driveCityEditor(config,minimum){
 }
 function reviewDriveRevision(config,count,allocation){
  const dialog=document.createElement('dialog'),previous=conf();
- dialog.id='driveRevisionPreview';dialog.setAttribute('aria-labelledby','driveRevisionTitle');
+ dialog.id='driveRevisionPreview';dialog.className='day-picker-dialog';dialog.setAttribute('aria-labelledby','driveRevisionTitle');
  const solver=window.BAMCO_DRIVE_SOLVER,required=config.driveRequiredCities;
  const covered=new Map();
  for(const day of config.driveDays)for(const leg of day.legs){
   const names=solver.routeCities(leg.routeMap||leg);
   for(const name of names)if(required.includes(name)&&!covered.has(name))covered.set(name,day.day);
  }
- const badges=[...covered].map(([name,day])=>'<span>'+esc(name)+' · روز '+number(day)+'</span>');
- for(const name of config.driveForbiddenCities)badges.push('<span class="forbidden">ممنوع در ادامه مسیر · '+esc(name)+'</span>');
+ const badges=[...covered].map(([name,day])=>`<span>${driveIcon('pin')}<bdi>${esc(name)}</bdi> · روز ${number(day)}</span>`);
+ if(config.driveForbiddenCities.length){
+  const names=config.driveForbiddenCities.map(name=>'<bdi>'+esc(name)+'</bdi>').join('، ');
+  badges.push(`<span class="forbidden">${driveIcon('avoid')}<span>ممنوع در ادامه مسیر · ${names}</span></span>`);
+ }
  const dayRows=config.driveDays.slice(count).map(day=>{
   const stops=[];
   for(const leg of day.legs){
@@ -814,39 +838,44 @@ function reviewDriveRevision(config,count,allocation){
    }
    stops.push(leg.destination);
   }
-  const path=stops.map(name=>required.includes(name)?'<mark>'+esc(name)+'</mark>':esc(name)).join(' ← ');
-  return `<tr><th scope="row">${number(day.day)}</th><td>${path}</td><td>${number(day.km)}</td><td>${number(allocation.byDay.get(day.day)?.length)}</td></tr>`;
+  const path=stops.map(name=>`<bdi>${required.includes(name)?'<mark>'+esc(name)+'</mark>':esc(name)}</bdi>`).join(driveIcon('arrow'));
+  return `<tr><th scope="row">${number(day.day)}</th><td><div class="drive-preview-route">${path}</div></td><td>${number(day.km)}</td><td>${number(allocation.byDay.get(day.day)?.length)}</td></tr>`;
  }).join('');
- const details=c=>number(c.driveDays.length)+' روز · '+number(c.driveKm)+' کیلومتر';
- dialog.innerHTML=`<header class="drive-preview-head">
-   <span class="drive-preview-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11a4 4 0 0 1 0 8H8"/><path d="m11 11-3 4 3 4"/><path d="M19 4v5M16.5 6.5h5"/></svg></span>
-   <div><h2 id="driveRevisionTitle">بازنگری برنامه پیمایش</h2><div class="drive-preview-subtitle">مقایسه نسخه جدید با برنامه فعلی</div></div>
-   <button type="button" class="drive-preview-close" id="drivePreviewClose" aria-label="بستن">×</button>
+ const details=c=>`<strong><span>${number(c.driveDays.length)} روز</span><span>${number(c.driveKm)} کیلومتر</span></strong>`;
+ dialog.innerHTML=`<header class="day-picker-heading">
+   <span class="drive-revision-symbol">${driveIcon('calendar')}</span>
+   <h2 id="driveRevisionTitle">پیش‌نمایش برنامه</h2>
+   <button type="button" id="drivePreviewClose" aria-label="بستن">${driveIcon('close')}</button>
   </header>
-  <section class="drive-preview-compare">
-   <div class="drive-preview-stat"><span>برنامه فعلی</span><strong>${details(previous)}</strong></div>
-   <span class="drive-preview-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
-   <div class="drive-preview-stat is-new"><span>برنامه جدید</span><strong>${details(config)}</strong></div>
-  </section>
-  <section class="drive-preview-preserved">
-   <span class="drive-preview-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg></span>
-   <div><strong>روزهای ۱ تا ${number(count)} محفوظ</strong><small>مسیرها و پاسخ‌های ثبت‌شده حفظ می‌شوند.</small></div>
-  </section>
-  <div class="drive-revision-cities">${badges.join('')}</div>
-  <div class="drive-preview-table-title"><span>تقویم ادامه مسیر</span><span>${number(config.driveDays.length-count)} روز</span></div>
-  <div class="drive-revision-list"><table><thead><tr><th>روز</th><th>مسیر</th><th>کیلومتر</th><th>سوال</th></tr></thead><tbody>${dayRows}</tbody></table></div>
-  <footer><button type="button" id="driveConfirmRevision" class="primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg> تایید و ذخیره</button><button type="button" id="driveCancelRevision" autofocus>بازگشت</button></footer>`;
+  <div class="drive-preview-body">
+   <div class="planner-summary">
+    <div class="planner-metric"><span>برنامه فعلی</span>${details(previous)}</div>
+    <div class="planner-metric"><span>برنامه جدید</span>${details(config)}</div>
+   </div>
+   <div class="drive-revision-cities"><span class="drive-locked">${driveLock(count)}</span>${badges.join('')}</div>
+   ${dayRows?`<table aria-label="ادامه مسیر">
+    <thead><tr><th scope="col">روز</th><th scope="col">مسیر</th><th scope="col">کیلومتر</th><th scope="col">سؤال</th></tr></thead>
+    <tbody>${dayRows}</tbody>
+   </table>`:'<div class="drive-preview-empty">روز جدیدی اضافه نمی‌شود.</div>'}
+  </div>
+  <footer>
+   <button type="button" id="driveConfirmRevision" class="primary">${driveIcon('check')}تأیید و ذخیره</button>
+   <button type="button" id="driveCancelRevision" autofocus>بازگشت</button>
+  </footer>`;
  document.body.append(dialog);
  return new Promise(resolve=>{
   function finish(ok){
    window.removeEventListener('popstate',cancel);
    document.removeEventListener('bamco:assessment-close',cancel);
    document.removeEventListener('bamco:render',check);
+   dialog.onclose=dialog.oncancel=null;
+   if(dialog.open)dialog.close?.();
    dialog.remove();resolve(ok);
   }
   const cancel=()=>finish(false),check=()=>{if(state.tab!=='setup'||conf()!==previous)cancel()};
   dialog.oncancel=cancel;dialog.onclose=cancel;
-  byId('driveConfirmRevision').onclick=()=>finish(true);\n  byId('drivePreviewClose').onclick=cancel;
+  byId('driveConfirmRevision').onclick=()=>finish(true);
+  byId('drivePreviewClose').onclick=cancel;
   byId('driveCancelRevision').onclick=cancel;
   window.addEventListener('popstate',cancel);
   document.addEventListener('bamco:assessment-close',cancel);
@@ -880,6 +909,7 @@ function renderDriveSetup(config){
  for(const key of vehicleKeys)byId(key).disabled=readOnly;
  const distance=byId('driveKm'),field=distance.closest('.field');
  byId('drivePolicyPreview')?.remove();
+ byId('driveRevision')?.remove();
  byId('driveTargetValue')?.remove();byId('driveTargetLimits')?.remove();
  field.classList.toggle('dp-slider',modern);
  const caption=field.querySelector('label');
@@ -918,27 +948,25 @@ function renderDriveSetup(config){
    <div id="driveCityFilters"></div>
    <div id="driveQuotas" class="durability-routes" role="group" aria-labelledby="driveCapsTitle"></div>
   </div>
-  <section id="driveRevision" class="drive-revision-card" hidden aria-labelledby="driveRevisionHeading">
-   <div class="drive-revision-head">
-    <div class="drive-revision-title">
-     <span class="drive-revision-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11a4 4 0 0 1 0 8H8"/><path d="m11 11-3 4 3 4"/><path d="M20 5v4M18 7h4"/></svg></span>
-     <div><h3 id="driveRevisionHeading">مدیریت تغییرات برنامه</h3><div id="driveRevisionNote"></div></div>
-    </div>
-    <button id="driveEditRemaining" type="button" aria-controls="driveRevisionOptions"></button>
-   </div>
-   <div id="driveRevisionOptions" hidden>
-    <label for="driveKeepDays">ثابت نگه‌داشتن برنامه تا پایان</label>
-    <select id="driveKeepDays"></select>
-    <span id="driveRevisionOrigin" role="status"></span>
-    <small>محدودیت شهرهای ممنوع فقط برای ادامه مسیر اعمال می‌شود. مسافت روزهای ثابت از سهمیه مسیرها کسر خواهد شد.</small>
-   </div>
-  </section>
   <div class="planner-summary">
    <div class="planner-metric"><span>هدف پیمایش قابلیت رانندگی</span><strong><bdi id="driveTargetSummary"></bdi> <small>کیلومتر</small></strong></div>
    <div class="planner-metric"><span>سیستم محرک</span><strong id="driveProfileName"></strong></div>
   </div>
   <p role="status" id="drivePlanStatus"></p>`;
  byId('durabilityCaps').closest('section').after(box);
+ box.insertAdjacentHTML('afterend',`
+  <section id="driveRevision" class="drive-revision-card" hidden aria-labelledby="driveRevisionHeading">
+   <div class="drive-revision-head">
+    <span class="drive-revision-symbol">${driveIcon('route')}</span>
+    <h2 id="driveRevisionHeading">تغییر برنامه</h2>
+    <div id="driveRevisionNote" class="drive-locked" hidden></div>
+    <button id="driveEditRemaining" type="button" aria-controls="driveRevisionOptions" aria-expanded="false"></button>
+   </div>
+   <div id="driveRevisionOptions" hidden>
+    <div class="drive-keep"><label for="driveKeepDays">ثابت تا پایان</label><select id="driveKeepDays"></select></div>
+    <div id="driveRevisionOrigin" role="status"></div>
+   </div>
+  </section>`);
  for(const [id,key] of [['driveOrigin','startCity'],['driveDestination','endCity']]){
   const select=byId(id),value=config[key]||settings[key];
   const options=config.driveApproved&&value&&!cities[key].includes(value)?[value,...cities[key]]:cities[key];

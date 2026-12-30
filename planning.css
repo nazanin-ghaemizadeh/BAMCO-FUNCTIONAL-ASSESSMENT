@@ -159,10 +159,10 @@ html[dir=ltr] .durability-route label {font-size:16px}
 #driveCityFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px}
 .drive-city-filter{--ink:#256c55;--wash:#e4f6ed;--line:#cce4d9;padding:12px 16px;border:1px solid var(--line);border-radius:17px;background:#fff;min-width:0}
 #driveForbiddenCities{--ink:#a24a4b;--wash:#fff0ee;--line:#edd7d5}
-.drive-filter-title,.drive-filter-title strong,.drive-choose,.drive-filter-tags,.drive-filter-tags button,.drive-revision-head,#driveRevisionNote,#driveRevisionPreview footer{display:flex;align-items:center;gap:10px}
-.drive-filter-title,.drive-revision-head{justify-content:space-between}
+.drive-filter-title,.drive-filter-title strong,.drive-choose,.drive-filter-tags,.drive-filter-tags button{display:flex;align-items:center;gap:10px}
+.drive-filter-title{justify-content:space-between}
 .drive-filter-title strong{color:var(--ink);font-size:20px;line-height:1.4}
-.drive-filter-title strong svg,#driveRevisionNote svg{width:42px;height:42px;flex:none;padding:9px;background:var(--wash);border-radius:14px}
+.drive-filter-title strong svg{width:42px;height:42px;flex:none;padding:9px;background:var(--wash);border-radius:14px}
 #driveCityFilters button,#driveEditRemaining,#driveRevisionPreview button{font:inherit;margin:0;cursor:pointer;line-height:1.4;box-shadow:none}
 #driveCityFilters .drive-choose{color:var(--ink);min-height:42px;border:1px solid var(--line);padding:6px 14px;border-radius:12px;background:white;justify-content:space-between;font-size:17px;min-width:33%}
 #driveCityFilters .drive-choose:is(:hover:enabled,[aria-expanded=true]){background:var(--wash)}
@@ -179,176 +179,149 @@ html[dir=ltr] .durability-route label {font-size:16px}
 #vehicleForm .drive-city-options label:is(:hover,:has(:checked)){background:var(--wash);color:var(--ink)}
 #vehicleForm .drive-city-options label:has(:disabled){opacity:.5;cursor:default}
 #vehicleForm .drive-city-options input[type=checkbox]{width:17px;height:17px;min-height:0;flex:none;margin:0;padding:0;accent-color:var(--ink);cursor:inherit;appearance:auto}
-.drive-city-help,#driveRevisionOptions small{color:#4d685f;font-size:16px;line-height:1.65}
-.drive-city-help{margin:-6px 4px 0}
-#driveRevision{--wash:#e1edf9;background:#f5f9fe;border:1px solid #d5e4f2;border-radius:17px;padding:12px 16px;color:#305775}
-#driveRevisionNote{font-size:18px}
-#driveEditRemaining,#driveRevisionPreview button:not(.primary){padding:8px 16px;border-radius:12px;border:1px solid #c9daea;color:#305775;background:white;font-size:17px;font-weight:bold;flex-shrink:0}
-#driveEditRemaining:hover,#driveRevisionPreview button:not(.primary):hover{background:#e5eff9}
-#driveRevisionOptions{display:grid;grid-template-columns:auto minmax(160px,24%) 1fr;gap:8px 14px;align-items:center;padding-top:12px;margin-top:12px;border-top:1px solid #dbe7f2}
-#driveRevisionOptions label{font-weight:bold;font-size:18px}
-#driveRevisionOptions small{grid-column:1/-1}
-#driveRevisionOptions .vehicle-dropdown-trigger{background:white;border:1px solid #c9daea;border-radius:12px;min-height:44px}
-#driveRevisionPreview{width:min(720px,94vw);max-height:90dvh;padding:clamp(14px,3vw,26px);border:1px solid #d2e7dc;background:#fff;color:#254f43;border-radius:22px;box-shadow:0 20px 70px #102e2829;font:inherit}
-#driveRevisionPreview::backdrop{background:#143e37a3;backdrop-filter:blur(3px)}
-#driveRevisionPreview h2{margin:0;font-size:24px}
-#driveRevisionPreview p{margin:6px 0 14px;color:#4b6c60;line-height:1.6}
-.drive-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.drive-compare span{background:#f3f6f7;color:#496675;border-radius:14px;padding:9px 14px;line-height:1.5}
-.drive-compare span+span{background:#e6f6ed;color:#1a6349}
-.drive-compare strong{display:block;font-size:1.1em}
-.drive-revision-list{overflow:auto;max-height:42dvh;border:1px solid #dae7e2;border-radius:14px;margin:14px 0}
-#driveRevisionPreview table{border-collapse:separate;border-spacing:0;width:100%;font-size:17px}
-#driveRevisionPreview :is(td,th){padding:8px;text-align:center;border:0;border-bottom:1px solid #edf2ef;line-height:1.45}
-#driveRevisionPreview td:nth-child(2){text-align:start}
-#driveRevisionPreview thead th{position:sticky;top:0;background:#f3f9f6}
-#driveRevisionPreview footer{justify-content:end;flex-wrap:wrap}
-#driveRevisionPreview .primary{padding:9px 18px;font-weight:bold}
 @container(max-width:760px){
  #driveCityFilters{grid-template-columns:minmax(0,1fr);gap:8px}
- .drive-revision-head{align-items:stretch;flex-direction:column}
- #driveRevisionOptions{grid-template-columns:auto 1fr}
- #driveRevisionOrigin{grid-column:1/-1}
 }
 @container(max-width:410px){
- .drive-city-filter,#driveRevision{padding:10px}
+ .drive-city-filter{padding:10px}
  .drive-filter-title{gap:6px;flex-wrap:wrap}
  .drive-filter-title strong{font-size:17px;gap:6px}
  .drive-filter-title strong svg{width:32px;height:32px;padding:6px}
  #driveCityFilters .drive-choose{padding:6px 9px;min-width:100px;font-size:16px;gap:3px}
 }
-@media(max-width:520px){
- #driveRevisionPreview{font-size:16px}
- #driveRevisionPreview :is(td,th){padding:6px 4px;font-size:15px}
- #driveRevisionPreview footer button{flex:1;padding-inline:6px}
- .drive-compare span{padding:8px}
-}
-.drive-revision-cities:not(:empty){display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.drive-revision-cities span,#driveRevisionPreview mark{background:#e5f6ef;color:#1a6349;font-weight:bold;border-radius:8px;padding:2px 6px}
-.drive-revision-cities span{font-size:16px;padding:4px 10px}
-.drive-revision-cities .forbidden{background:#fff0ee;color:#934442}
 
-
-/* Dedicated, visually distinct panel for revising the remaining drive plan. */
-#driveRevision.drive-revision-card{
- --revision-ink:#285b50;
- display:block;
- margin:22px 0 18px;
- padding:18px 20px;
- border:1px solid #cbded6;
- border-radius:20px;
- background:linear-gradient(135deg,#f3faf7 0%,#f8fbff 100%);
- box-shadow:0 8px 24px #214c3b0d;
- color:var(--revision-ink);
+/* A separate section of the vehicle form, outside the route and quota panel. */
+.drive-revision-card {
+ container:revision / inline-size;
+ margin-block:22px 0;padding:20px 24px;
+ border:1px solid #c9dfd2;border-radius:22px;
+ background:linear-gradient(130deg,#f3faf6,#fff);color:var(--text);box-shadow:var(--shadow);
 }
-#driveRevision[hidden]{display:none}
-#driveRevision .drive-revision-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
-#driveRevision .drive-revision-title{display:flex;align-items:center;gap:13px;min-width:0}
-#driveRevision .drive-revision-symbol{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:15px;background:#e1f0e9;color:#28745c}
-#driveRevision .drive-revision-symbol svg{width:26px;height:26px}
-#driveRevisionHeading{margin:0 0 4px;font-size:19px;line-height:1.5;color:#244f43}
-#driveRevisionNote{display:flex;align-items:center;gap:9px;font-size:15px;line-height:1.6;color:#567268}
-#driveRevisionNote svg{width:20px;height:20px;padding:0;background:transparent;border-radius:0;color:#658477}
-#driveRevisionNote span{display:block}
-#driveEditRemaining{padding:10px 17px;border:1px solid #b9d4c8;border-radius:12px;background:#fff;color:#245b49;font-size:15px;font-weight:700;white-space:nowrap;transition:background .15s,border-color .15s}
-#driveEditRemaining:hover{background:#e8f4ee;border-color:#8ebba6}
-#driveRevisionOptions{display:grid;grid-template-columns:minmax(180px,auto) minmax(160px,24%) 1fr;gap:10px 14px;align-items:center;padding-top:16px;margin-top:16px;border-top:1px solid #d6e7df}
-#driveRevisionOptions label{font-size:15px;font-weight:700;color:#315d50}
-#driveRevisionOptions .vehicle-dropdown-trigger{min-height:44px;border:1px solid #c6dcd1;border-radius:11px;background:#fff}
-#driveRevisionOrigin{font-size:14px;line-height:1.6;color:#3e6e5d}
-#driveRevisionOptions small{grid-column:1/-1;margin-top:2px;color:#668075;font-size:13px;line-height:1.6}
-@container(max-width:760px){
- #driveRevision.drive-revision-card{padding:14px}
- #driveRevision .drive-revision-head{align-items:stretch;flex-direction:column}
+#driveRevision:not([hidden]) ~ .toolbar .tiny{display:none}
+.drive-revision-head,.drive-keep,#driveRevisionOrigin>div,.drive-locked,
+#driveEditRemaining,#driveRevisionPreview button,.drive-revision-cities>span {
+ display:flex;align-items:center;gap:8px;
+}
+.drive-revision-head{gap:14px;flex-wrap:wrap}
+.drive-revision-symbol {
+ display:grid;place-items:center;flex:none;width:48px;height:48px;
+ border-radius:15px;background:#dff2e8;color:#216952;
+}
+.drive-revision-symbol svg{width:28px;height:28px}
+#driveRevisionHeading,#driveRevisionTitle{margin:0;color:var(--text);font-size:25px;line-height:1.4}
+.drive-locked,.drive-revision-cities>span {
+ border-radius:11px;font-size:17px;font-weight:bold;line-height:1.4;padding:6px 12px;
+}
+.drive-locked,.drive-revision-cities>.drive-locked{background:#f1ecf8;color:#674f86}
+.drive-locked svg,.drive-revision-cities svg,#driveEditRemaining svg,#driveRevisionPreview button svg{flex:none;width:19px;height:19px}
+#driveEditRemaining,#driveRevisionPreview button {
+ justify-content:center;min-height:44px;padding:8px 18px;font-size:18px;font-weight:bold;border-radius:12px;
+}
+#driveEditRemaining,#driveRevisionPreview button:not(.primary){
+ background:white;color:#226c54;border:1px solid #bddace;
+}
+#driveEditRemaining{margin-inline-start:auto}
+#driveEditRemaining:hover,#driveRevisionPreview button:not(.primary):hover{background:#e8f5ed;border-color:#91bea9}
+#driveEditRemaining:focus-visible,#driveRevisionPreview button:focus-visible{outline:3px solid #68af95;outline-offset:2px}
+#driveRevisionOptions {
+ display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2fr);gap:14px;
+ margin-top:16px;padding-top:16px;border-top:1px solid var(--line);
+}
+.drive-keep,#driveRevisionOrigin>div {
+ min-width:0;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 14px;gap:12px;
+}
+.drive-keep label{font-weight:bold;flex:none}
+.drive-keep .vehicle-dropdown-trigger{min-height:44px;padding:7px 12px;border-radius:12px}
+#driveRevisionOrigin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#driveRevisionOrigin svg{flex:none;width:36px;height:36px;padding:7px;border-radius:12px;background:#e5f5ec;color:#216952}
+#driveRevisionOrigin>div+div svg{background:#eaf1fa;color:#406793}
+#driveRevisionOrigin span{color:#506e60}
+#driveRevisionOrigin strong{margin-inline-start:auto;overflow-wrap:anywhere;font-size:20px;color:#245845}
+@container revision (max-width:950px){
  #driveRevisionOptions{grid-template-columns:1fr}
- #driveRevisionOptions small,#driveRevisionOrigin{grid-column:1}
+ .drive-keep .vehicle-dropdown{width:min(60%,300px);margin-inline-start:auto}
+}
+@container revision (max-width:620px){
+ .drive-revision-head{gap:10px}
+ #driveRevisionHeading{font-size:22px}
+ #driveRevisionNote{order:1}
+ #driveEditRemaining{order:2}
+ #driveRevisionOrigin{grid-template-columns:1fr}
+ #driveRevisionOptions,#driveRevisionOrigin{gap:8px}
+ .drive-keep,#driveRevisionOrigin>div{padding:9px 10px;gap:8px}
+}
+@container revision (max-width:460px){
  #driveEditRemaining{width:100%}
+ #driveRevisionNote{font-size:16px;padding:5px 8px;gap:5px}
+ .drive-revision-symbol{width:40px;height:40px;border-radius:12px}
+ #driveRevisionOrigin strong{font-size:18px}
 }
+@media(max-width:700px){.drive-revision-card{margin-top:16px;padding:14px}}
 
-
-/* Root redesign: branded, icon-led drive plan revision dialog. */
+/* The calendar dialog, comparison metrics and route table use the same
+   components and palette as the rest of the assessment. */
 #driveRevisionPreview{
- width:min(820px,94vw);max-width:820px;max-height:91dvh;overflow:hidden;
- padding:0;border:1px solid #d6e5df;border-radius:26px;
- background:#f8fbf9;color:#203e37;
- box-shadow:0 28px 90px #102e2838;font:inherit;
+ --pad:22px;width:min(760px,calc(100vw - 28px));padding:0;overflow:hidden;font:inherit;
+ max-height:calc(100dvh - 32px);max-width:calc(100vw - 28px);
 }
-#driveRevisionPreview::backdrop{background:#102e37a8;backdrop-filter:blur(7px)}
-#driveRevisionPreview .drive-preview-head{
- display:flex;align-items:center;gap:14px;padding:22px 26px;
- background:linear-gradient(115deg,#eaf5ef,#f1f5fb);
- border-bottom:1px solid #dce9e3;
+#driveRevisionPreview[open]{display:flex;flex-direction:column}
+#driveRevisionPreview .day-picker-heading,#driveRevisionPreview footer{
+ flex:none;display:flex;align-items:center;gap:12px;padding:15px var(--pad);
 }
-#driveRevisionPreview .drive-preview-icon{
- display:grid;place-items:center;flex:none;width:52px;height:52px;
- border-radius:17px;background:#d9eee3;color:#237052;
+#driveRevisionPreview .day-picker-heading{border-bottom:1px solid var(--line);background:#f5faf7}
+#driveRevisionPreview #drivePreviewClose{margin-inline-start:auto;width:44px;padding:0}
+.drive-preview-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 var(--pad) var(--pad)}
+#driveRevisionPreview .planner-summary{margin:var(--pad) 0 0;gap:12px}
+#driveRevisionPreview .planner-metric{gap:4px;padding:12px;min-width:0}
+#driveRevisionPreview .planner-metric>span{font-size:18px;color:#526e61}
+#driveRevisionPreview .planner-metric strong{
+ display:flex;flex-wrap:wrap;justify-content:center;align-items:center;
+ font-size:23px;font-weight:bold;line-height:1.35;color:#214f3f;
 }
-#driveRevisionPreview .drive-preview-icon svg{width:28px;height:28px}
-#driveRevisionPreview h2{margin:0;font-size:23px;font-weight:800;letter-spacing:-.3px;color:#214b3e}
-#driveRevisionPreview .drive-preview-subtitle{margin-top:3px;color:#71847c;font-size:13px}
-#driveRevisionPreview .drive-preview-close{
- margin-inline-start:auto;width:38px;height:38px;border:0;border-radius:12px;
- background:#ffffffb8;color:#557168;font-size:26px;line-height:1;
+#driveRevisionPreview .planner-metric strong span{white-space:nowrap;padding-inline:12px}
+#driveRevisionPreview .planner-metric strong span+span{border-inline-start:1px solid #bdd9cd}
+.drive-revision-cities{display:flex;flex-wrap:wrap;gap:8px;margin-block:16px}
+.drive-revision-cities>span{background:#e6f5ec;color:#21664e;flex-wrap:wrap;gap:5px}
+.drive-revision-cities>.forbidden{background:#fff0ee;color:#934442;flex-wrap:nowrap}
+.drive-revision-cities>span,.drive-revision-cities bdi{min-width:0;overflow-wrap:anywhere}
+#driveRevisionPreview table{
+ width:100%;min-width:0;border:1px solid var(--line);border-radius:14px;
+ border-spacing:0;border-collapse:separate;table-layout:fixed;margin:0;
 }
-#driveRevisionPreview .drive-preview-compare{
- display:grid;grid-template-columns:1fr 42px 1fr;align-items:center;gap:10px;padding:20px 26px 12px;
+#driveRevisionPreview :is(th,td){
+ border:0;padding:10px 8px;line-height:1.5;text-align:center;vertical-align:middle;font-size:18px;
 }
-#driveRevisionPreview .drive-preview-stat{
- display:flex;flex-direction:column;gap:7px;min-width:0;padding:16px 18px;
- border:1px solid #e0e9e5;border-radius:17px;background:#fff;
-}
-#driveRevisionPreview .drive-preview-stat span{font-size:13px;color:#75867f}
-#driveRevisionPreview .drive-preview-stat strong{font-size:21px;color:#344f46;font-weight:800}
-#driveRevisionPreview .drive-preview-stat.is-new{border-color:#b9ddca;background:linear-gradient(140deg,#f0faf4,#fff)}
-#driveRevisionPreview .drive-preview-stat.is-new strong{color:#1e7652}
-#driveRevisionPreview .drive-preview-arrow{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#e8efeb;color:#638174}
-#driveRevisionPreview .drive-preview-arrow svg{width:19px;height:19px}
-#driveRevisionPreview .drive-preview-preserved{
- display:flex;align-items:center;gap:11px;margin:0 26px 14px;padding:12px 15px;
- border:1px solid #cce6d6;border-radius:15px;background:#eff8f2;color:#256a4c;
-}
-#driveRevisionPreview .drive-preview-check{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:11px;background:#d9f0e2}
-#driveRevisionPreview .drive-preview-check svg{width:19px;height:19px}
-#driveRevisionPreview .drive-preview-preserved strong{display:block;font-size:14px}
-#driveRevisionPreview .drive-preview-preserved small{display:block;margin-top:2px;color:#668477;font-size:12px}
-#driveRevisionPreview .drive-revision-cities{padding:0 26px 12px}
-#driveRevisionPreview .drive-preview-table-title{display:flex;justify-content:space-between;align-items:center;padding:0 26px 9px;font-size:15px;font-weight:800;color:#35594c}
-#driveRevisionPreview .drive-preview-table-title span+span{font-size:12px;color:#75867f;background:#edf3ef;border-radius:20px;padding:4px 10px}
-#driveRevisionPreview .drive-revision-list{
- margin:0 26px 18px;max-height:min(36dvh,330px);overflow:auto;
- border:1px solid #e0e9e4;border-radius:16px;background:#fff;
-}
-#driveRevisionPreview table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
-#driveRevisionPreview :is(td,th){padding:11px 9px;text-align:center;border:0;border-bottom:1px solid #edf2ef;line-height:1.55}
-#driveRevisionPreview tbody tr:last-child :is(td,th){border-bottom:0}
-#driveRevisionPreview td:nth-child(2){text-align:start}
-#driveRevisionPreview thead th{position:sticky;top:0;background:#f0f6f2;color:#597166;font-size:12px}
-#driveRevisionPreview footer{
- display:flex;justify-content:flex-end;align-items:center;gap:10px;
- padding:16px 26px 21px;border-top:1px solid #e1ebe5;background:#fff;
-}
-#driveRevisionPreview footer button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:13px;font:inherit;font-size:14px;font-weight:800}
-#driveRevisionPreview footer .primary{border:1px solid #246b50;background:linear-gradient(135deg,#287b59,#205d49);color:#fff;box-shadow:0 5px 13px #246b5026}
-#driveRevisionPreview footer .primary:hover{filter:brightness(1.06)}
-#driveRevisionPreview footer .primary svg{width:17px;height:17px}
-#driveRevisionPreview footer button:not(.primary){border:1px solid #d8e3dd;background:#f8faf9;color:#52685f}
-#driveRevisionPreview footer button:focus-visible,#driveRevisionPreview .drive-preview-close:focus-visible{outline:3px solid #80b99d;outline-offset:2px}
-@media(max-width:600px){
- #driveRevisionPreview{width:96vw;max-height:94dvh;border-radius:19px}
- #driveRevisionPreview .drive-preview-head{padding:15px}
- #driveRevisionPreview .drive-preview-icon{width:43px;height:43px;border-radius:14px}
- #driveRevisionPreview h2{font-size:18px}
- #driveRevisionPreview .drive-preview-subtitle{font-size:11px}
- #driveRevisionPreview .drive-preview-compare{padding:14px 14px 10px;grid-template-columns:1fr 28px 1fr;gap:5px}
- #driveRevisionPreview .drive-preview-stat{padding:11px 8px;gap:5px;border-radius:13px}
- #driveRevisionPreview .drive-preview-stat strong{font-size:15px}
- #driveRevisionPreview .drive-preview-stat span{font-size:11px}
- #driveRevisionPreview .drive-preview-arrow{width:27px;height:27px}
- #driveRevisionPreview .drive-preview-preserved{margin:0 14px 12px;padding:9px 11px}
- #driveRevisionPreview .drive-revision-cities{padding-inline:14px}
- #driveRevisionPreview .drive-preview-table-title{padding-inline:14px}
- #driveRevisionPreview .drive-revision-list{margin-inline:14px;max-height:35dvh}
- #driveRevisionPreview :is(td,th){padding:8px 5px;font-size:12px}
- #driveRevisionPreview footer{padding:12px 14px 15px}
- #driveRevisionPreview footer button{flex:1;padding-inline:8px}
+#driveRevisionPreview thead th{position:sticky;top:0;background:#226c54;color:white;z-index:1}
+#driveRevisionPreview th:first-child{width:12%}
+#driveRevisionPreview th:nth-child(3){width:19%}
+#driveRevisionPreview th:last-child{width:14%}
+#driveRevisionPreview thead th:first-child{border-start-start-radius:13px}
+#driveRevisionPreview thead th:last-child{border-start-end-radius:13px}
+#driveRevisionPreview tbody :is(td,th){background:none;border-bottom:1px solid #e3ede8;color:var(--text)}
+#driveRevisionPreview tbody tr:nth-child(even):not(:last-child){background:#f5f9f7}
+#driveRevisionPreview tbody tr:last-child>*{border-bottom:0}
+.drive-preview-route{display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap;justify-content:center;overflow-wrap:anywhere}
+.drive-preview-route svg{width:18px;height:18px;color:var(--teal)}
+[dir=ltr] .drive-preview-route svg{transform:scaleX(-1)}
+.drive-preview-route mark{background:#def1e7;color:#195c45;padding:1px 5px;border-radius:7px;font-weight:bold}
+#driveRevisionPreview footer{border-top:1px solid var(--line)}
+#driveRevisionPreview footer button{min-width:116px}
+@media(max-width:660px){
+ #driveRevisionPreview{--pad:12px}
+ #driveRevisionPreview .day-picker-heading,#driveRevisionPreview footer{gap:8px;padding-block:12px}
+ #driveRevisionPreview .drive-revision-symbol{width:40px;height:40px;border-radius:12px}
+ #driveRevisionTitle{font-size:21px}
+ #driveRevisionPreview .planner-summary{gap:8px}
+ #driveRevisionPreview .planner-metric{padding:9px 4px;gap:3px}
+ #driveRevisionPreview .planner-metric>span,.drive-revision-cities>span{font-size:16px}
+ #driveRevisionPreview .planner-metric strong{display:grid;font-size:19px}
+ #driveRevisionPreview .planner-metric strong span{padding:0;white-space:normal;overflow-wrap:anywhere}
+ #driveRevisionPreview .planner-metric strong span+span{border:0}
+ .drive-revision-cities{margin-block:12px;gap:6px}
+ .drive-revision-cities>span{padding:5px 8px}
+ #driveRevisionPreview :is(th,td){padding:8px 2px;font-size:16px;overflow-wrap:anywhere}
+ #driveRevisionPreview th:nth-child(3){width:21%}
+ .drive-preview-route{gap:2px 4px}
+ .drive-preview-route svg{width:14px;height:14px}
+ #driveRevisionPreview footer button{flex:1;min-width:0;padding:8px 4px;font-size:17px}
 }
